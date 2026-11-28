@@ -183,3 +183,40 @@
     line-height: 1.3;
   }
 }
+
+
+/* UI-CATALOG-CARD-CONTAINER-FIT-001 — adapt the construction register to the actual card content width inside a docked library rail. */
+.mc-catalog-card__content.has-construction {
+  container-name: mc-catalog-construction;
+  container-type: inline-size;
+}
+
+@container mc-catalog-construction (max-width: 190px) {
+  .mc-catalog-card__construction-entry {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: 2px;
+    padding-block: 4px;
+  }
+
+  .mc-catalog-card__construction-entry-label {
+    font-size: 6px;
+  }
+
+  .mc-catalog-card__construction-entry-value {
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.35;
+  }
+
+  .mc-catalog-card__construction-entry--material .mc-catalog-card__construction-entry-value {
+    -webkit-line-clamp: 2;
+  }
+}
+
+@media (forced-colors: active) {
+  .mc-catalog-card__construction-entry {
+    border-bottom-color: CanvasText;
+  }
+}
