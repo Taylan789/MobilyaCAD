@@ -13,12 +13,14 @@ const styles = readFileSync(
 const compact = styles.slice(
   styles.indexOf("/* UI-STATUS-SELECTION-COMPACT-DIMENSIONS-001"),
 );
+const medium = compact
+  .split("@media (min-width: 761px) and (max-width: 1100px)")[1]
+  ?.split("@media (min-width: 761px) and (max-width: 900px)")[0] ?? "";
+const narrow = compact.split(
+  "@media (min-width: 761px) and (max-width: 900px)",
+)[1] ?? "";
 
 test("medium desktop selection rail keeps the live millimetre readout visible", () => {
-  const medium = compact.match(
-    /@media \(min-width: 761px\) and \(max-width: 1100px\)\s*\{([\s\S]*?)\n\}/,
-  )?.[1] ?? "";
-
   assert.ok(medium, "the medium desktop status-rail rule exists");
   assert.match(medium, /\.cad-status-selection__dimensions\s*\{[^}]*display:\s*block/s);
   assert.match(medium, /max-width:\s*clamp\(92px, 14vw, 136px\)/);
@@ -27,10 +29,6 @@ test("medium desktop selection rail keeps the live millimetre readout visible", 
 });
 
 test("narrow desktop keeps dimensions while compressing the selected name first", () => {
-  const narrow = compact.match(
-    /@media \(min-width: 761px\) and \(max-width: 900px\)\s*\{([\s\S]*?)\n\}/,
-  )?.[1] ?? "";
-
   assert.ok(narrow, "the narrow desktop status-rail rule exists");
   assert.match(narrow, /\.cad-status-selection__name\s*\{[^}]*font-size:\s*7px/s);
   assert.match(narrow, /\.cad-status-selection__dimensions\s*\{[^}]*max-width:\s*88px/s);
