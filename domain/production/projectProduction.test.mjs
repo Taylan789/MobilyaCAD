@@ -2265,3 +2265,47 @@ test("DOM-239 wardrobe construction preserves registered diagnostics and rejects
   assert.equal(hostileReport.blockedFurniture[0].message, "Gardırop konstrüksiyonu güvenli biçimde doğrulanamadı.");
   assert.deepEqual(traps, { getPrototypeOf: 0, get: 0, ownKeys: 0, getOwnPropertyDescriptor: 0 });
 });
+
+test("DOM-240A bookshelf construction preserves registered diagnostics and rejects opaque throws without reflection", () => {
+  const invalid = createBookshelfRequest("book-dom240-invalid");
+  invalid.verticalDividers = "invalid";
+  const invalidReport = calculateCabinetProjectProductionWithDiagnostics({
+    schemaVersion: 1,
+    furniture: [invalid]
+  });
+
+  assert.equal(invalidReport.status, "blocked");
+  assert.equal(invalidReport.canExport, false);
+  assert.equal(invalidReport.result, null);
+  assert.match(
+    invalidReport.blockedFurniture[0].message,
+    /^Kitaplık dikey bölücüleri en fazla \d+ kayıt içeren bir liste olmalıdır\.$/
+  );
+
+  const { thrown, traps } = createOpaqueThrownValueForProjectProductionTests();
+  const hostile = createBookshelfRequest("book-dom240-opaque");
+  Object.defineProperty(hostile, "verticalDividers", {
+    enumerable: true,
+    get() { throw thrown; }
+  });
+
+  const hostileReport = calculateCabinetProjectProductionWithDiagnostics({
+    schemaVersion: 1,
+    furniture: [hostile]
+  });
+
+  assert.equal(hostileReport.status, "blocked");
+  assert.equal(hostileReport.canExport, false);
+  assert.equal(hostileReport.result, null);
+  assert.equal(
+    hostileReport.blockedFurniture[0].message,
+    "Kitaplık konstrüksiyonu güvenli biçimde doğrulanamadı."
+  );
+  assert.deepEqual(traps, {
+    getPrototypeOf: 0,
+    get: 0,
+    ownKeys: 0,
+    getOwnPropertyDescriptor: 0
+  });
+});
+

@@ -3682,3 +3682,20 @@ Düzeltilmiş uygulama commit'i [ea80b08b](https://github.com/Taylan789/MobilyaC
 **10/10 checklist delta:** Güvenilirlik/veri güvenliği — cabinet/wardrobe construction hata provenance ve opaque thrown-value güvenlik sınırı 2 yeni regresyonla doğrulandı. Üretim doğruluğu — mm/quantity/Part ve malzeme hesapları değişmedi. CAD Core/UX bu dilimde değişmedi; viewport p95/bellek NOT MEASURED. CNC/postprocessor ve fiziksel atölye doğrulaması insan doğrulaması gerektirir.
 
 **Sıradaki ürün işi:** DOM-240 — bookshelf/table/TV/panel construction ailelerini aynı güvenli diagnostic sözleşmesine taşı. UI PR #302/#303 ve INT-003; integration/performance specialist sahipliği ayrı tutulur.
+
+## 28 Kasım 2026 19:47 TRT — DOM-240A: bookshelf diagnostic boundary
+
+**Ürün değeri:** Proje üretim raporu, kitaplık konstrüksiyonundaki kendi doğrulama mesajlarını kaybetmeden güvenli biçimde sunar; dış girdiden gelen opaque hata nesneleri hiçbir zaman okunmaz, yansıtılmaz veya string'e çevrilmez.
+
+**Kabul kriterleri:**
+- Bookshelf construction içindeki doğrulama hataları ortak WeakMap kayıtlı createSafeValidationError ile oluşturulur.
+- Proje raporu yalnızca kayıtlı kitaplık tanısını korur; kayıt dışı thrown object/function/Proxy için sabit fallback verir.
+- Geçersiz dikey bölücü tanısı korunur; hostile getter hatasında sonuç blocked, canExport=false, result=null olur ve Proxy reflection trap sayıları sıfır kalır.
+- Geometri, mm yuvarlama, quantity, Part kimlikleri, malzeme tüketimi ve dışa aktarma sözleşmesi değişmez.
+
+**10/10 checklist delta:** Güvenilirlik/veri güvenliği için kitaplık aile sınırı otomatik regresyon kapsamına alındı. Üretim doğruluğu hesapları değiştirilmedi. CAD Core/UX değişmedi; viewport p95/bellek NOT MEASURED. CNC/makine standardı ve fiziksel atölye doğrulaması insan doğrulaması gerektirir.
+
+**Durum:** Uygulama/test commit'i oluşturuluyor; exact-SHA CI/QA/Pages ve test-site deploy sonucu bekleniyor. Başarılı doğrulama görülmeden canlıya geçtiği iddia edilmez.
+
+**Sıradaki küçük dilimler:** DOM-240B table/TV/panel aileleri; DOM-241 drawer-box ve panel-cutout geometry; DOM-242 kalan reconciliation/export catch sınırları. UI-owned INT-003 ve specialist-owned INT-002/PERF-001 ayrı sahiplikte kalır.
+

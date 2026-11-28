@@ -1,3 +1,4 @@
+import { createSafeValidationError } from "./safeThrownMessage.ts";
 import {
   validateBodyPanelMaterialOverrides
 } from "./bodyPanelMaterials.ts";
@@ -171,21 +172,21 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function requireRecord(value: unknown, label: string): Record<string, unknown> {
   if (!isRecord(value)) {
-    throw new Error(label + " geçerli bir nesne olmalıdır.");
+    throw createSafeValidationError(label + " geçerli bir nesne olmalıdır.");
   }
   return value;
 }
 
 function requirePositiveMm(value: unknown, label: string): number {
   if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
-    throw new Error(label + " sıfırdan büyük ve sonlu bir mm değeri olmalıdır.");
+    throw createSafeValidationError(label + " sıfırdan büyük ve sonlu bir mm değeri olmalıdır.");
   }
   return value;
 }
 
 function requireNonNegativeMm(value: unknown, label: string): number {
   if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
-    throw new Error(label + " sıfır veya pozitif ve sonlu bir mm değeri olmalıdır.");
+    throw createSafeValidationError(label + " sıfır veya pozitif ve sonlu bir mm değeri olmalıdır.");
   }
   return value;
 }
@@ -194,7 +195,7 @@ function toTenthsMm(value: number, label: string): number {
   const scaled = value * 10;
   const rounded = Math.round(scaled);
   if (!Number.isFinite(scaled) || !Number.isSafeInteger(rounded)) {
-    throw new Error(label + " güvenli 0.1 mm aralığında olmalıdır.");
+    throw createSafeValidationError(label + " güvenli 0.1 mm aralığında olmalıdır.");
   }
   return rounded;
 }
@@ -206,35 +207,35 @@ function validateBookshelfDivider(value: unknown, index: number): BookshelfVerti
   ];
   for (const key of Object.keys(divider)) {
     if (!allowedKeys.includes(key)) {
-      throw new Error("Kitaplık dikey bölücüsünde desteklenmeyen alan: " + key + ".");
+      throw createSafeValidationError("Kitaplık dikey bölücüsünde desteklenmeyen alan: " + key + ".");
     }
   }
 
   const id = divider.id;
   if (typeof id !== "string" || id.trim() === "" || id.trim() !== id || !DIVIDER_ID_PATTERN.test(id)) {
-    throw new Error("Kitaplık dikey bölücü kimliği geçersiz.");
+    throw createSafeValidationError("Kitaplık dikey bölücü kimliği geçersiz.");
   }
   const materialId = divider.materialId;
   if (typeof materialId !== "string" || materialId.trim() !== materialId ||
       !MATERIAL_ID_PATTERN.test(materialId)) {
-    throw new Error("Kitaplık dikey bölücü malzeme kimliği geçersiz.");
+    throw createSafeValidationError("Kitaplık dikey bölücü malzeme kimliği geçersiz.");
   }
   if (divider.grainDirection !== "width" &&
       divider.grainDirection !== "length" &&
       divider.grainDirection !== "none") {
-    throw new Error("Kitaplık dikey bölücü damar yönü width, length veya none olmalıdır.");
+    throw createSafeValidationError("Kitaplık dikey bölücü damar yönü width, length veya none olmalıdır.");
   }
 
   const rawEdges = requireRecord(divider.edgeBanding, "Kitaplık dikey bölücü kenar bantlama ayarları");
   for (const key of Object.keys(rawEdges)) {
     if (!(EDGE_KEYS as readonly string[]).includes(key)) {
-      throw new Error("Kitaplık dikey bölücüsünde desteklenmeyen kenar: " + key + ".");
+      throw createSafeValidationError("Kitaplık dikey bölücüsünde desteklenmeyen kenar: " + key + ".");
     }
   }
   const edgeBanding = {} as EdgeBandingEdges;
   for (const edge of EDGE_KEYS) {
     if (typeof rawEdges[edge] !== "boolean") {
-      throw new Error("Kitaplık dikey bölücü " + edge + " kenar bantlama değeri boolean olmalıdır.");
+      throw createSafeValidationError("Kitaplık dikey bölücü " + edge + " kenar bantlama değeri boolean olmalıdır.");
     }
     edgeBanding[edge] = rawEdges[edge] as boolean;
   }
@@ -248,7 +249,7 @@ function validateBookshelfDivider(value: unknown, index: number): BookshelfVerti
     "Kitaplık dikey bölücü kalınlığı"
   );
   if (thicknessTenths <= 0) {
-    throw new Error("Kitaplık dikey bölücü kalınlığı 0.1 mm hassasiyetinde pozitif kalmalıdır.");
+    throw createSafeValidationError("Kitaplık dikey bölücü kalınlığı 0.1 mm hassasiyetinde pozitif kalmalıdır.");
   }
 
   return {
@@ -266,24 +267,24 @@ function validateBookshelfShelfSupportHardware(value: unknown, index: number): B
   const allowedKeys = ["id", "hardwareId", "name", "quantity", "unit", "sourceReference"];
   for (const key of Object.keys(item)) {
     if (!allowedKeys.includes(key)) {
-      throw new Error("Kitaplık raf destek donanımında desteklenmeyen alan: " + key + ".");
+      throw createSafeValidationError("Kitaplık raf destek donanımında desteklenmeyen alan: " + key + ".");
     }
   }
   const readText = (raw: unknown, label: string, maxLength: number): string => {
     if (typeof raw !== "string" || raw.trim() === "" || raw.trim() !== raw || raw.length > maxLength) {
-      throw new Error(label + " boş olmayan, sınırlandırılmış ve kenar boşluğu içermeyen bir metin olmalıdır.");
+      throw createSafeValidationError(label + " boş olmayan, sınırlandırılmış ve kenar boşluğu içermeyen bir metin olmalıdır.");
     }
     return raw;
   };
   const id = readText(item.id, "Kitaplık raf destek donanımı satır kimliği", 64);
-  if (!SHELF_ID_PATTERN.test(id)) throw new Error("Kitaplık raf destek donanımı satır kimliği geçersiz.");
+  if (!SHELF_ID_PATTERN.test(id)) throw createSafeValidationError("Kitaplık raf destek donanımı satır kimliği geçersiz.");
   const hardwareId = readText(item.hardwareId, id + " üretici katalog donanım kimliği", 128);
   const name = readText(item.name, id + " üretici katalog donanım adı", 256);
   const unit = readText(item.unit, id + " donanım birimi", 32);
   const sourceReference = readText(item.sourceReference, id + " üretici katalog kaynak referansı", 2048);
   if (typeof item.quantity !== "number" || !Number.isFinite(item.quantity) ||
       item.quantity <= 0 || item.quantity > Number.MAX_SAFE_INTEGER) {
-    throw new Error(id + " donanım adedi pozitif, sonlu ve güvenli sayısal aralıkta olmalıdır.");
+    throw createSafeValidationError(id + " donanım adedi pozitif, sonlu ve güvenli sayısal aralıkta olmalıdır.");
   }
   return { id, hardwareId, name, quantity: item.quantity, unit, sourceReference };
 }
@@ -296,44 +297,44 @@ function validateBookshelfShelf(value: unknown, index: number): BookshelfShelfSp
   ];
   for (const key of Object.keys(shelf)) {
     if (!allowedKeys.includes(key)) {
-      throw new Error("Kitaplık rafında desteklenmeyen alan: " + key + ".");
+      throw createSafeValidationError("Kitaplık rafında desteklenmeyen alan: " + key + ".");
     }
   }
   const id = shelf.id;
   if (typeof id !== "string" || id.trim() === "" || id.trim() !== id || !SHELF_ID_PATTERN.test(id)) {
-    throw new Error("Kitaplık raf kimliği geçersiz.");
+    throw createSafeValidationError("Kitaplık raf kimliği geçersiz.");
   }
   const materialId = shelf.materialId;
   if (typeof materialId !== "string" || materialId.trim() !== materialId ||
       !MATERIAL_ID_PATTERN.test(materialId)) {
-    throw new Error("Kitaplık raf malzeme kimliği geçersiz.");
+    throw createSafeValidationError("Kitaplık raf malzeme kimliği geçersiz.");
   }
   if (shelf.grainDirection !== "width" && shelf.grainDirection !== "length" && shelf.grainDirection !== "none") {
-    throw new Error("Kitaplık raf damar yönü width, length veya none olmalıdır.");
+    throw createSafeValidationError("Kitaplık raf damar yönü width, length veya none olmalıdır.");
   }
   const rawEdges = requireRecord(shelf.edgeBanding, "Kitaplık rafı kenar bantlama ayarları");
   for (const key of Object.keys(rawEdges)) {
     if (!(EDGE_KEYS as readonly string[]).includes(key)) {
-      throw new Error("Kitaplık rafında desteklenmeyen kenar: " + key + ".");
+      throw createSafeValidationError("Kitaplık rafında desteklenmeyen kenar: " + key + ".");
     }
   }
   const edgeBanding = {} as EdgeBandingEdges;
   for (const edge of EDGE_KEYS) {
     if (typeof rawEdges[edge] !== "boolean") {
-      throw new Error("Kitaplık rafı " + edge + " kenar bantlama değeri boolean olmalıdır.");
+      throw createSafeValidationError("Kitaplık rafı " + edge + " kenar bantlama değeri boolean olmalıdır.");
     }
     edgeBanding[edge] = rawEdges[edge] as boolean;
   }
   const rawSupportHardware = shelf.supportHardware;
   if (rawSupportHardware !== undefined &&
       (!Array.isArray(rawSupportHardware) || rawSupportHardware.length > MAX_SHELF_SUPPORT_HARDWARE_ITEMS)) {
-    throw new Error(id + " raf destek donanımı en fazla " + MAX_SHELF_SUPPORT_HARDWARE_ITEMS + " katalog satırı içeren bir liste olmalıdır.");
+    throw createSafeValidationError(id + " raf destek donanımı en fazla " + MAX_SHELF_SUPPORT_HARDWARE_ITEMS + " katalog satırı içeren bir liste olmalıdır.");
   }
   const seenSupportHardwareIds = new Set<string>();
   const supportHardware = (rawSupportHardware ?? []).map((entry, hardwareIndex) => {
     const item = validateBookshelfShelfSupportHardware(entry, hardwareIndex);
     if (seenSupportHardwareIds.has(item.id)) {
-      throw new Error(id + " rafında yinelenen destek donanımı satır kimliği: " + item.id + ".");
+      throw createSafeValidationError(id + " rafında yinelenen destek donanımı satır kimliği: " + item.id + ".");
     }
     seenSupportHardwareIds.add(item.id);
     return item;
@@ -365,35 +366,35 @@ export function validateBookshelfConstructionRequest(
   const root = requireRecord(value, "Kitaplık konstrüksiyon isteği");
   for (const key of Object.keys(root)) {
     if (!(ROOT_KEYS as readonly string[]).includes(key)) {
-      throw new Error("Kitaplık isteğinde desteklenmeyen alan: " + key + ".");
+      throw createSafeValidationError("Kitaplık isteğinde desteklenmeyen alan: " + key + ".");
     }
   }
   if (root.schemaVersion !== 1) {
-    throw new Error("Desteklenmeyen kitaplık konstrüksiyon şema sürümü.");
+    throw createSafeValidationError("Desteklenmeyen kitaplık konstrüksiyon şema sürümü.");
   }
   if (root.family !== "bookshelf") {
-    throw new Error("Kitaplık konstrüksiyon ailesi açıkça bookshelf olmalıdır.");
+    throw createSafeValidationError("Kitaplık konstrüksiyon ailesi açıkça bookshelf olmalıdır.");
   }
   if (!Array.isArray(root.materials)) {
-    throw new Error("Panel malzeme kataloğu bir liste olmalıdır.");
+    throw createSafeValidationError("Panel malzeme kataloğu bir liste olmalıdır.");
   }
 
   const profile = requireRecord(root.profile, "Kitaplık konstrüksiyon profili");
   for (const key of Object.keys(profile)) {
     if (!(PROFILE_KEYS as readonly string[]).includes(key)) {
-      throw new Error("Kitaplık profilinde desteklenmeyen alan: " + key + ".");
+      throw createSafeValidationError("Kitaplık profilinde desteklenmeyen alan: " + key + ".");
     }
   }
 
   const rawEdges = requireRecord(profile.edgeBandingByGroup, "Kitaplık panel grubu kenar bantlama ayarları");
   for (const key of Object.keys(rawEdges)) {
     if (!(BOOKSHELF_PANEL_GROUPS as readonly string[]).includes(key)) {
-      throw new Error("Kitaplık için desteklenmeyen panel grubu: " + key + ".");
+      throw createSafeValidationError("Kitaplık için desteklenmeyen panel grubu: " + key + ".");
     }
   }
   for (const group of BOOKSHELF_PANEL_GROUPS) {
     if (!Object.prototype.hasOwnProperty.call(rawEdges, group)) {
-      throw new Error("Kitaplık " + group + " panel grubu kenar bantlama ayarı eksik.");
+      throw createSafeValidationError("Kitaplık " + group + " panel grubu kenar bantlama ayarı eksik.");
     }
   }
 
@@ -403,14 +404,14 @@ export function validateBookshelfConstructionRequest(
   if (rawPanelThicknesses !== undefined) {
     for (const key of Object.keys(rawPanelThicknesses)) {
       if (!(BOOKSHELF_PANEL_GROUPS as readonly string[]).includes(key)) {
-        throw new Error("Kitaplık için desteklenmeyen panel kalınlık grubu: " + key + ".");
+        throw createSafeValidationError("Kitaplık için desteklenmeyen panel kalınlık grubu: " + key + ".");
       }
     }
   }
 
   const panelMaterialOverrides = validateBodyPanelMaterialOverrides(root.panelMaterialOverrides);
   if (Object.prototype.hasOwnProperty.call(panelMaterialOverrides, "door")) {
-    throw new Error("Kitaplık konstrüksiyonunda kapak malzeme override alanı kullanılamaz.");
+    throw createSafeValidationError("Kitaplık konstrüksiyonunda kapak malzeme override alanı kullanılamaz.");
   }
 
   const cabinetRequest = validateCabinetConstructionRequest({
@@ -440,26 +441,26 @@ export function validateBookshelfConstructionRequest(
 
     const materialId = panelMaterialOverrides[group] ?? cabinetRequest.furniture.materialId;
     if (materialId === undefined) {
-      throw new Error(group + " panel grubu kalınlığı için katalog malzeme kimliği gereklidir.");
+      throw createSafeValidationError(group + " panel grubu kalınlığı için katalog malzeme kimliği gereklidir.");
     }
     const material = cabinetRequest.materials.find((entry) => entry.id === materialId);
     if (!material) {
-      throw new Error(group + " panel grubu için " + materialId + " malzeme kimliği katalogda bulunamadı.");
+      throw createSafeValidationError(group + " panel grubu için " + materialId + " malzeme kimliği katalogda bulunamadı.");
     }
     if (!Array.isArray(material.thicknessesMm) || !material.thicknessesMm.includes(thickness)) {
-      throw new Error(group + " panel grubu için " + material.name + " malzemesinde " + thickness + " mm kalınlık katalogda tanımlı değil.");
+      throw createSafeValidationError(group + " panel grubu için " + material.name + " malzemesinde " + thickness + " mm kalınlık katalogda tanımlı değil.");
     }
   }
 
   const rawDividers = root.verticalDividers === undefined ? [] : root.verticalDividers;
   if (!Array.isArray(rawDividers) || rawDividers.length > MAX_VERTICAL_DIVIDERS) {
-    throw new Error("Kitaplık dikey bölücüleri en fazla " + MAX_VERTICAL_DIVIDERS + " kayıt içeren bir liste olmalıdır.");
+    throw createSafeValidationError("Kitaplık dikey bölücüleri en fazla " + MAX_VERTICAL_DIVIDERS + " kayıt içeren bir liste olmalıdır.");
   }
   const seenDividerIds = new Set<string>();
   const verticalDividers = rawDividers.map((entry, index) => {
     const divider = validateBookshelfDivider(entry, index);
     if (seenDividerIds.has(divider.id)) {
-      throw new Error("Kitaplık içinde yinelenen dikey bölücü kimliği: " + divider.id + ".");
+      throw createSafeValidationError("Kitaplık içinde yinelenen dikey bölücü kimliği: " + divider.id + ".");
     }
     seenDividerIds.add(divider.id);
     return divider;
@@ -467,13 +468,13 @@ export function validateBookshelfConstructionRequest(
 
   const rawShelves = root.shelves === undefined ? [] : root.shelves;
   if (!Array.isArray(rawShelves) || rawShelves.length > MAX_BOOKSHELF_SHELVES) {
-    throw new Error("Kitaplık rafları en fazla " + MAX_BOOKSHELF_SHELVES + " kayıt içeren bir liste olmalıdır.");
+    throw createSafeValidationError("Kitaplık rafları en fazla " + MAX_BOOKSHELF_SHELVES + " kayıt içeren bir liste olmalıdır.");
   }
   const seenShelfIds = new Set<string>();
   const shelves = rawShelves.map((entry, index) => {
     const shelf = validateBookshelfShelf(entry, index);
     if (seenShelfIds.has(shelf.id)) {
-      throw new Error("Kitaplık içinde yinelenen raf kimliği: " + shelf.id + ".");
+      throw createSafeValidationError("Kitaplık içinde yinelenen raf kimliği: " + shelf.id + ".");
     }
     seenShelfIds.add(shelf.id);
     return {
@@ -491,14 +492,14 @@ export function validateBookshelfConstructionRequest(
     0
   );
   if (totalSupportHardwareItems > MAX_BOOKSHELF_SUPPORT_HARDWARE_ITEMS) {
-    throw new Error("Kitaplık raf destek donanımı toplamı " + MAX_BOOKSHELF_SUPPORT_HARDWARE_ITEMS + " katalog satırını aşamaz.");
+    throw createSafeValidationError("Kitaplık raf destek donanımı toplamı " + MAX_BOOKSHELF_SUPPORT_HARDWARE_ITEMS + " katalog satırını aşamaz.");
   }
 
   if (verticalDividers.length > 0 && cabinetRequest.profile.shelfCount > 0) {
-    throw new Error("Kitaplık dikey bölücülerinde tam genişlik raf adedi sıfır olmalıdır; bölme rafları shelves alanında açıkça tanımlanmalıdır.");
+    throw createSafeValidationError("Kitaplık dikey bölücülerinde tam genişlik raf adedi sıfır olmalıdır; bölme rafları shelves alanında açıkça tanımlanmalıdır.");
   }
   if (shelves.length > 0 && cabinetRequest.profile.shelfCount > 0) {
-    throw new Error("Açık ölçülü kitaplık rafları tanımlandığında tam genişlik raf adedi sıfır olmalıdır.");
+    throw createSafeValidationError("Açık ölçülü kitaplık rafları tanımlandığında tam genişlik raf adedi sıfır olmalıdır.");
   }
 
   if (verticalDividers.length > 0 || shelves.length > 0) {
@@ -515,13 +516,13 @@ export function validateBookshelfConstructionRequest(
       const offsetTenths = toTenthsMm(divider.offsetFromInnerLeftMm, "Kitaplık dikey bölücü iç sol kenar ofseti");
       const thicknessTenths = toTenthsMm(divider.thicknessMm, "Kitaplık dikey bölücü kalınlığı");
       const endTenths = offsetTenths + thicknessTenths;
-      if (!Number.isSafeInteger(endTenths)) throw new Error("Kitaplık dikey bölücü yerleşimi güvenli mm aralığını aşıyor.");
-      if (offsetTenths < previousEndTenths) throw new Error("Kitaplık dikey bölücüleri birbiriyle çakışamaz.");
-      if (endTenths > innerWidthTenths) throw new Error("Kitaplık dikey bölücüsü iç genişlik sınırını aşıyor.");
+      if (!Number.isSafeInteger(endTenths)) throw createSafeValidationError("Kitaplık dikey bölücü yerleşimi güvenli mm aralığını aşıyor.");
+      if (offsetTenths < previousEndTenths) throw createSafeValidationError("Kitaplık dikey bölücüleri birbiriyle çakışamaz.");
+      if (endTenths > innerWidthTenths) throw createSafeValidationError("Kitaplık dikey bölücüsü iç genişlik sınırını aşıyor.");
       const material = cabinetRequest.materials.find((entry) => entry.id === divider.materialId);
-      if (!material) throw new Error(divider.id + " kitaplık dikey bölücüsü için " + divider.materialId + " malzemesi katalogda bulunamadı.");
+      if (!material) throw createSafeValidationError(divider.id + " kitaplık dikey bölücüsü için " + divider.materialId + " malzemesi katalogda bulunamadı.");
       if (!material.thicknessesMm.includes(divider.thicknessMm)) {
-        throw new Error(divider.id + " kitaplık dikey bölücüsü için " + material.name + " malzemesinde " + divider.thicknessMm + " mm kalınlık katalogda tanımlı değil.");
+        throw createSafeValidationError(divider.id + " kitaplık dikey bölücüsü için " + material.name + " malzemesinde " + divider.thicknessMm + " mm kalınlık katalogda tanımlı değil.");
       }
       dividerIntervals.push({ start: offsetTenths, end: endTenths });
       previousEndTenths = endTenths;
@@ -537,27 +538,27 @@ export function validateBookshelfConstructionRequest(
       const depth = toTenthsMm(shelf.depthMm, "Kitaplık raf derinliği");
       const top = bottom + thickness;
       const back = front + depth;
-      if (right <= left) throw new Error(shelf.id + " rafının sağ ofseti sol ofsetinden büyük olmalıdır.");
-      if (thickness <= 0 || depth <= 0) throw new Error(shelf.id + " raf kalınlığı ve derinliği 0.1 mm hassasiyetinde pozitif kalmalıdır.");
-      if (!Number.isSafeInteger(top) || !Number.isSafeInteger(back)) throw new Error(shelf.id + " raf yerleşimi güvenli mm aralığını aşıyor.");
-      if (right > innerWidthTenths) throw new Error(shelf.id + " rafı kitaplık iç genişlik sınırını aşıyor.");
-      if (top > innerHeightTenths) throw new Error(shelf.id + " rafı kitaplık net iç yüksekliğini aşıyor.");
-      if (back > innerDepthTenths) throw new Error(shelf.id + " rafı kitaplık iç derinlik sınırını aşıyor.");
+      if (right <= left) throw createSafeValidationError(shelf.id + " rafının sağ ofseti sol ofsetinden büyük olmalıdır.");
+      if (thickness <= 0 || depth <= 0) throw createSafeValidationError(shelf.id + " raf kalınlığı ve derinliği 0.1 mm hassasiyetinde pozitif kalmalıdır.");
+      if (!Number.isSafeInteger(top) || !Number.isSafeInteger(back)) throw createSafeValidationError(shelf.id + " raf yerleşimi güvenli mm aralığını aşıyor.");
+      if (right > innerWidthTenths) throw createSafeValidationError(shelf.id + " rafı kitaplık iç genişlik sınırını aşıyor.");
+      if (top > innerHeightTenths) throw createSafeValidationError(shelf.id + " rafı kitaplık net iç yüksekliğini aşıyor.");
+      if (back > innerDepthTenths) throw createSafeValidationError(shelf.id + " rafı kitaplık iç derinlik sınırını aşıyor.");
       for (const divider of dividerIntervals) {
         if (left < divider.end && right > divider.start) {
-          throw new Error(shelf.id + " rafı dikey bölücü alanına giremez; raf bir bölmenin içinde kalmalıdır.");
+          throw createSafeValidationError(shelf.id + " rafı dikey bölücü alanına giremez; raf bir bölmenin içinde kalmalıdır.");
         }
       }
       for (const previous of shelfIntervals) {
         const overlapsX = left < previous.right && right > previous.left;
         const overlapsY = bottom < previous.top && top > previous.bottom;
         const overlapsZ = front < previous.back && back > previous.front;
-        if (overlapsX && overlapsY && overlapsZ) throw new Error(shelf.id + " rafı " + previous.id + " rafıyla çakışamaz.");
+        if (overlapsX && overlapsY && overlapsZ) throw createSafeValidationError(shelf.id + " rafı " + previous.id + " rafıyla çakışamaz.");
       }
       const material = cabinetRequest.materials.find((entry) => entry.id === shelf.materialId);
-      if (!material) throw new Error(shelf.id + " rafı için " + shelf.materialId + " malzemesi katalogda bulunamadı.");
+      if (!material) throw createSafeValidationError(shelf.id + " rafı için " + shelf.materialId + " malzemesi katalogda bulunamadı.");
       if (!material.thicknessesMm.includes(shelf.thicknessMm)) {
-        throw new Error(shelf.id + " rafı için " + material.name + " malzemesinde " + shelf.thicknessMm + " mm kalınlık katalogda tanımlı değil.");
+        throw createSafeValidationError(shelf.id + " rafı için " + material.name + " malzemesinde " + shelf.thicknessMm + " mm kalınlık katalogda tanımlı değil.");
       }
       shelfIntervals.push({ id: shelf.id, left, right, bottom, top, front, back });
     }
@@ -619,7 +620,7 @@ export function calculateBookshelfConstruction(
 
   const dividerParts: BookshelfDividerPart[] = (request.verticalDividers ?? []).map((divider) => {
     const material = request.materials.find((entry) => entry.id === divider.materialId);
-    if (!material) throw new Error("Doğrulanmış kitaplık dikey bölücü malzemesi katalogda bulunamadı.");
+    if (!material) throw createSafeValidationError("Doğrulanmış kitaplık dikey bölücü malzemesi katalogda bulunamadı.");
     return {
       id: request.furniture.id + "-vertical-divider-" + divider.id,
       furnitureId: request.furniture.id,
@@ -637,7 +638,7 @@ export function calculateBookshelfConstruction(
   });
   const shelfParts: BookshelfShelfPart[] = (request.shelves ?? []).map((shelf) => {
     const material = request.materials.find((entry) => entry.id === shelf.materialId);
-    if (!material) throw new Error("Doğrulanmış kitaplık raf malzemesi katalogda bulunamadı.");
+    if (!material) throw createSafeValidationError("Doğrulanmış kitaplık raf malzemesi katalogda bulunamadı.");
     return {
       id: request.furniture.id + "-shelf-" + shelf.id,
       furnitureId: request.furniture.id,

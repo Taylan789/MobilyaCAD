@@ -343,6 +343,7 @@ function diagnosticMessage(error: unknown): string {
 
 function constructionDiagnosticMessage(error: unknown, family: SupportedProjectFurnitureFamily): string {
   if (family === "wardrobe") return safeThrownMessage(error, "Gardırop konstrüksiyonu güvenli biçimde doğrulanamadı.");
+  if (family === "bookshelf") return safeThrownMessage(error, "Kitaplık konstrüksiyonu güvenli biçimde doğrulanamadı.");
   if (family === "cabinet" || family === "bathroom-vanity") return safeThrownMessage(error, "Dolap konstrüksiyonu güvenli biçimde doğrulanamadı.");
   return diagnosticMessage(error);
 }

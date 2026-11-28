@@ -1442,3 +1442,14 @@ Bu dosya dört geliştirme/denetim rolünün ortak görev panosu ve entegrasyon 
 - **AI Developer:** [#46137450855](https://github.com/Taylan789/MobilyaCAD/actions/runs/46137450855) remains failed on OpenRouter free daily HTTP 429 (50 limit / 0 remaining; reset 29 Nov 2026 03:00 TRT). No stale-SHA rerun, paid fallback, secret or setting change.
 - **Ownership:** no `frontend/**`, adapter/benchmark-owned files, workflow, secrets/settings, helper-agent branch or `main` changes. UI PRs #302/#303 remain separate. No integration/performance-owned file was touched; no matching specialist branch was surfaced in the first branch listing page.
 - **Next:** DOM-240 — migrate bookshelf/table/TV/panel construction diagnostics and their public report catch boundaries in small family-specific slices.
+
+## 28 Kasım 2026 19:47 TRT — DOM-240A IMPLEMENTED (exact-SHA verification pending)
+
+- **Scope:** Bookshelf construction validation errors now use the shared WeakMap-backed safe diagnostic registry; the project-production report boundary preserves registered Turkish validation messages and returns a fixed bookshelf fallback for unregistered thrown objects/functions/Proxies.
+- **Regressions:** A project-level test verifies a specific invalid-divider diagnostic remains readable; a hostile getter throwing an opaque Proxy yields blocked/null output with all reflection-trap counters at zero.
+- **Invariants:** No geometry, 0.1 mm rounding, Part identity, material assignment, quantity, material summary or JSON/CSV contract changes.
+- **Ownership:** Otonom Ürün Geliştirme owns the domain files. No frontend/**, adapter/benchmark-owned files, workflows, secrets/settings, helper-agent branches or main changes.
+- **Coordination:** UI-owned INT-003 remains staged in PR #206 and explicitly unmerged pending App integration. Integration/performance job remains disabled (if: false); branch search returned no agent/integration-performance branch. INT-002/PERF-001 remain specialist-owned; QA-003 remains blocked.
+- **Validation:** exact-SHA CI, QA, strict shared-domain TypeScript, lint, production build, production-only audit and Pages deployment are pending. No test-site update is claimed yet.
+- **Next:** DOM-240B — migrate table/TV/panel construction diagnostics one family at a time; then DOM-241 drawer-box/panel-cutout boundaries.
+
