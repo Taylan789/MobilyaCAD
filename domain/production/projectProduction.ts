@@ -756,7 +756,7 @@ export function calculateCabinetProjectProductionWithDiagnostics(
         matchedPart?.furnitureId ?? null,
         matchedPart ? familyByFurnitureId.get(matchedPart.furnitureId) ?? null : null,
         "invalid-panel-geometry",
-        diagnosticMessage(error)
+        safeThrownMessage(error, "Panel kesit geometrisi güvenli biçimde doğrulanamadı.")
       );
     }
   }

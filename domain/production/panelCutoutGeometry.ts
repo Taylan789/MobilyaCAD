@@ -1,3 +1,5 @@
+import { createSafeValidationError } from "./safeThrownMessage.ts";
+
 export interface PanelCutoutEdgeBanding {
   top: boolean;
   bottom: boolean;
@@ -46,7 +48,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function requireRecord(value: unknown, label: string): Record<string, unknown> {
-  if (!isRecord(value)) throw new Error(label + " geçerli bir nesne olmalıdır.");
+  if (!isRecord(value)) throw createSafeValidationError(label + " geçerli bir nesne olmalıdır.");
   return value;
 }
 
@@ -57,7 +59,7 @@ function rejectUnknownKeys(
 ): void {
   for (const key of Object.keys(value)) {
     if (!allowed.includes(key)) {
-      throw new Error(label + " için desteklenmeyen alan: " + key + ".");
+      throw createSafeValidationError(label + " için desteklenmeyen alan: " + key + ".");
     }
   }
 }
@@ -68,7 +70,7 @@ function requireIdentifier(value: unknown, label: string): string {
     value.trim() === "" ||
     value.trim() !== value
   ) {
-    throw new Error(label + " boş olmayan ve kenar boşluğu içermeyen bir metin olmalıdır.");
+    throw createSafeValidationError(label + " boş olmayan ve kenar boşluğu içermeyen bir metin olmalıdır.");
   }
   return value;
 }
@@ -79,19 +81,19 @@ function normalizeMm(value: unknown, label: string, allowZero: boolean): number 
     !Number.isFinite(value) ||
     (allowZero ? value < 0 : value <= 0)
   ) {
-    throw new Error(label + (allowZero
+    throw createSafeValidationError(label + (allowZero
       ? " sıfır veya pozitif ve sonlu bir mm değeri olmalıdır."
       : " pozitif ve sonlu bir mm değeri olmalıdır."));
   }
 
   const scaled = value * 10;
   if (!Number.isFinite(scaled)) {
-    throw new Error(label + " 0.1 mm normalizasyon aralığını aşıyor.");
+    throw createSafeValidationError(label + " 0.1 mm normalizasyon aralığını aşıyor.");
   }
 
   const normalized = Math.round(scaled + Number.EPSILON * 10) / 10;
   if (!Number.isFinite(normalized) || (!allowZero && normalized <= 0)) {
-    throw new Error(label + " 0.1 mm normalizasyonundan sonra pozitif kalmalıdır.");
+    throw createSafeValidationError(label + " 0.1 mm normalizasyonundan sonra pozitif kalmalıdır.");
   }
   return normalized === 0 ? 0 : normalized;
 }
@@ -100,7 +102,7 @@ function roundTo(value: number, decimalPlaces: number, label: string): number {
   const factor = 10 ** decimalPlaces;
   const scaled = value * factor;
   if (!Number.isFinite(scaled)) {
-    throw new Error(label + " güvenli sayısal aralıkta hesaplanamadı.");
+    throw createSafeValidationError(label + " güvenli sayısal aralıkta hesaplanamadı.");
   }
   return Math.round(scaled + Number.EPSILON * factor) / factor;
 }
@@ -112,7 +114,7 @@ function validateEdgeBanding(value: unknown, label: string): PanelCutoutEdgeBand
   const result = {} as PanelCutoutEdgeBanding;
   for (const edge of EDGE_KEYS) {
     if (typeof source[edge] !== "boolean") {
-      throw new Error(label + " " + edge + " kenarı açıkça boolean olmalıdır.");
+      throw createSafeValidationError(label + " " + edge + " kenarı açıkça boolean olmalıdır.");
     }
     result[edge] = source[edge] as boolean;
   }
@@ -135,7 +137,7 @@ function edgeBandingLength(
 function addFinite(total: number, contribution: number, label: string): number {
   const next = total + contribution;
   if (!Number.isFinite(next)) {
-    throw new Error(label + " güvenli sayısal aralıkta hesaplanamadı.");
+    throw createSafeValidationError(label + " güvenli sayısal aralıkta hesaplanamadı.");
   }
   return next;
 }
@@ -259,7 +261,7 @@ function validateCutoutSeparation(cutouts: readonly PanelCutoutGeometryOpening[]
     const topIndex = yIndexByCoordinate.get(opening.yMm);
     const bottomIndex = yIndexByCoordinate.get(opening.yMm + opening.lengthMm);
     if (topIndex === undefined || bottomIndex === undefined) {
-      throw new Error("Panel açıklığı Y koordinatları sıkıştırılmış geometri listesinde bulunamadı.");
+      throw createSafeValidationError("Panel açıklığı Y koordinatları sıkıştırılmış geometri listesinde bulunamadı.");
     }
 
     if (event.kind === 0) {
@@ -274,12 +276,12 @@ function validateCutoutSeparation(cutouts: readonly PanelCutoutGeometryOpening[]
           }
         }
         if (conflictingOpening) {
-          throw new Error(
+          throw createSafeValidationError(
             conflictingOpening.id + " ve " + opening.id +
             " panel açıklıkları çakışamaz veya birbirine temas edemez."
           );
         }
-        throw new Error("Panel açıklıkları çakışamaz veya birbirine temas edemez.");
+        throw createSafeValidationError("Panel açıklıkları çakışamaz veya birbirine temas edemez.");
       }
       tree.add(topIndex, bottomIndex, 1);
       activeOpenings.set(opening.id, opening);
@@ -304,7 +306,7 @@ export function calculatePanelCutoutGeometry(value: unknown): PanelCutoutGeometr
   );
 
   if (request.schemaVersion !== 1) {
-    throw new Error("Desteklenmeyen panel kesit geometrisi şema sürümü.");
+    throw createSafeValidationError("Desteklenmeyen panel kesit geometrisi şema sürümü.");
   }
 
   const widthMm = normalizeMm(request.widthMm, "Panel genişliği", false);
@@ -313,7 +315,7 @@ export function calculatePanelCutoutGeometry(value: unknown): PanelCutoutGeometr
   const outerEdgeBanding = validateEdgeBanding(request.outerEdgeBanding, "Panel dış kenar bantlama");
 
   if (!Array.isArray(request.cutouts)) {
-    throw new Error("Panel açıklıkları bir liste olmalıdır.");
+    throw createSafeValidationError("Panel açıklıkları bir liste olmalıdır.");
   }
 
   const seenIds = new Set<string>();
@@ -326,7 +328,7 @@ export function calculatePanelCutoutGeometry(value: unknown): PanelCutoutGeometr
     );
 
     const id = requireIdentifier(opening.id, "Panel açıklığı kimliği");
-    if (seenIds.has(id)) throw new Error("Yinelenen panel açıklığı kimliği: " + id + ".");
+    if (seenIds.has(id)) throw createSafeValidationError("Yinelenen panel açıklığı kimliği: " + id + ".");
     seenIds.add(id);
 
     const xMm = normalizeMm(opening.xMm, id + " X konumu", true);
@@ -338,10 +340,10 @@ export function calculatePanelCutoutGeometry(value: unknown): PanelCutoutGeometr
     const bottomMm = yMm + openingLengthMm;
 
     if (!Number.isFinite(rightMm) || !Number.isFinite(bottomMm)) {
-      throw new Error(id + " panel açıklığı sınırları güvenli aralıkta hesaplanamadı.");
+      throw createSafeValidationError(id + " panel açıklığı sınırları güvenli aralıkta hesaplanamadı.");
     }
     if (xMm <= 0 || yMm <= 0 || rightMm >= widthMm || bottomMm >= lengthMm) {
-      throw new Error(id + " panel açıklığı dış sınıra temas etmeden tamamen panel içinde olmalıdır.");
+      throw createSafeValidationError(id + " panel açıklığı dış sınıra temas etmeden tamamen panel içinde olmalıdır.");
     }
 
     return { id, xMm, yMm, widthMm: openingWidthMm, lengthMm: openingLengthMm, edgeBanding };
@@ -351,7 +353,7 @@ export function calculatePanelCutoutGeometry(value: unknown): PanelCutoutGeometr
 
   const outerFaceAreaMm2 = widthMm * lengthMm;
   if (!Number.isFinite(outerFaceAreaMm2)) {
-    throw new Error("Panel dış yüzey alanı güvenli sayısal aralıkta hesaplanamadı.");
+    throw createSafeValidationError("Panel dış yüzey alanı güvenli sayısal aralıkta hesaplanamadı.");
   }
 
   let cutoutAreaMm2 = 0;
@@ -381,7 +383,7 @@ export function calculatePanelCutoutGeometry(value: unknown): PanelCutoutGeometr
 
   const netFaceAreaMm2 = outerFaceAreaMm2 - cutoutAreaMm2;
   if (!Number.isFinite(netFaceAreaMm2) || netFaceAreaMm2 <= 0) {
-    throw new Error("Panel net yüzey alanı pozitif ve sonlu kalmalıdır.");
+    throw createSafeValidationError("Panel net yüzey alanı pozitif ve sonlu kalmalıdır.");
   }
 
   const netVolumeMm3 = netFaceAreaMm2 * thicknessMm;
@@ -396,7 +398,7 @@ export function calculatePanelCutoutGeometry(value: unknown): PanelCutoutGeometr
     !Number.isFinite(totalBandingLengthMm) ||
     !Number.isSafeInteger(totalEdgeCount)
   ) {
-    throw new Error("Panel kesit tüketim değerleri güvenli sayısal aralıkta hesaplanamadı.");
+    throw createSafeValidationError("Panel kesit tüketim değerleri güvenli sayısal aralıkta hesaplanamadı.");
   }
 
   return {

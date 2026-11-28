@@ -2024,3 +2024,10 @@ An over-limit or over-depth snapshot is rejected as a whole. `createProjectPartS
 `createProjectPartSnapshot` is an `unknown`-input boundary used by the full-project freshness contract. It now reads Part-list entries and Part IDs only through own data descriptors. Canonical JSON traversal also reads enumerable object fields and array elements through their descriptors; getter/setter-backed fields, accessor-backed array indexes, and sparse arrays are rejected without evaluating getters. Inherited IDs are not accepted.
 
 This hardening does not change the canonical JSON format, field ordering, UTF-8 byte budget (8 MiB), or maximum nesting depth (64). Ordinary JSON-compatible Part data remains unchanged. It does not add adapter, CNC, machine-coordinate, or physical-production support.
+
+
+## DOM-241B — panel-cutout geometry diagnostic provenance
+
+All validation and numeric-safety failures produced by `calculatePanelCutoutGeometry` are registered through the shared WeakMap-backed `createSafeValidationError` factory. The project-production panel-cutout boundary reads failures with `safeThrownMessage`: registered internal messages remain actionable, while arbitrary thrown objects and Proxies are not inspected, coerced, reflected or stringified.
+
+An invalid or hostile panel-cutout request blocks the complete project production report (`canExport=false`, `result=null`); no partial Part list is returned. This diagnostic hardening does not change panel geometry formulas, 0.1 mm normalization, Part IDs, quantity, outer/inner edge-banding totals or the existing JSON v1/CSV export blocker for `panelGeometry`. It does not define corner radii, hardware, drilling, CNC coordinates or machine postprocessor behavior; physical manufacturing remains subject to operator/manufacturer validation.

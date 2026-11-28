@@ -3794,3 +3794,28 @@ Düzeltilmiş uygulama commit'i [ea80b08b](https://github.com/Taylan789/MobilyaC
 - İnsan doğrulaması: gerçek çekmece rayı/boşluğu, bağlantı elemanı, delik ve CNC makine standardı bu hesapta çıkarılmaz; üretici ve atölye doğrulaması gerekir.
 
 **Sıradaki adımlar:** DOM-241B panel-cutout geometry diagnostic boundary; ardından DOM-242 kalan reconciliation/export catch audit. UI-owned INT-003 ve specialist-owned INT-002/PERF-001 kendi branch/PR sahiplerinde kalır.
+
+
+## 29 Kasım 2026 01:33 TRT — DOM-241B: panel açıklığı güvenli tanı sınırı (IMPLEMENTED, verification pending)
+
+**Kullanıcı akışı ve kabul:** Proje üretim raporuna bağlı panel açıklığı geometrisi geçersizse rapor özgün doğrulama mesajını korur. Getter veya Proxy beklenmedik bir değer fırlatırsa hata nesnesi incelenmez; proje atomik biçimde blocked kalır, dışa aktarma kapalıdır ve kısmi Part sonucu dönmez.
+
+**Teslimat:**
+- `panelCutoutGeometry.ts` içindeki tüm doğrulama ve hesaplama hataları ortak WeakMap kayıtlı `createSafeValidationError` üreticisini kullanır.
+- `projectProduction.ts` panel açıklığı catch sınırı `safeThrownMessage` kullanır; kayıtlı Türkçe tanılar korunur, opaque/unregistered throw sabit fallback'e dönüşür.
+- Regresyon geçersiz genişlik mesajını ve hostile `schemaVersion` getter → opaque Proxy akışını kapsar; Proxy reflection trap sayısı 0'dır.
+- Geometri, 0.1 mm normalizasyonu, Part ID, dış/iç kenar bantlama, quantity ve JSON v1/CSV fail-closed sınırları değişmez.
+
+**Exact-SHA doğrulama:** Bu commit için CI, QA, production build ve Pages sonuçları henüz bekleniyor. Doğrulama görülmeden başarı veya dağıtım iddiası yoktur.
+
+**10/10 checklist delta:**
+- Güvenilirlik/veri güvenliği: panel açıklığı diagnostic boundary otomatik regresyonla kapsandı; opaque Proxy reflection 0.
+- Üretim doğruluğu: mm, geometri, kenar bandı ve Part/quantity sözleşmesi değişmedi.
+- CAD Core ve UX: bu domain diliminde değişiklik yok.
+- Performans: viewport p95/bellek NOT MEASURED; mevcut bundle-size advisory ve 36 lint uyarısı izleniyor.
+- İnsan doğrulaması: açıklık gerçek ölçüsü, köşe yarıçapı, bağlantı, delik ve CNC/postprocessor standardı bu API tarafından çıkarılmaz; atölye/üretici doğrulaması gerekir.
+
+**Sıradaki 3-5 küçük görev:**
+1. DOM-242 — project-production reconciliation/export catch sınırlarının kalanını opaque-safe hale getir ve family-level blocked/null regresyonlarını tamamla.
+2. UI-owned INT-003 — JSON v2 App startup/new/save/open entegrasyonu yalnızca UI sahibinin PR #206 kapsamında.
+3. Specialist-owned INT-002/PERF-001 — adapter round-trip ve ölçümlü viewport profiling; gerçek uzman branch/job olmadan bu alan sahiplenilmez.

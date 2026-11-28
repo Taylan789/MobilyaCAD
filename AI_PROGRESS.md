@@ -2602,3 +2602,16 @@
 - Parallel ownership: UI PR [#308](https://github.com/Taylan789/MobilyaCAD/pull/308) remains frontend-only and separate; UI-owned INT-003 PR [#206](https://github.com/Taylan789/MobilyaCAD/pull/206) remains draft with App integration deferred. No `agent/integration-performance-*` branch was found and the specialist workflow job was skipped; INT-002/PERF-001 remain specialist-owned. AI Developer run [#46176721750](https://github.com/Taylan789/MobilyaCAD/actions/runs/46176721750) failed on OpenRouter free daily HTTP 429 (reset 29 Nov 2026 03:00 TRT); no rerun before reset, paid fallback, secret or setting change.
 - Next: DOM-241B — migrate panel-cutout geometry errors and its project-production catch to safe registered diagnostics; preserve geometry and edge-banding reconciliation, block atomically, and avoid partial exports. Then DOM-242 — audit remaining reconciliation/export catch boundaries.
 
+
+
+## 29 Kasım 2026 01:33 TRT — DOM-241B IMPLEMENTED (exact-SHA verification pending)
+
+- Base HEAD: `9a27aa1ab0a3aff71b008b5847d749dae9974384` on `dev/github-work`.
+- Commit SHA: pending until the GitHub tree commit is created; record the returned SHA and exact-SHA Actions evidence in the next verified progress update.
+- Delivery: all `panelCutoutGeometry.ts` validation/calculation errors now use the shared WeakMap-backed safe validation error registry; the project-production panel-geometry catch uses `safeThrownMessage` with a fixed opaque-value fallback.
+- Regression: registered invalid-width diagnostic preserved; hostile `schemaVersion` getter throwing an opaque Proxy yields blocked/null output, export disabled, and zero reflection traps.
+- Changed files: `domain/production/panelCutoutGeometry.ts`, `domain/production/projectProduction.ts`, `domain/production/projectProduction.test.mjs`, `AI_COORDINATION.md`, `PRODUCT_ROADMAP.md`, `AI_PROGRESS.md`, `docs/production-domain-contract.md`.
+- Automated controls: exact-SHA CI, QA (frontend/domain tests, strict shared-domain TypeScript, lint, production build, production-only audit), and Pages deployment are pending; no success is claimed yet.
+- Constraints: geometry/edge-band/quantity contracts unchanged; JSON v1/CSV cutout export remains fail-closed; CNC, postprocessor, machine standard and physical workshop validation are not claimed. Viewport p95/memory remain NOT MEASURED.
+- Parallel ownership: UI PR #308 and UI-owned INT-003 PR #206 untouched; no integration/performance specialist branch found and its workflow job skipped; INT-002/PERF-001 remain specialist-owned. AI Developer #46176721750 failed on OpenRouter free daily HTTP 429; reset 03:00 TRT, no rerun before reset.
+- Next: DOM-242 — audit remaining project-production reconciliation/export catch boundaries and add bounded opaque-safe regressions.

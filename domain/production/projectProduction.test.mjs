@@ -2540,3 +2540,77 @@ test("DOM-241 drawer-box construction preserves registered diagnostics and block
     getOwnPropertyDescriptor: 0
   });
 });
+
+test("DOM-241B panel-cutout geometry preserves registered diagnostics and blocks opaque throws without reflection", () => {
+  const furnitureId = "cab-dom241b-diagnostics";
+  const furniture = createRequest(furnitureId);
+  const base = calculateCabinetProjectProduction({
+    schemaVersion: 1,
+    furniture: [furniture]
+  });
+  const part = base.parts.find((entry) => entry.id === furnitureId + "-top");
+  assert.ok(part);
+
+  const invalidReport = calculateCabinetProjectProductionWithDiagnostics({
+    schemaVersion: 1,
+    furniture: [furniture],
+    panelCutouts: [{
+      partId: part.id,
+      geometry: {
+        schemaVersion: 1,
+        widthMm: 0,
+        lengthMm: part.length,
+        thicknessMm: part.thickness,
+        outerEdgeBanding: part.edgeBanding,
+        cutouts: []
+      }
+    }]
+  });
+  const invalidDiagnostic = invalidReport.blockedFurniture.find(
+    (item) => item.code === "invalid-panel-geometry"
+  );
+
+  assert.equal(invalidReport.status, "blocked");
+  assert.equal(invalidReport.canExport, false);
+  assert.equal(invalidReport.result, null);
+  assert.equal(
+    invalidDiagnostic?.message,
+    "Panel genişliği pozitif ve sonlu bir mm değeri olmalıdır."
+  );
+
+  const { thrown, traps } = createOpaqueThrownValueForProjectProductionTests();
+  const hostileGeometry = {
+    widthMm: part.width,
+    lengthMm: part.length,
+    thicknessMm: part.thickness,
+    outerEdgeBanding: part.edgeBanding,
+    cutouts: []
+  };
+  Object.defineProperty(hostileGeometry, "schemaVersion", {
+    enumerable: true,
+    get() { throw thrown; }
+  });
+
+  const hostileReport = calculateCabinetProjectProductionWithDiagnostics({
+    schemaVersion: 1,
+    furniture: [furniture],
+    panelCutouts: [{ partId: part.id, geometry: hostileGeometry }]
+  });
+  const hostileDiagnostic = hostileReport.blockedFurniture.find(
+    (item) => item.code === "invalid-panel-geometry"
+  );
+
+  assert.equal(hostileReport.status, "blocked");
+  assert.equal(hostileReport.canExport, false);
+  assert.equal(hostileReport.result, null);
+  assert.equal(
+    hostileDiagnostic?.message,
+    "Panel kesit geometrisi güvenli biçimde doğrulanamadı."
+  );
+  assert.deepEqual(traps, {
+    getPrototypeOf: 0,
+    get: 0,
+    ownKeys: 0,
+    getOwnPropertyDescriptor: 0
+  });
+});
