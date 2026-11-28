@@ -2057,3 +2057,144 @@ test("proje üretimi farklı mobilya aileleri arasında yinelenen stable Part ID
     /yinelenen üretim parçası kimliği: collision-unit-shelf-top/
   );
 });
+
+function createOpaqueThrownValueForProjectProductionTests() {
+  const traps = { getPrototypeOf: 0, get: 0, ownKeys: 0, getOwnPropertyDescriptor: 0 };
+  const thrown = new Proxy({}, {
+    getPrototypeOf() { traps.getPrototypeOf += 1; throw new Error("opaque thrown value inspected"); },
+    get() { traps.get += 1; throw new Error("opaque thrown value inspected"); },
+    ownKeys() { traps.ownKeys += 1; throw new Error("opaque thrown value inspected"); },
+    getOwnPropertyDescriptor() { traps.getOwnPropertyDescriptor += 1; throw new Error("opaque thrown value inspected"); }
+  });
+  return { thrown, traps };
+}
+
+test("DOM-238 furniture identity catch never rereads a hostile family getter or reflects on the thrown value", () => {
+  const { thrown, traps } = createOpaqueThrownValueForProjectProductionTests();
+  let familyReads = 0;
+  const request = {};
+  Object.defineProperties(request, {
+    furniture: { enumerable: true, get() { throw thrown; } },
+    family: { enumerable: true, get() { familyReads += 1; throw thrown; } }
+  });
+
+  const report = calculateCabinetProjectProductionWithDiagnostics({
+    schemaVersion: 1,
+    furniture: [request]
+  });
+
+  assert.equal(report.status, "blocked");
+  assert.equal(report.result, null);
+  assert.deepEqual(report.blockedFurniture.map(({ furnitureId, family, code, message }) => ({
+    furnitureId, family, code, message
+  })), [{
+    furnitureId: null,
+    family: null,
+    code: "invalid-request",
+    message: "Proje mobilya kimliği güvenli biçimde doğrulanamadı."
+  }]);
+  assert.equal(familyReads, 0);
+  assert.deepEqual(traps, { getPrototypeOf: 0, get: 0, ownKeys: 0, getOwnPropertyDescriptor: 0 });
+});
+
+test("DOM-238 unsupported family catch preserves registered errors without rereading the family accessor", () => {
+  const { thrown, traps } = createOpaqueThrownValueForProjectProductionTests();
+  let familyReads = 0;
+  const request = {
+    furniture: { id: "cab-opaque-family" },
+    get family() { familyReads += 1; throw thrown; }
+  };
+
+  const report = calculateCabinetProjectProductionWithDiagnostics({
+    schemaVersion: 1,
+    furniture: [request]
+  });
+
+  assert.equal(report.status, "blocked");
+  assert.equal(report.result, null);
+  assert.deepEqual(report.unsupportedFurniture.map(({ furnitureId, family, code, message }) => ({
+    furnitureId, family, code, message
+  })), [{
+    furnitureId: "cab-opaque-family",
+    family: null,
+    code: "unsupported-family",
+    message: "Proje mobilya ailesi güvenli biçimde doğrulanamadı."
+  }]);
+  assert.equal(familyReads, 1);
+  assert.deepEqual(traps, { getPrototypeOf: 0, get: 0, ownKeys: 0, getOwnPropertyDescriptor: 0 });
+});
+
+test("DOM-238 drawer-group identity catch does not inspect opaque thrown values", () => {
+  const { thrown, traps } = createOpaqueThrownValueForProjectProductionTests();
+  const drawer = {
+    furniture: { id: "cab-drawer-opaque" },
+    get drawerGroup() { throw thrown; }
+  };
+
+  const report = calculateCabinetProjectProductionWithDiagnostics({
+    schemaVersion: 1,
+    furniture: [createRequest("cab-drawer-opaque")],
+    drawerBoxes: [drawer]
+  });
+
+  assert.equal(report.status, "blocked");
+  assert.equal(report.result, null);
+  assert.equal(report.blockedFurniture.some((item) =>
+    item.furnitureId === "cab-drawer-opaque" &&
+    item.code === "invalid-drawer" &&
+    item.message === "Çekmece grubu kimliği güvenli biçimde doğrulanamadı."
+  ), true);
+  assert.deepEqual(traps, { getPrototypeOf: 0, get: 0, ownKeys: 0, getOwnPropertyDescriptor: 0 });
+});
+
+test("DOM-238 hardware and edge-band parser catches do not reflect on opaque thrown values", () => {
+  const { thrown, traps } = createOpaqueThrownValueForProjectProductionTests();
+  const hostileRow = new Proxy({}, { ownKeys() { throw thrown; } });
+  const report = calculateCabinetProjectProductionWithDiagnostics({
+    schemaVersion: 1,
+    furniture: [createRequest("cab-parser-opaque")],
+    hardwareItems: [hostileRow],
+    edgeBandingAssignments: [hostileRow]
+  });
+
+  assert.equal(report.status, "blocked");
+  assert.equal(report.result, null);
+  assert.equal(report.blockedFurniture.some((item) =>
+    item.code === "invalid-hardware" &&
+    item.message === "Donanım kalemi güvenli biçimde doğrulanamadı."
+  ), true);
+  assert.equal(report.blockedFurniture.some((item) =>
+    item.code === "invalid-edge-banding" &&
+    item.message === "Kenar bandı ataması güvenli biçimde doğrulanamadı."
+  ), true);
+  assert.deepEqual(traps, { getPrototypeOf: 0, get: 0, ownKeys: 0, getOwnPropertyDescriptor: 0 });
+});
+
+test("DOM-238 registered hardware and edge-band validation diagnostics remain specific", () => {
+  const report = calculateCabinetProjectProductionWithDiagnostics({
+    schemaVersion: 1,
+    furniture: [createRequest("cab-parser-validation")],
+    hardwareItems: [{
+      id: "hardware-invalid-quantity",
+      furnitureId: "cab-parser-validation",
+      hardwareId: "hinge",
+      name: "Menteşe",
+      quantity: 0,
+      unit: "adet"
+    }],
+    edgeBandingAssignments: [{
+      partId: "cab-parser-validation-top",
+      edgeBandingId: "edge-01",
+      unit: "m2"
+    }]
+  });
+
+  assert.equal(report.status, "blocked");
+  assert.equal(report.result, null);
+  assert.equal(report.blockedFurniture.some((item) =>
+    item.code === "invalid-hardware" && /donanım adedi pozitif/.test(item.message)
+  ), true);
+  assert.equal(report.blockedFurniture.some((item) =>
+    item.code === "invalid-edge-banding" && /birimi yalnızca mm veya m/.test(item.message)
+  ), true);
+});

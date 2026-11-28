@@ -3611,3 +3611,26 @@ DOM-234 doğrulaması: implementation commit b1718461459d30d86b60653e9c4cc43a30d
 5. Specialist-owned INT-002/PERF-001 — adapter round-trip ve viewport p95/bellek ölçümü için uzman branch/PR kanıtı bekleniyor; bu turda specialist branch bulunmadı ve adapter dosyalarına dokunulmadı.
 
 **Paralel durum:** UI commit'leri 80276033 ve 3b2bf244 exact-SHA CI/QA/Pages ile doğrulandı; son Pages deployment 16dfb523 build'ine kadar ilerledi. UI PR #289 açık/mergeable değil, PR #206 draft; hiçbir UI PR'ı bu turda merge edilmedi. Integration/Performance specialist branch yok; INT-002/PERF-001 uzman sahipliğinde. AI Developer [#46137450855](https://github.com/Taylan789/MobilyaCAD/actions/runs/46137450855) OpenRouter free daily quota HTTP 429 (50/50, remaining 0) nedeniyle başarısız; reset 29 Kasım 2026 03:00 TRT. Eski SHA'yı yeniden çalıştırmak güvenli olmadığı ve workflow dispatch aracı bulunmadığı için rerun yapılmadı; ücretli fallback veya secret/ayar değişikliği yoktur.
+
+
+## 28 Kasım 2026 17:37 TRT — DOM-238: proje üretim isteği parser hata sınırları
+
+**Kabul edilen kullanıcı akışı:** Proje üretim raporu, mobilya ve ek üretim kayıtlarını doğrularken hostile getter/Proxy hatalarında hiçbir kısmi parça listesi döndürmez; dahili doğrulama mesajları okunabilir kalır.
+
+**Tamamlanan küçük dilim:**
+- Furniture ID ve family parser'ları; drawer-group ID parser'ı; hardware BOM ve edge-band assignment parser'ları güvenli validation error registry'sine bağlandı.
+- İlgili catch noktaları opaque thrown values için sabit fallback kullanıyor; hata nesnesinde `instanceof`, property erişimi, reflection veya coercion çalıştırmıyor.
+- Furniture ID hatasından sonra `family` alanını tekrar okuyan unsafe diagnostic path kaldırıldı.
+- 5 otomatik regresyon testi opaque Proxy trap'lerinin sıfır çağrıldığını, family getter'ının yeniden okunmadığını ve kayıtlı iç tanıların korunduğunu doğruluyor.
+- Hesaplama ölçüleri, mm normalizasyonu, quantity, malzeme tüketimi, parça kimlikleri ve dışa aktarma şemaları değiştirilmedi.
+
+**Exact-SHA doğrulaması:** Bu uygulama commit'i için CI, QA, strict TypeScript, lint, production build, dependency audit ve Pages sonuçları henüz bekleniyor; başarı/deployment iddiası yok.
+
+**Sıradaki küçük dilimler:**
+1. DOM-239 — cabinet ve wardrobe construction validation hatalarını güvenli registry'ye taşı.
+2. DOM-240 — bookshelf, table, TV-unit ve panel construction ailelerini ayrı küçük dilimlerle migrate et.
+3. DOM-241 — drawer-box ve panel-cutout geometry catch sınırlarını güvenli hale getir.
+4. DOM-242 — kalan project-production reconciliation ve export diagnostic catch noktalarını denetle; bütün public report sınırları için opaque thrown-value test matrisini tamamla.
+5. UI-owned INT-003 ve specialist-owned INT-002/PERF-001 ayrı sahiplikte kalır; adapter round-trip kanıtı QA-003 önkoşuludur.
+
+**Sahiplik:** `frontend/**`, adapter/benchmark-owned files, workflows, secrets/settings ve `main` bu dilimde değiştirilmedi.

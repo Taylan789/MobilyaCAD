@@ -1,3 +1,4 @@
+import { createSafeValidationError, safeThrownMessage } from "./safeThrownMessage.ts";
 import { calculateCabinetConstruction } from "./cabinetConstruction.ts";
 import { calculatePanelConstruction } from "./panelConstruction.ts";
 import type { PanelConstructionPart, PanelConstructionResult } from "./panelConstruction.ts";
@@ -158,25 +159,25 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function requireRecord(value: unknown, label: string): Record<string, unknown> {
-  if (!isRecord(value)) throw new Error(label + " geçerli bir nesne olmalıdır.");
+  if (!isRecord(value)) throw createSafeValidationError(label + " geçerli bir nesne olmalıdır.");
   return value;
 }
 
 function readFurnitureId(value: unknown, index: number): string {
   if (!isRecord(value) || !isRecord(value.furniture)) {
-    throw new Error(`Projenin ${index + 1}. mobilya konstrüksiyon isteği geçersiz.`);
+    throw createSafeValidationError(`Projenin ${index + 1}. mobilya konstrüksiyon isteği geçersiz.`);
   }
 
   const id = value.furniture.id;
   if (typeof id !== "string" || id.trim() === "" || id.trim() !== id) {
-    throw new Error(`Projenin ${index + 1}. mobilya kimliği geçersiz.`);
+    throw createSafeValidationError(`Projenin ${index + 1}. mobilya kimliği geçersiz.`);
   }
   return id;
 }
 
 function readFurnitureFamily(value: unknown, index: number): SupportedProjectFurnitureFamily {
   if (!isRecord(value)) {
-    throw new Error("Projenin " + (index + 1) + ". mobilya ailesi okunamadı.");
+    throw createSafeValidationError("Projenin " + (index + 1) + ". mobilya ailesi okunamadı.");
   }
   if (value.family === undefined || value.family === "cabinet") return "cabinet";
   if (value.family === "bookshelf") return "bookshelf";
@@ -185,17 +186,18 @@ function readFurnitureFamily(value: unknown, index: number): SupportedProjectFur
   if (value.family === "tv-unit") return "tv-unit";
   if (value.family === "bathroom-vanity") return "bathroom-vanity";
   if (value.family === "panel") return "panel";
-  throw new Error("Proje mobilya ailesi desteklenmiyor: " + String(value.family) + ".");
+  if (typeof value.family !== "string") throw createSafeValidationError("Proje mobilya ailesi metin olmalıdır.");
+  throw createSafeValidationError("Proje mobilya ailesi desteklenmiyor: " + value.family + ".");
 }
 
 function readProjectHardwareItem(value: unknown, index: number): ProjectHardwareItem {
   const entry = requireRecord(value, "Projenin " + (index + 1) + ". donanım kalemi");
   const allowed = ["id", "furnitureId", "hardwareId", "name", "quantity", "unit", "sourceReference", "sourcePartIds"];
   const unknownKey = Object.keys(entry).find((key) => !allowed.includes(key));
-  if (unknownKey !== undefined) throw new Error("Donanım kaleminde desteklenmeyen alan: " + unknownKey + ".");
+  if (unknownKey !== undefined) throw createSafeValidationError("Donanım kaleminde desteklenmeyen alan: " + unknownKey + ".");
   const readText = (raw: unknown, label: string): string => {
     if (typeof raw !== "string" || raw.trim() === "" || raw.trim() !== raw) {
-      throw new Error(label + " boş olmayan ve kenar boşluğu içermeyen bir metin olmalıdır.");
+      throw createSafeValidationError(label + " boş olmayan ve kenar boşluğu içermeyen bir metin olmalıdır.");
     }
     return raw;
   };
@@ -206,7 +208,7 @@ function readProjectHardwareItem(value: unknown, index: number): ProjectHardware
   const unit = readText(entry.unit, id + " donanım birimi");
   if (typeof entry.quantity !== "number" || !Number.isFinite(entry.quantity) ||
       entry.quantity <= 0 || entry.quantity > Number.MAX_SAFE_INTEGER) {
-    throw new Error(id + " donanım adedi pozitif, sonlu ve güvenli sayısal aralıkta olmalıdır.");
+    throw createSafeValidationError(id + " donanım adedi pozitif, sonlu ve güvenli sayısal aralıkta olmalıdır.");
   }
   const sourceReference = entry.sourceReference === undefined
     ? undefined
@@ -215,13 +217,13 @@ function readProjectHardwareItem(value: unknown, index: number): ProjectHardware
     ? undefined
     : (() => {
       if (!Array.isArray(entry.sourcePartIds) || entry.sourcePartIds.length === 0 || entry.sourcePartIds.length > 10000) {
-        throw new Error(id + " donanım kaynak Part ID listesi 1-10.000 arası öğe içermelidir.");
+        throw createSafeValidationError(id + " donanım kaynak Part ID listesi 1-10.000 arası öğe içermelidir.");
       }
       const partIds = entry.sourcePartIds.map((partId, partIndex) =>
         readText(partId, id + " kaynak Part ID " + (partIndex + 1))
       );
       if (partIds.some((partId, partIndex) => partIndex > 0 && partIds[partIndex - 1] >= partId)) {
-        throw new Error(id + " kaynak Part ID listesi sıralı ve benzersiz olmalıdır.");
+        throw createSafeValidationError(id + " kaynak Part ID listesi sıralı ve benzersiz olmalıdır.");
       }
       return partIds;
     })();
@@ -239,25 +241,25 @@ function readProjectEdgeBandingAssignment(value: unknown, index: number): Projec
   const allowed = ["partId", "edge", "edgeBandingId", "unit"];
   const unknownKey = Object.keys(entry).find((key) => !allowed.includes(key));
   if (unknownKey !== undefined) {
-    throw new Error("Kenar bandı atamasında desteklenmeyen alan: " + unknownKey + ".");
+    throw createSafeValidationError("Kenar bandı atamasında desteklenmeyen alan: " + unknownKey + ".");
   }
   const readText = (raw: unknown, label: string): string => {
     if (typeof raw !== "string" || raw.trim() === "" || raw.trim() !== raw) {
-      throw new Error(label + " boş olmayan ve kenar boşluğu içermeyen bir metin olmalıdır.");
+      throw createSafeValidationError(label + " boş olmayan ve kenar boşluğu içermeyen bir metin olmalıdır.");
     }
     return raw;
   };
   const partId = readText(entry.partId, "Kenar bandı parça kimliği");
   const edgeBandingId = readText(entry.edgeBandingId, partId + " kenar bandı katalog kimliği");
   if (!edgeBandingIdPattern.test(edgeBandingId)) {
-    throw new Error(partId + " kenar bandı katalog kimliği geçersiz.");
+    throw createSafeValidationError(partId + " kenar bandı katalog kimliği geçersiz.");
   }
   if (entry.unit !== "mm" && entry.unit !== "m") {
-    throw new Error(partId + " kenar bandı birimi yalnızca mm veya m olabilir.");
+    throw createSafeValidationError(partId + " kenar bandı birimi yalnızca mm veya m olabilir.");
   }
   const edge = entry.edge;
   if (edge !== undefined && !(EDGE_KEYS as readonly string[]).includes(edge as string)) {
-    throw new Error(partId + " kenar bandı yönü top, bottom, left veya right olmalıdır.");
+    throw createSafeValidationError(partId + " kenar bandı yönü top, bottom, left veya right olmalıdır.");
   }
   return { partId, edgeBandingId, unit: entry.unit, ...(edge === undefined ? {} : { edge: edge as ProjectEdgeBandingEdge }) };
 }
@@ -329,12 +331,6 @@ function calculateFurnitureRequest(
   };
 }
 
-function diagnosticFamily(value: unknown): string | null {
-  if (!isRecord(value)) return null;
-  if (value.family === undefined) return "cabinet";
-  return typeof value.family === "string" ? value.family : null;
-}
-
 function diagnosticMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -363,7 +359,7 @@ function compareProductionDiagnostic(
 function normalizePanelMm(value: number, label: string): number {
   const scaled = value * 10;
   if (!Number.isFinite(scaled)) {
-    throw new Error(label + " 0.1 mm normalizasyon aralığını aşıyor.");
+    throw createSafeValidationError(label + " 0.1 mm normalizasyon aralığını aşıyor.");
   }
   return Math.round(scaled + Number.EPSILON * 10) / 10;
 }
@@ -469,7 +465,7 @@ export function calculateCabinetProjectProductionWithDiagnostics(
     try {
       furnitureId = readFurnitureId(request, index);
     } catch (error) {
-      addBlocked(null, diagnosticFamily(request), "invalid-request", diagnosticMessage(error));
+      addBlocked(null, null, "invalid-request", safeThrownMessage(error, "Proje mobilya kimliği güvenli biçimde doğrulanamadı."));
       continue;
     }
 
@@ -483,7 +479,7 @@ export function calculateCabinetProjectProductionWithDiagnostics(
     try {
       family = readFurnitureFamily(request, index);
     } catch (error) {
-      addUnsupported(furnitureId, diagnosticFamily(request), diagnosticMessage(error));
+      addUnsupported(furnitureId, null, safeThrownMessage(error, "Proje mobilya ailesi güvenli biçimde doğrulanamadı."));
       continue;
     }
     familyByFurnitureId.set(furnitureId, family);
@@ -492,10 +488,10 @@ export function calculateCabinetProjectProductionWithDiagnostics(
       const calculated = calculateFurnitureRequest(request, family, furnitureId);
       for (const part of calculated.parts) {
         if (part.furnitureId !== furnitureId) {
-          throw new Error(`${part.id} parçasının mobilya kimliği proje girdisiyle eşleşmiyor.`);
+          throw createSafeValidationError(`${part.id} parçasının mobilya kimliği proje girdisiyle eşleşmiyor.`);
         }
         if (seenPartIds.has(part.id)) {
-          throw new Error(`Proje içinde yinelenen üretim parçası kimliği: ${part.id}.`);
+          throw createSafeValidationError(`Proje içinde yinelenen üretim parçası kimliği: ${part.id}.`);
         }
         seenPartIds.add(part.id);
       }
@@ -582,7 +578,7 @@ export function calculateCabinetProjectProductionWithDiagnostics(
     try {
       furnitureId = readFurnitureId(request, index);
     } catch (error) {
-      addBlocked(null, null, "invalid-drawer", diagnosticMessage(error));
+      addBlocked(null, null, "invalid-drawer", safeThrownMessage(error, "Çekmece isteğinin mobilya kimliği güvenli biçimde doğrulanamadı."));
       continue;
     }
 
@@ -610,7 +606,7 @@ export function calculateCabinetProjectProductionWithDiagnostics(
     try {
       drawerGroupId = readDrawerGroupId(request, index);
     } catch (error) {
-      addBlocked(furnitureId, family, "invalid-drawer", diagnosticMessage(error));
+      addBlocked(furnitureId, family, "invalid-drawer", safeThrownMessage(error, "Çekmece grubu kimliği güvenli biçimde doğrulanamadı."));
       continue;
     }
 
@@ -630,10 +626,10 @@ export function calculateCabinetProjectProductionWithDiagnostics(
       const result = calculateDrawerBoxConstruction(request);
       for (const part of result.parts) {
         if (part.furnitureId !== furnitureId || part.drawerGroupId !== drawerGroupId) {
-          throw new Error(`${part.id} parçasının mobilya veya çekmece grubu kimliği proje girdisiyle eşleşmiyor.`);
+          throw createSafeValidationError(`${part.id} parçasının mobilya veya çekmece grubu kimliği proje girdisiyle eşleşmiyor.`);
         }
         if (seenPartIds.has(part.id)) {
-          throw new Error(`Proje içinde yinelenen üretim parçası kimliği: ${part.id}.`);
+          throw createSafeValidationError(`Proje içinde yinelenen üretim parçası kimliği: ${part.id}.`);
         }
         seenPartIds.add(part.id);
       }
@@ -660,7 +656,7 @@ export function calculateCabinetProjectProductionWithDiagnostics(
     try {
       item = readProjectHardwareItem(request, index);
     } catch (error) {
-      addBlocked(null, null, "invalid-hardware", diagnosticMessage(error));
+      addBlocked(null, null, "invalid-hardware", safeThrownMessage(error, "Donanım kalemi güvenli biçimde doğrulanamadı."));
       continue;
     }
     const family = familyByFurnitureId.get(item.furnitureId) ?? null;
@@ -706,25 +702,25 @@ export function calculateCabinetProjectProductionWithDiagnostics(
     try {
       const entry = requireRecord(request, "Projenin " + (index + 1) + ". panel açıklığı isteği");
       const unknownKey = Object.keys(entry).find((key) => key !== "partId" && key !== "geometry");
-      if (unknownKey !== undefined) throw new Error("Panel açıklığı isteği için desteklenmeyen alan: " + unknownKey + ".");
+      if (unknownKey !== undefined) throw createSafeValidationError("Panel açıklığı isteği için desteklenmeyen alan: " + unknownKey + ".");
       if (typeof entry.partId !== "string" || entry.partId.trim() === "" || entry.partId.trim() !== entry.partId) {
-        throw new Error("Panel açıklığı parça kimliği geçerli olmalıdır.");
+        throw createSafeValidationError("Panel açıklığı parça kimliği geçerli olmalıdır.");
       }
       partId = entry.partId;
-      if (seenPanelCutoutPartIds.has(partId)) throw new Error(partId + " parçası için yinelenen panel açıklığı geometrisi.");
+      if (seenPanelCutoutPartIds.has(partId)) throw createSafeValidationError(partId + " parçası için yinelenen panel açıklığı geometrisi.");
       seenPanelCutoutPartIds.add(partId);
       part = partById.get(partId);
-      if (!part) throw new Error(partId + " panel açıklığı için proje üretim listesinde bulunamadı.");
+      if (!part) throw createSafeValidationError(partId + " panel açıklığı için proje üretim listesinde bulunamadı.");
 
       const geometry = calculatePanelCutoutGeometry(entry.geometry);
       if (
         geometry.widthMm !== normalizePanelMm(part.width, part.name + " genişliği") ||
         geometry.lengthMm !== normalizePanelMm(part.length, part.name + " uzunluğu") ||
         geometry.thicknessMm !== normalizePanelMm(part.thickness, part.name + " kalınlığı")
-      ) throw new Error(partId + " panel kesit geometrisi ölçüleri üretim parçasıyla eşleşmelidir.");
+      ) throw createSafeValidationError(partId + " panel kesit geometrisi ölçüleri üretim parçasıyla eşleşmelidir.");
       for (const edge of ["top", "bottom", "left", "right"] as const) {
         if (geometry.outerEdgeBanding[edge] !== part.edgeBanding[edge]) {
-          throw new Error(partId + " panel kesit geometrisinin dış kenar bantlaması üretim parçasıyla eşleşmelidir.");
+          throw createSafeValidationError(partId + " panel kesit geometrisinin dış kenar bantlaması üretim parçasıyla eşleşmelidir.");
         }
       }
       panelGeometryByPartId.set(partId, geometry);
@@ -777,7 +773,7 @@ export function calculateCabinetProjectProductionWithDiagnostics(
     try {
       assignment = readProjectEdgeBandingAssignment(rawAssignment, index);
     } catch (error) {
-      addBlocked(null, null, "invalid-edge-banding", diagnosticMessage(error));
+      addBlocked(null, null, "invalid-edge-banding", safeThrownMessage(error, "Kenar bandı ataması güvenli biçimde doğrulanamadı."));
       continue;
     }
     const part = productionPartById.get(assignment.partId);
@@ -895,12 +891,12 @@ export function calculateCabinetProjectProductionWithDiagnostics(
 }
 function readDrawerGroupId(value: unknown, index: number): string {
   if (!isRecord(value) || !isRecord(value.drawerGroup)) {
-    throw new Error(`Projenin ${index + 1}. çekmece grubu isteği geçersiz.`);
+    throw createSafeValidationError(`Projenin ${index + 1}. çekmece grubu isteği geçersiz.`);
   }
 
   const id = value.drawerGroup.id;
   if (typeof id !== "string" || id.trim() === "" || id.trim() !== id) {
-    throw new Error(`Projenin ${index + 1}. çekmece grubu kimliği geçersiz.`);
+    throw createSafeValidationError(`Projenin ${index + 1}. çekmece grubu kimliği geçersiz.`);
   }
   return id;
 }
@@ -920,7 +916,7 @@ export function calculateCabinetProjectProduction(
 ): CabinetProjectProductionResult {
   const report = calculateCabinetProjectProductionWithDiagnostics(value);
   if (report.result === null) {
-    throw new Error(report.firstError ?? "Proje üretim isteği üretime hazır değil.");
+    throw createSafeValidationError(report.firstError ?? "Proje üretim isteği üretime hazır değil.");
   }
   return report.result;
 }
