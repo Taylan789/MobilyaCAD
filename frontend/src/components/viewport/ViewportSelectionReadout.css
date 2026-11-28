@@ -125,3 +125,87 @@
     forced-color-adjust: auto;
   }
 }
+
+
+/* UI-VIEWPORT-SELECTION-PARENT-CONTEXT-001 — retain the selected part's real parent furniture context in compact viewport HUDs. */
+@container viewport-hud (max-width: 270px) {
+  .cad-viewport-selection-readout {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    align-items: center;
+    gap: 3px 7px;
+    padding: 5px 6px;
+  }
+
+  .cad-viewport-selection-readout__kind {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: center;
+  }
+
+  .cad-viewport-selection-readout__name {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+  }
+
+  .cad-viewport-selection-readout__parent {
+    display: block;
+    min-width: 0;
+    max-width: 100%;
+    grid-column: 2;
+    grid-row: 2;
+    margin: 0;
+    padding-top: 3px;
+    border-top: 1px solid rgba(116, 151, 173, .18);
+    color: #9bb0bd;
+    font-size: 7px;
+    line-height: 1.2;
+  }
+
+  .cad-viewport-selection-readout__parent::before {
+    display: inline-block;
+    margin-right: 5px;
+    content: "ÜST ÖĞE";
+    color: #748b99;
+    font-size: 6px;
+    font-weight: 760;
+    letter-spacing: .09em;
+  }
+}
+
+@container viewport-hud (max-width: 224px) {
+  .cad-viewport-selection-readout {
+    gap: 2px 5px;
+    padding: 4px 5px;
+  }
+
+  .cad-viewport-selection-readout__parent {
+    padding-top: 2px;
+    font-size: 6.5px;
+  }
+
+  .cad-viewport-selection-readout__parent::before {
+    margin-right: 4px;
+    font-size: 5.5px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cad-viewport-selection-readout__parent {
+    scroll-behavior: auto;
+    transition: none;
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .cad-viewport-selection-readout__parent {
+    border-top-color: CanvasText;
+  }
+
+  .cad-viewport-selection-readout__parent::before {
+    color: CanvasText;
+  }
+}

@@ -57,7 +57,12 @@ test("selection readout adapts to the real HUD width left by side docks", () => 
   assert.match(styles, /@container\s+viewport-hud\s+\(max-width:\s*224px\)/);
   assert.match(
     styles,
-    /\.cad-viewport-selection-readout__parent\s*\{[^}]*display:\s*none/s,
+    /@container\s+viewport-hud\s+\(max-width:\s*270px\)[\s\S]*?\.cad-viewport-selection-readout__parent\s*\{[^}]*display:\s*block/s,
   );
+  assert.match(
+    styles,
+    /@container\s+viewport-hud\s+\(max-width:\s*270px\)[\s\S]*?\.cad-viewport-selection-readout__parent\s*\{[^}]*grid-row:\s*2/s,
+  );
+  assert.ok(styles.includes('content: "ÜST ÖĞE"'));
   assert.match(styles, /@media\s*\(forced-colors:\s*active\)/);
 });
