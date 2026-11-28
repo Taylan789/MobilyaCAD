@@ -2482,3 +2482,17 @@
 - **Ownership:** No `frontend/**`, adapter/benchmark-owned files, workflow, secrets/settings or `main` changes. UI PR #302 remains separate; specialist branch/job for INT-002/PERF-001 was not found.
 - **AI Developer:** run [#46137450855](https://github.com/Taylan789/MobilyaCAD/actions/runs/46137450855) failed on OpenRouter free daily HTTP 429 at stale SHA `84ae3695`; no safe current-SHA rerun/dispatch was available, no paid fallback or secret/setting changes.
 - **Next:** DOM-239 — migrate cabinet/wardrobe construction validation errors and dependency catch boundaries in one tested family slice.
+
+
+## 28 Kasım 2026 18:17 TRT — DOM-239 IMPLEMENTED (exact-SHA validation pending)
+
+- **Base HEAD:** `e55b5d14f0634673a28277d5a2be8d20b8a7e901` on `dev/github-work`.
+- **Implementation commit:** pending GitHub commit creation; this entry will be finalized with the returned SHA and exact-SHA Actions evidence after validation.
+- **Delivery:** cabinet and wardrobe validation errors, plus the shared body-panel material resolver errors used by those families, are now registered with the shared WeakMap-backed safe error helper. Project production report catches for cabinet, wardrobe and bathroom-vanity carcass calculations use `safeThrownMessage` with fixed family-specific fallbacks. Other construction families retain their current diagnostic path for their own upcoming migration.
+- **Regressions:** two project-level tests assert that internal cabinet/wardrobe diagnostics remain specific, missing body-panel material references remain readable, opaque Proxy/getter throws produce blocked/null reports, and all Proxy reflection trap counters remain zero.
+- **Changed files:** `domain/production/cabinetConstruction.ts`, `domain/production/wardrobeConstruction.ts`, `domain/production/bodyPanelMaterials.ts`, `domain/production/projectProduction.ts`, `domain/production/projectProduction.test.mjs`, `AI_COORDINATION.md`, `AI_PROGRESS.md`, `PRODUCT_ROADMAP.md`.
+- **Validation:** exact-SHA CI, QA unit/domain tests, strict shared-domain TypeScript, lint, production build, production-only dependency audit and Pages are pending. No local or remote success is inferred.
+- **Known limits:** bookshelf/table/TV/panel/drawer and panel-cutout geometry catch boundaries remain separate tasks; existing lint warnings and bundle-size advisory remain. Viewport p95/memory NOT MEASURED. CNC/postprocessor and physical workshop validation are not claimed.
+- **Ownership:** no `frontend/**`, adapter/benchmark-owned files, workflows, secrets/settings, helper-agent branches or `main` changes. UI-owned PR #303 remains separate; specialist-owned INT-002/PERF-001 remains unverified because its workflow job is disabled.
+- **AI Developer:** run [#46137450855](https://github.com/Taylan789/MobilyaCAD/actions/runs/46137450855) failed on OpenRouter free daily quota HTTP 429 (limit 50, remaining 0; reset 29 Nov 2026 03:00 TRT). No rerun, paid fallback or secret/setting change.
+- **Next:** DOM-240 — migrate bookshelf/table/TV/panel construction errors and their public report boundaries in small family-specific slices.

@@ -89,16 +89,16 @@ export function validateBodyPanelMaterialOverrides(
 ): BodyPanelMaterialOverrides {
   if (value === undefined) return {};
   if (!isRecord(value)) {
-    throw new Error("Gövde panel malzeme atamaları bir nesne olmalıdır.");
+    throw createSafeValidationError("Gövde panel malzeme atamaları bir nesne olmalıdır.");
   }
 
   const normalized: BodyPanelMaterialOverrides = {};
   for (const [group, materialId] of Object.entries(value)) {
     if (!isBodyPanelGroup(group)) {
-      throw new Error(`Desteklenmeyen gövde panel grubu: ${group}.`);
+      throw createSafeValidationError(`Desteklenmeyen gövde panel grubu: ${group}.`);
     }
     if (!isMaterialId(materialId)) {
-      throw new Error(`${group} panel grubu için malzeme kimliği geçersiz.`);
+      throw createSafeValidationError(`${group} panel grubu için malzeme kimliği geçersiz.`);
     }
     normalized[group] = materialId;
   }
@@ -110,46 +110,46 @@ function normalizeMaterialCatalog(
   value: unknown
 ): Map<string, { id: string; name: string; thicknessesMm: number[] }> {
   if (!Array.isArray(value)) {
-    throw new Error("Panel malzeme kataloğu bir liste olmalıdır.");
+    throw createSafeValidationError("Panel malzeme kataloğu bir liste olmalıdır.");
   }
 
   const catalog = new Map<string, { id: string; name: string; thicknessesMm: number[] }>();
   for (const [index, entry] of value.entries()) {
     if (!isRecord(entry)) {
-      throw new Error(`Panel malzeme kataloğunun ${index + 1}. kaydı geçersiz.`);
+      throw createSafeValidationError(`Panel malzeme kataloğunun ${index + 1}. kaydı geçersiz.`);
     }
 
     const id = entry.id;
     const name = entry.name;
     const thicknesses = entry.thicknessesMm;
     if (!isMaterialId(id)) {
-      throw new Error(`Panel malzeme kataloğunun ${index + 1}. kimliği geçersiz.`);
+      throw createSafeValidationError(`Panel malzeme kataloğunun ${index + 1}. kimliği geçersiz.`);
     }
     if (typeof name !== "string" || name.trim() === "") {
-      throw new Error(`${id} panel malzemesinin adı boş olamaz.`);
+      throw createSafeValidationError(`${id} panel malzemesinin adı boş olamaz.`);
     }
     if (entry.category !== "panel" || entry.unit !== "mm") {
-      throw new Error(`${id} yalnızca mm birimli panel malzemesi olabilir.`);
+      throw createSafeValidationError(`${id} yalnızca mm birimli panel malzemesi olabilir.`);
     }
     if (!Array.isArray(thicknesses) || thicknesses.length === 0) {
-      throw new Error(`${id} için en az bir panel kalınlığı tanımlanmalıdır.`);
+      throw createSafeValidationError(`${id} için en az bir panel kalınlığı tanımlanmalıdır.`);
     }
 
     const seenThicknesses = new Set<number>();
     const thicknessesMm: number[] = [];
     for (const thickness of thicknesses) {
       if (typeof thickness !== "number" || !Number.isFinite(thickness) || thickness <= 0) {
-        throw new Error(`${id} kalınlıkları sıfırdan büyük ve sonlu mm değerleri olmalıdır.`);
+        throw createSafeValidationError(`${id} kalınlıkları sıfırdan büyük ve sonlu mm değerleri olmalıdır.`);
       }
       if (seenThicknesses.has(thickness)) {
-        throw new Error(`${id} için yinelenen panel kalınlığı bulundu.`);
+        throw createSafeValidationError(`${id} için yinelenen panel kalınlığı bulundu.`);
       }
       seenThicknesses.add(thickness);
       thicknessesMm.push(thickness);
     }
 
     if (catalog.has(id)) {
-      throw new Error(`Yinelenen panel malzeme kimliği: ${id}.`);
+      throw createSafeValidationError(`Yinelenen panel malzeme kimliği: ${id}.`);
     }
     catalog.set(id, { id, name: name.trim(), thicknessesMm });
   }
@@ -169,7 +169,7 @@ export function resolveBodyPanelMaterialAssignments<T extends BodyPanelMaterialP
   materials: readonly BodyPanelMaterialCatalogEntry[]
 ): T[] {
   if (!Array.isArray(parts)) {
-    throw new Error("Gövde panel parçaları bir liste olmalıdır.");
+    throw createSafeValidationError("Gövde panel parçaları bir liste olmalıdır.");
   }
 
   const normalizedOverrides = validateBodyPanelMaterialOverrides(overrides);
@@ -177,7 +177,7 @@ export function resolveBodyPanelMaterialAssignments<T extends BodyPanelMaterialP
 
   for (const [group, materialId] of Object.entries(normalizedOverrides)) {
     if (!catalog.has(materialId)) {
-      throw new Error(
+      throw createSafeValidationError(
         `${group} panel grubu için ${materialId} malzeme kimliği katalogda bulunamadı.`
       );
     }
@@ -187,31 +187,31 @@ export function resolveBodyPanelMaterialAssignments<T extends BodyPanelMaterialP
 
   return parts.map((part, index) => {
     if (!isRecord(part)) {
-      throw new Error(`Gövde panel parçalarının ${index + 1}. kaydı geçersiz.`);
+      throw createSafeValidationError(`Gövde panel parçalarının ${index + 1}. kaydı geçersiz.`);
     }
     if (typeof part.id !== "string" || part.id.trim() === "") {
-      throw new Error(`Gövde panel parçalarının ${index + 1}. kimliği eksik.`);
+      throw createSafeValidationError(`Gövde panel parçalarının ${index + 1}. kimliği eksik.`);
     }
     if (seenPartIds.has(part.id)) {
-      throw new Error(`Yinelenen gövde panel parça kimliği: ${part.id}.`);
+      throw createSafeValidationError(`Yinelenen gövde panel parça kimliği: ${part.id}.`);
     }
     seenPartIds.add(part.id);
 
     if (typeof part.group !== "string" || !isBodyPanelGroup(part.group)) {
-      throw new Error(`${part.id} için gövde panel grubu geçersiz.`);
+      throw createSafeValidationError(`${part.id} için gövde panel grubu geçersiz.`);
     }
     if (
       typeof part.thicknessMm !== "number" ||
       !Number.isFinite(part.thicknessMm) ||
       part.thicknessMm <= 0
     ) {
-      throw new Error(`${part.id} kalınlığı pozitif ve sonlu bir mm değeri olmalıdır.`);
+      throw createSafeValidationError(`${part.id} kalınlığı pozitif ve sonlu bir mm değeri olmalıdır.`);
     }
     if (typeof part.material !== "string" || part.material.trim() === "") {
-      throw new Error(`${part.id} için legacy malzeme adı boş olamaz.`);
+      throw createSafeValidationError(`${part.id} için legacy malzeme adı boş olamaz.`);
     }
     if (part.materialId !== undefined && !isMaterialId(part.materialId)) {
-      throw new Error(`${part.id} malzeme kimliği geçersiz.`);
+      throw createSafeValidationError(`${part.id} malzeme kimliği geçersiz.`);
     }
 
     const materialId = normalizedOverrides[part.group] ?? part.materialId;
@@ -219,10 +219,10 @@ export function resolveBodyPanelMaterialAssignments<T extends BodyPanelMaterialP
 
     const material = catalog.get(materialId);
     if (!material) {
-      throw new Error(`${part.id} için ${materialId} malzeme kimliği katalogda bulunamadı.`);
+      throw createSafeValidationError(`${part.id} için ${materialId} malzeme kimliği katalogda bulunamadı.`);
     }
     if (!material.thicknessesMm.includes(part.thicknessMm)) {
-      throw new Error(
+      throw createSafeValidationError(
         `${part.id}: ${material.name} için ${part.thicknessMm} mm kalınlık katalogda tanımlı değil.`
       );
     }
@@ -260,16 +260,16 @@ export function resolveCabinetBodyPanelParts<T extends CabinetBodyPanelPartLike>
   materials: readonly BodyPanelMaterialCatalogEntry[]
 ): T[] {
   if (typeof furnitureId !== "string" || furnitureId.trim() === "" || furnitureId.trim() !== furnitureId) {
-    throw new Error("Gövde panel malzeme çözümlemesi için geçerli mobilya kimliği gereklidir.");
+    throw createSafeValidationError("Gövde panel malzeme çözümlemesi için geçerli mobilya kimliği gereklidir.");
   }
   if (!Array.isArray(parts)) {
-    throw new Error("Gövde panel parçaları bir liste olmalıdır.");
+    throw createSafeValidationError("Gövde panel parçaları bir liste olmalıdır.");
   }
 
   const recognized: Array<{ index: number; part: T; group: BodyPanelGroup }> = [];
   for (const [index, part] of parts.entries()) {
     if (typeof part !== "object" || part === null || Array.isArray(part)) {
-      throw new Error(`Gövde panel parçalarının ${index + 1}. kaydı geçersiz.`);
+      throw createSafeValidationError(`Gövde panel parçalarının ${index + 1}. kaydı geçersiz.`);
     }
     const record = part as unknown as Record<string, unknown>;
     if (
@@ -278,7 +278,7 @@ export function resolveCabinetBodyPanelParts<T extends CabinetBodyPanelPartLike>
       typeof record.id !== "string" ||
       record.id.trim() === ""
     ) {
-      throw new Error(`Gövde panel parçalarının ${index + 1}. mobilya/parça kimliği eksik.`);
+      throw createSafeValidationError(`Gövde panel parçalarının ${index + 1}. mobilya/parça kimliği eksik.`);
     }
     if (record.furnitureId !== furnitureId) continue;
 

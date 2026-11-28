@@ -341,6 +341,12 @@ function diagnosticMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+function constructionDiagnosticMessage(error: unknown, family: SupportedProjectFurnitureFamily): string {
+  if (family === "wardrobe") return safeThrownMessage(error, "Gardırop konstrüksiyonu güvenli biçimde doğrulanamadı.");
+  if (family === "cabinet" || family === "bathroom-vanity") return safeThrownMessage(error, "Dolap konstrüksiyonu güvenli biçimde doğrulanamadı.");
+  return diagnosticMessage(error);
+}
+
 function compareText(left: string, right: string): number {
   return left < right ? -1 : left > right ? 1 : 0;
 }
@@ -515,7 +521,7 @@ export function calculateCabinetProjectProductionWithDiagnostics(
       calculatedFurnitureIds.add(furnitureId);
       supportedFurniture.push({ furnitureId, family });
     } catch (error) {
-      addBlocked(furnitureId, family, "invalid-construction", diagnosticMessage(error));
+      addBlocked(furnitureId, family, "invalid-construction", constructionDiagnosticMessage(error, family));
     }
   }
 

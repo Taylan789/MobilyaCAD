@@ -3646,3 +3646,25 @@ The first exact-SHA QA run caught an existing cross-layer contract: the frontend
 Düzeltilmiş uygulama commit'i [8d471c86](https://github.com/Taylan789/MobilyaCAD/commit/8d471c86fe4697b97d30bca0f47306a86b6e7aa2) exact-SHA CI [#46156078306](https://github.com/Taylan789/MobilyaCAD/actions/runs/46156078306), QA [#46156078311](https://github.com/Taylan789/MobilyaCAD/actions/runs/46156078311) ve Pages [#46156078332](https://github.com/Taylan789/MobilyaCAD/actions/runs/46156078332) kontrollerinin tamamından geçti. QA 485/485 frontend ve 899/899 domain testini; strict TypeScript, lint (36 uyarı / 0 hata), production build ve production-only audit (0 açık) doğruladı. Pages logu tam olarak aynı commit SHA'sını yayımladı. İlk deneme SHA'sı QA test 369'da adapter family metadata uyumsuzluğu nedeniyle deploy edilmedi; düzeltme unsupported string family bilgisini korur.
 
 **Sıradaki ürün işi:** DOM-239 — cabinet/wardrobe construction validation error'larını safe registry'ye taşı; sonraki dilimlerde bookshelf/table/TV/panel/drawer family dependency'lerini ayrı ayrı ele al. Viewport p95/bellek ölçümü ve CNC/atölye doğrulaması hâlâ yapılmadı.
+
+
+## 28 Kasım 2026 18:17 TRT — DOM-239: cabinet/wardrobe validation error provenance
+
+**Kullanıcı akışı:** Proje üretim raporu dolap veya gardırop girdisini doğrularken kendi ürettiği doğrulama tanısını korur; harici getter/Proxy kaynaklı opaque hata ise nesneye dokunulmadan güvenli, aileye özgü bir blokaj tanısına dönüşür. Kısmi parça listesi dışarı verilmez.
+
+**Kabul kriterleri ve teslimat:**
+- Cabinet/wardrobe construction ve bunların paylaştığı body-panel material resolver içindeki doğrulama hataları ortak WeakMap registry ile oluşturulur.
+- Project production catch sınırı cabinet, wardrobe ve bathroom-vanity carcass hesaplarında yalnızca kayıtlı tanıyı okur; kayıt dışı thrown object/function/Proxy için sabit fallback döndürür.
+- Otomatik regresyonlar iç tanıların okunabilir kaldığını, missing material bilgisinin korunduğunu, opaque Proxy reflection trap sayılarının sıfır olduğunu ve blocked/null atomik sonucu doğrular.
+- Geometri, mm yuvarlama, quantity, malzeme toplamı, Part kimlikleri ve JSON/CSV şemaları değişmez.
+
+**10/10 checklist delta:** Güvenilirlik/veri güvenliği — cabinet/wardrobe construction hata provenance ve hostile thrown-value sınırı otomatik test kapsamına alındı. Üretim doğruluğu — mm/quantity/Part hesapları değiştirilmedi. CAD Core/UX/performance bu dilimde değişmedi; viewport p95/bellek NOT MEASURED. CNC/postprocessor ve fiziksel atölye doğrulaması insan doğrulaması gerektirir.
+
+**Doğrulama:** Exact-SHA CI, QA, strict shared-domain TypeScript, lint, production build, production-only audit ve Pages sonucu bekleniyor; deployment başarılı olduğu iddia edilmez.
+
+**Sıradaki küçük görevler:**
+1. DOM-240 — bookshelf/table/TV/panel construction ailelerini kendi güvenli diagnostic registry ve catch sözleşmelerine taşı.
+2. DOM-241 — drawer-box ve panel-cutout geometry hata sınırlarını opaque-safe hale getir.
+3. DOM-242 — kalan project-production reconciliation/export diagnostic catch noktalarını audit et ve aile bazlı test matrisini tamamla.
+4. UI-owned INT-003 — JSON v2 startup/new/save/open entegrasyonu yalnızca frontend sahibinde kalır.
+5. Specialist-owned INT-002/PERF-001 — adapter round-trip ve viewport p95/bellek ölçümü uzman branch/PR kanıtını bekler; bu turda sahip olunan dosyalara dokunulmadı.

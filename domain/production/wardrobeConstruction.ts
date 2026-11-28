@@ -1,3 +1,5 @@
+import { createSafeValidationError } from "./safeThrownMessage.ts";
+
 import {
   calculateCabinetConstruction,
   validateCabinetConstructionRequest
@@ -94,27 +96,27 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function requireRecord(value: unknown, label: string): Record<string, unknown> {
-  if (!isRecord(value)) throw new Error(label + " geçerli bir nesne olmalıdır.");
+  if (!isRecord(value)) throw createSafeValidationError(label + " geçerli bir nesne olmalıdır.");
   return value;
 }
 
 function requireIdentifier(value: unknown, label: string): string {
   if (typeof value !== "string" || value.trim() === "" || value.trim() !== value) {
-    throw new Error(label + " boş olmayan ve kenar boşluğu içermeyen bir metin olmalıdır.");
+    throw createSafeValidationError(label + " boş olmayan ve kenar boşluğu içermeyen bir metin olmalıdır.");
   }
   return value;
 }
 
 function requirePositiveMm(value: unknown, label: string): number {
   if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
-    throw new Error(label + " sıfırdan büyük ve sonlu bir mm değeri olmalıdır.");
+    throw createSafeValidationError(label + " sıfırdan büyük ve sonlu bir mm değeri olmalıdır.");
   }
   return value;
 }
 
 function requireNonNegativeMm(value: unknown, label: string): number {
   if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
-    throw new Error(label + " sıfır veya pozitif ve sonlu bir mm değeri olmalıdır.");
+    throw createSafeValidationError(label + " sıfır veya pozitif ve sonlu bir mm değeri olmalıdır.");
   }
   return value;
 }
@@ -123,7 +125,7 @@ function toTenthsMm(value: number, label: string): number {
   const scaled = value * 10;
   const rounded = Math.round(scaled);
   if (!Number.isFinite(scaled) || !Number.isSafeInteger(rounded)) {
-    throw new Error(label + " güvenli 0.1 mm aralığında olmalıdır.");
+    throw createSafeValidationError(label + " güvenli 0.1 mm aralığında olmalıdır.");
   }
   return rounded;
 }
@@ -132,13 +134,13 @@ function validateEdgeBanding(value: unknown, label: string): EdgeBandingEdges {
   const source = requireRecord(value, label + " kenar bantlama ayarları");
   for (const key of Object.keys(source)) {
     if (!(EDGE_KEYS as readonly string[]).includes(key)) {
-      throw new Error(label + " için desteklenmeyen kenar: " + key + ".");
+      throw createSafeValidationError(label + " için desteklenmeyen kenar: " + key + ".");
     }
   }
   const result = {} as EdgeBandingEdges;
   for (const edge of EDGE_KEYS) {
     if (typeof source[edge] !== "boolean") {
-      throw new Error(label + " " + edge + " kenar bantlama değeri boolean olmalıdır.");
+      throw createSafeValidationError(label + " " + edge + " kenar bantlama değeri boolean olmalıdır.");
     }
     result[edge] = source[edge] as boolean;
   }
@@ -149,16 +151,16 @@ function validateDivider(value: unknown, index: number): WardrobeVerticalDivider
   const divider = requireRecord(value, "Gardırop dikey bölücüsünün " + (index + 1) + ". kaydı");
   const allowedKeys = ["id", "offsetFromInnerLeftMm", "thicknessMm", "materialId", "edgeBanding", "grainDirection"];
   for (const key of Object.keys(divider)) {
-    if (!allowedKeys.includes(key)) throw new Error("Dikey bölücüde desteklenmeyen alan: " + key + ".");
+    if (!allowedKeys.includes(key)) throw createSafeValidationError("Dikey bölücüde desteklenmeyen alan: " + key + ".");
   }
   const id = requireIdentifier(divider.id, "Dikey bölücü kimliği");
   if (!DIVIDER_ID_PATTERN.test(id)) {
-    throw new Error("Dikey bölücü kimliği yalnızca küçük harf, rakam, nokta, alt çizgi ve tire içerebilir.");
+    throw createSafeValidationError("Dikey bölücü kimliği yalnızca küçük harf, rakam, nokta, alt çizgi ve tire içerebilir.");
   }
   const materialId = requireIdentifier(divider.materialId, "Dikey bölücü malzeme kimliği");
-  if (!MATERIAL_ID_PATTERN.test(materialId)) throw new Error("Dikey bölücü malzeme kimliği geçersiz.");
+  if (!MATERIAL_ID_PATTERN.test(materialId)) throw createSafeValidationError("Dikey bölücü malzeme kimliği geçersiz.");
   if (divider.grainDirection !== "width" && divider.grainDirection !== "length" && divider.grainDirection !== "none") {
-    throw new Error("Dikey bölücü damar yönü width, length veya none olmalıdır.");
+    throw createSafeValidationError("Dikey bölücü damar yönü width, length veya none olmalıdır.");
   }
   return {
     id,
@@ -177,17 +179,17 @@ function validateShelf(value: unknown, index: number): WardrobeShelfSpec {
     "frontOffsetMm", "depthMm", "thicknessMm", "materialId", "edgeBanding", "grainDirection"
   ];
   for (const key of Object.keys(shelf)) {
-    if (!allowedKeys.includes(key)) throw new Error("Gardırop rafında desteklenmeyen alan: " + key + ".");
+    if (!allowedKeys.includes(key)) throw createSafeValidationError("Gardırop rafında desteklenmeyen alan: " + key + ".");
   }
 
   const id = requireIdentifier(shelf.id, "Gardırop raf kimliği");
   if (!SHELF_ID_PATTERN.test(id)) {
-    throw new Error("Gardırop raf kimliği yalnızca küçük harf, rakam, nokta, alt çizgi ve tire içerebilir.");
+    throw createSafeValidationError("Gardırop raf kimliği yalnızca küçük harf, rakam, nokta, alt çizgi ve tire içerebilir.");
   }
   const materialId = requireIdentifier(shelf.materialId, "Gardırop raf malzeme kimliği");
-  if (!MATERIAL_ID_PATTERN.test(materialId)) throw new Error("Gardırop raf malzeme kimliği geçersiz.");
+  if (!MATERIAL_ID_PATTERN.test(materialId)) throw createSafeValidationError("Gardırop raf malzeme kimliği geçersiz.");
   if (shelf.grainDirection !== "width" && shelf.grainDirection !== "length" && shelf.grainDirection !== "none") {
-    throw new Error("Gardırop raf damar yönü width, length veya none olmalıdır.");
+    throw createSafeValidationError("Gardırop raf damar yönü width, length veya none olmalıdır.");
   }
 
   return {
@@ -208,20 +210,20 @@ function resolveWardrobeInput(value: unknown): ResolvedWardrobeInput {
   const root = requireRecord(value, "Gardırop konstrüksiyon isteği");
   for (const key of Object.keys(root)) {
     if (!(ROOT_KEYS as readonly string[]).includes(key)) {
-      throw new Error("Gardırop isteğinde desteklenmeyen alan: " + key + ".");
+      throw createSafeValidationError("Gardırop isteğinde desteklenmeyen alan: " + key + ".");
     }
   }
-  if (root.schemaVersion !== 1) throw new Error("Desteklenmeyen gardırop konstrüksiyon şema sürümü.");
-  if (root.family !== "wardrobe") throw new Error("Gardırop konstrüksiyon ailesi açıkça wardrobe olmalıdır.");
-  if (!Array.isArray(root.materials)) throw new Error("Panel malzeme kataloğu bir liste olmalıdır.");
-  if (!Array.isArray(root.verticalDividers)) throw new Error("Gardırop dikey bölücüleri açıkça bir liste olmalıdır.");
+  if (root.schemaVersion !== 1) throw createSafeValidationError("Desteklenmeyen gardırop konstrüksiyon şema sürümü.");
+  if (root.family !== "wardrobe") throw createSafeValidationError("Gardırop konstrüksiyon ailesi açıkça wardrobe olmalıdır.");
+  if (!Array.isArray(root.materials)) throw createSafeValidationError("Panel malzeme kataloğu bir liste olmalıdır.");
+  if (!Array.isArray(root.verticalDividers)) throw createSafeValidationError("Gardırop dikey bölücüleri açıkça bir liste olmalıdır.");
   const rawShelves = root.shelves === undefined ? [] : root.shelves;
-  if (!Array.isArray(rawShelves)) throw new Error("Gardırop rafları bir liste olmalıdır.");
+  if (!Array.isArray(rawShelves)) throw createSafeValidationError("Gardırop rafları bir liste olmalıdır.");
 
   const rawProfile = requireRecord(root.profile, "Gardırop konstrüksiyon profili");
   for (const key of Object.keys(rawProfile)) {
     if (!(PROFILE_KEYS as readonly string[]).includes(key)) {
-      throw new Error("Gardırop profilinde desteklenmeyen alan: " + key + ".");
+      throw createSafeValidationError("Gardırop profilinde desteklenmeyen alan: " + key + ".");
     }
   }
 
@@ -237,7 +239,7 @@ function resolveWardrobeInput(value: unknown): ResolvedWardrobeInput {
   const dividers = root.verticalDividers.map((entry, index) => {
     const divider = validateDivider(entry, index);
     if (seenDividerIds.has(divider.id)) {
-      throw new Error("Gardırop içinde yinelenen dikey bölücü kimliği: " + divider.id + ".");
+      throw createSafeValidationError("Gardırop içinde yinelenen dikey bölücü kimliği: " + divider.id + ".");
     }
     seenDividerIds.add(divider.id);
     return {
@@ -251,7 +253,7 @@ function resolveWardrobeInput(value: unknown): ResolvedWardrobeInput {
   const shelves = rawShelves.map((entry, index) => {
     const shelf = validateShelf(entry, index);
     if (seenShelfIds.has(shelf.id)) {
-      throw new Error("Gardırop içinde yinelenen raf kimliği: " + shelf.id + ".");
+      throw createSafeValidationError("Gardırop içinde yinelenen raf kimliği: " + shelf.id + ".");
     }
     seenShelfIds.add(shelf.id);
     return {
@@ -266,10 +268,10 @@ function resolveWardrobeInput(value: unknown): ResolvedWardrobeInput {
   });
 
   if (dividers.length > 0 && cabinetRequest.profile.shelfCount > 0) {
-    throw new Error("Dikey bölücülü gardıropta tam genişlik rafları desteklenmez; bölme bazlı raflar tanımlanana kadar raf adedi sıfır olmalıdır.");
+    throw createSafeValidationError("Dikey bölücülü gardıropta tam genişlik rafları desteklenmez; bölme bazlı raflar tanımlanana kadar raf adedi sıfır olmalıdır.");
   }
   if (shelves.length > 0 && cabinetRequest.profile.shelfCount > 0) {
-    throw new Error("Açık ölçülü raflar tanımlandığında tam genişlik raf adedi sıfır olmalıdır.");
+    throw createSafeValidationError("Açık ölçülü raflar tanımlandığında tam genişlik raf adedi sıfır olmalıdır.");
   }
 
   const baseResult = calculateCabinetConstruction(cabinetRequest);
@@ -284,7 +286,7 @@ function resolveWardrobeInput(value: unknown): ResolvedWardrobeInput {
   );
   const innerHeightTenths = outerHeightTenths - topThicknessTenths - bottomThicknessTenths;
   if (!Number.isSafeInteger(innerHeightTenths) || innerHeightTenths <= 0) {
-    throw new Error("Gardırop net iç yüksekliği üst ve alt panel kalınlıklarından sonra pozitif kalmalıdır.");
+    throw createSafeValidationError("Gardırop net iç yüksekliği üst ve alt panel kalınlıklarından sonra pozitif kalmalıdır.");
   }
   const innerDimensionsMm = {
     ...baseResult.innerDimensionsMm,
@@ -301,17 +303,17 @@ function resolveWardrobeInput(value: unknown): ResolvedWardrobeInput {
     const offsetTenths = toTenthsMm(divider.offsetFromInnerLeftMm, "Dikey bölücü iç sol kenar ofseti");
     const thicknessTenths = toTenthsMm(divider.thicknessMm, "Dikey bölücü kalınlığı");
     const endTenths = offsetTenths + thicknessTenths;
-    if (thicknessTenths <= 0) throw new Error("Dikey bölücü kalınlığı 0.1 mm hassasiyetinde pozitif kalmalıdır.");
-    if (!Number.isSafeInteger(endTenths)) throw new Error("Dikey bölücü yerleşimi güvenli mm aralığını aşıyor.");
-    if (offsetTenths < previousEndTenths) throw new Error("Gardırop dikey bölücüleri birbiriyle çakışamaz.");
-    if (endTenths > innerWidthTenths) throw new Error("Gardırop dikey bölücüsü iç genişlik sınırını aşıyor.");
+    if (thicknessTenths <= 0) throw createSafeValidationError("Dikey bölücü kalınlığı 0.1 mm hassasiyetinde pozitif kalmalıdır.");
+    if (!Number.isSafeInteger(endTenths)) throw createSafeValidationError("Dikey bölücü yerleşimi güvenli mm aralığını aşıyor.");
+    if (offsetTenths < previousEndTenths) throw createSafeValidationError("Gardırop dikey bölücüleri birbiriyle çakışamaz.");
+    if (endTenths > innerWidthTenths) throw createSafeValidationError("Gardırop dikey bölücüsü iç genişlik sınırını aşıyor.");
 
     const material = cabinetRequest.materials.find((entry) => entry.id === divider.materialId);
     if (!material) {
-      throw new Error(divider.id + " dikey bölücüsü için " + divider.materialId + " malzemesi katalogda bulunamadı.");
+      throw createSafeValidationError(divider.id + " dikey bölücüsü için " + divider.materialId + " malzemesi katalogda bulunamadı.");
     }
     if (!material.thicknessesMm.includes(divider.thicknessMm)) {
-      throw new Error(divider.id + " dikey bölücüsü için " + material.name + " malzemesinde " + divider.thicknessMm + " mm kalınlık katalogda tanımlı değil.");
+      throw createSafeValidationError(divider.id + " dikey bölücüsü için " + material.name + " malzemesinde " + divider.thicknessMm + " mm kalınlık katalogda tanımlı değil.");
     }
     dividerIntervals.push({ start: offsetTenths, end: endTenths });
     previousEndTenths = endTenths;
@@ -337,20 +339,20 @@ function resolveWardrobeInput(value: unknown): ResolvedWardrobeInput {
     const top = bottom + thickness;
     const back = front + depth;
 
-    if (right <= left) throw new Error(shelf.id + " rafının sağ ofseti sol ofsetinden büyük olmalıdır.");
+    if (right <= left) throw createSafeValidationError(shelf.id + " rafının sağ ofseti sol ofsetinden büyük olmalıdır.");
     if (thickness <= 0 || depth <= 0) {
-      throw new Error(shelf.id + " raf kalınlığı ve derinliği 0.1 mm hassasiyetinde pozitif kalmalıdır.");
+      throw createSafeValidationError(shelf.id + " raf kalınlığı ve derinliği 0.1 mm hassasiyetinde pozitif kalmalıdır.");
     }
     if (!Number.isSafeInteger(top) || !Number.isSafeInteger(back)) {
-      throw new Error(shelf.id + " raf yerleşimi güvenli mm aralığını aşıyor.");
+      throw createSafeValidationError(shelf.id + " raf yerleşimi güvenli mm aralığını aşıyor.");
     }
-    if (right > innerWidthTenths) throw new Error(shelf.id + " rafı gardırop iç genişlik sınırını aşıyor.");
-    if (top > innerHeightTenths) throw new Error(shelf.id + " rafı gardırop net iç yüksekliğini aşıyor.");
-    if (back > innerDepthTenths) throw new Error(shelf.id + " rafı gardırop iç derinlik sınırını aşıyor.");
+    if (right > innerWidthTenths) throw createSafeValidationError(shelf.id + " rafı gardırop iç genişlik sınırını aşıyor.");
+    if (top > innerHeightTenths) throw createSafeValidationError(shelf.id + " rafı gardırop net iç yüksekliğini aşıyor.");
+    if (back > innerDepthTenths) throw createSafeValidationError(shelf.id + " rafı gardırop iç derinlik sınırını aşıyor.");
 
     for (const divider of dividerIntervals) {
       if (left < divider.end && right > divider.start) {
-        throw new Error(shelf.id + " rafı dikey bölücü alanına giremez; raf bir bölmenin içinde kalmalıdır.");
+        throw createSafeValidationError(shelf.id + " rafı dikey bölücü alanına giremez; raf bir bölmenin içinde kalmalıdır.");
       }
     }
 
@@ -359,16 +361,16 @@ function resolveWardrobeInput(value: unknown): ResolvedWardrobeInput {
       const overlapsY = bottom < previous.top && top > previous.bottom;
       const overlapsZ = front < previous.back && back > previous.front;
       if (overlapsX && overlapsY && overlapsZ) {
-        throw new Error(shelf.id + " rafı " + previous.id + " rafıyla çakışamaz.");
+        throw createSafeValidationError(shelf.id + " rafı " + previous.id + " rafıyla çakışamaz.");
       }
     }
 
     const material = cabinetRequest.materials.find((entry) => entry.id === shelf.materialId);
     if (!material) {
-      throw new Error(shelf.id + " rafı için " + shelf.materialId + " malzemesi katalogda bulunamadı.");
+      throw createSafeValidationError(shelf.id + " rafı için " + shelf.materialId + " malzemesi katalogda bulunamadı.");
     }
     if (!material.thicknessesMm.includes(shelf.thicknessMm)) {
-      throw new Error(shelf.id + " rafı için " + material.name + " malzemesinde " + shelf.thicknessMm + " mm kalınlık katalogda tanımlı değil.");
+      throw createSafeValidationError(shelf.id + " rafı için " + material.name + " malzemesinde " + shelf.thicknessMm + " mm kalınlık katalogda tanımlı değil.");
     }
 
     shelfIntervals.push({ id: shelf.id, left, right, bottom, top, front, back });
@@ -397,7 +399,7 @@ export function calculateWardrobeConstruction(value: unknown): WardrobeConstruct
   const { request, baseResult, innerDimensionsMm, shelves } = resolveWardrobeInput(value);
   const dividerParts: WardrobeDividerPart[] = request.verticalDividers.map((divider) => {
     const material = request.materials.find((entry) => entry.id === divider.materialId);
-    if (!material) throw new Error("Doğrulanmış dikey bölücü malzemesi katalogda bulunamadı.");
+    if (!material) throw createSafeValidationError("Doğrulanmış dikey bölücü malzemesi katalogda bulunamadı.");
     return {
       id: request.furniture.id + "-vertical-divider-" + divider.id,
       furnitureId: request.furniture.id,
@@ -415,7 +417,7 @@ export function calculateWardrobeConstruction(value: unknown): WardrobeConstruct
   });
   const shelfParts: WardrobeShelfPart[] = shelves.map((shelf) => {
     const material = request.materials.find((entry) => entry.id === shelf.materialId);
-    if (!material) throw new Error("Doğrulanmış gardırop raf malzemesi katalogda bulunamadı.");
+    if (!material) throw createSafeValidationError("Doğrulanmış gardırop raf malzemesi katalogda bulunamadı.");
     return {
       id: request.furniture.id + "-shelf-" + shelf.id,
       furnitureId: request.furniture.id,

@@ -2219,3 +2219,49 @@ test("DOM-238 unsupported string family remains attached to the diagnostic witho
     message: "Proje mobilya ailesi desteklenmiyor: custom-family."
   }]);
 });
+
+test("DOM-239 cabinet construction preserves registered diagnostics and rejects opaque throws without reflection", () => {
+  const invalid = createRequest("cab-dom239-invalid");
+  invalid.profile.panelThicknessMm = 0;
+  const invalidReport = calculateCabinetProjectProductionWithDiagnostics({ schemaVersion: 1, furniture: [invalid] });
+  assert.equal(invalidReport.status, "blocked");
+  assert.equal(invalidReport.canExport, false);
+  assert.equal(invalidReport.result, null);
+  assert.equal(invalidReport.blockedFurniture[0].message, "Gövde panel kalınlığı sıfırdan büyük ve sonlu bir mm değeri olmalıdır.");
+
+  const materialConflict = createRequest("cab-dom239-material");
+  materialConflict.panelMaterialOverrides = { top: "missing-panel" };
+  const materialReport = calculateCabinetProjectProductionWithDiagnostics({ schemaVersion: 1, furniture: [materialConflict] });
+  assert.equal(materialReport.status, "blocked");
+  assert.equal(materialReport.result, null);
+  assert.match(materialReport.blockedFurniture[0].message, /missing-panel.*katalogda bulunamadı/);
+
+  const { thrown, traps } = createOpaqueThrownValueForProjectProductionTests();
+  const hostile = createRequest("cab-dom239-opaque");
+  Object.defineProperty(hostile, "profile", { enumerable: true, get() { throw thrown; } });
+  const hostileReport = calculateCabinetProjectProductionWithDiagnostics({ schemaVersion: 1, furniture: [hostile] });
+  assert.equal(hostileReport.status, "blocked");
+  assert.equal(hostileReport.canExport, false);
+  assert.equal(hostileReport.result, null);
+  assert.equal(hostileReport.blockedFurniture[0].message, "Dolap konstrüksiyonu güvenli biçimde doğrulanamadı.");
+  assert.deepEqual(traps, { getPrototypeOf: 0, get: 0, ownKeys: 0, getOwnPropertyDescriptor: 0 });
+});
+
+test("DOM-239 wardrobe construction preserves registered diagnostics and rejects opaque throws without reflection", () => {
+  const invalid = { ...createRequest("wardrobe-dom239-invalid"), family: "wardrobe", verticalDividers: "invalid" };
+  const invalidReport = calculateCabinetProjectProductionWithDiagnostics({ schemaVersion: 1, furniture: [invalid] });
+  assert.equal(invalidReport.status, "blocked");
+  assert.equal(invalidReport.canExport, false);
+  assert.equal(invalidReport.result, null);
+  assert.equal(invalidReport.blockedFurniture[0].message, "Gardırop dikey bölücüleri açıkça bir liste olmalıdır.");
+
+  const { thrown, traps } = createOpaqueThrownValueForProjectProductionTests();
+  const hostile = { ...createRequest("wardrobe-dom239-opaque"), family: "wardrobe" };
+  Object.defineProperty(hostile, "verticalDividers", { enumerable: true, get() { throw thrown; } });
+  const hostileReport = calculateCabinetProjectProductionWithDiagnostics({ schemaVersion: 1, furniture: [hostile] });
+  assert.equal(hostileReport.status, "blocked");
+  assert.equal(hostileReport.canExport, false);
+  assert.equal(hostileReport.result, null);
+  assert.equal(hostileReport.blockedFurniture[0].message, "Gardırop konstrüksiyonu güvenli biçimde doğrulanamadı.");
+  assert.deepEqual(traps, { getPrototypeOf: 0, get: 0, ownKeys: 0, getOwnPropertyDescriptor: 0 });
+});

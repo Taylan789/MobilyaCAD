@@ -1,3 +1,5 @@
+import { createSafeValidationError } from "./safeThrownMessage.ts";
+
 import {
   BODY_PANEL_GROUPS,
   resolveCabinetBodyPanelParts
@@ -91,28 +93,28 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function requireRecord(value: unknown, label: string): Record<string, unknown> {
   if (!isRecord(value)) {
-    throw new Error(label + " geçerli bir nesne olmalıdır.");
+    throw createSafeValidationError(label + " geçerli bir nesne olmalıdır.");
   }
   return value;
 }
 
 function requireString(value: unknown, label: string): string {
   if (typeof value !== "string" || value.trim() === "" || value.trim() !== value) {
-    throw new Error(label + " boş olmayan ve kenar boşluğu içermeyen bir metin olmalıdır.");
+    throw createSafeValidationError(label + " boş olmayan ve kenar boşluğu içermeyen bir metin olmalıdır.");
   }
   return value;
 }
 
 function requirePositiveMm(value: unknown, label: string): number {
   if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
-    throw new Error(label + " sıfırdan büyük ve sonlu bir mm değeri olmalıdır.");
+    throw createSafeValidationError(label + " sıfırdan büyük ve sonlu bir mm değeri olmalıdır.");
   }
   return value;
 }
 
 function requireNonNegativeMm(value: unknown, label: string): number {
   if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
-    throw new Error(label + " sıfır veya pozitif ve sonlu bir mm değeri olmalıdır.");
+    throw createSafeValidationError(label + " sıfır veya pozitif ve sonlu bir mm değeri olmalıdır.");
   }
   return value;
 }
@@ -123,7 +125,7 @@ function requireCount(value: unknown, label: string, allowZero: boolean): number
     !Number.isSafeInteger(value) ||
     (allowZero ? value < 0 : value <= 0)
   ) {
-    throw new Error(label + (allowZero
+    throw createSafeValidationError(label + (allowZero
       ? " sıfır veya pozitif güvenli bir tam sayı olmalıdır."
       : " pozitif güvenli bir tam sayı olmalıdır."));
   }
@@ -134,7 +136,7 @@ function validateBackPanel(value: unknown): BackPanelConstruction {
   const back = requireRecord(value, "Arkalık konstrüksiyonu");
   if (back.enabled === false) return { enabled: false };
   if (back.enabled !== true) {
-    throw new Error("Arkalık etkinlik durumu açıkça true veya false olmalıdır.");
+    throw createSafeValidationError("Arkalık etkinlik durumu açıkça true veya false olmalıdır.");
   }
 
   const thicknessMm = requirePositiveMm(back.thicknessMm, "Arkalık kalınlığı");
@@ -157,30 +159,30 @@ function validateBackPanel(value: unknown): BackPanelConstruction {
       insetMm: requireNonNegativeMm(back.insetMm, "Arkalık içe alma payı")
     };
   }
-  throw new Error("Desteklenmeyen arkalık montaj yöntemi.");
+  throw createSafeValidationError("Desteklenmeyen arkalık montaj yöntemi.");
 }
 
 function validateDoors(value: unknown): DoorConstruction {
   const doors = requireRecord(value, "Kapak konstrüksiyonu");
   if (typeof doors.enabled !== "boolean") {
-    throw new Error("Kapak etkinlik durumu açıkça belirtilmelidir.");
+    throw createSafeValidationError("Kapak etkinlik durumu açıkça belirtilmelidir.");
   }
   const count = requireCount(doors.count, "Kapak adedi", true);
   if (!doors.enabled) {
     if (count !== 0) {
-      throw new Error("Kapaklar devre dışıyken kapak adedi sıfır olmalıdır.");
+      throw createSafeValidationError("Kapaklar devre dışıyken kapak adedi sıfır olmalıdır.");
     }
     return { enabled: false, count: 0 };
   }
   if (count === 0) {
-    throw new Error("Kapaklar etkin olduğunda kapak adedi pozitif olmalıdır.");
+    throw createSafeValidationError("Kapaklar etkin olduğunda kapak adedi pozitif olmalıdır.");
   }
   if (
     doors.style !== "full-overlay" &&
     doors.style !== "half-overlay" &&
     doors.style !== "inset"
   ) {
-    throw new Error("Desteklenmeyen kapak konstrüksiyonu.");
+    throw createSafeValidationError("Desteklenmeyen kapak konstrüksiyonu.");
   }
   return {
     enabled: true,
@@ -197,7 +199,7 @@ function validateEdgeBandingByGroup(
   const allowedGroups = BODY_PANEL_GROUPS as readonly string[];
   for (const key of Object.keys(source)) {
     if (!allowedGroups.includes(key)) {
-      throw new Error("Desteklenmeyen kenar bantlama grubu: " + key + ".");
+      throw createSafeValidationError("Desteklenmeyen kenar bantlama grubu: " + key + ".");
     }
   }
 
@@ -206,14 +208,14 @@ function validateEdgeBandingByGroup(
     const rawEdges = requireRecord(source[group], group + " kenar bantlama");
     for (const key of Object.keys(rawEdges)) {
       if (!(EDGE_KEYS as readonly string[]).includes(key)) {
-        throw new Error(group + " için desteklenmeyen kenar: " + key + ".");
+        throw createSafeValidationError(group + " için desteklenmeyen kenar: " + key + ".");
       }
     }
 
     const edges = {} as EdgeBandingEdges;
     for (const edge of EDGE_KEYS) {
       if (typeof rawEdges[edge] !== "boolean") {
-        throw new Error(group + " grubunun " + edge + " kenar bantlama değeri boolean olmalıdır.");
+        throw createSafeValidationError(group + " grubunun " + edge + " kenar bantlama değeri boolean olmalıdır.");
       }
       edges[edge as EdgeKey] = rawEdges[edge] as boolean;
     }
@@ -230,7 +232,7 @@ function validatePanelThicknessMmByGroup(
   const result: Partial<Record<BodyPanelGroup, number>> = {};
   for (const [group, thickness] of Object.entries(source)) {
     if (!(BODY_PANEL_GROUPS as readonly string[]).includes(group)) {
-      throw new Error("Desteklenmeyen panel kalınlık grubu: " + group + ".");
+      throw createSafeValidationError("Desteklenmeyen panel kalınlık grubu: " + group + ".");
     }
     result[group as BodyPanelGroup] = requirePositiveMm(thickness, group + " panel kalınlığı");
   }
@@ -247,13 +249,13 @@ export function validateCabinetConstructionRequest(
 ): CabinetConstructionRequest {
   const root = requireRecord(value, "Dolap konstrüksiyon isteği");
   if (root.schemaVersion !== 1) {
-    throw new Error("Desteklenmeyen dolap konstrüksiyon şema sürümü.");
+    throw createSafeValidationError("Desteklenmeyen dolap konstrüksiyon şema sürümü.");
   }
 
   const furniture = requireRecord(root.furniture, "Mobilya ölçüleri");
   const profile = requireRecord(root.profile, "Dolap konstrüksiyon profili");
   if (!Array.isArray(root.materials)) {
-    throw new Error("Panel malzeme kataloğu bir liste olmalıdır.");
+    throw createSafeValidationError("Panel malzeme kataloğu bir liste olmalıdır.");
   }
 
   const materialId = furniture.materialId;
@@ -261,11 +263,11 @@ export function validateCabinetConstructionRequest(
     materialId !== undefined &&
     (typeof materialId !== "string" || materialId.trim() === "" || materialId.trim() !== materialId)
   ) {
-    throw new Error("Varsayılan panel malzeme kimliği geçersiz.");
+    throw createSafeValidationError("Varsayılan panel malzeme kimliği geçersiz.");
   }
 
   if (profile.carcassStyle !== "between-sides" && profile.carcassStyle !== "over-sides") {
-    throw new Error("Desteklenmeyen gövde konstrüksiyonu.");
+    throw createSafeValidationError("Desteklenmeyen gövde konstrüksiyonu.");
   }
 
   const normalizedFurniture: CabinetConstructionFurniture = {
@@ -283,13 +285,13 @@ export function validateCabinetConstructionRequest(
   const shelfCount = requireCount(profile.shelfCount, "Raf adedi", true);
   const doors = validateDoors(profile.doors);
   if (!backPanel.enabled && panelThicknessMmByGroup?.back !== undefined) {
-    throw new Error("Arkalık kapalıyken back panel kalınlığı tanımlanamaz.");
+    throw createSafeValidationError("Arkalık kapalıyken back panel kalınlığı tanımlanamaz.");
   }
   if (shelfCount === 0 && panelThicknessMmByGroup?.shelf !== undefined) {
-    throw new Error("Raf adedi sıfırken shelf panel kalınlığı tanımlanamaz.");
+    throw createSafeValidationError("Raf adedi sıfırken shelf panel kalınlığı tanımlanamaz.");
   }
   if (!doors.enabled && panelThicknessMmByGroup?.door !== undefined) {
-    throw new Error("Kapaklar kapalıyken door panel kalınlığı tanımlanamaz.");
+    throw createSafeValidationError("Kapaklar kapalıyken door panel kalınlığı tanımlanamaz.");
   }
 
   return {
@@ -329,7 +331,7 @@ function createPart(
   const length = roundMm(requirePositiveMm(lengthMm, name + " uzunluğu"));
   const thickness = roundMm(requirePositiveMm(thicknessMm, name + " kalınlığı"));
   if (width <= 0 || length <= 0 || thickness <= 0) {
-    throw new Error(name + " ölçüleri 0.1 mm hassasiyetinde pozitif kalmalıdır.");
+    throw createSafeValidationError(name + " ölçüleri 0.1 mm hassasiyetinde pozitif kalmalıdır.");
   }
   requireCount(quantity, name + " adedi", false);
 
@@ -391,7 +393,7 @@ export function calculateCabinetConstruction(
     innerDimensionsMm.height <= 0 ||
     innerDimensionsMm.depth <= 0
   ) {
-    throw new Error("Dolap iç ölçüleri 0.1 mm hassasiyetinde pozitif kalmalıdır.");
+    throw createSafeValidationError("Dolap iç ölçüleri 0.1 mm hassasiyetinde pozitif kalmalıdır.");
   }
 
   const parts: CabinetConstructionPart[] = [];
@@ -429,7 +431,7 @@ export function calculateCabinetConstruction(
       ? furniture.heightMm - topThickness - bottomThickness - profile.doors.gapMm * 2
       : furniture.heightMm - profile.doors.gapMm * 2;
     if (doorWidth <= 0 || doorHeight <= 0) {
-      throw new Error("Kapak ölçüleri geçersiz.");
+      throw createSafeValidationError("Kapak ölçüleri geçersiz.");
     }
 
     parts.push(createPart(request, "door", "door", "Dolap Kapağı",
