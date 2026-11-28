@@ -20,19 +20,32 @@ const narrow = compact.split(
   "@media (min-width: 761px) and (max-width: 900px)",
 )[1] ?? "";
 
+function ruleBody(source: string, selector: string): string {
+  const start = source.indexOf(selector);
+  const open = source.indexOf("{", start);
+  const close = source.indexOf("}", open);
+  return start < 0 || open < 0 || close < 0
+    ? ""
+    : source.slice(open + 1, close);
+}
+
 test("medium desktop selection rail keeps the live millimetre readout visible", () => {
-  assert.ok(medium, "the medium desktop status-rail rule exists");
-  assert.match(medium, /\.cad-status-selection__dimensions\s*\{[^}]*display:\s*block/s);
-  assert.match(medium, /max-width:\s*clamp\(92px, 14vw, 136px\)/);
-  assert.match(medium, /text-overflow:\s*ellipsis/);
-  assert.doesNotMatch(medium, /display:\s*none/);
+  const dimensions = ruleBody(medium, ".cad-app .cad-status-selection__dimensions");
+  assert.ok(dimensions, "the medium desktop dimensions rule exists");
+  assert.match(dimensions, /display:\s*block/);
+  assert.match(dimensions, /max-width:\s*clamp\(92px, 14vw, 136px\)/);
+  assert.match(dimensions, /text-overflow:\s*ellipsis/);
+  assert.doesNotMatch(dimensions, /display:\s*none/);
 });
 
 test("narrow desktop keeps dimensions while compressing the selected name first", () => {
-  assert.ok(narrow, "the narrow desktop status-rail rule exists");
-  assert.match(narrow, /\.cad-status-selection__name\s*\{[^}]*font-size:\s*7px/s);
-  assert.match(narrow, /\.cad-status-selection__dimensions\s*\{[^}]*max-width:\s*88px/s);
-  assert.doesNotMatch(narrow, /display:\s*none/);
+  const name = ruleBody(narrow, ".cad-app .cad-status-selection__name");
+  const dimensions = ruleBody(narrow, ".cad-app .cad-status-selection__dimensions");
+  assert.ok(name, "the narrow desktop name rule exists");
+  assert.ok(dimensions, "the narrow desktop dimensions rule exists");
+  assert.match(name, /font-size:\s*7px/);
+  assert.match(dimensions, /max-width:\s*88px/);
+  assert.doesNotMatch(dimensions, /display:\s*none/);
 });
 
 test("the readout remains connected to the current selection and precise dimension formatter", () => {
