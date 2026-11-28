@@ -438,3 +438,52 @@
     border-left-color: Highlight !important;
   }
 }
+
+
+/* UI-SCENE-TREE-ISOLATION-STATE-001 — distinguish isolation-excluded objects from manually hidden furniture. */
+.cad-app .studio-tree-object.is-isolated-out .studio-tree-object-select {
+  opacity: .64 !important;
+  color: #b1c2cc !important;
+  background: #1c2a33 !important;
+  border-color: #587487 !important;
+  border-style: dotted !important;
+  box-shadow: inset 2px 0 0 #6f9bb5 !important;
+}
+
+.cad-app .studio-tree-object.is-isolated-out .studio-tree-object-select > span > strong,
+.cad-app .studio-tree-object.is-isolated-out .studio-tree-object-select > span > small {
+  color: #a8bac5 !important;
+}
+
+.cad-app .studio-tree-object.is-isolated-out .studio-tree-visibility-toggle,
+.cad-app .studio-tree-object.is-isolated-out .studio-tree-visibility-toggle.is-hidden {
+  color: #9ab9cc !important;
+  background: rgba(111, 155, 181, .1) !important;
+  border-color: rgba(111, 155, 181, .28) !important;
+}
+
+.cad-app .studio-tree-object.is-isolated-out .studio-tree-visibility-toggle:hover {
+  color: #f1f7fa !important;
+  background: #2b4656 !important;
+  border-color: #7f9fb2 !important;
+}
+
+@media (forced-colors: active) {
+  .cad-app .studio-tree-object.is-isolated-out .studio-tree-object-select {
+    opacity: 1 !important;
+    color: CanvasText !important;
+    background: Canvas !important;
+    border: 1px dotted Highlight !important;
+    box-shadow: inset 2px 0 0 Highlight !important;
+  }
+
+  .cad-app .studio-tree-object.is-isolated-out .studio-tree-object-select > span > :is(strong, small) {
+    color: CanvasText !important;
+  }
+
+  .cad-app .studio-tree-object.is-isolated-out .studio-tree-visibility-toggle {
+    color: CanvasText !important;
+    background: Canvas !important;
+    border-color: Highlight !important;
+  }
+}
