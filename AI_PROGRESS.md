@@ -2465,3 +2465,20 @@
 - **Ownership:** No `frontend/**`, adapter/benchmark-owned, workflow, secrets/settings or `main` files changed in the implementation commit. UI-owned INT-003 and specialist-owned INT-002/PERF-001 remain isolated.
 - **AI Developer:** run [#46137450855](https://github.com/Taylan789/MobilyaCAD/actions/runs/46137450855) failed on OpenRouter free daily HTTP 429 (limit 50, remaining 0; reset 29 Nov 2026 03:00 TRT). No rerun on stale SHA, paid fallback, secret or setting change.
 - **Next:** DOM-238 — audit and harden `projectProduction.ts` public report catch boundaries with construction-family dependency diagnostics migrated in bounded slices.
+
+
+## 28 Kasım 2026 17:44 TRT — DOM-238 VERIFIED
+
+- **Base HEAD:** `f29df1f8ec7fba70bf056fcf1659a0349e397f4d` on `dev/github-work`.
+- **First implementation attempt:** [f54abaf57f8b87f183600cefd11f70061ddf57a0](https://github.com/Taylan789/MobilyaCAD/commit/f54abaf57f8b87f183600cefd11f70061ddf57a0). CI [#46155953233](https://github.com/Taylan789/MobilyaCAD/actions/runs/46155953233) SUCCESS; QA [#46155953231](https://github.com/Taylan789/MobilyaCAD/actions/runs/46155953231) FAILED on frontend adapter test 369 because unsupported string family metadata `custom-family` was changed to null. Pages [#46155953222](https://github.com/Taylan789/MobilyaCAD/actions/runs/46155953222) correctly skipped deployment.
+- **Corrected implementation/test commit:** [8d471c86fe4697b97d30bca0f47306a86b6e7aa2](https://github.com/Taylan789/MobilyaCAD/commit/8d471c86fe4697b97d30bca0f47306a86b6e7aa2).
+- **Changed files:** `domain/production/projectProduction.ts`, `domain/production/projectProduction.test.mjs`, `AI_COORDINATION.md`, `PRODUCT_ROADMAP.md`. The verification record is completed in this progress update.
+- **Delivery:** furniture ID/family, drawer-group ID, hardware BOM and edge-band assignment parser catches use the WeakMap-backed safe validation registry and `safeThrownMessage`; hostile thrown values are not reflected/coerced. Furniture ID failure no longer rereads a potentially hostile family getter. Unsupported string family metadata remains unchanged for the frontend adapter contract; non-string/accessor failures use safe fallbacks.
+- **Regressions:** 6 DOM-238 tests cover opaque Proxy reflection traps, hostile family getter re-read, drawer-group, hardware, edge-band and unsupported family metadata preservation. Trap counters remain zero; no partial production result is returned.
+- **Exact-SHA CI:** [#46156078306](https://github.com/Taylan789/MobilyaCAD/actions/runs/46156078306) SUCCESS.
+- **Exact-SHA QA:** [#46156078311](https://github.com/Taylan789/MobilyaCAD/actions/runs/46156078311) SUCCESS — 485/485 frontend + 899/899 domain; strict shared-domain TypeScript, lint 36 warnings / 0 errors, production build and production-only audit 0 vulnerabilities. Full-install audit reports 4 moderate development-tree findings.
+- **Exact-SHA Pages:** [#46156078332](https://github.com/Taylan789/MobilyaCAD/actions/runs/46156078332) SUCCESS — deployment log confirms `pages_build_version=8d471c86fe4697b97d30bca0f47306a86b6e7aa2` at https://taylan789.github.io/MobilyaCAD/.
+- **Known limits:** Remaining construction-family dependency catches, drawer-box calculation and panel-cutout geometry catches are not yet migrated; this is a bounded slice. Viewport p95/memory NOT MEASURED. No CNC, machine-postprocessor or physical workshop validation.
+- **Ownership:** No `frontend/**`, adapter/benchmark-owned files, workflow, secrets/settings or `main` changes. UI PR #302 remains separate; specialist branch/job for INT-002/PERF-001 was not found.
+- **AI Developer:** run [#46137450855](https://github.com/Taylan789/MobilyaCAD/actions/runs/46137450855) failed on OpenRouter free daily HTTP 429 at stale SHA `84ae3695`; no safe current-SHA rerun/dispatch was available, no paid fallback or secret/setting changes.
+- **Next:** DOM-239 — migrate cabinet/wardrobe construction validation errors and dependency catch boundaries in one tested family slice.

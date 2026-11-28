@@ -3639,3 +3639,10 @@ DOM-234 doğrulaması: implementation commit b1718461459d30d86b60653e9c4cc43a30d
 ## 28 Kasım 2026 17:41 TRT — DOM-238 compatibility follow-up
 
 The first exact-SHA QA run caught an existing cross-layer contract: the frontend production adapter expects an unsupported **string** family (for example `custom-family`) to remain attached to the domain diagnostic. The first implementation returned null after moving all family errors into the safe catch. The parser now separates safe family reading from supported-family classification: string family metadata is preserved exactly; non-string/accessor failures still fail closed with a safe fallback and no thrown-value reflection. A new domain regression protects this contract. The first SHA was not deployed; the corrected SHA must pass CI + QA before Pages can publish.
+
+
+## 28 Kasım 2026 17:44 TRT — DOM-238 doğrulandı
+
+Düzeltilmiş uygulama commit'i [8d471c86](https://github.com/Taylan789/MobilyaCAD/commit/8d471c86fe4697b97d30bca0f47306a86b6e7aa2) exact-SHA CI [#46156078306](https://github.com/Taylan789/MobilyaCAD/actions/runs/46156078306), QA [#46156078311](https://github.com/Taylan789/MobilyaCAD/actions/runs/46156078311) ve Pages [#46156078332](https://github.com/Taylan789/MobilyaCAD/actions/runs/46156078332) kontrollerinin tamamından geçti. QA 485/485 frontend ve 899/899 domain testini; strict TypeScript, lint (36 uyarı / 0 hata), production build ve production-only audit (0 açık) doğruladı. Pages logu tam olarak aynı commit SHA'sını yayımladı. İlk deneme SHA'sı QA test 369'da adapter family metadata uyumsuzluğu nedeniyle deploy edilmedi; düzeltme unsupported string family bilgisini korur.
+
+**Sıradaki ürün işi:** DOM-239 — cabinet/wardrobe construction validation error'larını safe registry'ye taşı; sonraki dilimlerde bookshelf/table/TV/panel/drawer family dependency'lerini ayrı ayrı ele al. Viewport p95/bellek ölçümü ve CNC/atölye doğrulaması hâlâ yapılmadı.
