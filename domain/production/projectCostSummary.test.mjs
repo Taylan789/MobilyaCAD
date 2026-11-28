@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { calculateProjectCostSummary, PROJECT_COST_CATEGORIES } from "./projectCostSummary.ts";
+import { safeThrownMessage } from "./safeThrownMessage.ts";
 
 const line = (overrides = {}) => ({
   id: "material-board",
@@ -203,4 +204,27 @@ test("null-prototype cost-line records remain supported", () => {
   const summary = calculateProjectCostSummary([safeLine]);
   assert.equal(summary.status, "ready");
   assert.equal(summary.grandTotalMinor, 3125);
+});
+
+
+test("opaque thrown values from cost-input reflection are never inspected", () => {
+  let opaqueTrapCalls = 0;
+  const opaque = new Proxy({}, {
+    getPrototypeOf() { opaqueTrapCalls += 1; throw new Error("opaque getPrototypeOf"); },
+    get() { opaqueTrapCalls += 1; throw new Error("opaque get"); },
+    ownKeys() { opaqueTrapCalls += 1; throw new Error("opaque ownKeys"); },
+    getOwnPropertyDescriptor() { opaqueTrapCalls += 1; throw new Error("opaque descriptor"); }
+  });
+  const input = new Proxy([line()], {
+    ownKeys() { throw opaque; }
+  });
+
+  assert.throws(() => calculateProjectCostSummary(input), (error) => {
+    assert.equal(
+      safeThrownMessage(error, "fallback"),
+      "Proje maliyet kalemleri güvenli biçimde incelenemedi."
+    );
+    return true;
+  });
+  assert.equal(opaqueTrapCalls, 0);
 });

@@ -5,6 +5,7 @@ import {
   type ProjectCostSummary
 } from "./projectCostSummary.ts";
 import type { ProjectQuoteLineSource, ProjectQuoteSummary } from "./projectQuoteSummary.ts";
+import { createSafeValidationError, safeThrownMessage } from "./safeThrownMessage.ts";
 
 export const PROJECT_QUOTE_SUMMARY_FILE_TYPE = "mobilyacad-project-quote-summary" as const;
 export const PROJECT_QUOTE_SUMMARY_FILE_UNITS = Object.freeze({
@@ -72,39 +73,39 @@ function hasOwn(value: Record<string, unknown>, key: string): boolean {
 
 function requireExactKeys(value: Record<string, unknown>, allowed: Set<string>, label: string): void {
   for (const key of Object.keys(value)) {
-    if (!allowed.has(key)) throw new Error(label + " desteklenmeyen alan içeriyor: " + key + ".");
+    if (!allowed.has(key)) throw createSafeValidationError(label + " desteklenmeyen alan içeriyor: " + key + ".");
   }
 }
 
 function requireText(value: unknown, label: string, maxLength: number): string {
   if (typeof value !== "string" || value.trim() === "" || value.trim() !== value || value.length > maxLength) {
-    throw new Error(label + " boş olmayan, kenar boşluğu içermeyen ve en fazla " + maxLength + " karakterlik metin olmalıdır.");
+    throw createSafeValidationError(label + " boş olmayan, kenar boşluğu içermeyen ve en fazla " + maxLength + " karakterlik metin olmalıdır.");
   }
   return value;
 }
 
 function requireIdentifier(value: unknown, label: string): string {
   const text = requireText(value, label, 64);
-  if (!identifierPattern.test(text)) throw new Error(label + " kimliği geçersiz.");
+  if (!identifierPattern.test(text)) throw createSafeValidationError(label + " kimliği geçersiz.");
   return text;
 }
 
 function requireCurrency(value: unknown, label: string): string {
   const currency = requireText(value, label, 3);
-  if (!currencyPattern.test(currency)) throw new Error(label + " üç büyük harfli ISO benzeri kod olmalıdır.");
+  if (!currencyPattern.test(currency)) throw createSafeValidationError(label + " üç büyük harfli ISO benzeri kod olmalıdır.");
   return currency;
 }
 
 function requireSafeInteger(value: unknown, label: string, minimum = 0): number {
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value < minimum) {
-    throw new Error(label + " en az " + minimum + " olan güvenli bir tam sayı olmalıdır.");
+    throw createSafeValidationError(label + " en az " + minimum + " olan güvenli bir tam sayı olmalıdır.");
   }
   return value;
 }
 
 function requireFinite(value: unknown, label: string, minimum = 0): number {
   if (typeof value !== "number" || !Number.isFinite(value) || value < minimum) {
-    throw new Error(label + " sonlu ve en az " + minimum + " olmalıdır.");
+    throw createSafeValidationError(label + " sonlu ve en az " + minimum + " olmalıdır.");
   }
   return value;
 }
@@ -115,13 +116,13 @@ function compareText(first: string, second: string): number {
 
 function validateSortedTextArray(value: unknown, label: string, required: boolean): string[] {
   if (!Array.isArray(value) || value.length > maxPartIds || (required && value.length === 0)) {
-    throw new Error(label + " boş olmayan ve " + maxPartIds + " sınırını aşmayan sıralı bir liste olmalıdır.");
+    throw createSafeValidationError(label + " boş olmayan ve " + maxPartIds + " sınırını aşmayan sıralı bir liste olmalıdır.");
   }
   const items: string[] = [];
   for (const [index, raw] of value.entries()) {
     const item = requireText(raw, label + " " + (index + 1), 128);
     if (index > 0 && compareText(items[index - 1], item) >= 0) {
-      throw new Error(label + " sıralı ve benzersiz olmalıdır.");
+      throw createSafeValidationError(label + " sıralı ve benzersiz olmalıdır.");
     }
     items.push(item);
   }
@@ -133,16 +134,16 @@ function roundToTenth(value: number): number {
 }
 
 function validateCostSummary(value: unknown, quoteCurrencyCode: string | null): ProjectCostSummary {
-  if (!isRecord(value)) throw new Error("Teklif maliyet özeti geçerli bir nesne olmalıdır.");
+  if (!isRecord(value)) throw createSafeValidationError("Teklif maliyet özeti geçerli bir nesne olmalıdır.");
   requireExactKeys(value, costSummaryKeys, "Teklif maliyet özeti");
-  if (value.status !== "ready" && value.status !== "empty") throw new Error("Teklif maliyet özeti durumu desteklenmiyor.");
+  if (value.status !== "ready" && value.status !== "empty") throw createSafeValidationError("Teklif maliyet özeti durumu desteklenmiyor.");
   const lineCount = requireSafeInteger(value.lineCount, "Teklif satır sayısı");
-  if (lineCount > maxLines) throw new Error("Teklif satır sayısı " + maxLines + " sınırını aşıyor.");
+  if (lineCount > maxLines) throw createSafeValidationError("Teklif satır sayısı " + maxLines + " sınırını aşıyor.");
   if (!Array.isArray(value.lines) || value.lines.length !== lineCount || value.lines.length > maxLines) {
-    throw new Error("Teklif satır listesi satır sayısıyla uyuşmalıdır.");
+    throw createSafeValidationError("Teklif satır listesi satır sayısıyla uyuşmalıdır.");
   }
   const currencyCode = value.currencyCode === null ? null : requireCurrency(value.currencyCode, "Teklif para birimi");
-  if (!isRecord(value.categoryTotalsMinor)) throw new Error("Teklif kategori toplamları geçerli bir nesne olmalıdır.");
+  if (!isRecord(value.categoryTotalsMinor)) throw createSafeValidationError("Teklif kategori toplamları geçerli bir nesne olmalıdır.");
   requireExactKeys(value.categoryTotalsMinor, new Set<string>(PROJECT_COST_CATEGORIES), "Teklif kategori toplamları");
   const categoryTotalsMinor: Record<string, number> = {};
   for (const category of PROJECT_COST_CATEGORIES) {
@@ -153,7 +154,7 @@ function validateCostSummary(value: unknown, quoteCurrencyCode: string | null): 
   const declaredLineTotals: number[] = [];
   for (const [index, rawLine] of value.lines.entries()) {
     const label = "Teklif satırının " + (index + 1) + ". satırı";
-    if (!isRecord(rawLine)) throw new Error(label + " geçerli bir nesne olmalıdır.");
+    if (!isRecord(rawLine)) throw createSafeValidationError(label + " geçerli bir nesne olmalıdır.");
     requireExactKeys(rawLine, costLineKeys, label);
     const input: ProjectCostLineInput = {
       id: requireIdentifier(rawLine.id, label + " kimliği"),
@@ -172,25 +173,25 @@ function validateCostSummary(value: unknown, quoteCurrencyCode: string | null): 
 
   const calculated = calculateProjectCostSummary(inputs);
   if (calculated.status !== value.status || calculated.lineCount !== lineCount || calculated.currencyCode !== currencyCode) {
-    throw new Error("Teklif maliyet özeti durumu, satır sayısı veya para birimi hesaplanan değerlerle uyuşmuyor.");
+    throw createSafeValidationError("Teklif maliyet özeti durumu, satır sayısı veya para birimi hesaplanan değerlerle uyuşmuyor.");
   }
-  if (calculated.currencyCode !== quoteCurrencyCode) throw new Error("Teklif ve maliyet özeti para birimleri uyuşmuyor.");
-  if (calculated.grandTotalMinor !== grandTotalMinor) throw new Error("Teklif genel toplamı satırlardan yeniden hesaplanan değerle uyuşmuyor.");
+  if (calculated.currencyCode !== quoteCurrencyCode) throw createSafeValidationError("Teklif ve maliyet özeti para birimleri uyuşmuyor.");
+  if (calculated.grandTotalMinor !== grandTotalMinor) throw createSafeValidationError("Teklif genel toplamı satırlardan yeniden hesaplanan değerle uyuşmuyor.");
   for (const category of PROJECT_COST_CATEGORIES) {
     if (calculated.categoryTotalsMinor[category] !== categoryTotalsMinor[category]) {
-      throw new Error(category + " kategori toplamı satırlardan yeniden hesaplanan değerle uyuşmuyor.");
+      throw createSafeValidationError(category + " kategori toplamı satırlardan yeniden hesaplanan değerle uyuşmuyor.");
     }
   }
   for (let index = 0; index < calculated.lines.length; index += 1) {
     if (calculated.lines[index].lineTotalMinor !== declaredLineTotals[index]) {
-      throw new Error("Teklif " + (index + 1) + ". satır tutarı yeniden hesaplanan değerle uyuşmuyor.");
+      throw createSafeValidationError("Teklif " + (index + 1) + ". satır tutarı yeniden hesaplanan değerle uyuşmuyor.");
     }
   }
   if (value.status === "ready" && (lineCount === 0 || currencyCode === null)) {
-    throw new Error("Hazır teklif en az bir fiyatlı satır ve para birimi içermelidir.");
+    throw createSafeValidationError("Hazır teklif en az bir fiyatlı satır ve para birimi içermelidir.");
   }
   if (value.status === "empty" && (lineCount !== 0 || currencyCode !== null || grandTotalMinor !== 0)) {
-    throw new Error("Boş teklif sıfır satır, para birimi olmayan ve sıfır toplamlı olmalıdır.");
+    throw createSafeValidationError("Boş teklif sıfır satır, para birimi olmayan ve sıfır toplamlı olmalıdır.");
   }
   return calculated;
 }
@@ -201,13 +202,13 @@ function validateLineSource(
   costLine: ProjectCostSummary["lines"][number]
 ): ProjectQuoteLineSource {
   const label = "Teklif kaynak eşlemesinin " + (index + 1) + ". satırı";
-  if (!isRecord(value)) throw new Error(label + " geçerli bir nesne olmalıdır.");
+  if (!isRecord(value)) throw createSafeValidationError(label + " geçerli bir nesne olmalıdır.");
   requireExactKeys(value, lineSourceKeys, label);
   const costLineId = requireIdentifier(value.costLineId, label + " maliyet satırı kimliği");
-  if (costLineId !== costLine.id) throw new Error(label + " maliyet satırı sıralaması/kimliği eşleşmiyor.");
+  if (costLineId !== costLine.id) throw createSafeValidationError(label + " maliyet satırı sıralaması/kimliği eşleşmiyor.");
   const sourceType = value.sourceType;
   if (sourceType !== "production-consumption" && sourceType !== "labor-operation" && sourceType !== "quote-adjustment") {
-    throw new Error(label + " kaynak türü desteklenmiyor.");
+    throw createSafeValidationError(label + " kaynak türü desteklenmiyor.");
   }
   const sourceId = requireIdentifier(value.sourceId, label + " kaynak kimliği");
   const result: ProjectQuoteLineSource = { costLineId, sourceType, sourceId };
@@ -217,20 +218,20 @@ function validateLineSource(
   if (sourcePartIds !== undefined) result.sourcePartIds = sourcePartIds;
 
   if (sourceType === "labor-operation") {
-    if (costLine.category !== "labor" && costLine.category !== "operation") throw new Error(label + " işçilik/operasyon kategorisiyle uyuşmuyor.");
+    if (costLine.category !== "labor" && costLine.category !== "operation") throw createSafeValidationError(label + " işçilik/operasyon kategorisiyle uyuşmuyor.");
     result.tariffId = requireIdentifier(value.tariffId, label + " tarife kimliği");
   } else if (hasOwn(value, "tariffId")) {
-    throw new Error(label + " tarife kimliği yalnızca işçilik/operasyon kaynaklarında kullanılabilir.");
+    throw createSafeValidationError(label + " tarife kimliği yalnızca işçilik/operasyon kaynaklarında kullanılabilir.");
   }
 
   const hardwareFieldsPresent = ["hardwareId", "hardwareUnit", "hardwareFurnitureIds", "hardwareSourceReferences"]
     .some(key => hasOwn(value, key));
   if (hardwareFieldsPresent) {
     if (sourceType !== "production-consumption" || costLine.category !== "hardware") {
-      throw new Error(label + " donanım BOM kaynak metadata'sı yalnızca üretim tüketimi donanım satırında kullanılabilir.");
+      throw createSafeValidationError(label + " donanım BOM kaynak metadata'sı yalnızca üretim tüketimi donanım satırında kullanılabilir.");
     }
     if (!hasOwn(value, "hardwareId") || !hasOwn(value, "hardwareUnit") || !hasOwn(value, "hardwareFurnitureIds")) {
-      throw new Error(label + " donanım BOM kaynak metadata'sı kimlik, birim ve mobilya kimliklerini birlikte gerektirir.");
+      throw createSafeValidationError(label + " donanım BOM kaynak metadata'sı kimlik, birim ve mobilya kimliklerini birlikte gerektirir.");
     }
     result.hardwareId = requireIdentifier(value.hardwareId, label + " donanım kimliği");
     result.hardwareUnit = requireText(value.hardwareUnit, label + " donanım birimi", 32);
@@ -244,10 +245,10 @@ function validateLineSource(
   const rollFieldsPresent = ["rollCount", "rollLengthMm", "purchasedLengthMm", "furnitureIds", "planSourceReference", "priceSourceReference"].some(key => hasOwn(value, key));
   if (hasOwn(value, "resourceType")) {
     if (sourceType !== "production-consumption" || costLine.category !== "material") {
-      throw new Error(label + " kaynak malzeme türü desteklenmiyor.");
+      throw createSafeValidationError(label + " kaynak malzeme türü desteklenmiyor.");
     }
     if (value.resourceType !== "material" && value.resourceType !== "edge-banding") {
-      throw new Error(label + " kaynak malzeme türü desteklenmiyor.");
+      throw createSafeValidationError(label + " kaynak malzeme türü desteklenmiyor.");
     }
     result.resourceType = value.resourceType;
     result.resourceId = requireIdentifier(value.resourceId, label + " malzeme kimliği");
@@ -255,31 +256,31 @@ function validateLineSource(
     result.unit = unit;
     if (value.resourceType === "material") {
       if (unit !== "m2" || costLine.unit !== "m2" || hasOwn(value, "edgeDirection") || rollFieldsPresent) {
-        throw new Error(label + " panel malzeme kaynağı m2 birimiyle, yön ve rulo metadata olmadan eşleşmelidir.");
+        throw createSafeValidationError(label + " panel malzeme kaynağı m2 birimiyle, yön ve rulo metadata olmadan eşleşmelidir.");
       }
       if (sourcePartIds === undefined || sourcePartIds.length === 0) {
-        throw new Error(label + " panel malzeme kaynak Part kimlikleriyle eşleşmelidir.");
+        throw createSafeValidationError(label + " panel malzeme kaynak Part kimlikleriyle eşleşmelidir.");
       }
     } else {
       if (hasOwn(value, "edgeDirection")) {
-        if (!(edgeDirections as readonly unknown[]).includes(value.edgeDirection)) throw new Error(label + " kenar yönü geçersiz.");
-        if (unit === "rulo") throw new Error(label + " rulo satın alımında kenar yönü kullanılmaz.");
+        if (!(edgeDirections as readonly unknown[]).includes(value.edgeDirection)) throw createSafeValidationError(label + " kenar yönü geçersiz.");
+        if (unit === "rulo") throw createSafeValidationError(label + " rulo satın alımında kenar yönü kullanılmaz.");
         result.edgeDirection = value.edgeDirection as ProjectQuoteLineSource["edgeDirection"];
       }
       if (unit === "rulo") {
         const rollCount = requireSafeInteger(value.rollCount, label + " rulo adedi", 1);
         const rollLengthMm = requireFinite(value.rollLengthMm, label + " rulo uzunluğu (mm)", 0);
         const purchasedLengthMm = requireFinite(value.purchasedLengthMm, label + " satın alınan uzunluk (mm)", 0);
-        if (rollLengthMm === 0 || purchasedLengthMm === 0) throw new Error(label + " rulo uzunlukları sıfırdan büyük olmalıdır.");
+        if (rollLengthMm === 0 || purchasedLengthMm === 0) throw createSafeValidationError(label + " rulo uzunlukları sıfırdan büyük olmalıdır.");
         if (Math.abs(rollLengthMm * 10 - Math.round(rollLengthMm * 10)) > 1e-8 || Math.abs(purchasedLengthMm * 10 - Math.round(purchasedLengthMm * 10)) > 1e-8) {
-          throw new Error(label + " rulo uzunlukları 0,1 mm hassasiyetinde olmalıdır.");
+          throw createSafeValidationError(label + " rulo uzunlukları 0,1 mm hassasiyetinde olmalıdır.");
         }
-        if (!Number.isSafeInteger(costLine.quantity) || costLine.quantity !== rollCount) throw new Error(label + " rulo adedi teklif satır miktarıyla uyuşmalıdır.");
+        if (!Number.isSafeInteger(costLine.quantity) || costLine.quantity !== rollCount) throw createSafeValidationError(label + " rulo adedi teklif satır miktarıyla uyuşmalıdır.");
         const expectedPurchasedLengthMm = roundToTenth(rollCount * rollLengthMm);
         if (!Number.isFinite(expectedPurchasedLengthMm) || expectedPurchasedLengthMm > Number.MAX_SAFE_INTEGER || Math.abs(purchasedLengthMm - expectedPurchasedLengthMm) > 1e-8) {
-          throw new Error(label + " satın alınan uzunluk rulo adedi ve uzunluğuyla uyuşmuyor.");
+          throw createSafeValidationError(label + " satın alınan uzunluk rulo adedi ve uzunluğuyla uyuşmuyor.");
         }
-        if (sourcePartIds === undefined || sourcePartIds.length === 0) throw new Error(label + " rulo kaynağı Part kimlikleri içermelidir.");
+        if (sourcePartIds === undefined || sourcePartIds.length === 0) throw createSafeValidationError(label + " rulo kaynağı Part kimlikleri içermelidir.");
         result.rollCount = rollCount;
         result.rollLengthMm = rollLengthMm;
         result.purchasedLengthMm = purchasedLengthMm;
@@ -287,39 +288,39 @@ function validateLineSource(
         if (hasOwn(value, "planSourceReference")) result.planSourceReference = requireText(value.planSourceReference, label + " plan kaynak referansı", 256);
         if (hasOwn(value, "priceSourceReference")) result.priceSourceReference = requireText(value.priceSourceReference, label + " fiyat kaynak referansı", 256);
       } else {
-        if (unit !== "mm" && unit !== "m") throw new Error(label + " kenar bandı tüketim birimi mm veya m olmalıdır.");
-        if (rollFieldsPresent) throw new Error(label + " rulo metadata'sı yalnızca rulo biriminde kullanılmalıdır.");
+        if (unit !== "mm" && unit !== "m") throw createSafeValidationError(label + " kenar bandı tüketim birimi mm veya m olmalıdır.");
+        if (rollFieldsPresent) throw createSafeValidationError(label + " rulo metadata'sı yalnızca rulo biriminde kullanılmalıdır.");
       }
     }
   } else if (resourceFieldsPresent || rollFieldsPresent) {
-    throw new Error(label + " kaynak birim/metadata alanları kaynak türüyle birlikte kullanılmalıdır.");
+    throw createSafeValidationError(label + " kaynak birim/metadata alanları kaynak türüyle birlikte kullanılmalıdır.");
   }
 
   if (sourceType === "production-consumption") {
-    if (costLine.category !== "material" && costLine.category !== "hardware") throw new Error(label + " üretim tüketim kategorisiyle uyuşmuyor.");
+    if (costLine.category !== "material" && costLine.category !== "hardware") throw createSafeValidationError(label + " üretim tüketim kategorisiyle uyuşmuyor.");
   } else if (sourceType === "quote-adjustment") {
-    if (costLine.category !== "waste" && costLine.category !== "profit") throw new Error(label + " fire/kâr kategorisiyle uyuşmuyor.");
-    if (costLine.sourceReference === undefined) throw new Error(label + " fire/kâr satırının kaynak referansı eksik.");
-    if (sourcePartIds !== undefined || resourceFieldsPresent || rollFieldsPresent) throw new Error(label + " fire/kâr kaynağı üretim metadata'sı içeremez.");
+    if (costLine.category !== "waste" && costLine.category !== "profit") throw createSafeValidationError(label + " fire/kâr kategorisiyle uyuşmuyor.");
+    if (costLine.sourceReference === undefined) throw createSafeValidationError(label + " fire/kâr satırının kaynak referansı eksik.");
+    if (sourcePartIds !== undefined || resourceFieldsPresent || rollFieldsPresent) throw createSafeValidationError(label + " fire/kâr kaynağı üretim metadata'sı içeremez.");
   }
   return result;
 }
 
 function validateQuoteSummary(value: unknown): ExportableProjectQuoteSummary {
-  if (!isRecord(value)) throw new Error("Teklif özeti geçerli bir nesne olmalıdır.");
+  if (!isRecord(value)) throw createSafeValidationError("Teklif özeti geçerli bir nesne olmalıdır.");
   requireExactKeys(value, summaryKeys, "Teklif özeti");
-  if (value.status !== "ready" && value.status !== "empty") throw new Error("Yalnızca tamamlanmış veya boş teklif özeti dışa aktarılabilir.");
+  if (value.status !== "ready" && value.status !== "empty") throw createSafeValidationError("Yalnızca tamamlanmış veya boş teklif özeti dışa aktarılabilir.");
   const requiredLineCount = requireSafeInteger(value.requiredLineCount, "Gerekli teklif satır sayısı");
   const pricedLineCount = requireSafeInteger(value.pricedLineCount, "Fiyatlı teklif satır sayısı");
-  if (requiredLineCount > maxLines || pricedLineCount > maxLines) throw new Error("Teklif satır sayısı " + maxLines + " sınırını aşıyor.");
-  if (!Array.isArray(value.missingPrices) || value.missingPrices.length !== 0) throw new Error("Tam teklif dışa aktarımı eksik malzeme fiyatı içeremez.");
-  if (!Array.isArray(value.missingTariffs) || value.missingTariffs.length !== 0) throw new Error("Tam teklif dışa aktarımı eksik tarife içeremez.");
-  if (!Array.isArray(value.diagnostics) || value.diagnostics.length !== 0) throw new Error("Tam teklif dışa aktarımı tanı/uyarı içermemelidir.");
-  if (!Array.isArray(value.lineSources) || value.lineSources.length > maxLines) throw new Error("Teklif kaynak eşlemesi geçerli ve sınır içinde bir liste olmalıdır.");
+  if (requiredLineCount > maxLines || pricedLineCount > maxLines) throw createSafeValidationError("Teklif satır sayısı " + maxLines + " sınırını aşıyor.");
+  if (!Array.isArray(value.missingPrices) || value.missingPrices.length !== 0) throw createSafeValidationError("Tam teklif dışa aktarımı eksik malzeme fiyatı içeremez.");
+  if (!Array.isArray(value.missingTariffs) || value.missingTariffs.length !== 0) throw createSafeValidationError("Tam teklif dışa aktarımı eksik tarife içeremez.");
+  if (!Array.isArray(value.diagnostics) || value.diagnostics.length !== 0) throw createSafeValidationError("Tam teklif dışa aktarımı tanı/uyarı içermemelidir.");
+  if (!Array.isArray(value.lineSources) || value.lineSources.length > maxLines) throw createSafeValidationError("Teklif kaynak eşlemesi geçerli ve sınır içinde bir liste olmalıdır.");
   const currencyCode = value.currencyCode === null ? null : requireCurrency(value.currencyCode, "Teklif para birimi");
   if (value.status === "empty") {
     if (requiredLineCount !== 0 || pricedLineCount !== 0 || currencyCode !== null || value.costSummary !== null || value.lineSources.length !== 0) {
-      throw new Error("Boş teklif özeti sıfır satır, para birimi olmayan ve kaynak eşlemesi olmayan bir kayıt olmalıdır.");
+      throw createSafeValidationError("Boş teklif özeti sıfır satır, para birimi olmayan ve kaynak eşlemesi olmayan bir kayıt olmalıdır.");
     }
     return {
       status: "empty",
@@ -334,11 +335,11 @@ function validateQuoteSummary(value: unknown): ExportableProjectQuoteSummary {
     };
   }
   if (currencyCode === null || requiredLineCount !== pricedLineCount || requiredLineCount === 0) {
-    throw new Error("Hazır teklif tüm satırları fiyatlandırılmış, sıfırdan büyük ve tek para birimli olmalıdır.");
+    throw createSafeValidationError("Hazır teklif tüm satırları fiyatlandırılmış, sıfırdan büyük ve tek para birimli olmalıdır.");
   }
   const costSummary = validateCostSummary(value.costSummary, currencyCode);
   if (costSummary.status !== "ready" || costSummary.lineCount !== requiredLineCount || value.lineSources.length !== costSummary.lines.length) {
-    throw new Error("Hazır teklif kaynak eşlemesi ve maliyet satırları tam olmalıdır.");
+    throw createSafeValidationError("Hazır teklif kaynak eşlemesi ve maliyet satırları tam olmalıdır.");
   }
   const lineSources = value.lineSources.map((source, index) => validateLineSource(source, index, costSummary.lines[index]));
   return {
@@ -381,10 +382,10 @@ export function serializeProjectQuoteSummaryFile(value: unknown): ProjectQuoteSu
       summary
     };
     const json = JSON.stringify(file);
-    if (json.length > maxJsonLength) throw new Error("Teklif JSON dosyası 5 MB sınırını aşıyor.");
+    if (json.length > maxJsonLength) throw createSafeValidationError("Teklif JSON dosyası 5 MB sınırını aşıyor.");
     return Object.freeze({ status: summary.status, json, diagnostics: Object.freeze([]) });
   } catch (error) {
-    return blockedSerialization(error instanceof Error ? error.message : String(error));
+    return blockedSerialization(safeThrownMessage(error, "Teklif JSON dışa aktarımı güvenli biçimde tamamlanamadı."));
   }
 }
 
@@ -401,15 +402,15 @@ export function parseProjectQuoteSummaryFile(jsonValue: unknown): ProjectQuoteSu
   if (!isRecord(parsed)) return blockedParse("Teklif dosya zarfı geçerli bir nesne olmalıdır.");
   try {
     requireExactKeys(parsed, envelopeKeys, "Teklif dosyası");
-    if (parsed.fileType !== PROJECT_QUOTE_SUMMARY_FILE_TYPE) throw new Error("Dosya türü MobilyaCAD proje teklif özeti değildir.");
-    if (parsed.schemaVersion !== 1) throw new Error("Desteklenmeyen proje teklif JSON sürümü.");
-    if (!isRecord(parsed.units)) throw new Error("Teklif JSON birim zarfı geçerli değildir.");
+    if (parsed.fileType !== PROJECT_QUOTE_SUMMARY_FILE_TYPE) throw createSafeValidationError("Dosya türü MobilyaCAD proje teklif özeti değildir.");
+    if (parsed.schemaVersion !== 1) throw createSafeValidationError("Desteklenmeyen proje teklif JSON sürümü.");
+    if (!isRecord(parsed.units)) throw createSafeValidationError("Teklif JSON birim zarfı geçerli değildir.");
     requireExactKeys(parsed.units, unitKeys, "Teklif JSON birimleri");
     if (
       parsed.units.currencyAmount !== PROJECT_QUOTE_SUMMARY_FILE_UNITS.currencyAmount ||
       parsed.units.rollLengthMm !== PROJECT_QUOTE_SUMMARY_FILE_UNITS.rollLengthMm ||
       parsed.units.purchasedLengthMm !== PROJECT_QUOTE_SUMMARY_FILE_UNITS.purchasedLengthMm
-    ) throw new Error("Teklif JSON birimleri desteklenen v1 sözleşmesiyle uyuşmuyor.");
+    ) throw createSafeValidationError("Teklif JSON birimleri desteklenen v1 sözleşmesiyle uyuşmuyor.");
     const summary = validateQuoteSummary(parsed.summary);
     const file = deepFreeze({
       fileType: PROJECT_QUOTE_SUMMARY_FILE_TYPE,
@@ -419,6 +420,6 @@ export function parseProjectQuoteSummaryFile(jsonValue: unknown): ProjectQuoteSu
     });
     return Object.freeze({ status: summary.status, file, summary, diagnostics: Object.freeze([]) });
   } catch (error) {
-    return blockedParse(error instanceof Error ? error.message : String(error));
+    return blockedParse(safeThrownMessage(error, "Teklif JSON dosyası güvenli biçimde doğrulanamadı."));
   }
 }

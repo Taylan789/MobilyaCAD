@@ -265,3 +265,41 @@ test("serialization and parsing do not mutate source; parsed values are deeply f
   assert.equal(Object.isFrozen(parsed.summary.lineSources), true);
   assert.equal(Object.isFrozen(parsed.summary.costSummary.lines[0]), true);
 });
+
+
+test("quote JSON boundaries preserve registered internal cost-validation diagnostics", () => {
+  const invalidForExport = readySummary();
+  invalidForExport.costSummary.lines[0].category = "unsupported";
+  const serialized = serialize(invalidForExport);
+  assert.equal(serialized.status, "blocked");
+  assert.equal(serialized.json, null);
+  assert.match(serialized.diagnostics[0], /maliyet kategorisi desteklenmiyor/);
+
+  const invalidFile = fileFor(readySummary());
+  invalidFile.summary.costSummary.lines[0].category = "unsupported";
+  const parsed = parse(JSON.stringify(invalidFile));
+  assert.equal(parsed.status, "blocked");
+  assert.equal(parsed.file, null);
+  assert.match(parsed.diagnostics[0], /maliyet kategorisi desteklenmiyor/);
+});
+
+test("quote JSON serialization never inspects an opaque thrown Proxy value", () => {
+  let opaqueTrapCalls = 0;
+  const opaque = new Proxy({}, {
+    getPrototypeOf() { opaqueTrapCalls += 1; throw new Error("opaque getPrototypeOf"); },
+    get() { opaqueTrapCalls += 1; throw new Error("opaque get"); },
+    ownKeys() { opaqueTrapCalls += 1; throw new Error("opaque ownKeys"); },
+    getOwnPropertyDescriptor() { opaqueTrapCalls += 1; throw new Error("opaque descriptor"); }
+  });
+  const input = new Proxy(readySummary(), {
+    ownKeys() { throw opaque; }
+  });
+
+  const result = serialize(input);
+  assert.equal(result.status, "blocked");
+  assert.equal(result.json, null);
+  assert.deepEqual(result.diagnostics, [
+    "Teklif JSON dışa aktarımı güvenli biçimde tamamlanamadı."
+  ]);
+  assert.equal(opaqueTrapCalls, 0);
+});
