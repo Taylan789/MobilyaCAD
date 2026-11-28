@@ -80,6 +80,7 @@ import "./styles/ui-workspace-panel-toggle-labels-001.css";
 import "./styles/ui-production-dock-empty-state-001.css";
 import "./styles/cad-production-dock-collapse-001.css";
 import "./styles/ui-workspace-vertical-rhythm-001.css";
+import "./styles/ui-workspace-selection-readout-001.css";
 
 import Scene3D from "./components/viewport/Scene3D";
 import { DrawerBoxConfigurator } from "./components/production/DrawerBoxConfigurator";
@@ -94,6 +95,7 @@ import type { MaterialCatalogEntry } from "./engine/materialCatalog";
 import type { MaterialUsageLocation } from "./types/materialUsage";
 import { furnitureCatalog } from "./data/furnitureCatalog";
 import { createPlacedFurniture } from "./types/placedFurniture";
+import { formatWorkspaceSelectionDimensions } from "./lib/workspaceSelectionReadout";
 import type { PlacedFurniture } from "./types/placedFurniture";
 import { parseProjectFile, serializeProjectFile } from "./engine/projectFile";
 import { calculateEdgeBandingSummary } from "./engine/edgeBanding";
@@ -372,6 +374,7 @@ function App() {
   const selectedPart = selectedFurniture?.parts.find(
     (part) => part.id === selectedPartId
   );
+  const selectedDimensions = selectedPart ?? selectedFurniture;
 
   const selectedCatalogItem = furnitureCatalog.find(
     (item) => item.id === selectedFurniture?.catalogId
@@ -2379,13 +2382,21 @@ function App() {
             {furniture.length} nesne
           </div>
           <Separator orientation="vertical" />
-          <div className="cad-status-item cad-status-selection">
-            <span>SEÇİM</span>
-            {selectedPart
-              ? selectedPart.name
-              : selectedFurniture
-                ? selectedFurniture.name
-                : "Seçim yok"}
+          <div className="cad-status-item cad-status-selection" aria-live="polite" aria-atomic="true">
+            <span className="cad-status-selection__label">SEÇİM</span>
+            <div className="cad-status-selection__value">
+              {(selectedPart || selectedFurniture) && (
+                <span className="cad-status-selection__kind">{selectedPart ? "PARÇA" : "MOBİLYA"}</span>
+              )}
+              <strong className="cad-status-selection__name">
+                {selectedPart ? selectedPart.name : selectedFurniture ? selectedFurniture.name : "Seçim yok"}
+              </strong>
+              {selectedDimensions && (
+                <small className="cad-status-selection__dimensions">
+                  {formatWorkspaceSelectionDimensions(selectedDimensions)}
+                </small>
+              )}
+            </div>
           </div>
           <div className="cad-status-right">BİRİM: mm</div>
         </footer>
