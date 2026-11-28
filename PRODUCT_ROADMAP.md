@@ -3822,3 +3822,29 @@ Düzeltilmiş uygulama commit'i [ea80b08b](https://github.com/Taylan789/MobilyaC
 
 
 **Güncel test-site entegrasyonu — 29 Kasım 2026 01:40 TRT:** UI sahibinin frontend-only PR [#308](https://github.com/Taylan789/MobilyaCAD/pull/308) ayrı merge commit [dbb90fed2c317ba1275d5920dea769246b9f0201](https://github.com/Taylan789/MobilyaCAD/commit/dbb90fed2c317ba1275d5920dea769246b9f0201) ile `dev/github-work` dalına alındı. Değişiklik yalnızca sahnede izolasyon dışında kalan nesnelerin gizlenmiş nesnelerden farklı, erişilebilir çelik-mavi/dotted durumla gösterilmesini ve forced-colors desteğini içerir; bu, tüm frontend yenilemesinin tamamlandığı anlamına gelmez. CI [#46197733588](https://github.com/Taylan789/MobilyaCAD/actions/runs/46197733588), QA [#46197733574](https://github.com/Taylan789/MobilyaCAD/actions/runs/46197733574) ve Pages [#46197733589](https://github.com/Taylan789/MobilyaCAD/actions/runs/46197733589) SUCCESS; QA 502 frontend + 907 domain testi geçti. Güncel test sitesi https://taylan789.github.io/MobilyaCAD/ exact `pages_build_version=dbb90fed2c317ba1275d5920dea769246b9f0201` ile doğrulandı. UI-owned INT-003 PR #206 hâlâ draft; specialist-owned INT-002/PERF-001 için gerçek branch/job bulunmadı.
+
+
+## 29 Kasım 2026 02:31 TRT — DOM-242: proje aile tanılarında son güvenli fallback (IMPLEMENTED, Actions pending)
+
+**Kullanıcı akışı ve kabul:** Proje üretim raporunda desteklenen bir mobilya ailesinin konstrüksiyon hesabı beklenmeyen bir değer fırlatırsa rapor özgün, uygulama içi doğrulama mesajını korur; kayıt dışı nesne/Proxy değerlerini okumaz, dönüştürmez veya string'e zorlamaz. Sabit fallback, her desteklenen aile için tipli ve eksiksizdir.
+
+**Teslimat:**
+- `constructionDiagnosticFallbacks`, `Record<SupportedProjectFurnitureFamily, string>` olarak yedi aileyi kapsar: cabinet, bookshelf, table, wardrobe, tv-unit, bathroom-vanity ve panel.
+- `constructionDiagnosticMessage` yalnızca `safeThrownMessage` kullanır; eski `instanceof Error` / `String(error)` genel fallback'i kaldırıldı.
+- Yeni domain source-contract testi exhaustive map'i, safe lookup'u ve unsafe formatter'ın yokluğunu doğrular; strict TypeScript gate yeni bir aile eklendiğinde map'in eksik kalmasını engeller.
+
+**Ölçülen 10/10 checklist delta:**
+- Güvenilirlik/veri güvenliği: 7/7 desteklenen aile için tipli fallback; source-contract regresyonu eklendi; exact-SHA CI/QA henüz bekleniyor.
+- Üretim doğruluğu: geometri, mm/0.1 mm normalizasyonu, adet, Part ID, malzeme, kenar bandı ve export sözleşmesi değişmedi.
+- CAD Core / UX: bu domain diliminde değişiklik yok.
+- Performans: viewport p95/bellek NOT MEASURED; mevcut bundle-size advisory ve lint uyarıları ayrı iş olarak izleniyor.
+- İnsan doğrulaması: CNC makine/postprocessor standardı, delik/bağlantı ölçüsü ve fiziksel atölye doğrulaması bu dilimde kapsam dışı.
+
+**Sıradaki 3-5 görev:**
+1. DOM-243 — project reconciliation/export public diagnostic catch sınırlarını opaque-safe olarak denetle; kısmi çıktı oluşmamasını test et.
+2. DOM-244 — mevcut JSON v1/v2 project-file round-trip testlerini üretim raporu diagnostic/provenance durumlarıyla ilişkilendir; UI sahibinin App dosyalarına dokunma.
+3. UI-owned INT-003 — PR #206 draft; startup/new/save/open entegrasyonu yalnızca UI sahibinin kapsamındadır.
+4. Specialist-owned INT-002/PERF-001 — adapter round-trip ve ölçümlü viewport profiling; ayrı uzman branch/job bulunmadan bu sahiplik devralınmaz.
+5. QA-003 — INT-002 kanıtı gelene kadar blocked kalır.
+
+**Doğrulama durumu:** Baseline `e5234334d99a50698a6bfaec6ff81f838b956f32` için CI [#46200469638](https://github.com/Taylan789/MobilyaCAD/actions/runs/46200469638), QA [#46200469621](https://github.com/Taylan789/MobilyaCAD/actions/runs/46200469621) ve Pages [#46200469633](https://github.com/Taylan789/MobilyaCAD/actions/runs/46200469633) SUCCESS. Bu yeni implementation SHA'sı için kontroller ve Pages deployment henüz doğrulanmadı.

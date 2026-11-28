@@ -337,18 +337,18 @@ function calculateFurnitureRequest(
   };
 }
 
-function diagnosticMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
+const constructionDiagnosticFallbacks: Record<SupportedProjectFurnitureFamily, string> = {
+  cabinet: "Dolap konstrüksiyonu güvenli biçimde doğrulanamadı.",
+  bookshelf: "Kitaplık konstrüksiyonu güvenli biçimde doğrulanamadı.",
+  table: "Masa konstrüksiyonu güvenli biçimde doğrulanamadı.",
+  wardrobe: "Gardırop konstrüksiyonu güvenli biçimde doğrulanamadı.",
+  "tv-unit": "TV ünitesi konstrüksiyonu güvenli biçimde doğrulanamadı.",
+  "bathroom-vanity": "Dolap konstrüksiyonu güvenli biçimde doğrulanamadı.",
+  panel: "Özel panel konstrüksiyonu güvenli biçimde doğrulanamadı."
+};
 
 function constructionDiagnosticMessage(error: unknown, family: SupportedProjectFurnitureFamily): string {
-  if (family === "panel") return safeThrownMessage(error, "Özel panel konstrüksiyonu güvenli biçimde doğrulanamadı.");
-  if (family === "table") return safeThrownMessage(error, "Masa konstrüksiyonu güvenli biçimde doğrulanamadı.");
-  if (family === "tv-unit") return safeThrownMessage(error, "TV ünitesi konstrüksiyonu güvenli biçimde doğrulanamadı.");
-  if (family === "wardrobe") return safeThrownMessage(error, "Gardırop konstrüksiyonu güvenli biçimde doğrulanamadı.");
-  if (family === "bookshelf") return safeThrownMessage(error, "Kitaplık konstrüksiyonu güvenli biçimde doğrulanamadı.");
-  if (family === "cabinet" || family === "bathroom-vanity") return safeThrownMessage(error, "Dolap konstrüksiyonu güvenli biçimde doğrulanamadı.");
-  return diagnosticMessage(error);
+  return safeThrownMessage(error, constructionDiagnosticFallbacks[family]);
 }
 
 function compareText(left: string, right: string): number {
