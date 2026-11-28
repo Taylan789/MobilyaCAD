@@ -2496,3 +2496,13 @@
 - **Ownership:** no `frontend/**`, adapter/benchmark-owned files, workflows, secrets/settings, helper-agent branches or `main` changes. UI-owned PR #303 remains separate; specialist-owned INT-002/PERF-001 remains unverified because its workflow job is disabled.
 - **AI Developer:** run [#46137450855](https://github.com/Taylan789/MobilyaCAD/actions/runs/46137450855) failed on OpenRouter free daily quota HTTP 429 (limit 50, remaining 0; reset 29 Nov 2026 03:00 TRT). No rerun, paid fallback or secret/setting change.
 - **Next:** DOM-240 — migrate bookshelf/table/TV/panel construction errors and their public report boundaries in small family-specific slices.
+
+
+## 28 Kasım 2026 18:24 TRT — DOM-239 QA correction (exact-SHA validation pending)
+
+- **Base HEAD:** `a4355c9f14868370c7a732ac05bb7c32332ef507`.
+- **Failed first SHA:** [a4355c9f14868370c7a732ac05bb7c32332ef507](https://github.com/Taylan789/MobilyaCAD/commit/a4355c9f14868370c7a732ac05bb7c32332ef507). CI [#46159643104](https://github.com/Taylan789/MobilyaCAD/actions/runs/46159643104) reported TS2304 for the missing `createSafeValidationError` import in `bodyPanelMaterials.ts`; QA [#46159643261](https://github.com/Taylan789/MobilyaCAD/actions/runs/46159643261) failed frontend test 359 because the shared resolver's missing-material diagnostic became the safe fallback. Pages [#46159643137](https://github.com/Taylan789/MobilyaCAD/actions/runs/46159643137) remains gated and must not deploy the failed SHA.
+- **Correction:** add the missing import after the module header comment. All geometry, mm/quantity calculations, Part IDs and existing material validation messages remain unchanged.
+- **Changed files:** `domain/production/bodyPanelMaterials.ts`, `AI_COORDINATION.md`, `AI_PROGRESS.md`, `PRODUCT_ROADMAP.md`.
+- **Validation:** corrected commit SHA and exact-SHA CI/QA/Pages results pending.
+- **Next:** verify the corrected SHA, then proceed to DOM-240 bookshelf/table/TV/panel safe diagnostic boundaries.

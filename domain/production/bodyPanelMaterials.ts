@@ -7,6 +7,8 @@
  * selected material catalogue entry.
  */
 
+import { createSafeValidationError } from "./safeThrownMessage.ts";
+
 export const BODY_PANEL_GROUPS = [
   "leftSide",
   "rightSide",

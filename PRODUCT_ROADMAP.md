@@ -3668,3 +3668,8 @@ Düzeltilmiş uygulama commit'i [8d471c86](https://github.com/Taylan789/MobilyaC
 3. DOM-242 — kalan project-production reconciliation/export diagnostic catch noktalarını audit et ve aile bazlı test matrisini tamamla.
 4. UI-owned INT-003 — JSON v2 startup/new/save/open entegrasyonu yalnızca frontend sahibinde kalır.
 5. Specialist-owned INT-002/PERF-001 — adapter round-trip ve viewport p95/bellek ölçümü uzman branch/PR kanıtını bekler; bu turda sahip olunan dosyalara dokunulmadı.
+
+
+### DOM-239 verification correction — 28 Kasım 2026 18:24 TRT
+
+The first implementation SHA `a4355c9f14868370c7a732ac05bb7c32332ef507` did not pass exact-SHA validation: CI found the missing `createSafeValidationError` import in the shared body-panel material resolver, and QA frontend test 359 showed that the expected missing-material diagnostic was replaced by the generic safe fallback. The correction adds the omitted import only; it does not change geometry, mm rounding, quantity, material mapping or export contracts. The failed SHA is not eligible for deployment. Corrected-SHA CI/QA/Pages verification is pending.
