@@ -3683,19 +3683,19 @@ Düzeltilmiş uygulama commit'i [ea80b08b](https://github.com/Taylan789/MobilyaC
 
 **Sıradaki ürün işi:** DOM-240 — bookshelf/table/TV/panel construction ailelerini aynı güvenli diagnostic sözleşmesine taşı. UI PR #302/#303 ve INT-003; integration/performance specialist sahipliği ayrı tutulur.
 
-## 28 Kasım 2026 19:47 TRT — DOM-240A: bookshelf diagnostic boundary
+## 28 Kasım 2026 19:47 TRT — DOM-240A VERIFIED: bookshelf diagnostic boundary
 
-**Ürün değeri:** Proje üretim raporu, kitaplık konstrüksiyonundaki kendi doğrulama mesajlarını kaybetmeden güvenli biçimde sunar; dış girdiden gelen opaque hata nesneleri hiçbir zaman okunmaz, yansıtılmaz veya string'e çevrilmez.
+**Ürün değeri:** Kitaplık konstrüksiyonunun dahili doğrulama mesajları proje raporunda korunur; dış girdiden gelen opaque hata nesneleri okunmadan güvenli bir blokaj tanısı üretilir.
 
-**Kabul kriterleri:**
-- Bookshelf construction içindeki doğrulama hataları ortak WeakMap kayıtlı createSafeValidationError ile oluşturulur.
-- Proje raporu yalnızca kayıtlı kitaplık tanısını korur; kayıt dışı thrown object/function/Proxy için sabit fallback verir.
-- Geçersiz dikey bölücü tanısı korunur; hostile getter hatasında sonuç blocked, canExport=false, result=null olur ve Proxy reflection trap sayıları sıfır kalır.
-- Geometri, mm yuvarlama, quantity, Part kimlikleri, malzeme tüketimi ve dışa aktarma sözleşmesi değişmez.
+**Tamamlanma ve kanıt:**
+- 59 kitaplık doğrulama hata noktası WeakMap kayıtlı safe-error helper'a taşındı.
+- Kayıtlı invalid-divider mesajı korunur; hostile getter/Proxy hatası sabit aile fallback'iyle blocked/null sonuç verir ve reflection trap sayıları sıfırdır.
+- [CI #46167440486](https://github.com/Taylan789/MobilyaCAD/actions/runs/46167440486), [QA #46167440432](https://github.com/Taylan789/MobilyaCAD/actions/runs/46167440432) ve [Pages #46167440430](https://github.com/Taylan789/MobilyaCAD/actions/runs/46167440430) exact SHA 5cc7f8af2531c8dc1d12422f74a1b11682c63957 için başarılıdır. QA: 498/498 frontend + 902/902 domain, 0 başarısız; strict TypeScript, lint 36 uyarı/0 hata, production build, production audit 0 açık.
+- Test sitesi exact SHA ile yayımlandı: https://taylan789.github.io/MobilyaCAD/.
 
-**10/10 checklist delta:** Güvenilirlik/veri güvenliği için kitaplık aile sınırı otomatik regresyon kapsamına alındı. Üretim doğruluğu hesapları değiştirilmedi. CAD Core/UX değişmedi; viewport p95/bellek NOT MEASURED. CNC/makine standardı ve fiziksel atölye doğrulaması insan doğrulaması gerektirir.
+**10/10 checklist delta:** Güvenilirlik/veri güvenliği — kitaplık diagnostic boundary otomatik regresyonla doğrulandı. Üretim hesap doğruluğu — geometri, mm, quantity, Part ve malzeme toplamları değiştirilmedi. CAD Core/UX değişmedi; viewport p95/bellek NOT MEASURED. CNC standardı ve fiziksel atölye doğrulaması insan doğrulaması gerektirir.
 
-**Durum:** Uygulama/test commit'i oluşturuluyor; exact-SHA CI/QA/Pages ve test-site deploy sonucu bekleniyor. Başarılı doğrulama görülmeden canlıya geçtiği iddia edilmez.
+**Kalan riskler:** 36 lint uyarısı ve bundle-size advisory; viewport p95/bellek ölçümü yok; CNC/postprocessor makine doğrulaması yok. UI-owned INT-003 PR #206 App entegrasyonu tamamlanana kadar merge edilmemeli; specialist-owned INT-002/PERF-001 için aktif branch/job bulunamadı ve QA-003 bloklu.
 
-**Sıradaki küçük dilimler:** DOM-240B table/TV/panel aileleri; DOM-241 drawer-box ve panel-cutout geometry; DOM-242 kalan reconciliation/export catch sınırları. UI-owned INT-003 ve specialist-owned INT-002/PERF-001 ayrı sahiplikte kalır.
+**Sıradaki küçük işler:** DOM-240B table/TV/panel family diagnostic sınırları; DOM-241 drawer-box ve panel-cutout; DOM-242 kalan reconciliation/export catch audit.
 

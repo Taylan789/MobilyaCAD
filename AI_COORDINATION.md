@@ -1443,13 +1443,17 @@ Bu dosya dört geliştirme/denetim rolünün ortak görev panosu ve entegrasyon 
 - **Ownership:** no `frontend/**`, adapter/benchmark-owned files, workflow, secrets/settings, helper-agent branch or `main` changes. UI PRs #302/#303 remain separate. No integration/performance-owned file was touched; no matching specialist branch was surfaced in the first branch listing page.
 - **Next:** DOM-240 — migrate bookshelf/table/TV/panel construction diagnostics and their public report catch boundaries in small family-specific slices.
 
-## 28 Kasım 2026 19:47 TRT — DOM-240A IMPLEMENTED (exact-SHA verification pending)
+## 28 Kasım 2026 19:47 TRT — DOM-240A VERIFIED
 
-- **Scope:** Bookshelf construction validation errors now use the shared WeakMap-backed safe diagnostic registry; the project-production report boundary preserves registered Turkish validation messages and returns a fixed bookshelf fallback for unregistered thrown objects/functions/Proxies.
-- **Regressions:** A project-level test verifies a specific invalid-divider diagnostic remains readable; a hostile getter throwing an opaque Proxy yields blocked/null output with all reflection-trap counters at zero.
-- **Invariants:** No geometry, 0.1 mm rounding, Part identity, material assignment, quantity, material summary or JSON/CSV contract changes.
-- **Ownership:** Otonom Ürün Geliştirme owns the domain files. No frontend/**, adapter/benchmark-owned files, workflows, secrets/settings, helper-agent branches or main changes.
-- **Coordination:** UI-owned INT-003 remains staged in PR #206 and explicitly unmerged pending App integration. Integration/performance job remains disabled (if: false); branch search returned no agent/integration-performance branch. INT-002/PERF-001 remain specialist-owned; QA-003 remains blocked.
-- **Validation:** exact-SHA CI, QA, strict shared-domain TypeScript, lint, production build, production-only audit and Pages deployment are pending. No test-site update is claimed yet.
-- **Next:** DOM-240B — migrate table/TV/panel construction diagnostics one family at a time; then DOM-241 drawer-box/panel-cutout boundaries.
+- **Implementation:** [commit 5cc7f8af](https://github.com/Taylan789/MobilyaCAD/commit/5cc7f8af2531c8dc1d12422f74a1b11682c63957) on dev/github-work.
+- **Delivery:** all 59 local bookshelf validation throw paths now use the shared WeakMap-backed safe diagnostic registry. The project-production report preserves registered Turkish diagnostics and returns a fixed fallback for unregistered thrown objects/functions/Proxies.
+- **Regression:** project-level invalid-divider diagnostics remain specific; hostile getter/opaque Proxy yields blocked/null output with zero reflection traps.
+- **Exact-SHA CI:** [#46167440486](https://github.com/Taylan789/MobilyaCAD/actions/runs/46167440486) SUCCESS.
+- **Exact-SHA QA:** [#46167440432](https://github.com/Taylan789/MobilyaCAD/actions/runs/46167440432) SUCCESS — 498/498 frontend + 902/902 domain tests, 0 failures; strict shared-domain TypeScript; lint 36 warnings / 0 errors; production build; production-only audit 0 vulnerabilities.
+- **Exact-SHA Pages:** [#46167440430](https://github.com/Taylan789/MobilyaCAD/actions/runs/46167440430) SUCCESS — deploy log confirms pages_build_version=5cc7f8af2531c8dc1d12422f74a1b11682c63957 at https://taylan789.github.io/MobilyaCAD/.
+- **Invariants:** no geometry, 0.1 mm rounding, Part IDs, material assignment/summary, quantity or JSON/CSV contract changes.
+- **Limits:** 36 existing lint warnings and bundle-size advisory remain; viewport p95/memory NOT MEASURED. CNC machine/postprocessor and physical workshop validation are not claimed.
+- **Ownership:** no frontend/**, adapter/benchmark-owned files, workflows, secrets/settings, helper-agent branches or main changes. UI-owned INT-003 remains staged and unmerged in PR #206 pending App integration. Integration/performance job is disabled (if: false); branch search found no agent/integration-performance branch. INT-002/PERF-001 remain specialist-owned; QA-003 remains blocked.
+- **AI Developer:** [#46137450855](https://github.com/Taylan789/MobilyaCAD/actions/runs/46137450855) failed on OpenRouter free-model daily HTTP 429 (50 limit / 0 remaining; reset 29 Nov 2026 03:00 TRT). Logs inspected; no stale-SHA rerun, paid fallback or secrets/settings change.
+- **Next:** DOM-240B — table/TV/panel diagnostic boundaries as separate tested slices; then DOM-241 drawer-box/panel-cutout boundaries.
 
