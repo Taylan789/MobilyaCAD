@@ -2631,3 +2631,14 @@
 - **Known limits:** viewport p95/memory NOT MEASURED; existing bundle-size advisory and lint warnings remain. Physical machine/workshop validation is not claimed.
 - **Ownership:** no `frontend/**`, adapter/benchmark-owned files, workflows, secrets/settings, helper-agent branches or `main` changes. UI-owned INT-003 PR #206 remains draft; INT-002/PERF-001 remain specialist-owned. AI Developer run #46176721750 failed on OpenRouter free-tier HTTP 429 and is not rerun before the 03:00 TRT reset.
 - **Next:** DOM-243 — audit remaining project reconciliation/export diagnostic boundaries for opaque thrown-value handling and atomic blocked/null behavior.
+
+
+## 29 Kasım 2026 02:31 TRT — DOM-242 test correction (exact-SHA verification pending)
+
+- **Implementation commit:** [d05054ab94712eb429295167b00ab961087e8237](https://github.com/Taylan789/MobilyaCAD/commit/d05054ab94712eb429295167b00ab961087e8237) — exhaustive opaque-safe fallback for all seven supported furniture families.
+- **First exact-SHA CI:** [#46202456070](https://github.com/Taylan789/MobilyaCAD/actions/runs/46202456070) SUCCESS.
+- **First exact-SHA QA:** [#46202456084](https://github.com/Taylan789/MobilyaCAD/actions/runs/46202456084) FAILURE in the newly added source-contract test: an escaped template-literal delimiter caused a Node `SyntaxError`. The previous 907 domain tests passed; the new test file failed during module parsing.
+- **First Pages gate:** [#46202456076](https://github.com/Taylan789/MobilyaCAD/actions/runs/46202456076) FAILURE because exact-SHA QA did not pass; deployment did not run, so the test site was not updated.
+- **Test correction commit:** [6c337d8a245e34411d2fe43e783125c30db0e73c](https://github.com/Taylan789/MobilyaCAD/commit/6c337d8a245e34411d2fe43e783125c30db0e73c) — replace the escaped template literal in the assertion message with ordinary string concatenation. Production source and calculation behavior are unchanged.
+- **Corrected exact-SHA CI/QA/Pages:** pending. No test or deployment success is claimed for the corrected SHA.
+- **Next:** confirm all corrected-SHA checks and Pages deployment; then proceed to DOM-243.
