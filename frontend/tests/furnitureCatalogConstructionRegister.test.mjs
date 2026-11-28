@@ -22,7 +22,7 @@ test("catalog cards surface only explicitly defined construction metadata", () =
 
 test("construction metadata is rendered as individually labelled register cells", () => {
   assert.ok(component.includes('className="mc-catalog-card__construction-entries"'));
-  assert.match(component, /className=\{`mc-catalog-card__construction-entry\\$\{entry\\.label === "MALZEME"/);
+  assert.ok(component.includes('className={`mc-catalog-card__construction-entry${entry.label === "MALZEME" ? " mc-catalog-card__construction-entry--material" : ""}`}'));
   assert.ok(component.includes('className="mc-catalog-card__construction-entry-label"'));
   assert.ok(component.includes('className="mc-catalog-card__construction-entry-value"'));
   assert.ok(component.includes('aria-hidden="true"'));
