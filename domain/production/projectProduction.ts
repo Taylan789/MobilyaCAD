@@ -663,7 +663,12 @@ export function calculateCabinetProjectProductionWithDiagnostics(
         bottomLengthMm: result.bottomLengthMm
       });
     } catch (error) {
-      addBlocked(furnitureId, family, "invalid-drawer", diagnosticMessage(error));
+      addBlocked(
+        furnitureId,
+        family,
+        "invalid-drawer",
+        safeThrownMessage(error, "Çekmece kutusu konstrüksiyonu güvenli biçimde doğrulanamadı.")
+      );
     }
   }
 

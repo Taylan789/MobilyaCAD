@@ -6,6 +6,8 @@
  * reveal, joinery, hardware, machining allowance or CNC coordinate is inferred.
  */
 
+import { createSafeValidationError } from "./safeThrownMessage.ts";
+
 export const DRAWER_PANEL_GROUPS = [
   "sidePanels",
   "frontBackPanels",
@@ -96,7 +98,7 @@ function isRecord(value: unknown): value is RecordValue {
 
 function requireRecord(value: unknown, label: string): RecordValue {
   if (!isRecord(value)) {
-    throw new Error(label + " geçerli bir nesne olmalıdır.");
+    throw createSafeValidationError(label + " geçerli bir nesne olmalıdır.");
   }
   return value;
 }
@@ -104,13 +106,13 @@ function requireRecord(value: unknown, label: string): RecordValue {
 function requireOnlyKeys(value: RecordValue, allowed: readonly string[], label: string): void {
   const unknownKey = Object.keys(value).find((key) => !allowed.includes(key));
   if (unknownKey !== undefined) {
-    throw new Error(label + " için desteklenmeyen alan: " + unknownKey + ".");
+    throw createSafeValidationError(label + " için desteklenmeyen alan: " + unknownKey + ".");
   }
 }
 
 function requireIdentifier(value: unknown, label: string): string {
   if (typeof value !== "string" || value.trim() === "" || value.trim() !== value) {
-    throw new Error(label + " boş olmayan ve kenar boşluğu içermeyen bir metin olmalıdır.");
+    throw createSafeValidationError(label + " boş olmayan ve kenar boşluğu içermeyen bir metin olmalıdır.");
   }
   return value;
 }
@@ -121,28 +123,28 @@ function requireMaterialId(value: unknown, label: string): string {
     value.trim() !== value ||
     !MATERIAL_ID_PATTERN.test(value)
   ) {
-    throw new Error(label + " geçerli bir katalog malzeme kimliği olmalıdır.");
+    throw createSafeValidationError(label + " geçerli bir katalog malzeme kimliği olmalıdır.");
   }
   return value;
 }
 
 function requirePositiveMm(value: unknown, label: string): number {
   if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
-    throw new Error(label + " sıfırdan büyük ve sonlu bir mm değeri olmalıdır.");
+    throw createSafeValidationError(label + " sıfırdan büyük ve sonlu bir mm değeri olmalıdır.");
   }
   return value;
 }
 
 function requirePositiveCount(value: unknown, label: string): number {
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value <= 0) {
-    throw new Error(label + " pozitif güvenli bir tam sayı olmalıdır.");
+    throw createSafeValidationError(label + " pozitif güvenli bir tam sayı olmalıdır.");
   }
   return value;
 }
 
 function normalizeMaterialCatalog(value: unknown): DrawerPanelMaterialCatalogEntry[] {
   if (!Array.isArray(value)) {
-    throw new Error("Çekmece panel malzeme kataloğu bir liste olmalıdır.");
+    throw createSafeValidationError("Çekmece panel malzeme kataloğu bir liste olmalıdır.");
   }
 
   const seenIds = new Set<string>();
@@ -156,25 +158,25 @@ function normalizeMaterialCatalog(value: unknown): DrawerPanelMaterialCatalogEnt
 
     const id = requireMaterialId(material.id, "Panel malzeme kataloğu kimliği");
     if (seenIds.has(id)) {
-      throw new Error("Yinelenen panel malzeme kimliği: " + id + ".");
+      throw createSafeValidationError("Yinelenen panel malzeme kimliği: " + id + ".");
     }
     seenIds.add(id);
 
     if (typeof material.name !== "string" || material.name.trim() === "") {
-      throw new Error(id + " panel malzemesinin adı boş olamaz.");
+      throw createSafeValidationError(id + " panel malzemesinin adı boş olamaz.");
     }
     if (material.category !== "panel" || material.unit !== "mm") {
-      throw new Error(id + " yalnızca mm birimli panel malzemesi olabilir.");
+      throw createSafeValidationError(id + " yalnızca mm birimli panel malzemesi olabilir.");
     }
     if (!Array.isArray(material.thicknessesMm) || material.thicknessesMm.length === 0) {
-      throw new Error(id + " için en az bir panel kalınlığı tanımlanmalıdır.");
+      throw createSafeValidationError(id + " için en az bir panel kalınlığı tanımlanmalıdır.");
     }
 
     const seenThicknesses = new Set<number>();
     const thicknessesMm = material.thicknessesMm.map((thickness) => {
       const normalizedThickness = requirePositiveMm(thickness, id + " panel kalınlığı");
       if (seenThicknesses.has(normalizedThickness)) {
-        throw new Error(id + " için yinelenen panel kalınlığı bulundu.");
+        throw createSafeValidationError(id + " için yinelenen panel kalınlığı bulundu.");
       }
       seenThicknesses.add(normalizedThickness);
       return normalizedThickness;
@@ -183,7 +185,7 @@ function normalizeMaterialCatalog(value: unknown): DrawerPanelMaterialCatalogEnt
     let decor: string | undefined;
     if (material.decor !== undefined) {
       if (typeof material.decor !== "string") {
-        throw new Error(id + " dekor etiketi metin olmalıdır.");
+        throw createSafeValidationError(id + " dekor etiketi metin olmalıdır.");
       }
       if (material.decor.trim() !== "") decor = material.decor.trim();
     }
@@ -203,7 +205,7 @@ function validateEdgeBanding(value: unknown): DrawerEdgeBanding {
   const source = requireRecord(value, "Çekmece panel grubu kenar bantlama ayarları");
   for (const key of Object.keys(source)) {
     if (!(DRAWER_PANEL_GROUPS as readonly string[]).includes(key)) {
-      throw new Error("Desteklenmeyen çekmece panel grubu: " + key + ".");
+      throw createSafeValidationError("Desteklenmeyen çekmece panel grubu: " + key + ".");
     }
   }
 
@@ -214,7 +216,7 @@ function validateEdgeBanding(value: unknown): DrawerEdgeBanding {
     const normalized = {} as DrawerEdgeBandingEdges;
     for (const edge of EDGE_KEYS) {
       if (typeof edges[edge] !== "boolean") {
-        throw new Error(group + " grubunun " + edge + " kenar bantlama değeri boolean olmalıdır.");
+        throw createSafeValidationError(group + " grubunun " + edge + " kenar bantlama değeri boolean olmalıdır.");
       }
       normalized[edge] = edges[edge] as boolean;
     }
@@ -227,7 +229,7 @@ function validateGrainDirections(value: unknown): DrawerGrainDirections {
   const source = requireRecord(value, "Çekmece panel grubu damar yönleri");
   for (const key of Object.keys(source)) {
     if (!(DRAWER_PANEL_GROUPS as readonly string[]).includes(key)) {
-      throw new Error("Desteklenmeyen damar yönü panel grubu: " + key + ".");
+      throw createSafeValidationError("Desteklenmeyen damar yönü panel grubu: " + key + ".");
     }
   }
 
@@ -235,7 +237,7 @@ function validateGrainDirections(value: unknown): DrawerGrainDirections {
   for (const group of DRAWER_PANEL_GROUPS) {
     const direction = source[group];
     if (!(GRAIN_DIRECTIONS as readonly unknown[]).includes(direction)) {
-      throw new Error(group + " panel grubu damar yönü geçersiz.");
+      throw createSafeValidationError(group + " panel grubu damar yönü geçersiz.");
     }
     result[group] = direction as DrawerGrainDirection;
   }
@@ -249,7 +251,7 @@ function validatePanelMaterialIds(value: unknown): Partial<Record<DrawerPanelGro
 
   for (const [group, materialId] of Object.entries(source)) {
     if (!(DRAWER_PANEL_GROUPS as readonly string[]).includes(group)) {
-      throw new Error("Desteklenmeyen çekmece panel malzeme grubu: " + group + ".");
+      throw createSafeValidationError("Desteklenmeyen çekmece panel malzeme grubu: " + group + ".");
     }
     result[group as DrawerPanelGroup] = requireMaterialId(
       materialId,
@@ -267,7 +269,7 @@ export function validateDrawerBoxConstructionRequest(
   requireOnlyKeys(root, ["schemaVersion", "furniture", "drawerGroup", "spec", "materials"],
     "Çekmece kutusu konstrüksiyon isteği");
   if (root.schemaVersion !== 1) {
-    throw new Error("Desteklenmeyen çekmece kutusu konstrüksiyon şema sürümü.");
+    throw createSafeValidationError("Desteklenmeyen çekmece kutusu konstrüksiyon şema sürümü.");
   }
 
   const furniture = requireRecord(root.furniture, "Mobilya kimliği");
@@ -294,7 +296,7 @@ export function validateDrawerBoxConstructionRequest(
   const panelMaterialIds = validatePanelMaterialIds(spec.panelMaterialIds);
 
   if (materialId !== undefined && !materialById.has(materialId)) {
-    throw new Error("Çekmece grubu malzeme kimliği " + materialId + " katalogda bulunamadı.");
+    throw createSafeValidationError("Çekmece grubu malzeme kimliği " + materialId + " katalogda bulunamadı.");
   }
 
   const thicknessByGroup: Record<DrawerPanelGroup, number> = {
@@ -309,26 +311,26 @@ export function validateDrawerBoxConstructionRequest(
     if (selectedMaterialId === undefined) continue;
     const selectedMaterial = materialById.get(selectedMaterialId);
     if (!selectedMaterial) {
-      throw new Error(group + " panel grubu için " + selectedMaterialId +
+      throw createSafeValidationError(group + " panel grubu için " + selectedMaterialId +
         " malzeme kimliği katalogda bulunamadı.");
     }
     if (!selectedMaterial.thicknessesMm.includes(thicknessByGroup[group])) {
-      throw new Error(selectedMaterial.name + " için " + thicknessByGroup[group] +
+      throw createSafeValidationError(selectedMaterial.name + " için " + thicknessByGroup[group] +
         " mm kalınlık katalogda tanımlı değil.");
     }
   }
 
   if (spec.bottomFit !== "between-sides-and-front-back") {
-    throw new Error("Desteklenmeyen çekmece taban konstrüksiyonu.");
+    throw createSafeValidationError("Desteklenmeyen çekmece taban konstrüksiyonu.");
   }
 
   const quantity = requirePositiveCount(spec.quantity, "Çekmece adedi");
   if (!Number.isSafeInteger(quantity * 2)) {
-    throw new Error("Çekmece parça adedi güvenli sayı sınırını aşıyor.");
+    throw createSafeValidationError("Çekmece parça adedi güvenli sayı sınırını aşıyor.");
   }
 
   if (typeof spec.material !== "string" || spec.material.trim() === "") {
-    throw new Error("Çekmece malzemesi belirtilmelidir.");
+    throw createSafeValidationError("Çekmece malzemesi belirtilmelidir.");
   }
 
   const normalizedSpec: DrawerBoxConstructionSpec = {
@@ -361,11 +363,11 @@ export function validateDrawerBoxConstructionRequest(
 
 function roundMm(value: number, label: string): number {
   if (!Number.isFinite(value) || value <= 0) {
-    throw new Error(label + " sıfırdan büyük ve sonlu bir mm değeri olmalıdır.");
+    throw createSafeValidationError(label + " sıfırdan büyük ve sonlu bir mm değeri olmalıdır.");
   }
   const rounded = Math.round(value * 10) / 10;
   if (!Number.isFinite(rounded) || rounded <= 0) {
-    throw new Error(label + " 0.1 mm hassasiyetinde pozitif kalmalıdır.");
+    throw createSafeValidationError(label + " 0.1 mm hassasiyetinde pozitif kalmalıdır.");
   }
   return rounded;
 }

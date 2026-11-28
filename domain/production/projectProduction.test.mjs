@@ -2491,3 +2491,52 @@ test("DOM-240D custom-panel construction preserves registered diagnostics and re
   });
 });
 
+
+
+test("DOM-241 drawer-box construction preserves registered diagnostics and blocks opaque throws without reflection", () => {
+  const furnitureId = "drawer-dom241-invalid";
+  const invalidDrawer = createDrawerRequest(furnitureId, "drawer-invalid", {
+    spec: { outerWidth: 0 }
+  });
+  const invalidReport = calculateCabinetProjectProductionWithDiagnostics({
+    schemaVersion: 1,
+    furniture: [createRequest(furnitureId)],
+    drawerBoxes: [invalidDrawer]
+  });
+  const invalidDiagnostic = invalidReport.blockedFurniture.find((item) => item.code === "invalid-drawer");
+
+  assert.equal(invalidReport.status, "blocked");
+  assert.equal(invalidReport.canExport, false);
+  assert.equal(invalidReport.result, null);
+  assert.equal(
+    invalidDiagnostic?.message,
+    "Çekmece kutusu dış genişliği sıfırdan büyük ve sonlu bir mm değeri olmalıdır."
+  );
+
+  const { thrown, traps } = createOpaqueThrownValueForProjectProductionTests();
+  const hostileDrawer = createDrawerRequest("drawer-dom241-opaque", "drawer-opaque");
+  Object.defineProperty(hostileDrawer, "spec", {
+    enumerable: true,
+    get() { throw thrown; }
+  });
+  const hostileReport = calculateCabinetProjectProductionWithDiagnostics({
+    schemaVersion: 1,
+    furniture: [createRequest("drawer-dom241-opaque")],
+    drawerBoxes: [hostileDrawer]
+  });
+  const hostileDiagnostic = hostileReport.blockedFurniture.find((item) => item.code === "invalid-drawer");
+
+  assert.equal(hostileReport.status, "blocked");
+  assert.equal(hostileReport.canExport, false);
+  assert.equal(hostileReport.result, null);
+  assert.equal(
+    hostileDiagnostic?.message,
+    "Çekmece kutusu konstrüksiyonu güvenli biçimde doğrulanamadı."
+  );
+  assert.deepEqual(traps, {
+    getPrototypeOf: 0,
+    get: 0,
+    ownKeys: 0,
+    getOwnPropertyDescriptor: 0
+  });
+});
