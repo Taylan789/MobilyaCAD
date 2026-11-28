@@ -3743,3 +3743,34 @@ Düzeltilmiş uygulama commit'i [ea80b08b](https://github.com/Taylan789/MobilyaC
 3. DOM-241B — panel-cutout geometry catch sınırları; fail-closed ve kısmi export yok.
 4. DOM-242 — project-production reconciliation/export diagnostic catch audit.
 5. UI-owned INT-003 ve specialist-owned INT-002/PERF-001 yalnızca kendi sahiplerinin PR/branch'lerinde ilerler.
+
+## 28 Kasım 2026 — DOM-240D: özel panel tanılarında güvenli hata provenance (VERIFIED)
+
+**Kullanıcı akışı:** Kullanıcı özel panel ölçüsü, malzeme kimliği/kalınlığı, damar yönü veya kenar bantlama girdisini verdiğinde, geçersiz değer özgün Türkçe açıklamayla raporlanır. Girdi erişimi sırasında bir getter/Proxy beklenmedik hata fırlatırsa rapor, hatayı okumaya veya kısmi parça listesi üretmeye çalışmadan güvenli biçimde bloklanır.
+
+**Tamamlanan dikey dilim:**
+- `panelConstruction.ts` içindeki tüm doğrulama hataları WeakMap kayıtlı ortak güvenli hata üreticisine taşındı.
+- `projectProduction.ts` özel panel ailesi için kayıtlı mesajı korur; kayıt dışı/opaque thrown value için sabit aile fallback'i kullanır.
+- Otomatik proje regresyonu hem kayıtlı geçersiz genişlik mesajını hem hostile getter → opaque Proxy akışını kapsar.
+- Başarılı olmayan hesaplama `blocked` durumunda kalır; `canExport=false` ve `result=null` koşulları korunur.
+
+**Değişen dosyalar:** `domain/production/panelConstruction.ts`, `domain/production/projectProduction.ts`, `domain/production/projectProduction.test.mjs`, `AI_COORDINATION.md`.
+
+**Exact-SHA kanıtı:** [Commit 1a5be28c](https://github.com/Taylan789/MobilyaCAD/commit/1a5be28c8dfb4661c7f614f0a4dcfb7c2465e060). CI [#46187251366](https://github.com/Taylan789/MobilyaCAD/actions/runs/46187251366), QA [#46187251329](https://github.com/Taylan789/MobilyaCAD/actions/runs/46187251329) ve Pages [#46187251332](https://github.com/Taylan789/MobilyaCAD/actions/runs/46187251332) SUCCESS. QA 500/500 frontend + 905/905 domain testini, strict shared-domain TypeScript'i, lint 36 uyarı/0 hata, production build ve production-only audit 0 bulguyu doğruladı. Pages deployment logu build version'ın tam olarak bu SHA olduğunu doğruladı: https://taylan789.github.io/MobilyaCAD/.
+
+**10/10 checklist delta:**
+- Veri güvenilirliği / hata güvenliği: özel panel tanı sınırı ve opaque Proxy regresyonu otomatik doğrulandı.
+- Üretim doğruluğu: geometri, mm yuvarlama, miktar, Part ID, malzeme ve kenar bandı hesapları değişmedi.
+- CAD Core / UX: bu dilimde değişmedi.
+- Performans: viewport p95/bellek NOT MEASURED; JS/CSS bundle-size advisory devam ediyor.
+- CNC / fiziksel üretim: makine standardı veya atölye doğrulaması yapılmadı; insan doğrulaması gerektirir.
+
+**Bilinen riskler:** 36 lint uyarısı; full-install audit'te 4 moderate development-tree advisory (production-only audit temiz); büyük JS chunk uyarısı. UI PR #306 henüz birleştirilmedi ve bu commit'in Pages dağıtımına dahil değil. Integration/Performance specialist branch/job bulunmadı; INT-002/PERF-001 uzman sahibinde kalıyor.
+
+**Sıradaki 3-5 küçük görev:**
+1. DOM-241 — drawer-box konstrüksiyon hata provenance ve project-report fallback; panel adedi/ölçü sözleşmesini koru.
+2. DOM-241B — panel-cutout geometry hata sınırları; fail-closed ve kısmi export yok.
+3. DOM-242 — kalan project-production reconciliation/export catch audit.
+4. UI-owned INT-003 — ayrı UI sahibinin App entegrasyonu PR'ı; bu ajan frontend dosyalarına veya PR'a dokunmaz.
+5. Specialist-owned INT-002/PERF-001 — adapter round-trip ve ölçümlü viewport profiling; uzman dalı/job olmadan bu ajan sahiplenmez.
+
