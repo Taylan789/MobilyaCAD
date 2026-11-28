@@ -3673,3 +3673,12 @@ Düzeltilmiş uygulama commit'i [8d471c86](https://github.com/Taylan789/MobilyaC
 ### DOM-239 verification correction — 28 Kasım 2026 18:24 TRT
 
 The first implementation SHA `a4355c9f14868370c7a732ac05bb7c32332ef507` did not pass exact-SHA validation: CI found the missing `createSafeValidationError` import in the shared body-panel material resolver, and QA frontend test 359 showed that the expected missing-material diagnostic was replaced by the generic safe fallback. The correction adds the omitted import only; it does not change geometry, mm rounding, quantity, material mapping or export contracts. The failed SHA is not eligible for deployment. Corrected-SHA CI/QA/Pages verification is pending.
+
+
+## 28 Kasım 2026 18:29 TRT — DOM-239 doğrulandı
+
+Düzeltilmiş uygulama commit'i [ea80b08b](https://github.com/Taylan789/MobilyaCAD/commit/ea80b08b2ea5ecbfbec90d4113a35f81e4e1922f) exact-SHA CI [#46159753219](https://github.com/Taylan789/MobilyaCAD/actions/runs/46159753219), QA [#46159753375](https://github.com/Taylan789/MobilyaCAD/actions/runs/46159753375) ve Pages [#46159753224](https://github.com/Taylan789/MobilyaCAD/actions/runs/46159753224) kontrollerinin tamamından geçti. QA 485/485 frontend ve 901/901 domain testini; strict shared-domain TypeScript, lint (36 uyarı / 0 hata), production build ve production-only audit (0 açık) doğruladı. Pages logu `pages_build_version=ea80b08b2ea5ecbfbec90d4113a35f81e4e1922f` ile tam SHA eşleşmesini ve https://taylan789.github.io/MobilyaCAD/ adresine başarılı dağıtımı doğruladı. İlk deneme SHA'sı eksik helper import nedeniyle CI/QA'da başarısız oldu ve deploy edilmedi; import düzeltmesi ayrı committe doğrulandı.
+
+**10/10 checklist delta:** Güvenilirlik/veri güvenliği — cabinet/wardrobe construction hata provenance ve opaque thrown-value güvenlik sınırı 2 yeni regresyonla doğrulandı. Üretim doğruluğu — mm/quantity/Part ve malzeme hesapları değişmedi. CAD Core/UX bu dilimde değişmedi; viewport p95/bellek NOT MEASURED. CNC/postprocessor ve fiziksel atölye doğrulaması insan doğrulaması gerektirir.
+
+**Sıradaki ürün işi:** DOM-240 — bookshelf/table/TV/panel construction ailelerini aynı güvenli diagnostic sözleşmesine taşı. UI PR #302/#303 ve INT-003; integration/performance specialist sahipliği ayrı tutulur.

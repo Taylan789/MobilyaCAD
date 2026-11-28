@@ -2506,3 +2506,20 @@
 - **Changed files:** `domain/production/bodyPanelMaterials.ts`, `AI_COORDINATION.md`, `AI_PROGRESS.md`, `PRODUCT_ROADMAP.md`.
 - **Validation:** corrected commit SHA and exact-SHA CI/QA/Pages results pending.
 - **Next:** verify the corrected SHA, then proceed to DOM-240 bookshelf/table/TV/panel safe diagnostic boundaries.
+
+
+## 28 Kasım 2026 18:29 TRT — DOM-239 VERIFIED
+
+- **Base HEAD:** `e55b5d14f0634673a28277d5a2be8d20b8a7e901`.
+- **First implementation attempt:** [a4355c9f14868370c7a732ac05bb7c32332ef507](https://github.com/Taylan789/MobilyaCAD/commit/a4355c9f14868370c7a732ac05bb7c32332ef507). CI [#46159643104](https://github.com/Taylan789/MobilyaCAD/actions/runs/46159643104) FAILED with TS2304 because the shared body-panel resolver used `createSafeValidationError` without importing it; QA [#46159643261](https://github.com/Taylan789/MobilyaCAD/actions/runs/46159643261) FAILED at frontend test 359 because the missing import replaced the expected missing-material diagnostic with a generic fallback. Pages [#46159643137](https://github.com/Taylan789/MobilyaCAD/actions/runs/46159643137) FAILED at the exact-SHA gate; that SHA was not deployed.
+- **Corrected implementation/test commit:** [ea80b08b2ea5ecbfbec90d4113a35f81e4e1922f](https://github.com/Taylan789/MobilyaCAD/commit/ea80b08b2ea5ecbfbec90d4113a35f81e4e1922f).
+- **Changed files across implementation and correction:** `domain/production/cabinetConstruction.ts`, `domain/production/wardrobeConstruction.ts`, `domain/production/bodyPanelMaterials.ts`, `domain/production/projectProduction.ts`, `domain/production/projectProduction.test.mjs`, `AI_COORDINATION.md`, `AI_PROGRESS.md`, `PRODUCT_ROADMAP.md`.
+- **Delivery:** cabinet/wardrobe construction and shared body-panel material validation errors are WeakMap-registered. Cabinet, wardrobe and bathroom-vanity carcass report catches preserve registered internal messages and use fixed fallbacks for unregistered thrown values. Geometry, mm rounding, quantities, Part IDs, material totals and export contracts are unchanged.
+- **Regressions:** 2 new project-level tests cover cabinet and wardrobe diagnostics, missing body-panel material propagation, blocked/null atomic output and zero opaque Proxy reflection traps.
+- **Exact-SHA CI:** [#46159753219](https://github.com/Taylan789/MobilyaCAD/actions/runs/46159753219) SUCCESS.
+- **Exact-SHA QA:** [#46159753375](https://github.com/Taylan789/MobilyaCAD/actions/runs/46159753375) SUCCESS — 485/485 frontend + 901/901 domain tests; strict shared-domain TypeScript; lint 36 warnings / 0 errors; production build; `npm audit --omit=dev --audit-level=high` found 0 vulnerabilities.
+- **Exact-SHA Pages:** [#46159753224](https://github.com/Taylan789/MobilyaCAD/actions/runs/46159753224) SUCCESS — deployment log reports `pages_build_version=ea80b08b2ea5ecbfbec90d4113a35f81e4e1922f`; test site https://taylan789.github.io/MobilyaCAD/.
+- **Known limits:** 36 lint warnings and bundle-size advisory remain; viewport p95/memory NOT MEASURED. CNC machine output and physical workshop validation are not claimed.
+- **AI Developer:** [#46137450855](https://github.com/Taylan789/MobilyaCAD/actions/runs/46137450855) failed due OpenRouter free daily quota HTTP 429 (limit 50, remaining 0; reset 29 Nov 2026 03:00 TRT). No rerun, paid fallback or secret/setting change.
+- **Ownership:** no frontend/**, adapter/benchmark-owned files, workflows, secrets/settings or main changes. UI PRs #302/#303 remain separate; no matching integration/performance branch was surfaced in the first branch listing page.
+- **Next:** DOM-240 — migrate bookshelf/table/TV/panel construction diagnostics and public catch boundaries.
