@@ -3634,3 +3634,8 @@ DOM-234 doğrulaması: implementation commit b1718461459d30d86b60653e9c4cc43a30d
 5. UI-owned INT-003 ve specialist-owned INT-002/PERF-001 ayrı sahiplikte kalır; adapter round-trip kanıtı QA-003 önkoşuludur.
 
 **Sahiplik:** `frontend/**`, adapter/benchmark-owned files, workflows, secrets/settings ve `main` bu dilimde değiştirilmedi.
+
+
+## 28 Kasım 2026 17:41 TRT — DOM-238 compatibility follow-up
+
+The first exact-SHA QA run caught an existing cross-layer contract: the frontend production adapter expects an unsupported **string** family (for example `custom-family`) to remain attached to the domain diagnostic. The first implementation returned null after moving all family errors into the safe catch. The parser now separates safe family reading from supported-family classification: string family metadata is preserved exactly; non-string/accessor failures still fail closed with a safe fallback and no thrown-value reflection. A new domain regression protects this contract. The first SHA was not deployed; the corrected SHA must pass CI + QA before Pages can publish.

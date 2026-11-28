@@ -2198,3 +2198,24 @@ test("DOM-238 registered hardware and edge-band validation diagnostics remain sp
     item.code === "invalid-edge-banding" && /birimi yalnızca mm veya m/.test(item.message)
   ), true);
 });
+
+
+test("DOM-238 unsupported string family remains attached to the diagnostic without unsafe coercion", () => {
+  const report = calculateCabinetProjectProductionWithDiagnostics({
+    schemaVersion: 1,
+    furniture: [{
+      schemaVersion: 1,
+      furniture: { id: "cab-custom-family" },
+      family: "custom-family"
+    }]
+  });
+
+  assert.equal(report.status, "blocked");
+  assert.equal(report.result, null);
+  assert.deepEqual(report.unsupportedFurniture, [{
+    furnitureId: "cab-custom-family",
+    family: "custom-family",
+    code: "unsupported-family",
+    message: "Proje mobilya ailesi desteklenmiyor: custom-family."
+  }]);
+});

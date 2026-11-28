@@ -175,21 +175,27 @@ function readFurnitureId(value: unknown, index: number): string {
   return id;
 }
 
-function readFurnitureFamily(value: unknown, index: number): SupportedProjectFurnitureFamily {
+function readFurnitureFamily(value: unknown, index: number): string {
   if (!isRecord(value)) {
     throw createSafeValidationError("Projenin " + (index + 1) + ". mobilya ailesi okunamadı.");
   }
-  if (value.family === undefined || value.family === "cabinet") return "cabinet";
-  if (value.family === "bookshelf") return "bookshelf";
-  if (value.family === "table") return "table";
-  if (value.family === "wardrobe") return "wardrobe";
-  if (value.family === "tv-unit") return "tv-unit";
-  if (value.family === "bathroom-vanity") return "bathroom-vanity";
-  if (value.family === "panel") return "panel";
-  if (typeof value.family !== "string") throw createSafeValidationError("Proje mobilya ailesi metin olmalıdır.");
-  throw createSafeValidationError("Proje mobilya ailesi desteklenmiyor: " + value.family + ".");
+  const family = value.family;
+  if (family === undefined) return "cabinet";
+  if (typeof family !== "string") {
+    throw createSafeValidationError("Proje mobilya ailesi metin olmalıdır.");
+  }
+  return family;
 }
 
+function isSupportedProjectFurnitureFamily(value: string): value is SupportedProjectFurnitureFamily {
+  return value === "cabinet" ||
+    value === "bookshelf" ||
+    value === "table" ||
+    value === "wardrobe" ||
+    value === "tv-unit" ||
+    value === "bathroom-vanity" ||
+    value === "panel";
+}
 function readProjectHardwareItem(value: unknown, index: number): ProjectHardwareItem {
   const entry = requireRecord(value, "Projenin " + (index + 1) + ". donanım kalemi");
   const allowed = ["id", "furnitureId", "hardwareId", "name", "quantity", "unit", "sourceReference", "sourcePartIds"];
@@ -475,13 +481,18 @@ export function calculateCabinetProjectProductionWithDiagnostics(
     }
     seenFurnitureIds.add(furnitureId);
 
-    let family: SupportedProjectFurnitureFamily;
+    let familyValue: string;
     try {
-      family = readFurnitureFamily(request, index);
+      familyValue = readFurnitureFamily(request, index);
     } catch (error) {
       addUnsupported(furnitureId, null, safeThrownMessage(error, "Proje mobilya ailesi güvenli biçimde doğrulanamadı."));
       continue;
     }
+    if (!isSupportedProjectFurnitureFamily(familyValue)) {
+      addUnsupported(furnitureId, familyValue, "Proje mobilya ailesi desteklenmiyor: " + familyValue + ".");
+      continue;
+    }
+    const family = familyValue;
     familyByFurnitureId.set(furnitureId, family);
 
     try {
