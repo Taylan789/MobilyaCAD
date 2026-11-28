@@ -2436,14 +2436,16 @@
 - Sonraki görev: DOM-235 — cut-plan parser/serializer hata sınırlarını denetle; exact-SHA Actions sonuçları görülmeden yeni aynı-dosya değişikliği başlatma.
 
 
-## 28 Kasım 2026 15:55 TRT — DOM-236 IMPLEMENTED (exact-SHA validation pending)
+## 28 Kasım 2026 16:00 TRT — DOM-236 VERIFIED
 
 - **Base HEAD:** `063fd48be46a6738ec66664539eaaa8127321040` on `dev/github-work`; latest base CI #46141910340, QA #46141910343 and Pages #46141910486 were already SUCCESS before this change.
 - **Dilim:** Single-plan JSON parser/serializer, create-plan failure handling, single-plan area summary and project-level area summary now use the shared WeakMap-backed safe validation error registry. Opaque external thrown objects/functions/Proxies are never inspected, reflected or coerced; internal validation messages remain available.
 - **Regressions:** Stable malformed-JSON fallback; preserved unsupported-format diagnostic; Proxy ownKeys throws through create, serialize, single area-summary and project area-summary boundaries with zero opaque thrown-value trap calls; blocked/null outputs and no partial JSON.
 - **Changed files:** `domain/production/sheetCutPlan.ts`, `domain/production/sheetCutPlan.test.mjs`, `domain/production/projectSheetCutPlanAreaSummary.ts`, `domain/production/projectSheetCutPlanAreaSummary.test.mjs`, `AI_COORDINATION.md`, `AI_PROGRESS.md`, `PRODUCT_ROADMAP.md`.
-- **Commit:** This implementation commit; SHA and exact-SHA CI/QA/Pages links will be recorded after GitHub Actions completes.
-- **Validation:** GitHub Actions not yet run for the new SHA. No local repository checkout was available in this automation runtime; automated Actions are the acceptance gate.
+- **Implementation/test commit:** [0dc469a9d9336a62381e3e51828f74d7391bb81b](https://github.com/Taylan789/MobilyaCAD/commit/0dc469a9d9336a62381e3e51828f74d7391bb81b).
+- **Exact-SHA CI:** [#46147301686](https://github.com/Taylan789/MobilyaCAD/actions/runs/46147301686) SUCCESS — frontend build and lint.
+- **Exact-SHA QA:** [#46147301727](https://github.com/Taylan789/MobilyaCAD/actions/runs/46147301727) SUCCESS — 477/477 frontend + 890/890 domain tests; DOM-236 regressions passed; strict shared-domain TypeScript; lint 36 warnings / 0 errors; production build; production-only audit 0 vulnerabilities.
+- **Exact-SHA Pages:** [#46147301677](https://github.com/Taylan789/MobilyaCAD/actions/runs/46147301677) SUCCESS — deployment log confirms pages_build_version=0dc469a9d9336a62381e3e51828f74d7391bb81b at https://taylan789.github.io/MobilyaCAD/.
 - **Known limits:** Existing lint warnings/chunk-size advisory remain; viewport p95/memory NOT MEASURED. CNC, machine-specific output and physical workshop validation are not claimed.
 - **Ownership:** No `frontend/**`, adapter/benchmark-owned files, workflow, secrets/settings or `main` changes. UI-owned INT-003 and specialist-owned INT-002/PERF-001 remain isolated.
 - **Next:** DOM-237 — audit remaining public production report/summary catch boundaries for unsafe thrown-value normalization.
