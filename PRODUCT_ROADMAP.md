@@ -3796,7 +3796,7 @@ Düzeltilmiş uygulama commit'i [ea80b08b](https://github.com/Taylan789/MobilyaC
 **Sıradaki adımlar:** DOM-241B panel-cutout geometry diagnostic boundary; ardından DOM-242 kalan reconciliation/export catch audit. UI-owned INT-003 ve specialist-owned INT-002/PERF-001 kendi branch/PR sahiplerinde kalır.
 
 
-## 29 Kasım 2026 01:33 TRT — DOM-241B: panel açıklığı güvenli tanı sınırı (IMPLEMENTED, verification pending)
+## 29 Kasım 2026 01:33 TRT — DOM-241B: panel açıklığı güvenli tanı sınırı (VERIFIED)
 
 **Kullanıcı akışı ve kabul:** Proje üretim raporuna bağlı panel açıklığı geometrisi geçersizse rapor özgün doğrulama mesajını korur. Getter veya Proxy beklenmedik bir değer fırlatırsa hata nesnesi incelenmez; proje atomik biçimde blocked kalır, dışa aktarma kapalıdır ve kısmi Part sonucu dönmez.
 
@@ -3806,7 +3806,7 @@ Düzeltilmiş uygulama commit'i [ea80b08b](https://github.com/Taylan789/MobilyaC
 - Regresyon geçersiz genişlik mesajını ve hostile `schemaVersion` getter → opaque Proxy akışını kapsar; Proxy reflection trap sayısı 0'dır.
 - Geometri, 0.1 mm normalizasyonu, Part ID, dış/iç kenar bantlama, quantity ve JSON v1/CSV fail-closed sınırları değişmez.
 
-**Exact-SHA doğrulama:** Bu commit için CI, QA, production build ve Pages sonuçları henüz bekleniyor. Doğrulama görülmeden başarı veya dağıtım iddiası yoktur.
+**Exact-SHA doğrulama:** Implementation [39a432436f06283d6fb12ad292a6eda162f5933e](https://github.com/Taylan789/MobilyaCAD/commit/39a432436f06283d6fb12ad292a6eda162f5933e); CI [#46197611338](https://github.com/Taylan789/MobilyaCAD/actions/runs/46197611338), QA [#46197611316](https://github.com/Taylan789/MobilyaCAD/actions/runs/46197611316) ve Pages [#46197611296](https://github.com/Taylan789/MobilyaCAD/actions/runs/46197611296) SUCCESS. QA 500/500 frontend + 907/907 domain testini, DOM-241B regresyon #356'yı, strict shared-domain TypeScript'i, lint 36 uyarı / 0 hata, production build ve production-only audit 0 bulguyu doğruladı. Pages exact `pages_build_version=39a432436f06283d6fb12ad292a6eda162f5933e` değerini https://taylan789.github.io/MobilyaCAD/ için doğruladı.
 
 **10/10 checklist delta:**
 - Güvenilirlik/veri güvenliği: panel açıklığı diagnostic boundary otomatik regresyonla kapsandı; opaque Proxy reflection 0.
@@ -3819,3 +3819,6 @@ Düzeltilmiş uygulama commit'i [ea80b08b](https://github.com/Taylan789/MobilyaC
 1. DOM-242 — project-production reconciliation/export catch sınırlarının kalanını opaque-safe hale getir ve family-level blocked/null regresyonlarını tamamla.
 2. UI-owned INT-003 — JSON v2 App startup/new/save/open entegrasyonu yalnızca UI sahibinin PR #206 kapsamında.
 3. Specialist-owned INT-002/PERF-001 — adapter round-trip ve ölçümlü viewport profiling; gerçek uzman branch/job olmadan bu alan sahiplenilmez.
+
+
+**Güncel test-site entegrasyonu — 29 Kasım 2026 01:40 TRT:** UI sahibinin frontend-only PR [#308](https://github.com/Taylan789/MobilyaCAD/pull/308) ayrı merge commit [dbb90fed2c317ba1275d5920dea769246b9f0201](https://github.com/Taylan789/MobilyaCAD/commit/dbb90fed2c317ba1275d5920dea769246b9f0201) ile `dev/github-work` dalına alındı. Değişiklik yalnızca sahnede izolasyon dışında kalan nesnelerin gizlenmiş nesnelerden farklı, erişilebilir çelik-mavi/dotted durumla gösterilmesini ve forced-colors desteğini içerir; bu, tüm frontend yenilemesinin tamamlandığı anlamına gelmez. CI [#46197733588](https://github.com/Taylan789/MobilyaCAD/actions/runs/46197733588), QA [#46197733574](https://github.com/Taylan789/MobilyaCAD/actions/runs/46197733574) ve Pages [#46197733589](https://github.com/Taylan789/MobilyaCAD/actions/runs/46197733589) SUCCESS; QA 502 frontend + 907 domain testi geçti. Güncel test sitesi https://taylan789.github.io/MobilyaCAD/ exact `pages_build_version=dbb90fed2c317ba1275d5920dea769246b9f0201` ile doğrulandı. UI-owned INT-003 PR #206 hâlâ draft; specialist-owned INT-002/PERF-001 için gerçek branch/job bulunmadı.
