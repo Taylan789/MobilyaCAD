@@ -3848,3 +3848,12 @@ Düzeltilmiş uygulama commit'i [ea80b08b](https://github.com/Taylan789/MobilyaC
 5. QA-003 — INT-002 kanıtı gelene kadar blocked kalır.
 
 **Doğrulama durumu:** Baseline `e5234334d99a50698a6bfaec6ff81f838b956f32` için CI [#46200469638](https://github.com/Taylan789/MobilyaCAD/actions/runs/46200469638), QA [#46200469621](https://github.com/Taylan789/MobilyaCAD/actions/runs/46200469621) ve Pages [#46200469633](https://github.com/Taylan789/MobilyaCAD/actions/runs/46200469633) SUCCESS. Bu yeni implementation SHA'sı için kontroller ve Pages deployment henüz doğrulanmadı.
+
+
+## 29 Kasım 2026 02:31 TRT — DOM-242 doğrulama düzeltmesi (Actions pending)
+
+- İlk implementation commit [d05054ab](https://github.com/Taylan789/MobilyaCAD/commit/d05054ab94712eb429295167b00ab961087e8237) için CI [#46202456070](https://github.com/Taylan789/MobilyaCAD/actions/runs/46202456070) başarılıdır.
+- QA [#46202456084](https://github.com/Taylan789/MobilyaCAD/actions/runs/46202456084), yeni domain test dosyasındaki kaçışlı template-literal ayıracı nedeniyle `SyntaxError` verdi. Önceden var olan 907 domain testi geçti; yeni test dosyası parse aşamasında başarısız oldu.
+- Pages gate [#46202456076](https://github.com/Taylan789/MobilyaCAD/actions/runs/46202456076) başarısız olduğundan yeni sürüm dağıtılmadı. Önceki doğrulanmış test sitesi korunuyor.
+- Düzeltme yalnızca test assertion mesajını güvenli string birleştirmesine çevirir; üretim/domain davranışı değişmez.
+- Sıradaki adım: düzeltme SHA'sında tüm QA adımlarını ve Pages exact-SHA doğrulamasını geçirmek; ardından DOM-243.

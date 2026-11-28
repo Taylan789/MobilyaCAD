@@ -24,7 +24,7 @@ test("DOM-242 project family diagnostic fallbacks are exhaustive and opaque-safe
     '"bathroom-vanity":',
     "panel:"
   ]) {
-    assert.ok(fallbackMap[1].includes(key), \`missing fallback entry: \${key}\`);
+    assert.ok(fallbackMap[1].includes(key), "missing fallback entry: " + key);
   }
 
   assert.match(
