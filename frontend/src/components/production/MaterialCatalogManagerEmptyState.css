@@ -559,3 +559,89 @@
     outline-offset: 4px;
   }
 }
+
+
+/* UI-MATERIAL-EMPTY-STATE-CONTAINER-FIT-002 — compact real empty states to the material panel's own width. */
+@container material-catalog (max-width: 420px) {
+  .mc-material-library__empty:not(.mc-material-library__empty--search) {
+    min-height: 0;
+    grid-template-columns: 28px minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+    gap: 4px 8px;
+    padding: 10px;
+  }
+
+  .mc-material-library__empty:not(.mc-material-library__empty--search) > svg {
+    width: 28px;
+    height: 28px;
+    padding: 5px;
+    align-self: start;
+  }
+
+  .mc-material-library__empty:not(.mc-material-library__empty--search) > strong {
+    font-size: 11px;
+    overflow-wrap: anywhere;
+  }
+
+  .mc-material-library__empty:not(.mc-material-library__empty--search) > p {
+    font-size: 9px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+
+  .mc-material-library__empty-action {
+    min-height: 36px;
+    margin-top: 3px;
+    padding-inline: 9px;
+    white-space: normal;
+    text-align: left;
+    line-height: 1.35;
+  }
+
+  .mc-material-library__empty.mc-material-library__empty--search {
+    min-height: 0;
+    grid-template-columns: 26px minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto;
+    gap: 4px 8px;
+    padding: 9px;
+  }
+
+  .mc-material-library__empty.mc-material-library__empty--search > svg {
+    grid-row: 1 / 4;
+    width: 26px;
+    height: 26px;
+    padding: 5px;
+  }
+
+  .mc-material-library__empty.mc-material-library__empty--search > strong {
+    font-size: 11px;
+    overflow-wrap: anywhere;
+  }
+
+  .mc-material-library__empty.mc-material-library__empty--search > p {
+    font-size: 9px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+
+  .mc-material-library__empty.mc-material-library__empty--search .mc-material-library__empty-context {
+    gap: 4px;
+  }
+
+  .mc-material-library__empty.mc-material-library__empty--search .mc-material-library__empty-context > span {
+    max-width: 100%;
+    padding: 4px 5px;
+  }
+
+  .mc-material-library__empty.mc-material-library__empty--search .mc-material-library__empty-context strong {
+    max-width: 120px;
+    font-size: 9px;
+  }
+
+  .mc-material-library__empty.mc-material-library__empty--search > button {
+    min-height: 36px;
+    padding-inline: 9px;
+    white-space: normal;
+    line-height: 1.35;
+  }
+}
