@@ -1,3 +1,4 @@
+import { createSafeValidationError } from "./safeThrownMessage.ts";
 import type { BodyPanelMaterialCatalogEntry } from "./bodyPanelMaterials.ts";
 import type { EdgeBandingEdges } from "./cabinetConstruction.ts";
 
@@ -64,45 +65,45 @@ function isRecord(value: unknown): value is RecordValue {
 }
 
 function requireRecord(value: unknown, label: string): RecordValue {
-  if (!isRecord(value)) throw new Error(label + " geçerli bir nesne olmalıdır.");
+  if (!isRecord(value)) throw createSafeValidationError(label + " geçerli bir nesne olmalıdır.");
   return value;
 }
 
 function requireOnlyKeys(value: RecordValue, allowed: readonly string[], label: string): void {
   const unknownKey = Object.keys(value).find((key) => !allowed.includes(key));
-  if (unknownKey !== undefined) throw new Error(label + " için desteklenmeyen alan: " + unknownKey + ".");
+  if (unknownKey !== undefined) throw createSafeValidationError(label + " için desteklenmeyen alan: " + unknownKey + ".");
 }
 
 function requireText(value: unknown, label: string): string {
   if (typeof value !== "string" || value.trim() === "" || value.trim() !== value) {
-    throw new Error(label + " boş olmayan ve kenar boşluğu içermeyen bir metin olmalıdır.");
+    throw createSafeValidationError(label + " boş olmayan ve kenar boşluğu içermeyen bir metin olmalıdır.");
   }
   return value;
 }
 
 function requireMaterialId(value: unknown, label: string): string {
   if (typeof value !== "string" || value.trim() !== value || !MATERIAL_ID_PATTERN.test(value)) {
-    throw new Error(label + " geçerli bir katalog malzeme kimliği olmalıdır.");
+    throw createSafeValidationError(label + " geçerli bir katalog malzeme kimliği olmalıdır.");
   }
   return value;
 }
 
 function requirePositiveMm(value: unknown, label: string): number {
   if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
-    throw new Error(label + " sıfırdan büyük ve sonlu bir mm değeri olmalıdır.");
+    throw createSafeValidationError(label + " sıfırdan büyük ve sonlu bir mm değeri olmalıdır.");
   }
   const scaled = value * 10;
-  if (!Number.isFinite(scaled)) throw new Error(label + " 0.1 mm normalizasyon aralığını aşıyor.");
+  if (!Number.isFinite(scaled)) throw createSafeValidationError(label + " 0.1 mm normalizasyon aralığını aşıyor.");
   const rounded = Math.round(scaled + Number.EPSILON * 10) / 10;
   if (!Number.isFinite(rounded) || rounded <= 0) {
-    throw new Error(label + " 0.1 mm hassasiyetinde pozitif kalmalıdır.");
+    throw createSafeValidationError(label + " 0.1 mm hassasiyetinde pozitif kalmalıdır.");
   }
   return rounded;
 }
 
 function requireQuantity(value: unknown): number {
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value <= 0) {
-    throw new Error("Özel panel adedi pozitif güvenli bir tam sayı olmalıdır.");
+    throw createSafeValidationError("Özel panel adedi pozitif güvenli bir tam sayı olmalıdır.");
   }
   return value;
 }
@@ -113,7 +114,7 @@ function validateEdgeBanding(value: unknown): EdgeBandingEdges {
   const result = {} as EdgeBandingEdges;
   for (const edge of EDGE_KEYS) {
     if (typeof source[edge] !== "boolean") {
-      throw new Error("Özel panel " + edge + " kenar bantlama değeri boolean olmalıdır.");
+      throw createSafeValidationError("Özel panel " + edge + " kenar bantlama değeri boolean olmalıdır.");
     }
     result[edge] = source[edge] as boolean;
   }
@@ -121,27 +122,27 @@ function validateEdgeBanding(value: unknown): EdgeBandingEdges {
 }
 
 function normalizeMaterials(value: unknown): BodyPanelMaterialCatalogEntry[] {
-  if (!Array.isArray(value)) throw new Error("Özel panel malzeme kataloğu bir liste olmalıdır.");
+  if (!Array.isArray(value)) throw createSafeValidationError("Özel panel malzeme kataloğu bir liste olmalıdır.");
   const seenIds = new Set<string>();
   return value.map((rawEntry, index) => {
     const entry = requireRecord(rawEntry, "Özel panel malzeme kataloğunun " + (index + 1) + ". kaydı");
     requireOnlyKeys(entry, ["id", "name", "category", "thicknessesMm", "unit"], "Özel panel malzeme kataloğu kaydı");
     const id = requireMaterialId(entry.id, "Özel panel katalog kimliği");
-    if (seenIds.has(id)) throw new Error("Yinelenen özel panel malzeme kimliği: " + id + ".");
+    if (seenIds.has(id)) throw createSafeValidationError("Yinelenen özel panel malzeme kimliği: " + id + ".");
     seenIds.add(id);
     if (typeof entry.name !== "string" || entry.name.trim() === "") {
-      throw new Error(id + " panel malzemesinin adı boş olamaz.");
+      throw createSafeValidationError(id + " panel malzemesinin adı boş olamaz.");
     }
     if (entry.category !== "panel" || entry.unit !== "mm") {
-      throw new Error(id + " yalnızca mm birimli panel malzemesi olabilir.");
+      throw createSafeValidationError(id + " yalnızca mm birimli panel malzemesi olabilir.");
     }
     if (!Array.isArray(entry.thicknessesMm) || entry.thicknessesMm.length === 0) {
-      throw new Error(id + " için en az bir panel kalınlığı tanımlanmalıdır.");
+      throw createSafeValidationError(id + " için en az bir panel kalınlığı tanımlanmalıdır.");
     }
     const seenThicknesses = new Set<number>();
     const thicknessesMm = entry.thicknessesMm.map((thickness) => {
       const normalized = requirePositiveMm(thickness, id + " panel kalınlığı");
-      if (seenThicknesses.has(normalized)) throw new Error(id + " için yinelenen panel kalınlığı bulundu.");
+      if (seenThicknesses.has(normalized)) throw createSafeValidationError(id + " için yinelenen panel kalınlığı bulundu.");
       seenThicknesses.add(normalized);
       return normalized;
     });
@@ -153,8 +154,8 @@ function normalizeMaterials(value: unknown): BodyPanelMaterialCatalogEntry[] {
 export function validatePanelConstructionRequest(value: unknown): PanelConstructionRequest {
   const root = requireRecord(value, "Özel panel konstrüksiyon isteği");
   requireOnlyKeys(root, ["schemaVersion", "family", "furniture", "profile", "materials"], "Özel panel konstrüksiyon isteği");
-  if (root.schemaVersion !== 1) throw new Error("Desteklenmeyen özel panel konstrüksiyon şema sürümü.");
-  if (root.family !== "panel") throw new Error("Özel panel konstrüksiyon ailesi açıkça panel olmalıdır.");
+  if (root.schemaVersion !== 1) throw createSafeValidationError("Desteklenmeyen özel panel konstrüksiyon şema sürümü.");
+  if (root.family !== "panel") throw createSafeValidationError("Özel panel konstrüksiyon ailesi açıkça panel olmalıdır.");
 
   const furniture = requireRecord(root.furniture, "Özel panel ölçüleri");
   requireOnlyKeys(
@@ -178,7 +179,7 @@ export function validatePanelConstructionRequest(value: unknown): PanelConstruct
     ...(materialId === undefined ? {} : { materialId })
   };
   if (!(GRAIN_DIRECTIONS as readonly unknown[]).includes(profile.grainDirection)) {
-    throw new Error("Özel panel damar yönü length, width veya none olmalıdır.");
+    throw createSafeValidationError("Özel panel damar yönü length, width veya none olmalıdır.");
   }
   return {
     schemaVersion: 1,
@@ -198,9 +199,9 @@ function resolveMaterial(
 ): { material: string; materialId?: string } {
   if (furniture.materialId === undefined) return { material: furniture.material };
   const selected = materials.find((entry) => entry.id === furniture.materialId);
-  if (!selected) throw new Error(furniture.materialId + " özel panel malzeme kimliği katalogda bulunamadı.");
+  if (!selected) throw createSafeValidationError(furniture.materialId + " özel panel malzeme kimliği katalogda bulunamadı.");
   if (!selected.thicknessesMm.includes(furniture.thicknessMm)) {
-    throw new Error(selected.name + " için " + furniture.thicknessMm + " mm kalınlık katalogda tanımlı değil.");
+    throw createSafeValidationError(selected.name + " için " + furniture.thicknessMm + " mm kalınlık katalogda tanımlı değil.");
   }
   return { material: selected.name, materialId: selected.id };
 }

@@ -342,6 +342,7 @@ function diagnosticMessage(error: unknown): string {
 }
 
 function constructionDiagnosticMessage(error: unknown, family: SupportedProjectFurnitureFamily): string {
+  if (family === "panel") return safeThrownMessage(error, "Özel panel konstrüksiyonu güvenli biçimde doğrulanamadı.");
   if (family === "table") return safeThrownMessage(error, "Masa konstrüksiyonu güvenli biçimde doğrulanamadı.");
   if (family === "tv-unit") return safeThrownMessage(error, "TV ünitesi konstrüksiyonu güvenli biçimde doğrulanamadı.");
   if (family === "wardrobe") return safeThrownMessage(error, "Gardırop konstrüksiyonu güvenli biçimde doğrulanamadı.");

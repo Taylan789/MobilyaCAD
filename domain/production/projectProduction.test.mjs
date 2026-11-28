@@ -2419,3 +2419,75 @@ test("DOM-240C TV-unit construction preserves registered diagnostics and rejects
   });
 });
 
+test("DOM-240D custom-panel construction preserves registered diagnostics and rejects opaque throws without reflection", () => {
+  const invalid = {
+    schemaVersion: 1,
+    family: "panel",
+    furniture: {
+      id: "panel-dom240d-invalid",
+      name: "Özel panel",
+      widthMm: 0,
+      lengthMm: 250,
+      thicknessMm: 18,
+      quantity: 1,
+      material: "Legacy MDF"
+    },
+    profile: {
+      edgeBanding: { top: false, bottom: false, left: false, right: false },
+      grainDirection: "length"
+    },
+    materials: []
+  };
+  const invalidReport = calculateCabinetProjectProductionWithDiagnostics({
+    schemaVersion: 1,
+    furniture: [invalid]
+  });
+
+  assert.equal(invalidReport.status, "blocked");
+  assert.equal(invalidReport.canExport, false);
+  assert.equal(invalidReport.result, null);
+  assert.equal(
+    invalidReport.blockedFurniture[0].message,
+    "Özel panel genişliği sıfırdan büyük ve sonlu bir mm değeri olmalıdır."
+  );
+
+  const { thrown, traps } = createOpaqueThrownValueForProjectProductionTests();
+  const hostile = {
+    schemaVersion: 1,
+    family: "panel",
+    furniture: {
+      id: "panel-dom240d-opaque",
+      name: "Özel panel",
+      widthMm: 900,
+      lengthMm: 250,
+      thicknessMm: 18,
+      quantity: 1,
+      material: "Legacy MDF"
+    },
+    materials: []
+  };
+  Object.defineProperty(hostile, "profile", {
+    enumerable: true,
+    get() { throw thrown; }
+  });
+
+  const hostileReport = calculateCabinetProjectProductionWithDiagnostics({
+    schemaVersion: 1,
+    furniture: [hostile]
+  });
+
+  assert.equal(hostileReport.status, "blocked");
+  assert.equal(hostileReport.canExport, false);
+  assert.equal(hostileReport.result, null);
+  assert.equal(
+    hostileReport.blockedFurniture[0].message,
+    "Özel panel konstrüksiyonu güvenli biçimde doğrulanamadı."
+  );
+  assert.deepEqual(traps, {
+    getPrototypeOf: 0,
+    get: 0,
+    ownKeys: 0,
+    getOwnPropertyDescriptor: 0
+  });
+});
+
