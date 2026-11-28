@@ -20,7 +20,7 @@ const narrow = compact.split(
   "@media (min-width: 761px) and (max-width: 900px)",
 )[1] ?? "";
 
-function ruleBody(source: string, selector: string): string {
+function ruleBody(source, selector) {
   const start = source.indexOf(selector);
   const open = source.indexOf("{", start);
   const close = source.indexOf("}", open);
