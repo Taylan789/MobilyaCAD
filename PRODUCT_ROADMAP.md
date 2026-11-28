@@ -3701,7 +3701,7 @@ Düzeltilmiş uygulama commit'i [ea80b08b](https://github.com/Taylan789/MobilyaC
 
 
 
-## 28 Kasım 2026 20:30 TRT — DOM-240B: masa konstrüksiyonu güvenli tanı sınırı (uygulandı, doğrulama bekliyor)
+## 28 Kasım 2026 20:30 TRT — DOM-240B: masa konstrüksiyonu güvenli tanı sınırı (doğrulandı)
 
 **Kullanıcı değeri:** Hatalı masa ölçüsü gibi domain doğrulama mesajları proje üretim raporunda özgün Türkçe açıklamayla korunur. Dışarıdan fırlatılan nesne/Proxy değerleri okunmadan güvenli ve atomik blokaj tanısı üretilir.
 
@@ -3715,7 +3715,7 @@ Düzeltilmiş uygulama commit'i [ea80b08b](https://github.com/Taylan789/MobilyaC
 
 **Değişen dosyalar:** `domain/production/tableConstruction.ts`, `domain/production/projectProduction.ts`, `domain/production/projectProduction.test.mjs`, `AI_COORDINATION.md`, `AI_PROGRESS.md`, `PRODUCT_ROADMAP.md`.
 
-**Doğrulama:** Base HEAD `d33906d69ca87b970ab620f2997b071300f5659a` CI [#46167843194](https://github.com/Taylan789/MobilyaCAD/actions/runs/46167843194), QA [#46167843186](https://github.com/Taylan789/MobilyaCAD/actions/runs/46167843186) ve Pages [#46167843158](https://github.com/Taylan789/MobilyaCAD/actions/runs/46167843158) başarılıydı. Yeni commit için exact-SHA CI/QA/Pages sonuçları bekleniyor; test sitesi yeni SHA'ya geçtiği iddia edilmez.
+**Exact-SHA doğrulama:** Uygulama commit'i [2015cf1a0facfdd959939ebac905e3815f3c4250](https://github.com/Taylan789/MobilyaCAD/commit/2015cf1a0facfdd959939ebac905e3815f3c4250) için CI [#46171089260](https://github.com/Taylan789/MobilyaCAD/actions/runs/46171089260), QA [#46171089230](https://github.com/Taylan789/MobilyaCAD/actions/runs/46171089230) ve Pages [#46171089188](https://github.com/Taylan789/MobilyaCAD/actions/runs/46171089188) SUCCESS. QA 500/500 frontend + 903/903 domain testini, strict TypeScript, lint 36 uyarı/0 hata, production build ve production-only audit 0 açık bulguyu doğruladı. Pages logu pages_build_version değerinin tam olarak 2015cf1a0facfdd959939ebac905e3815f3c4250 olduğunu ve https://taylan789.github.io/MobilyaCAD/ adresine dağıtımı doğruladı. Full dependency install 4 moderate development-tree advisory bildiriyor; production-only audit temizdir.
 
 **Sıradaki küçük işler:** DOM-240C — TV ünitesi güvenli tan sınırı; DOM-240D — özel panel tan sınırı; DOM-241 — çekmece kutusu ve panel açıklığı geometri catch sınırları. UI, adapter/performans ve QA sahiplikleri korunur.
 

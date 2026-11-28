@@ -2541,15 +2541,18 @@
 
 
 
-## 28 Kasım 2026 20:30 TRT — DOM-240B IMPLEMENTED (exact-SHA validation pending)
+## 28 Kasım 2026 20:30 TRT — DOM-240B VERIFIED
 
+- **Verification time:** 28 Kasım 2026 20:35 TRT.
 - **Base HEAD:** `d33906d69ca87b970ab620f2997b071300f5659a` on `dev/github-work`; the latest base CI [#46167843194](https://github.com/Taylan789/MobilyaCAD/actions/runs/46167843194), QA [#46167843186](https://github.com/Taylan789/MobilyaCAD/actions/runs/46167843186) and Pages [#46167843158](https://github.com/Taylan789/MobilyaCAD/actions/runs/46167843158) were SUCCESS before this change.
-- **Implementation/test commit:** SHA will be recorded after GitHub creates the commit; exact-SHA CI, QA and Pages are pending.
+- **Implementation/test commit:** [2015cf1a0facfdd959939ebac905e3815f3c4250](https://github.com/Taylan789/MobilyaCAD/commit/2015cf1a0facfdd959939ebac905e3815f3c4250).
 - **Delivery:** all table-construction validation failures now use the shared WeakMap-backed `createSafeValidationError` registry. The project production diagnostic boundary preserves registered table messages and uses the fixed fallback `Masa konstrüksiyonu güvenli biçimde doğrulanamadı.` for unregistered thrown values.
 - **Regression coverage:** a project-level test verifies a registered invalid-table-width diagnostic remains specific; an accessor throwing an opaque Proxy produces blocked/null output with zero Proxy reflection traps.
 - **Changed files:** `domain/production/tableConstruction.ts, domain/production/projectProduction.ts, domain/production/projectProduction.test.mjs, AI_COORDINATION.md, AI_PROGRESS.md, PRODUCT_ROADMAP.md`.
 - **Invariants:** no table geometry formula, 0.1 mm rounding, Part IDs, material mapping, edge-band flags, grain direction, quantity or JSON/CSV contract changed. No CNC or joinery assumptions were added.
-- **Validation:** exact-SHA CI/QA/Pages pending. No local or remote success is inferred for this commit.
+- **Exact-SHA CI:** [#46171089260](https://github.com/Taylan789/MobilyaCAD/actions/runs/46171089260) SUCCESS — frontend TypeScript/production build and lint; 36 warnings / 0 errors; JS bundle 1,721.86 kB (479.56 kB gzip), CSS 526.20 kB (85.92 kB gzip), existing chunk-size advisory remains.
+- **Exact-SHA QA:** [#46171089230](https://github.com/Taylan789/MobilyaCAD/actions/runs/46171089230) SUCCESS — 500/500 frontend + 903/903 domain tests; DOM-240B regressions passed; strict shared-domain TypeScript; lint 36 warnings / 0 errors; production build; production-only audit 0 vulnerabilities. Full dependency install still reports 4 moderate development-tree findings.
+- **Exact-SHA Pages:** [#46171089188](https://github.com/Taylan789/MobilyaCAD/actions/runs/46171089188) SUCCESS — deploy log confirms pages_build_version=2015cf1a0facfdd959939ebac905e3815f3c4250 at https://taylan789.github.io/MobilyaCAD/.
 - **Known limits:** TV-unit and custom-panel safe diagnostic boundaries remain separate slices; existing lint warnings and bundle-size advisory remain; viewport p95/memory NOT MEASURED. CNC/postprocessor and physical workshop validation are not claimed.
 - **Ownership:** no `frontend/**`, adapter/benchmark-owned files, workflows, secrets/settings, helper-agent branches or `main` changes. UI-owned PRs remain separate. Integration/performance specialist branch was not found and its workflow job was skipped; INT-002/PERF-001 remain specialist-owned.
 - **AI Developer:** [run #46137450855](https://github.com/Taylan789/MobilyaCAD/actions/runs/46137450855) failed with OpenRouter free-model daily HTTP 429 (limit 50, remaining 0; reset 29 Nov 2026 03:00 TRT). Logs were inspected; no stale-SHA rerun, paid fallback, secret or settings change.
