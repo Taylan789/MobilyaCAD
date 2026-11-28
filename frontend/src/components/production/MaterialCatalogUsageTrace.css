@@ -241,3 +241,27 @@
     max-width: 100%;
   }
 }
+
+
+/* UI-MATERIAL-USAGE-EXPANDED-STATE-001 — keep the expanded usage trace visibly distinct from its collapsed affordance. */
+.mc-material-card__locations-more[aria-expanded="true"] {
+  color: #edf4f7;
+  border-color: rgba(145, 184, 209, .62);
+  background: linear-gradient(105deg, rgba(72, 108, 130, .28), rgba(33, 53, 65, .72));
+  box-shadow: inset 2px 0 #91b8d1;
+}
+
+.mc-material-card__locations-more[aria-expanded="true"]:hover {
+  color: #f5f9fb;
+  border-color: #a3c5d9;
+  background: linear-gradient(105deg, rgba(82, 122, 146, .38), rgba(39, 61, 74, .82));
+}
+
+@media (forced-colors: active) {
+  .mc-material-card__locations-more[aria-expanded="true"] {
+    color: HighlightText;
+    border-color: Highlight;
+    background: Highlight;
+    box-shadow: none;
+  }
+}
