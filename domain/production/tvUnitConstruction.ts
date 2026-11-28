@@ -1,3 +1,4 @@
+import { createSafeValidationError } from "./safeThrownMessage.ts";
 import {
   calculateCabinetConstruction,
   validateCabinetConstructionRequest
@@ -119,28 +120,28 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function requireRecord(value: unknown, label: string): Record<string, unknown> {
   if (!isRecord(value)) {
-    throw new Error(label + " geçerli bir nesne olmalıdır.");
+    throw createSafeValidationError(label + " geçerli bir nesne olmalıdır.");
   }
   return value;
 }
 
 function requireIdentifier(value: unknown, label: string): string {
   if (typeof value !== "string" || value.trim() === "" || value.trim() !== value) {
-    throw new Error(label + " boş olmayan ve kenar boşluğu içermeyen bir metin olmalıdır.");
+    throw createSafeValidationError(label + " boş olmayan ve kenar boşluğu içermeyen bir metin olmalıdır.");
   }
   return value;
 }
 
 function requirePositiveMm(value: unknown, label: string): number {
   if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
-    throw new Error(label + " sıfırdan büyük ve sonlu bir mm değeri olmalıdır.");
+    throw createSafeValidationError(label + " sıfırdan büyük ve sonlu bir mm değeri olmalıdır.");
   }
   return value;
 }
 
 function requireNonNegativeMm(value: unknown, label: string): number {
   if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
-    throw new Error(label + " sıfır veya pozitif ve sonlu bir mm değeri olmalıdır.");
+    throw createSafeValidationError(label + " sıfır veya pozitif ve sonlu bir mm değeri olmalıdır.");
   }
   return value;
 }
@@ -149,7 +150,7 @@ function toTenthsMm(value: number, label: string): number {
   const scaled = value * 10;
   const rounded = Math.round(scaled);
   if (!Number.isFinite(scaled) || !Number.isSafeInteger(rounded)) {
-    throw new Error(label + " güvenli 0.1 mm aralığında olmalıdır.");
+    throw createSafeValidationError(label + " güvenli 0.1 mm aralığında olmalıdır.");
   }
   return rounded;
 }
@@ -158,13 +159,13 @@ function validateEdgeBanding(value: unknown, label: string): EdgeBandingEdges {
   const source = requireRecord(value, label + " kenar bantlama ayarları");
   for (const key of Object.keys(source)) {
     if (!(EDGE_KEYS as readonly string[]).includes(key)) {
-      throw new Error(label + " için desteklenmeyen kenar: " + key + ".");
+      throw createSafeValidationError(label + " için desteklenmeyen kenar: " + key + ".");
     }
   }
   const result = {} as EdgeBandingEdges;
   for (const edge of EDGE_KEYS) {
     if (typeof source[edge] !== "boolean") {
-      throw new Error(label + " " + edge + " kenar bantlama değeri boolean olmalıdır.");
+      throw createSafeValidationError(label + " " + edge + " kenar bantlama değeri boolean olmalıdır.");
     }
     result[edge] = source[edge] as boolean;
   }
@@ -179,24 +180,24 @@ function validateShelf(value: unknown, index: number): TvUnitShelfSpec {
   ];
   for (const key of Object.keys(shelf)) {
     if (!allowedKeys.includes(key)) {
-      throw new Error("TV ünitesi rafında desteklenmeyen alan: " + key + ".");
+      throw createSafeValidationError("TV ünitesi rafında desteklenmeyen alan: " + key + ".");
     }
   }
 
   const id = requireIdentifier(shelf.id, "TV ünitesi raf kimliği");
   if (!SHELF_ID_PATTERN.test(id)) {
-    throw new Error("TV ünitesi raf kimliği yalnızca küçük harf, rakam, nokta, alt çizgi ve tire içerebilir.");
+    throw createSafeValidationError("TV ünitesi raf kimliği yalnızca küçük harf, rakam, nokta, alt çizgi ve tire içerebilir.");
   }
   const materialId = requireIdentifier(shelf.materialId, "TV ünitesi raf malzeme kimliği");
   if (!MATERIAL_ID_PATTERN.test(materialId)) {
-    throw new Error("TV ünitesi raf malzeme kimliği geçersiz.");
+    throw createSafeValidationError("TV ünitesi raf malzeme kimliği geçersiz.");
   }
   if (
     shelf.grainDirection !== "width" &&
     shelf.grainDirection !== "length" &&
     shelf.grainDirection !== "none"
   ) {
-    throw new Error("TV ünitesi raf damar yönü width, length veya none olmalıdır.");
+    throw createSafeValidationError("TV ünitesi raf damar yönü width, length veya none olmalıdır.");
   }
 
   return {
@@ -239,24 +240,24 @@ function validateVerticalDivider(value: unknown, index: number): TvUnitVerticalD
   ];
   for (const key of Object.keys(divider)) {
     if (!allowedKeys.includes(key)) {
-      throw new Error("TV ünitesi dikey bölücüsünde desteklenmeyen alan: " + key + ".");
+      throw createSafeValidationError("TV ünitesi dikey bölücüsünde desteklenmeyen alan: " + key + ".");
     }
   }
 
   const id = requireIdentifier(divider.id, "TV ünitesi dikey bölücü kimliği");
   if (!DIVIDER_ID_PATTERN.test(id)) {
-    throw new Error("TV ünitesi dikey bölücü kimliği yalnızca küçük harf, rakam, nokta, alt çizgi ve tire içerebilir.");
+    throw createSafeValidationError("TV ünitesi dikey bölücü kimliği yalnızca küçük harf, rakam, nokta, alt çizgi ve tire içerebilir.");
   }
   const materialId = requireIdentifier(divider.materialId, "TV ünitesi dikey bölücü malzeme kimliği");
   if (!MATERIAL_ID_PATTERN.test(materialId)) {
-    throw new Error("TV ünitesi dikey bölücü malzeme kimliği geçersiz.");
+    throw createSafeValidationError("TV ünitesi dikey bölücü malzeme kimliği geçersiz.");
   }
   if (
     divider.grainDirection !== "width" &&
     divider.grainDirection !== "length" &&
     divider.grainDirection !== "none"
   ) {
-    throw new Error("TV ünitesi dikey bölücü damar yönü width, length veya none olmalıdır.");
+    throw createSafeValidationError("TV ünitesi dikey bölücü damar yönü width, length veya none olmalıdır.");
   }
 
   return {
@@ -295,26 +296,26 @@ function resolveTvUnitInput(value: unknown): ResolvedTvUnitInput {
   const root = requireRecord(value, "TV ünitesi konstrüksiyon isteği");
   for (const key of Object.keys(root)) {
     if (!(ROOT_KEYS as readonly string[]).includes(key)) {
-      throw new Error("TV ünitesi isteğinde desteklenmeyen alan: " + key + ".");
+      throw createSafeValidationError("TV ünitesi isteğinde desteklenmeyen alan: " + key + ".");
     }
   }
   if (root.schemaVersion !== 1) {
-    throw new Error("Desteklenmeyen TV ünitesi konstrüksiyon şema sürümü.");
+    throw createSafeValidationError("Desteklenmeyen TV ünitesi konstrüksiyon şema sürümü.");
   }
   if (root.family !== "tv-unit") {
-    throw new Error("TV ünitesi family alanı tv-unit olmalıdır.");
+    throw createSafeValidationError("TV ünitesi family alanı tv-unit olmalıdır.");
   }
   if (root.mounting !== "floor-standing") {
-    throw new Error("TV ünitesi v1 yalnızca floor-standing gövdeyi destekler; duvar montajı için doğrulanmış bağlantı standardı gerekir.");
+    throw createSafeValidationError("TV ünitesi v1 yalnızca floor-standing gövdeyi destekler; duvar montajı için doğrulanmış bağlantı standardı gerekir.");
   }
 
   const rawDividers = root.verticalDividers === undefined ? [] : root.verticalDividers;
   if (!Array.isArray(rawDividers)) {
-    throw new Error("TV ünitesi dikey bölücüleri bir liste olmalıdır.");
+    throw createSafeValidationError("TV ünitesi dikey bölücüleri bir liste olmalıdır.");
   }
   const rawShelves = root.shelves === undefined ? [] : root.shelves;
   if (!Array.isArray(rawShelves)) {
-    throw new Error("TV ünitesi rafları bir liste olmalıdır.");
+    throw createSafeValidationError("TV ünitesi rafları bir liste olmalıdır.");
   }
 
   const cabinetRequest = validateCabinetConstructionRequest({
@@ -331,7 +332,7 @@ function resolveTvUnitInput(value: unknown): ResolvedTvUnitInput {
   const verticalDividers = rawDividers.map((entry, index) => {
     const divider = validateVerticalDivider(entry, index);
     if (seenDividerIds.has(divider.id)) {
-      throw new Error("TV ünitesi içinde yinelenen dikey bölücü kimliği: " + divider.id + ".");
+      throw createSafeValidationError("TV ünitesi içinde yinelenen dikey bölücü kimliği: " + divider.id + ".");
     }
     seenDividerIds.add(divider.id);
     return divider;
@@ -341,17 +342,17 @@ function resolveTvUnitInput(value: unknown): ResolvedTvUnitInput {
   const shelves = rawShelves.map((entry, index) => {
     const shelf = validateShelf(entry, index);
     if (seenShelfIds.has(shelf.id)) {
-      throw new Error("TV ünitesi içinde yinelenen raf kimliği: " + shelf.id + ".");
+      throw createSafeValidationError("TV ünitesi içinde yinelenen raf kimliği: " + shelf.id + ".");
     }
     seenShelfIds.add(shelf.id);
     return shelf;
   });
 
   if (verticalDividers.length > 0 && cabinetRequest.profile.shelfCount > 0) {
-    throw new Error("Dikey TV ünitesi bölücüleri tanımlandığında tam genişlik raf adedi sıfır olmalıdır.");
+    throw createSafeValidationError("Dikey TV ünitesi bölücüleri tanımlandığında tam genişlik raf adedi sıfır olmalıdır.");
   }
   if (shelves.length > 0 && cabinetRequest.profile.shelfCount > 0) {
-    throw new Error("Açık ölçülü TV ünitesi rafları tanımlandığında tam genişlik raf adedi sıfır olmalıdır.");
+    throw createSafeValidationError("Açık ölçülü TV ünitesi rafları tanımlandığında tam genişlik raf adedi sıfır olmalıdır.");
   }
 
   const baseResult = calculateCabinetConstruction(cabinetRequest);
@@ -369,7 +370,7 @@ function resolveTvUnitInput(value: unknown): ResolvedTvUnitInput {
   );
   const innerHeightTenths = outerHeightTenths - topThicknessTenths - bottomThicknessTenths;
   if (!Number.isSafeInteger(innerHeightTenths) || innerHeightTenths <= 0) {
-    throw new Error("TV ünitesi net iç yüksekliği üst ve alt panel kalınlıklarından sonra pozitif kalmalıdır.");
+    throw createSafeValidationError("TV ünitesi net iç yüksekliği üst ve alt panel kalınlıklarından sonra pozitif kalmalıdır.");
   }
   const innerDimensionsMm = {
     ...baseResult.innerDimensionsMm,
@@ -407,16 +408,16 @@ function resolveTvUnitInput(value: unknown): ResolvedTvUnitInput {
       height <= 0 ||
       depth <= 0
     ) {
-      throw new Error(divider.id + " dikey bölücüsü 0.1 mm hassasiyetinde güvenli ve pozitif ölçüler taşımalıdır.");
+      throw createSafeValidationError(divider.id + " dikey bölücüsü 0.1 mm hassasiyetinde güvenli ve pozitif ölçüler taşımalıdır.");
     }
     if (right > innerWidthTenths) {
-      throw new Error(divider.id + " dikey bölücüsü TV ünitesi iç genişlik sınırını aşıyor.");
+      throw createSafeValidationError(divider.id + " dikey bölücüsü TV ünitesi iç genişlik sınırını aşıyor.");
     }
     if (top > innerHeightTenths) {
-      throw new Error(divider.id + " dikey bölücüsü TV ünitesi net iç yüksekliğini aşıyor.");
+      throw createSafeValidationError(divider.id + " dikey bölücüsü TV ünitesi net iç yüksekliğini aşıyor.");
     }
     if (back > innerDepthTenths) {
-      throw new Error(divider.id + " dikey bölücüsü TV ünitesi iç derinlik sınırını aşıyor.");
+      throw createSafeValidationError(divider.id + " dikey bölücüsü TV ünitesi iç derinlik sınırını aşıyor.");
     }
 
     for (const previous of dividerIntervals) {
@@ -424,16 +425,16 @@ function resolveTvUnitInput(value: unknown): ResolvedTvUnitInput {
       const overlapsY = bottom < previous.top && top > previous.bottom;
       const overlapsZ = front < previous.back && back > previous.front;
       if (overlapsX && overlapsY && overlapsZ) {
-        throw new Error(divider.id + " dikey bölücüsü " + previous.id + " dikey bölücüsüyle hacimsel olarak çakışamaz.");
+        throw createSafeValidationError(divider.id + " dikey bölücüsü " + previous.id + " dikey bölücüsüyle hacimsel olarak çakışamaz.");
       }
     }
 
     const material = cabinetRequest.materials.find((entry) => entry.id === divider.materialId);
     if (!material) {
-      throw new Error(divider.id + " dikey bölücüsü için " + divider.materialId + " malzemesi katalogda bulunamadı.");
+      throw createSafeValidationError(divider.id + " dikey bölücüsü için " + divider.materialId + " malzemesi katalogda bulunamadı.");
     }
     if (!material.thicknessesMm.includes(divider.thicknessMm)) {
-      throw new Error(
+      throw createSafeValidationError(
         divider.id + " dikey bölücüsü için " + material.name + " malzemesinde " +
         divider.thicknessMm + " mm kalınlık katalogda tanımlı değil."
       );
@@ -463,22 +464,22 @@ function resolveTvUnitInput(value: unknown): ResolvedTvUnitInput {
     const back = front + depth;
 
     if (right <= left) {
-      throw new Error(shelf.id + " rafının sağ ofseti sol ofsetinden büyük olmalıdır.");
+      throw createSafeValidationError(shelf.id + " rafının sağ ofseti sol ofsetinden büyük olmalıdır.");
     }
     if (thickness <= 0 || depth <= 0) {
-      throw new Error(shelf.id + " raf kalınlığı ve derinliği 0.1 mm hassasiyetinde pozitif kalmalıdır.");
+      throw createSafeValidationError(shelf.id + " raf kalınlığı ve derinliği 0.1 mm hassasiyetinde pozitif kalmalıdır.");
     }
     if (!Number.isSafeInteger(top) || !Number.isSafeInteger(back)) {
-      throw new Error(shelf.id + " raf yerleşimi güvenli mm aralığını aşıyor.");
+      throw createSafeValidationError(shelf.id + " raf yerleşimi güvenli mm aralığını aşıyor.");
     }
     if (right > innerWidthTenths) {
-      throw new Error(shelf.id + " rafı TV ünitesi iç genişlik sınırını aşıyor.");
+      throw createSafeValidationError(shelf.id + " rafı TV ünitesi iç genişlik sınırını aşıyor.");
     }
     if (top > innerHeightTenths) {
-      throw new Error(shelf.id + " rafı TV ünitesi net iç yüksekliğini aşıyor.");
+      throw createSafeValidationError(shelf.id + " rafı TV ünitesi net iç yüksekliğini aşıyor.");
     }
     if (back > innerDepthTenths) {
-      throw new Error(shelf.id + " rafı TV ünitesi iç derinlik sınırını aşıyor.");
+      throw createSafeValidationError(shelf.id + " rafı TV ünitesi iç derinlik sınırını aşıyor.");
     }
 
     for (const divider of dividerIntervals) {
@@ -486,7 +487,7 @@ function resolveTvUnitInput(value: unknown): ResolvedTvUnitInput {
       const overlapsY = bottom < divider.top && top > divider.bottom;
       const overlapsZ = front < divider.back && back > divider.front;
       if (overlapsX && overlapsY && overlapsZ) {
-        throw new Error(shelf.id + " rafı " + divider.id + " dikey bölücüsüyle çakışamaz.");
+        throw createSafeValidationError(shelf.id + " rafı " + divider.id + " dikey bölücüsüyle çakışamaz.");
       }
     }
 
@@ -495,16 +496,16 @@ function resolveTvUnitInput(value: unknown): ResolvedTvUnitInput {
       const overlapsY = bottom < previous.top && top > previous.bottom;
       const overlapsZ = front < previous.back && back > previous.front;
       if (overlapsX && overlapsY && overlapsZ) {
-        throw new Error(shelf.id + " rafı " + previous.id + " rafıyla çakışamaz.");
+        throw createSafeValidationError(shelf.id + " rafı " + previous.id + " rafıyla çakışamaz.");
       }
     }
 
     const material = cabinetRequest.materials.find((entry) => entry.id === shelf.materialId);
     if (!material) {
-      throw new Error(shelf.id + " rafı için " + shelf.materialId + " malzemesi katalogda bulunamadı.");
+      throw createSafeValidationError(shelf.id + " rafı için " + shelf.materialId + " malzemesi katalogda bulunamadı.");
     }
     if (!material.thicknessesMm.includes(shelf.thicknessMm)) {
-      throw new Error(
+      throw createSafeValidationError(
         shelf.id + " rafı için " + material.name + " malzemesinde " +
         shelf.thicknessMm + " mm kalınlık katalogda tanımlı değil."
       );
@@ -528,7 +529,7 @@ export function calculateTvUnitConstruction(
   const dividerParts: TvUnitVerticalDividerPart[] = verticalDividers.map((divider) => {
     const material = cabinetRequest.materials.find((entry) => entry.id === divider.materialId);
     if (!material) {
-      throw new Error("Doğrulanmış TV ünitesi dikey bölücü malzemesi katalogda bulunamadı.");
+      throw createSafeValidationError("Doğrulanmış TV ünitesi dikey bölücü malzemesi katalogda bulunamadı.");
     }
     return {
       id: cabinetRequest.furniture.id + "-vertical-divider-" + divider.id,
@@ -552,7 +553,7 @@ export function calculateTvUnitConstruction(
   const shelfParts: TvUnitShelfPart[] = shelves.map((shelf) => {
     const material = cabinetRequest.materials.find((entry) => entry.id === shelf.materialId);
     if (!material) {
-      throw new Error("Doğrulanmış TV ünitesi raf malzemesi katalogda bulunamadı.");
+      throw createSafeValidationError("Doğrulanmış TV ünitesi raf malzemesi katalogda bulunamadı.");
     }
     return {
       id: cabinetRequest.furniture.id + "-shelf-" + shelf.id,

@@ -2558,3 +2558,17 @@
 - **AI Developer:** [run #46137450855](https://github.com/Taylan789/MobilyaCAD/actions/runs/46137450855) failed with OpenRouter free-model daily HTTP 429 (limit 50, remaining 0; reset 29 Nov 2026 03:00 TRT). Logs were inspected; no stale-SHA rerun, paid fallback, secret or settings change.
 - **Next:** DOM-240C — migrate TV-unit construction validation errors and its project-report fallback; then DOM-240D — custom-panel boundary, followed by DOM-241 drawer-box/panel-cutout.
 
+
+
+## 28 Kasım 2026 22:55 TRT — DOM-240C IMPLEMENTED (exact-SHA validation pending)
+
+- **Base HEAD:** `45df865c2c3e20e27ff715cb6462586aee4fb923` on `dev/github-work`; no active CI, QA or AI Developer run was found at inspection time.
+- **Delivery:** all 45 local validation throws in `domain/production/tvUnitConstruction.ts` now use the shared `createSafeValidationError` registry. `projectProduction.ts` preserves registered TV-unit diagnostics and uses the fixed fallback `TV ünitesi konstrüksiyonu güvenli biçimde doğrulanamadı.` for opaque unregistered throws.
+- **Regression:** one project-level test verifies both the exact registered invalid-divider message and a hostile getter throwing an opaque Proxy; the report must be blocked with `result: null`, `canExport: false`, and zero reflection traps.
+- **Changed files:** `domain/production/tvUnitConstruction.ts`, `domain/production/projectProduction.ts`, `domain/production/projectProduction.test.mjs`, `AI_COORDINATION.md`, `AI_PROGRESS.md`, `PRODUCT_ROADMAP.md`.
+- **Invariants:** no TV-unit geometry, 0.1 mm normalization, dimensions, Part IDs, material mapping, edge-band flags, grain direction, quantity or JSON/CSV contracts changed. No wall-mount hardware, drilling or CNC standard is inferred.
+- **Exact-SHA CI/QA/Pages:** pending; base-SHA success is not evidence for this commit. Test site remains at its last verified deployment until the new exact-SHA Pages run succeeds.
+- **AI Developer:** run [#46176721750](https://github.com/Taylan789/MobilyaCAD/actions/runs/46176721750) failed on OpenRouter free daily HTTP 429 (limit 50, remaining 0; reset 29 Nov 2026 03:00 TRT). No rerun before reset; no paid fallback or secret/setting changes.
+- **Parallel ownership:** UI PR #306 is frontend-only and remains separate. No `agent/integration-performance-*` branch was found; INT-002/PERF-001 remain specialist-owned. No `frontend/**`, adapter/benchmark-owned, workflow, secret/settings, helper-agent branch or `main` changes.
+- **Known limits:** 36 existing lint warnings and the bundle-size advisory remain; viewport p95/memory NOT MEASURED. CNC/postprocessor standard and physical workshop validation are not claimed.
+- **Next:** DOM-240D — custom-panel construction diagnostics; then DOM-241 drawer-box/panel-cutout geometry boundaries and DOM-242 remaining reconciliation/export catches.

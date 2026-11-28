@@ -2375,3 +2375,47 @@ test("DOM-240B table construction preserves registered diagnostics and rejects o
     getOwnPropertyDescriptor: 0
   });
 });
+
+test("DOM-240C TV-unit construction preserves registered diagnostics and rejects opaque throws without reflection", () => {
+  const invalid = createTvUnitRequest("tv-dom240c-invalid");
+  invalid.verticalDividers = "invalid";
+  const invalidReport = calculateCabinetProjectProductionWithDiagnostics({
+    schemaVersion: 1,
+    furniture: [invalid]
+  });
+
+  assert.equal(invalidReport.status, "blocked");
+  assert.equal(invalidReport.canExport, false);
+  assert.equal(invalidReport.result, null);
+  assert.equal(
+    invalidReport.blockedFurniture[0].message,
+    "TV ünitesi dikey bölücüleri bir liste olmalıdır."
+  );
+
+  const { thrown, traps } = createOpaqueThrownValueForProjectProductionTests();
+  const hostile = createTvUnitRequest("tv-dom240c-opaque");
+  Object.defineProperty(hostile, "verticalDividers", {
+    enumerable: true,
+    get() { throw thrown; }
+  });
+
+  const hostileReport = calculateCabinetProjectProductionWithDiagnostics({
+    schemaVersion: 1,
+    furniture: [hostile]
+  });
+
+  assert.equal(hostileReport.status, "blocked");
+  assert.equal(hostileReport.canExport, false);
+  assert.equal(hostileReport.result, null);
+  assert.equal(
+    hostileReport.blockedFurniture[0].message,
+    "TV ünitesi konstrüksiyonu güvenli biçimde doğrulanamadı."
+  );
+  assert.deepEqual(traps, {
+    getPrototypeOf: 0,
+    get: 0,
+    ownKeys: 0,
+    getOwnPropertyDescriptor: 0
+  });
+});
+

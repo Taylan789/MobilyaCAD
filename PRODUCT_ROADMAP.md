@@ -3719,3 +3719,27 @@ Düzeltilmiş uygulama commit'i [ea80b08b](https://github.com/Taylan789/MobilyaC
 
 **Sıradaki küçük işler:** DOM-240C — TV ünitesi güvenli tan sınırı; DOM-240D — özel panel tan sınırı; DOM-241 — çekmece kutusu ve panel açıklığı geometri catch sınırları. UI, adapter/performans ve QA sahiplikleri korunur.
 
+
+
+## 28 Kasım 2026 22:55 TRT — DOM-240C: TV ünitesi diagnostic boundary
+
+**Ürün değeri:** TV ünitesi konstrüksiyonunda hatalı kullanıcı girdileri özgün, Türkçe ve aileye özgü mesajlarla raporlanır. Accessor/Proxy kaynaklı opaque hatalar okunmadan güvenli biçimde engellenir; proje raporu kısmi üretim sonucu sunmaz.
+
+**Uygulanan dikey dilim:**
+- TV-unit konstrüksiyonundaki 45 yerel doğrulama hatası WeakMap kayıtlı `createSafeValidationError` kullanır.
+- Proje üretim raporu kayıtlı TV-unit mesajını korur; kayıtsız thrown object/function/Proxy için sabit aile fallback'i kullanır.
+- Otomatik regresyon, geçersiz dikey bölücü listesinin özgün tanısını ve hostile getter → opaque Proxy senaryosunda `blocked` / `canExport=false` / `result=null` / sıfır reflection trap koşullarını kapsar.
+- Geometri, 0.1 mm normalizasyon, malzeme, kenar bantlama, damar yönü, Part ID, adet ve JSON/CSV sözleşmesi değişmez. Duvar montajı, bağlantı elemanı, delik veya CNC standardı varsayılmaz.
+
+**Doğrulama:** Bu commit'in exact-SHA CI, QA, strict TypeScript, lint, production build, production-only audit ve Pages deployment sonuçları bekleniyor. Önceki base SHA `45df865c2c3e20e27ff715cb6462586aee4fb923` için CI [#46171274193](https://github.com/Taylan789/MobilyaCAD/actions/runs/46171274193), QA [#46171274172](https://github.com/Taylan789/MobilyaCAD/actions/runs/46171274172) ve Pages [#46171274170](https://github.com/Taylan789/MobilyaCAD/actions/runs/46171274170) başarılıydı; bunlar yeni commit'i doğrulamaz.
+
+**10/10 checklist delta:** Güvenilirlik / veri güvenliği — TV-unit public diagnostic boundary için otomatik regresyon eklendi. Üretim hesap doğruluğu — mm, miktar, malzeme ve geometri değiştirilmedi. CAD Core/UX değişmedi; viewport p95/bellek NOT MEASURED. CNC/postprocessor ve fiziksel atölye doğrulaması insan doğrulaması gerektirir.
+
+**Paralel işler:** UI PR #306 yalnızca frontend CSS/test dosyalarında ve ayrı tutulur; UI-owned INT-003 PR #206 App entegrasyonu bekler. Integration/Performance specialist branch bulunmadı; INT-002/PERF-001 uzman sahipliğinde, QA-003 adapter round-trip kanıtını bekler. AI Developer run [#46176721750](https://github.com/Taylan789/MobilyaCAD/actions/runs/46176721750) OpenRouter free daily HTTP 429 nedeniyle başarısız; kota reset zamanı 29 Kasım 2026 03:00 TRT, bu zamandan önce rerun yapılmadı.
+
+**Sıradaki 3-5 küçük görev:**
+1. DOM-240D — özel panel konstrüksiyonu hata provenance ve public report fallback.
+2. DOM-241 — drawer-box konstrüksiyon hata sınırları; hesaplama ve panel miktarı sözleşmesini koru.
+3. DOM-241B — panel-cutout geometry catch sınırları; fail-closed ve kısmi export yok.
+4. DOM-242 — project-production reconciliation/export diagnostic catch audit.
+5. UI-owned INT-003 ve specialist-owned INT-002/PERF-001 yalnızca kendi sahiplerinin PR/branch'lerinde ilerler.
