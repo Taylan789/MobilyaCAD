@@ -2587,3 +2587,18 @@
 - **Parallel ownership:** UI PR [#306](https://github.com/Taylan789/MobilyaCAD/pull/306) remains open and unmerged; its head is not yet deployable against the current base. No integration/performance specialist branch was found and its job was skipped; INT-002/PERF-001 remain specialist-owned. AI Developer [#46176721750](https://github.com/Taylan789/MobilyaCAD/actions/runs/46176721750) remains blocked by OpenRouter free daily HTTP 429; no stale-SHA rerun, paid fallback, secret or setting change.
 - **Next:** DOM-241 — migrate drawer-box validation errors and its project-report catch boundary; then DOM-241B panel-cutout geometry catches and DOM-242 remaining reconciliation/export diagnostics.
 
+
+
+## 29 Kasım 2026 00:17 TRT — DOM-241 VERIFIED
+
+- Implementation/test commit: [5164298caf617f1ad92ab310f4c35d191c184d8d](https://github.com/Taylan789/MobilyaCAD/commit/5164298caf617f1ad92ab310f4c35d191c184d8d) on `dev/github-work`.
+- All local drawer-box validation and rounded-dimension errors now use the shared WeakMap-backed `createSafeValidationError` registry. The project-production drawer catch preserves registered Turkish messages and uses a fixed fallback for unregistered opaque throws instead of the unsafe generic formatter.
+- Regression: exact invalid outer-width diagnostic is preserved; a hostile `spec` getter throwing an opaque Proxy returns `blocked`, `canExport=false`, `result=null`, and zero Proxy reflection traps.
+- Changed files: `domain/production/drawerBoxConstruction.ts`, `domain/production/projectProduction.ts`, `domain/production/projectProduction.test.mjs`, `AI_COORDINATION.md`.
+- Exact-SHA CI [#46190607859](https://github.com/Taylan789/MobilyaCAD/actions/runs/46190607859) SUCCESS. Exact-SHA QA [#46190607753](https://github.com/Taylan789/MobilyaCAD/actions/runs/46190607753) SUCCESS: 500/500 frontend + 906/906 domain tests; strict shared-domain TypeScript passed; lint 36 warnings / 0 errors; production build passed; production-only dependency audit found 0 vulnerabilities.
+- Exact-SHA Pages [#46190607766](https://github.com/Taylan789/MobilyaCAD/actions/runs/46190607766) SUCCESS; deployment log confirms `pages_build_version=5164298caf617f1ad92ab310f4c35d191c184d8d` and https://taylan789.github.io/MobilyaCAD/.
+- Invariants: drawer panel dimensions, 0.1 mm rounding, Part IDs, material assignments, edge-banding flags, grain directions, quantities and JSON/CSV contracts are unchanged. No runner clearance, joinery, fastener, drilling or CNC coordinates are inferred.
+- Known limits: 36 existing lint warnings and the bundle-size advisory remain; viewport p95/memory NOT MEASURED. CNC/postprocessor standard and physical workshop validation are not claimed.
+- Parallel ownership: UI PR [#308](https://github.com/Taylan789/MobilyaCAD/pull/308) remains frontend-only and separate; UI-owned INT-003 PR [#206](https://github.com/Taylan789/MobilyaCAD/pull/206) remains draft with App integration deferred. No `agent/integration-performance-*` branch was found and the specialist workflow job was skipped; INT-002/PERF-001 remain specialist-owned. AI Developer run [#46176721750](https://github.com/Taylan789/MobilyaCAD/actions/runs/46176721750) failed on OpenRouter free daily HTTP 429 (reset 29 Nov 2026 03:00 TRT); no rerun before reset, paid fallback, secret or setting change.
+- Next: DOM-241B — migrate panel-cutout geometry errors and its project-production catch to safe registered diagnostics; preserve geometry and edge-banding reconciliation, block atomically, and avoid partial exports. Then DOM-242 — audit remaining reconciliation/export catch boundaries.
+

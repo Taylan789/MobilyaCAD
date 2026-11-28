@@ -3768,9 +3768,29 @@ Düzeltilmiş uygulama commit'i [ea80b08b](https://github.com/Taylan789/MobilyaC
 **Bilinen riskler:** 36 lint uyarısı; full-install audit'te 4 moderate development-tree advisory (production-only audit temiz); büyük JS chunk uyarısı. UI PR #306 henüz birleştirilmedi ve bu commit'in Pages dağıtımına dahil değil. Integration/Performance specialist branch/job bulunmadı; INT-002/PERF-001 uzman sahibinde kalıyor.
 
 **Sıradaki 3-5 küçük görev:**
-1. DOM-241 — drawer-box konstrüksiyon hata provenance ve project-report fallback; panel adedi/ölçü sözleşmesini koru.
-2. DOM-241B — panel-cutout geometry hata sınırları; fail-closed ve kısmi export yok.
-3. DOM-242 — kalan project-production reconciliation/export catch audit.
-4. UI-owned INT-003 — ayrı UI sahibinin App entegrasyonu PR'ı; bu ajan frontend dosyalarına veya PR'a dokunmaz.
-5. Specialist-owned INT-002/PERF-001 — adapter round-trip ve ölçümlü viewport profiling; uzman dalı/job olmadan bu ajan sahiplenmez.
+1. DOM-241B — panel-cutout geometry hata provenance ve project-report fallback; mevcut geometri/kenar bantlama eşleşmesini koru, fail-closed ve kısmi export yok.
+2. DOM-242 — kalan project-production reconciliation/export catch sınırlarını audit et; opaque thrown value'ları hiçbir public diagnostic boundary'de yansıtma.
+3. UI-owned INT-003 — ayrı UI sahibinin App startup/new/save/open entegrasyonu; PR #206 draft kalır, bu ajan frontend dosyalarına veya PR'a dokunmaz.
+4. Specialist-owned INT-002/PERF-001 — adapter round-trip ve ölçümlü viewport profiling; uzman dalı/job olmadan bu ajan sahiplenmez.
 
+
+
+## 29 Kasım 2026 00:17 TRT — DOM-241 doğrulandı: çekmece kutusu güvenli tanı sınırı
+
+**Kullanıcı akışı ve kabul:** Proje üretim hesabına eklenen çekmece kutusu girdisi geçersiz ölçü veya malzeme bilgisi taşıdığında, rapor özgün Türkçe doğrulama mesajını korur. Girdi okuması sırasında getter/Proxy beklenmedik bir değer fırlatırsa güvenli sabit fallback kullanılır; proje blocked kalır, dışa aktarma kapalıdır ve kısmi üretim sonucu üretilmez.
+
+**Teslimat:**
+- `drawerBoxConstruction.ts` içindeki tüm doğrulama ve 0.1 mm yuvarlama hataları WeakMap kayıtlı ortak hata yardımcısını kullanır.
+- `projectProduction.ts` çekmece catch sınırı artık `safeThrownMessage` ile kayıtlı mesajı korur; opaque/unregistered thrown value'yu `instanceof`, coercion veya reflection ile incelemez.
+- Otomatik regresyon, kayıtlı invalid outer-width mesajını ve hostile `spec` getter → opaque Proxy senaryosunu kapsar.
+
+**Exact-SHA kanıtı:** Commit [5164298caf617f1ad92ab310f4c35d191c184d8d](https://github.com/Taylan789/MobilyaCAD/commit/5164298caf617f1ad92ab310f4c35d191c184d8d) için CI [#46190607859](https://github.com/Taylan789/MobilyaCAD/actions/runs/46190607859), QA [#46190607753](https://github.com/Taylan789/MobilyaCAD/actions/runs/46190607753) ve Pages [#46190607766](https://github.com/Taylan789/MobilyaCAD/actions/runs/46190607766) SUCCESS. QA 500/500 frontend + 906/906 domain testini, strict shared-domain TypeScript'i, lint 36 uyarı / 0 hata, production build ve production-only audit 0 açık bulguyu doğruladı. Pages logu `pages_build_version` değerinin tam SHA olduğunu ve https://taylan789.github.io/MobilyaCAD/ adresine dağıtımı doğruladı.
+
+**10/10 checklist delta:**
+- Güvenilirlik/veri güvenliği: çekmece konstrüksiyonunun public diagnostic sınırı otomatik testle doğrulandı; opaque Proxy reflection trap sayısı 0.
+- Üretim doğruluğu: mm, 0.1 mm yuvarlama, Part ID, malzeme, kenar bandı, damar yönü ve quantity değişmedi.
+- CAD Core ve UX: bu dilimde değişmedi.
+- Performans: viewport p95/bellek NOT MEASURED; JS bundle-size advisory ve 36 mevcut lint uyarısı sürüyor.
+- İnsan doğrulaması: gerçek çekmece rayı/boşluğu, bağlantı elemanı, delik ve CNC makine standardı bu hesapta çıkarılmaz; üretici ve atölye doğrulaması gerekir.
+
+**Sıradaki adımlar:** DOM-241B panel-cutout geometry diagnostic boundary; ardından DOM-242 kalan reconciliation/export catch audit. UI-owned INT-003 ve specialist-owned INT-002/PERF-001 kendi branch/PR sahiplerinde kalır.
