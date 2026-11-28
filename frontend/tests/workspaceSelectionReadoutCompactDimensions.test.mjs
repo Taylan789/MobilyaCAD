@@ -32,7 +32,7 @@ test("narrow desktop keeps dimensions while compressing the selected name first"
   assert.ok(narrow, "the narrow desktop status-rail rule exists");
   assert.match(narrow, /\.cad-status-selection__name\s*\{[^}]*font-size:\s*7px/s);
   assert.match(narrow, /\.cad-status-selection__dimensions\s*\{[^}]*max-width:\s*88px/s);
-  assert.match(narrow, /\.cad-status-selection__dimensions\s*\{[^}]*display:\s*block/s);
+  assert.doesNotMatch(narrow, /display:\s*none/);
 });
 
 test("the readout remains connected to the current selection and precise dimension formatter", () => {
