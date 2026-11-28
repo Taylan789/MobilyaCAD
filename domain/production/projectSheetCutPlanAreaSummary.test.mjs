@@ -304,3 +304,30 @@ test("DOM-120 mixed-stock project area summary reconciles against per-sheet cut-
       ) / 100;
   assert.deepEqual(report.result.totals, expectedTotals);
 });
+
+
+test("DOM-236 project area-summary boundary hides opaque thrown Proxy values", () => {
+  const trapCalls = { getPrototypeOf: 0, get: 0, ownKeys: 0, getOwnPropertyDescriptor: 0 };
+  const opaqueThrown = new Proxy({}, {
+    getPrototypeOf() { trapCalls.getPrototypeOf += 1; return Object.prototype; },
+    get() { trapCalls.get += 1; return undefined; },
+    ownKeys() { trapCalls.ownKeys += 1; return []; },
+    getOwnPropertyDescriptor() { trapCalls.getOwnPropertyDescriptor += 1; return undefined; }
+  });
+  const hostileInput = new Proxy({}, {
+    ownKeys() { throw opaqueThrown; }
+  });
+
+  const report = calculateProjectSheetCutPlanAreaSummary(hostileInput);
+  assert.equal(report.status, "blocked");
+  assert.equal(report.result, null);
+  assert.deepEqual(report.diagnostics, [
+    "Proje kesim planı alan özeti güvenli biçimde hesaplanamadı."
+  ]);
+  assert.deepEqual(trapCalls, {
+    getPrototypeOf: 0,
+    get: 0,
+    ownKeys: 0,
+    getOwnPropertyDescriptor: 0
+  });
+});

@@ -3560,3 +3560,25 @@ DOM-234 doğrulaması: implementation commit b1718461459d30d86b60653e9c4cc43a30d
 5. Var olan 36 lint uyarısı, chunk-size uyarısı ve GitHub Actions Node 20 deprecation uyarısı ayrı teknik borç olarak izlenir; uyarılar gizlenmez.
 
 **Paralel teslimat durumu:** UI PR #297 exact-head QA altı domain freshness/export testiyle başarısız ve base SHA eskidir; merge edilmez. UI-owned PR #206 draft/unmerged kalır. Integration/Performance specialist branch bulunmadı; bu rolün işi tamamlandı gibi gösterilmez. AI Developer #46137450855 OpenRouter ücretsiz günlük kotası (HTTP 429) nedeniyle başarısız; reset 29 Kasım 2026 03:00 TRT, bu saatten önce rerun yapılmaz. `main`, frontend, adapter, workflow, secrets ve ayarlar değiştirilmedi.
+
+
+## 28 Kasım 2026 — DOM-236: tek levha ve proje alan özeti hata sınırları
+
+**Kullanıcı akışı:** Tek levha kesim planı oluşturma, JSON v1 parse/serialize ve levha alan özeti; proje düzeyi malzeme/kalınlık gruplarının alan özeti.
+
+**Tamamlanan domain dilimi (exact-SHA Actions bekliyor):**
+- `sheetCutPlan.ts` dahili validation hatalarını ortak WeakMap kayıtlı safe-error factory ile üretir; create, parse, serialize ve tek plan alan özeti catch sınırları opaque thrown değerleri incelemez.
+- `projectSheetCutPlanAreaSummary.ts` aynı sözleşmeyi kullanır; proje grupları ve toplamlar için mevcut doğrulama mesajları korunur.
+- Native JSON SyntaxError metni dışarı verilmez; kararlı parser fallback'i kullanılır.
+- Proxy reflection/getter/coercion sayaçları create, serializer ve iki alan özeti sınırında sıfır olmalıdır; blocked/null ve JSON null korunur.
+- JSON v1 formatı, nested geometri doğrulaması, mm, adet, kerf, trim ve 0.01 mm² alan yuvarlama davranışı değiştirilmez.
+
+**10/10 checklist delta:** Güvenilirlik/veri güvenliği — opaque thrown değerlerin güvenli normalizasyonu ve iç tanıların korunması için otomatik regresyonlar eklendi; exact-SHA Actions kanıtı bekleniyor. Üretim doğruluğu — geometri, mm/adet ve alan hesapları değiştirilmedi. CAD Core/UX — bu dilimde değişmedi. Performans — viewport p95/bellek NOT MEASURED. CNC/makine ve fiziksel üretim — insan/atölye doğrulaması gerekir.
+
+**Sonraki küçük işler:**
+1. DOM-237 — kalan public production report/summary catch sınırlarını ve tanı kaybı riskini denetle.
+2. UI-owned INT-003 — JSON v2 envelope startup/new/save/open entegrasyonu yalnızca frontend sahibinde.
+3. Specialist-owned INT-002/PERF-001 — adapter round-trip ve viewport p95/bellek ölçümü için uzman branch/PR kanıtı bekleniyor; sahiplik devri olmadan dosyalarına dokunma.
+4. QA-003 — INT-001/INT-002 kanıtlarından sonra uçtan uca export reconciliation.
+
+**Paralel sahiplik:** Bu değişiklik frontend/**, adapter/benchmark, workflow, secrets/settings veya main alanlarına dokunmaz. UI-owned PR #206 ve specialist-owned INT-002/PERF-001 ayrı kalır.

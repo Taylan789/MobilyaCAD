@@ -412,3 +412,63 @@ test("alan hesabı güvenli 0.01 mm² integer aralığını aşarsa blocked olur
   assert.equal(summary.result, null);
   assert.match(summary.diagnostics.join(" "), /güvenli 0.01 mm²/);
 });
+
+
+test("DOM-236 single-plan parser keeps internal diagnostics and hides native JSON parser errors", () => {
+  const malformed = parseSheetCutPlanJson("{");
+  assert.equal(malformed.status, "blocked");
+  assert.equal(malformed.result, null);
+  assert.deepEqual(malformed.diagnostics, [
+    "Kesim planı JSON içeriği güvenli biçimde doğrulanamadı."
+  ]);
+
+  const unsupported = parseSheetCutPlanJson(JSON.stringify({
+    format: "UnknownSheetCutPlan",
+    formatVersion: 1,
+    plan: {}
+  }));
+  assert.equal(unsupported.status, "blocked");
+  assert.deepEqual(unsupported.diagnostics, [
+    "Desteklenmeyen kesim planı JSON formatı veya sürümü."
+  ]);
+});
+
+test("DOM-236 single-plan serializer and area summary never inspect opaque thrown Proxy values", () => {
+  const trapCalls = { getPrototypeOf: 0, get: 0, ownKeys: 0, getOwnPropertyDescriptor: 0 };
+  const opaqueThrown = new Proxy({}, {
+    getPrototypeOf() { trapCalls.getPrototypeOf += 1; return Object.prototype; },
+    get() { trapCalls.get += 1; return undefined; },
+    ownKeys() { trapCalls.ownKeys += 1; return []; },
+    getOwnPropertyDescriptor() { trapCalls.getOwnPropertyDescriptor += 1; return undefined; }
+  });
+  const hostileInput = () => new Proxy({}, {
+    ownKeys() { throw opaqueThrown; }
+  });
+
+  const created = createSheetCutPlan(hostileInput());
+  assert.equal(created.status, "blocked");
+  assert.equal(created.result, null);
+  assert.deepEqual(created.diagnostics, [
+    "Kesim planı güvenli biçimde doğrulanamadı."
+  ]);
+
+  const serialized = serializeSheetCutPlanJson(hostileInput());
+  assert.equal(serialized.status, "blocked");
+  assert.equal(serialized.json, null);
+  assert.deepEqual(serialized.diagnostics, [
+    "Kesim planı JSON serileştirmesi güvenli biçimde tamamlanamadı."
+  ]);
+
+  const summary = calculateSheetCutPlanAreaSummary(hostileInput());
+  assert.equal(summary.status, "blocked");
+  assert.equal(summary.result, null);
+  assert.deepEqual(summary.diagnostics, [
+    "Kesim planı alan özeti güvenli biçimde hesaplanamadı."
+  ]);
+  assert.deepEqual(trapCalls, {
+    getPrototypeOf: 0,
+    get: 0,
+    ownKeys: 0,
+    getOwnPropertyDescriptor: 0
+  });
+});
