@@ -1,0 +1,88 @@
+/* UI-STATUS-SELECTION-READOUT-001 — expose the live selected item and its existing millimetre dimensions in the CAD status rail. */
+.cad-app .cad-statusbar .cad-status-selection {
+  min-width: 0;
+  flex: 1 1 260px;
+  gap: 8px;
+  overflow: hidden;
+}
+
+.cad-app .cad-status-selection__label {
+  flex: 0 0 auto;
+}
+
+.cad-app .cad-status-selection__value {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 8px;
+  overflow: hidden;
+}
+
+.cad-app .cad-status-selection__kind {
+  flex: 0 0 auto;
+  padding: 2px 5px;
+  color: #b8d0df;
+  background: #243946;
+  border: 1px solid #405c6c;
+  border-radius: 3px;
+  font-size: 7px;
+  font-weight: 760;
+  letter-spacing: .08em;
+  line-height: 1.2;
+}
+
+.cad-app .cad-status-selection__name {
+  min-width: 0;
+  overflow: hidden;
+  color: #e0e9ef;
+  font-size: 9px;
+  font-weight: 680;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cad-app .cad-status-selection__dimensions {
+  flex: 0 0 auto;
+  padding-left: 8px;
+  color: #9eb2bf;
+  border-left: 1px solid #40515d;
+  font-size: 8px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .01em;
+  white-space: nowrap;
+}
+
+@media (max-width: 1100px) and (min-width: 761px) {
+  .cad-app .cad-statusbar {
+    gap: 8px;
+    padding-inline: 10px;
+  }
+
+  .cad-app .cad-status-selection__dimensions {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cad-app .cad-status-selection__kind,
+  .cad-app .cad-status-selection__name,
+  .cad-app .cad-status-selection__dimensions {
+    scroll-behavior: auto;
+    transition: none;
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .cad-app .cad-status-selection__kind,
+  .cad-app .cad-status-selection__name,
+  .cad-app .cad-status-selection__dimensions {
+    color: CanvasText;
+    background: Canvas;
+    border-color: CanvasText;
+  }
+
+  .cad-app .cad-status-selection__dimensions {
+    border-left-color: CanvasText;
+  }
+}
