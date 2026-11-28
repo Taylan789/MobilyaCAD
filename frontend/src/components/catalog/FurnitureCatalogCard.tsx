@@ -158,7 +158,7 @@ export function FurnitureCatalogCard({ item, index, onAdd, onDragStart, onDragEn
             <small className="mc-catalog-card__construction-label">KONSTRÜKSİYON</small>
             <span className="mc-catalog-card__construction-entries">
               {construction.map((entry) => (
-                <span className="mc-catalog-card__construction-entry" key={entry.label}>
+                <span className={`mc-catalog-card__construction-entry${entry.label === "MALZEME" ? " mc-catalog-card__construction-entry--material" : ""}`} key={entry.label}>
                   <small className="mc-catalog-card__construction-entry-label">{entry.label}</small>
                   <span className="mc-catalog-card__construction-entry-value">{entry.value}</span>
                 </span>

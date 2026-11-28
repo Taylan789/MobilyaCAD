@@ -164,3 +164,22 @@
     border-bottom-color: CanvasText;
   }
 }
+
+
+/* UI-CATALOG-CONSTRUCTION-MATERIAL-WRAP-001 — keep long explicit material names readable without changing the compact register for numeric construction facts. */
+.mc-catalog-card__construction-entry--material .mc-catalog-card__construction-entry-value {
+  display: -webkit-box;
+  overflow: hidden;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.35;
+}
+
+@media (max-width: 560px) {
+  .mc-catalog-card__construction-entry--material .mc-catalog-card__construction-entry-value {
+    line-height: 1.3;
+  }
+}
