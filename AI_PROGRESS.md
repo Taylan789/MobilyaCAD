@@ -2449,3 +2449,19 @@
 - **Known limits:** Existing lint warnings/chunk-size advisory remain; viewport p95/memory NOT MEASURED. CNC, machine-specific output and physical workshop validation are not claimed.
 - **Ownership:** No `frontend/**`, adapter/benchmark-owned files, workflow, secrets/settings or `main` changes. UI-owned INT-003 and specialist-owned INT-002/PERF-001 remain isolated.
 - **Next:** DOM-237 — audit remaining public production report/summary catch boundaries for unsafe thrown-value normalization.
+
+
+## 28 Kasım 2026 16:16 TRT — DOM-237 VERIFIED
+
+- **Base HEAD:** `3b2bf244e2b4d883c015ecd9a294589914a1b11b` on `dev/github-work`.
+- **Implementation/test commit:** [16dfb52389a19f3573dd37f597f19ec36151fb62](https://github.com/Taylan789/MobilyaCAD/commit/16dfb52389a19f3573dd37f597f19ec36151fb62).
+- **Changed files:** `domain/production/projectCostSummary.ts`, `domain/production/projectCostSummary.test.mjs`, `domain/production/projectQuoteSummaryFile.ts`, `domain/production/projectQuoteSummaryFile.test.mjs`, `AI_COORDINATION.md`.
+- **Delivery:** quote JSON v1 parser/serializer catches use `safeThrownMessage`; cost-summary internal validation errors use `createSafeValidationError`. Opaque thrown Proxy values are not inspected or coerced. Existing cost arithmetic, currency minor-unit, quantity and source-provenance rules are unchanged.
+- **Regressions:** cost-input reflection failure produces a registered safe fallback with zero opaque Proxy traps; JSON serialize/parse retain internal cost validation diagnostics; failed export returns `blocked/json:null`, failed parse returns `blocked/file:null`.
+- **Exact-SHA CI:** [#46148646492](https://github.com/Taylan789/MobilyaCAD/actions/runs/46148646492) SUCCESS.
+- **Exact-SHA QA:** [#46148646451](https://github.com/Taylan789/MobilyaCAD/actions/runs/46148646451) SUCCESS — 485/485 frontend + 893/893 domain tests; strict shared-domain TypeScript; lint 36 warnings / 0 errors; production build; production-only audit 0 vulnerabilities.
+- **Exact-SHA Pages:** [#46148646464](https://github.com/Taylan789/MobilyaCAD/actions/runs/46148646464) SUCCESS — deployment log confirms `pages_build_version=16dfb52389a19f3573dd37f597f19ec36151fb62` and https://taylan789.github.io/MobilyaCAD/.
+- **Known limits:** 36 lint warnings and the bundle-size advisory remain; viewport p95/memory NOT MEASURED. No CNC/postprocessor or physical workshop validation.
+- **Ownership:** No `frontend/**`, adapter/benchmark-owned, workflow, secrets/settings or `main` files changed in the implementation commit. UI-owned INT-003 and specialist-owned INT-002/PERF-001 remain isolated.
+- **AI Developer:** run [#46137450855](https://github.com/Taylan789/MobilyaCAD/actions/runs/46137450855) failed on OpenRouter free daily HTTP 429 (limit 50, remaining 0; reset 29 Nov 2026 03:00 TRT). No rerun on stale SHA, paid fallback, secret or setting change.
+- **Next:** DOM-238 — audit and harden `projectProduction.ts` public report catch boundaries with construction-family dependency diagnostics migrated in bounded slices.

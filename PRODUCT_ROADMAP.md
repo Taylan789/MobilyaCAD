@@ -3584,3 +3584,30 @@ DOM-234 doğrulaması: implementation commit b1718461459d30d86b60653e9c4cc43a30d
 4. QA-003 — INT-001/INT-002 kanıtlarından sonra uçtan uca export reconciliation.
 
 **Paralel sahiplik:** Bu değişiklik frontend/**, adapter/benchmark, workflow, secrets/settings veya main alanlarına dokunmaz. UI-owned PR #206 ve specialist-owned INT-002/PERF-001 ayrı kalır.
+
+
+## 28 Kasım 2026 16:16 TRT — DOM-237 VERIFIED: teklif JSON v1 hata sınırları
+
+**Kullanıcı akışı:** Tamamlanmış teklif özeti JSON v1 olarak dışa aktarılır veya kaydedilmiş teklif yeniden içe alınır. Geçersiz veri kısmi teklif üretmeden engellenir; uygulamanın kendi doğrulama tanıları kullanıcıya korunur.
+
+**Teslimat:**
+- `projectQuoteSummaryFile.ts` serialize/parse catch sınırları ortak WeakMap tabanlı `safeThrownMessage` normalizasyonunu kullanır.
+- `projectCostSummary.ts` dahili doğrulama hataları `createSafeValidationError` ile kaydedilir.
+- Cost input reflection hataları, atılan değerin `instanceof`, property erişimi, reflection veya string coercion ile incelenmesine gerek kalmadan sabit tanıya dönüştürülür.
+- Başarısız JSON serialize `blocked/json:null`; başarısız parse `blocked/file:null/summary:null` davranışını korur.
+
+**Exact-SHA doğrulaması:** [Implementation/test commit 16dfb523](https://github.com/Taylan789/MobilyaCAD/commit/16dfb52389a19f3573dd37f597f19ec36151fb62).
+- [CI #46148646492](https://github.com/Taylan789/MobilyaCAD/actions/runs/46148646492) SUCCESS.
+- [QA #46148646451](https://github.com/Taylan789/MobilyaCAD/actions/runs/46148646451) SUCCESS — 485/485 frontend + 893/893 domain tests; iki yeni DOM-237 regresyonu geçti; strict shared-domain TypeScript geçti; lint 36 warnings / 0 errors; production build passed; production-only dependency audit 0 vulnerabilities.
+- [Pages #46148646464](https://github.com/Taylan789/MobilyaCAD/actions/runs/46148646464) SUCCESS — deployment log `pages_build_version=16dfb52389a19f3573dd37f597f19ec36151fb62` ile exact-SHA eşleşmesini doğruladı: https://taylan789.github.io/MobilyaCAD/.
+
+**10/10 checklist delta:** Güvenilirlik/veri güvenliği — quote JSON import/export opaque thrown-value sınırı ve dahili diagnostic provenance otomatik regresyonla kapsandı. Üretim/maliyet doğruluğu — para birimi minor-unit, miktar, satır toplamı, kaynak eşlemesi ve JSON v1 sözleşmesi değiştirilmedi. CAD Core/UX bu dilimde değişmedi. Viewport p95/bellek NOT MEASURED; CNC/postprocessor ve fiziksel atölye doğrulaması insan doğrulaması gerektirir.
+
+**Sıradaki küçük görevler:**
+1. DOM-238 — `projectProduction.ts` public report catch sınırlarını ve kullandığı construction dependency validation errors'larını aile bazlı dilimlerle güvenli hata kaydına taşı.
+2. DOM-239 — `projectQuoteSummary.ts` hesaplama, roll-plan ve adjustment catch sınırlarını güvenli hale getir.
+3. DOM-240 — `projectQuoteSummaryCsv.ts` CSV v1 parser/serializer sınırlarında aynı opaque thrown-value sözleşmesini koru.
+4. UI-owned INT-003 — JSON v2 envelope startup/new/save/open entegrasyonu yalnızca frontend sahibinde; PR #206 draft/unmerged kalır.
+5. Specialist-owned INT-002/PERF-001 — adapter round-trip ve viewport p95/bellek ölçümü için uzman branch/PR kanıtı bekleniyor; bu turda specialist branch bulunmadı ve adapter dosyalarına dokunulmadı.
+
+**Paralel durum:** UI commit'leri 80276033 ve 3b2bf244 exact-SHA CI/QA/Pages ile doğrulandı; son Pages deployment 16dfb523 build'ine kadar ilerledi. UI PR #289 açık/mergeable değil, PR #206 draft; hiçbir UI PR'ı bu turda merge edilmedi. Integration/Performance specialist branch yok; INT-002/PERF-001 uzman sahipliğinde. AI Developer [#46137450855](https://github.com/Taylan789/MobilyaCAD/actions/runs/46137450855) OpenRouter free daily quota HTTP 429 (50/50, remaining 0) nedeniyle başarısız; reset 29 Kasım 2026 03:00 TRT. Eski SHA'yı yeniden çalıştırmak güvenli olmadığı ve workflow dispatch aracı bulunmadığı için rerun yapılmadı; ücretli fallback veya secret/ayar değişikliği yoktur.
