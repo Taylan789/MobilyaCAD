@@ -2309,3 +2309,69 @@ test("DOM-240A bookshelf construction preserves registered diagnostics and rejec
   });
 });
 
+
+
+test("DOM-240B table construction preserves registered diagnostics and rejects opaque throws without reflection", () => {
+  const invalid = {
+    schemaVersion: 1,
+    family: "table",
+    furniture: {
+      id: "table-dom240b-invalid",
+      widthMm: 0,
+      lengthMm: 700,
+      heightMm: 750,
+      material: "Legacy MDF"
+    },
+    profile: {},
+    materials: []
+  };
+  const invalidReport = calculateCabinetProjectProductionWithDiagnostics({
+    schemaVersion: 1,
+    furniture: [invalid]
+  });
+
+  assert.equal(invalidReport.status, "blocked");
+  assert.equal(invalidReport.canExport, false);
+  assert.equal(invalidReport.result, null);
+  assert.equal(
+    invalidReport.blockedFurniture[0].message,
+    "Masa tablası genişliği sıfırdan büyük ve sonlu bir mm değeri olmalıdır."
+  );
+
+  const { thrown, traps } = createOpaqueThrownValueForProjectProductionTests();
+  const hostile = {
+    schemaVersion: 1,
+    family: "table",
+    furniture: {
+      id: "table-dom240b-opaque",
+      widthMm: 1200,
+      lengthMm: 700,
+      heightMm: 750,
+      material: "Legacy MDF"
+    },
+    materials: []
+  };
+  Object.defineProperty(hostile, "profile", {
+    enumerable: true,
+    get() { throw thrown; }
+  });
+
+  const hostileReport = calculateCabinetProjectProductionWithDiagnostics({
+    schemaVersion: 1,
+    furniture: [hostile]
+  });
+
+  assert.equal(hostileReport.status, "blocked");
+  assert.equal(hostileReport.canExport, false);
+  assert.equal(hostileReport.result, null);
+  assert.equal(
+    hostileReport.blockedFurniture[0].message,
+    "Masa konstrüksiyonu güvenli biçimde doğrulanamadı."
+  );
+  assert.deepEqual(traps, {
+    getPrototypeOf: 0,
+    get: 0,
+    ownKeys: 0,
+    getOwnPropertyDescriptor: 0
+  });
+});

@@ -2539,3 +2539,19 @@
 - **AI Developer:** run [#46137450855](https://github.com/Taylan789/MobilyaCAD/actions/runs/46137450855) failed with OpenRouter free-model daily HTTP 429 (50 limit / 0 remaining; reset 29 Nov 2026 03:00 TRT). Logs inspected; no stale-SHA rerun, paid fallback, secret or settings change.
 - **Next:** DOM-240B — table/TV/panel diagnostic boundaries in separate tested slices, then DOM-241 drawer-box/panel-cutout.
 
+
+
+## 28 Kasım 2026 20:30 TRT — DOM-240B IMPLEMENTED (exact-SHA validation pending)
+
+- **Base HEAD:** `d33906d69ca87b970ab620f2997b071300f5659a` on `dev/github-work`; the latest base CI [#46167843194](https://github.com/Taylan789/MobilyaCAD/actions/runs/46167843194), QA [#46167843186](https://github.com/Taylan789/MobilyaCAD/actions/runs/46167843186) and Pages [#46167843158](https://github.com/Taylan789/MobilyaCAD/actions/runs/46167843158) were SUCCESS before this change.
+- **Implementation/test commit:** SHA will be recorded after GitHub creates the commit; exact-SHA CI, QA and Pages are pending.
+- **Delivery:** all table-construction validation failures now use the shared WeakMap-backed `createSafeValidationError` registry. The project production diagnostic boundary preserves registered table messages and uses the fixed fallback `Masa konstrüksiyonu güvenli biçimde doğrulanamadı.` for unregistered thrown values.
+- **Regression coverage:** a project-level test verifies a registered invalid-table-width diagnostic remains specific; an accessor throwing an opaque Proxy produces blocked/null output with zero Proxy reflection traps.
+- **Changed files:** `domain/production/tableConstruction.ts, domain/production/projectProduction.ts, domain/production/projectProduction.test.mjs, AI_COORDINATION.md, AI_PROGRESS.md, PRODUCT_ROADMAP.md`.
+- **Invariants:** no table geometry formula, 0.1 mm rounding, Part IDs, material mapping, edge-band flags, grain direction, quantity or JSON/CSV contract changed. No CNC or joinery assumptions were added.
+- **Validation:** exact-SHA CI/QA/Pages pending. No local or remote success is inferred for this commit.
+- **Known limits:** TV-unit and custom-panel safe diagnostic boundaries remain separate slices; existing lint warnings and bundle-size advisory remain; viewport p95/memory NOT MEASURED. CNC/postprocessor and physical workshop validation are not claimed.
+- **Ownership:** no `frontend/**`, adapter/benchmark-owned files, workflows, secrets/settings, helper-agent branches or `main` changes. UI-owned PRs remain separate. Integration/performance specialist branch was not found and its workflow job was skipped; INT-002/PERF-001 remain specialist-owned.
+- **AI Developer:** [run #46137450855](https://github.com/Taylan789/MobilyaCAD/actions/runs/46137450855) failed with OpenRouter free-model daily HTTP 429 (limit 50, remaining 0; reset 29 Nov 2026 03:00 TRT). Logs were inspected; no stale-SHA rerun, paid fallback, secret or settings change.
+- **Next:** DOM-240C — migrate TV-unit construction validation errors and its project-report fallback; then DOM-240D — custom-panel boundary, followed by DOM-241 drawer-box/panel-cutout.
+

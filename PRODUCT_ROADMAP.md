@@ -3699,3 +3699,23 @@ Düzeltilmiş uygulama commit'i [ea80b08b](https://github.com/Taylan789/MobilyaC
 
 **Sıradaki küçük işler:** DOM-240B table/TV/panel family diagnostic sınırları; DOM-241 drawer-box ve panel-cutout; DOM-242 kalan reconciliation/export catch audit.
 
+
+
+## 28 Kasım 2026 20:30 TRT — DOM-240B: masa konstrüksiyonu güvenli tanı sınırı (uygulandı, doğrulama bekliyor)
+
+**Kullanıcı değeri:** Hatalı masa ölçüsü gibi domain doğrulama mesajları proje üretim raporunda özgün Türkçe açıklamayla korunur. Dışarıdan fırlatılan nesne/Proxy değerleri okunmadan güvenli ve atomik blokaj tanısı üretilir.
+
+**Bu dilimin kapsamı:**
+- `tableConstruction.ts` içindeki tüm yerel doğrulama hataları ortak WeakMap kayıtlı güvenli hata yardımcısına taşındı.
+- Proje agregatörünün masa ailesi catch sınırı kayıtlı mesajları korur; kayıtlı olmayan hatalar sabit masa ailesi fallback mesajına dönüşür.
+- İki durumlu regresyon: kayıtlı invalid genişlik mesajı korunur; hostile accessor/opaque Proxy sıfır reflection trap ile blocked/null rapor üretir.
+- Geometri, 0.1 mm yuvarlama, adet, malzeme, damar yönü, kenar bandı ve parça kimlikleri değiştirilmedi. Varsayılan birleştirme, bağlantı elemanı veya CNC koordinatı eklenmedi.
+
+**10/10 checklist delta:** Veri güvenilirliği / hata güvenliği için otomatik regresyon eklendi. CAD Core ve UX değişmedi; viewport p95/bellek NOT MEASURED. CNC ve fiziksel atölye doğrulaması insan doğrulaması gerektirir.
+
+**Değişen dosyalar:** `domain/production/tableConstruction.ts`, `domain/production/projectProduction.ts`, `domain/production/projectProduction.test.mjs`, `AI_COORDINATION.md`, `AI_PROGRESS.md`, `PRODUCT_ROADMAP.md`.
+
+**Doğrulama:** Base HEAD `d33906d69ca87b970ab620f2997b071300f5659a` CI [#46167843194](https://github.com/Taylan789/MobilyaCAD/actions/runs/46167843194), QA [#46167843186](https://github.com/Taylan789/MobilyaCAD/actions/runs/46167843186) ve Pages [#46167843158](https://github.com/Taylan789/MobilyaCAD/actions/runs/46167843158) başarılıydı. Yeni commit için exact-SHA CI/QA/Pages sonuçları bekleniyor; test sitesi yeni SHA'ya geçtiği iddia edilmez.
+
+**Sıradaki küçük işler:** DOM-240C — TV ünitesi güvenli tan sınırı; DOM-240D — özel panel tan sınırı; DOM-241 — çekmece kutusu ve panel açıklığı geometri catch sınırları. UI, adapter/performans ve QA sahiplikleri korunur.
+
