@@ -3856,4 +3856,17 @@ Düzeltilmiş uygulama commit'i [ea80b08b](https://github.com/Taylan789/MobilyaC
 - QA [#46202456084](https://github.com/Taylan789/MobilyaCAD/actions/runs/46202456084), yeni domain test dosyasındaki kaçışlı template-literal ayıracı nedeniyle `SyntaxError` verdi. Önceden var olan 907 domain testi geçti; yeni test dosyası parse aşamasında başarısız oldu.
 - Pages gate [#46202456076](https://github.com/Taylan789/MobilyaCAD/actions/runs/46202456076) başarısız olduğundan yeni sürüm dağıtılmadı. Önceki doğrulanmış test sitesi korunuyor.
 - Düzeltme yalnızca test assertion mesajını güvenli string birleştirmesine çevirir; üretim/domain davranışı değişmez.
-- Sıradaki adım: düzeltme SHA'sında tüm QA adımlarını ve Pages exact-SHA doğrulamasını geçirmek; ardından DOM-243.
+- Düzeltme commit'i [6c337d8a](https://github.com/Taylan789/MobilyaCAD/commit/6c337d8a245e34411d2fe43e783125c30db0e73c) yalnızca test assertion metnini düz string birleştirmesine çevirdi.
+- **Exact-SHA verification:** code/test chain verified on branch HEAD `82fd2f03c3cf3c2819549827e327f4b33de08c68`. CI [#46202619250](https://github.com/Taylan789/MobilyaCAD/actions/runs/46202619250) SUCCESS; QA [#46202619248](https://github.com/Taylan789/MobilyaCAD/actions/runs/46202619248) SUCCESS — 509/509 frontend + 908/908 domain tests, strict shared-domain TypeScript, lint 36 warnings / 0 errors, production build, production-only audit 0 vulnerabilities. Pages [#46202619213](https://github.com/Taylan789/MobilyaCAD/actions/runs/46202619213) SUCCESS; deployment log confirms `pages_build_version=82fd2f03c3cf3c2819549827e327f4b33de08c68` at https://taylan789.github.io/MobilyaCAD/.
+- Sıradaki adım: DOM-243 — kalan proje reconciliation/export tanı sınırlarını opaque-safe hale getirmek.
+
+
+## 29 Kasım 2026 02:31 TRT — DOM-242 VERIFIED
+
+**Sonuç:** Yedi mobilya ailesinin proje üretim tanı fallback'leri exhaustive ve opaque-safe. İlk QA denemesinde yalnızca yeni test dosyasının kaçışlı template-literal sözdizimi hatası yakalandı; test düzeltildi ve yeniden doğrulandı.
+
+**Exact-SHA verification:** code/test chain verified on branch HEAD `82fd2f03c3cf3c2819549827e327f4b33de08c68`. CI [#46202619250](https://github.com/Taylan789/MobilyaCAD/actions/runs/46202619250) SUCCESS; QA [#46202619248](https://github.com/Taylan789/MobilyaCAD/actions/runs/46202619248) SUCCESS — 509/509 frontend + 908/908 domain tests, strict shared-domain TypeScript, lint 36 warnings / 0 errors, production build, production-only audit 0 vulnerabilities. Pages [#46202619213](https://github.com/Taylan789/MobilyaCAD/actions/runs/46202619213) SUCCESS; deployment log confirms `pages_build_version=82fd2f03c3cf3c2819549827e327f4b33de08c68` at https://taylan789.github.io/MobilyaCAD/.
+
+**10/10 checklist delta:** Güvenilirlik/veri güvenliği için 7/7 aile anahtarı tipli map ile kapsanıyor; corrected source-contract testi geçti. Üretim geometri/ölçü/adet/malzeme/kenar bandı/export sözleşmeleri değişmedi. CAD Core/UX ve perform ölçümleri bu dilimde değişmedi; viewport p95/bellek hâlâ NOT MEASURED. Fiziksel CNC/atölye doğrulaması bu testlerden çıkarılamaz.
+
+**Sıradaki görev:** DOM-243 — kalan proje reconciliation/export catch sınırlarını opaque-safe olarak denetle; kısmi sonuç üretmeden blocked/null davranışını doğrula.
