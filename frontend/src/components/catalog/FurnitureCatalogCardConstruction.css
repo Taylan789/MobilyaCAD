@@ -220,3 +220,69 @@
     border-bottom-color: CanvasText;
   }
 }
+
+/* UI-CATALOG-DOCK-CARD-FIT-001 — give real catalog metadata more room as the left dock narrows. */
+.cad-catalog-grid {
+  container-name: mc-catalog-rail;
+  container-type: inline-size;
+}
+
+@container mc-catalog-rail (max-width: 420px) {
+  .cad-catalog-grid .cad-catalog-card.mc-catalog-card {
+    grid-template-columns: 88px minmax(0, 1fr) !important;
+  }
+
+  .cad-catalog-grid .mc-catalog-card__visual svg {
+    max-width: 100px;
+    height: 82px;
+  }
+}
+
+@container mc-catalog-rail (max-width: 340px) {
+  .cad-catalog-grid .cad-catalog-card.mc-catalog-card {
+    grid-template-columns: 76px minmax(0, 1fr) !important;
+  }
+
+  .cad-catalog-grid .mc-catalog-card__visual svg {
+    max-width: 88px;
+    height: 76px;
+  }
+
+  .cad-catalog-grid .mc-catalog-card__content {
+    gap: 3px;
+    padding: 7px 8px;
+  }
+
+  .cad-catalog-grid .mc-catalog-card__dimensions {
+    gap: 3px;
+    font-size: 8px;
+  }
+
+  .cad-catalog-grid .mc-catalog-card__axis-label {
+    font-size: 6px;
+  }
+}
+
+@container mc-catalog-rail (max-width: 280px) {
+  .cad-catalog-grid .cad-catalog-card.mc-catalog-card {
+    grid-template-columns: 68px minmax(0, 1fr) !important;
+  }
+
+  .cad-catalog-grid .mc-catalog-card__visual svg {
+    max-width: 76px;
+    height: 68px;
+  }
+
+  .cad-catalog-grid .mc-catalog-card__content {
+    padding: 6px 7px;
+  }
+
+  .cad-catalog-grid .mc-catalog-card__construction-entry-label {
+    font-size: 5.8px;
+  }
+
+  .cad-catalog-grid .mc-catalog-card__construction-entry-value {
+    font-size: 7px;
+  }
+}
+
