@@ -4267,7 +4267,7 @@ Sıradaki 3–5 görev:
 - Initial commit 9e024a2 failed only because a valid canonical JSON-tuple group ID was checked with the simple ID regex; the correction enforces the actual domain identity and keeps a tamper-rejection regression. No test was weakened.
 
 
-## 29 Kasım 2026 19:12 TRT — DOM-256 (implementation committed; exact-SHA verification pending)
+## 29 Kasım 2026 19:12 TRT — DOM-256 VERIFIED (exact-SHA CI/QA/Pages passed)
 
 **Kullanıcı akışı:** İki teklif revizyonu da doğrulanmış schema-v2 stok levha Part manifesti taşır. Kullanıcı, revizyonlar arasında hangi Part kimliklerinin eklendiğini/kaldırıldığını ve ortak kalanları provenance JSON dosyasında kayıpsız karşılaştırır.
 
@@ -4279,7 +4279,7 @@ Sıradaki 3–5 görev:
 
 **10/10 checklist delta:** Reliability/data integrity — comparable schema-v2 aggregate manifest için deterministic Part delta + count reconciliation + strict JSON round-trip test kapsamı. CAD geometry, frontend UX, viewport p95/memory, adapter integration ve CNC/makine doğrulaması bu dilimde değişmedi; p95/memory NOT MEASURED, fiziksel atölye doğrulaması insan/üretici girdisi gerektirir.
 
-**Doğrulama:** Bu commit için exact-SHA CI/QA/Pages bekleniyor; sonuç görülmeden başarı veya deployment iddiası yok.
+**Doğrulama:** CI [#46283004965](https://github.com/Taylan789/MobilyaCAD/actions/runs/46283004965) SUCCESS; QA [#46283004983](https://github.com/Taylan789/MobilyaCAD/actions/runs/46283004983) SUCCESS — 545/545 frontend + 931/931 domain tests, strict shared-domain TypeScript, production build, lint 36 warnings/0 errors, production-only audit 0 vulnerabilities. Pages [#46283005032](https://github.com/Taylan789/MobilyaCAD/actions/runs/46283005032) SUCCESS; exact pages_build_version 6229e013a156f278cc09171c9338bd0ee9376fa4 deployed to https://taylan789.github.io/MobilyaCAD/.
 
 **Sıradaki 3–5 küçük görev:**
 1. DOM-257 — çoklu materialId/normalize kalınlık gruplarında schema-v2 manifest Part movement ve group provenance delta round-trip.
