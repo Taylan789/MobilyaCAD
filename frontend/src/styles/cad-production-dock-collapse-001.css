@@ -273,3 +273,53 @@
     font-size: 7px;
   }
 }
+
+
+/* UI-PRODUCTION-PART-REGISTER-ALIGNMENT-001 — make live cut-list dimensions scan like a technical register. */
+.cad-app .cad-dock-table {
+  font-variant-numeric: tabular-nums;
+}
+
+.cad-app .cad-dock-table th:nth-child(3),
+.cad-app .cad-dock-table th:nth-child(4),
+.cad-app .cad-dock-table th:nth-child(5),
+.cad-app .cad-dock-table th:nth-child(6) {
+  min-width: 72px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.cad-app .cad-dock-table td:nth-child(3),
+.cad-app .cad-dock-table td:nth-child(4),
+.cad-app .cad-dock-table td:nth-child(5),
+.cad-app .cad-dock-table td:nth-child(6) {
+  color: #c4d2db;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .01em;
+}
+
+.cad-app .cad-dock-table th:nth-child(3),
+.cad-app .cad-dock-table td:nth-child(3) {
+  border-left: 1px solid rgba(116, 151, 173, .2);
+}
+
+.cad-app .cad-dock-table td:nth-child(6) {
+  color: #e5edf2;
+  font-weight: 720;
+}
+
+.cad-app .cad-dock-table tbody tr:nth-child(even) {
+  background: rgba(111, 144, 164, .045);
+}
+
+.cad-app .cad-dock-table tbody tr:hover {
+  background: rgba(125, 165, 188, .12);
+}
+
+@media (forced-colors: active) {
+  .cad-app .cad-dock-table th:nth-child(3),
+  .cad-app .cad-dock-table td:nth-child(3) {
+    border-left-color: CanvasText;
+  }
+}
