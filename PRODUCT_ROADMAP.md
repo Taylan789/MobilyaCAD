@@ -4406,13 +4406,13 @@ The first implementation QA attempt had one stale legacy fixture count (932/933)
 
 ### Sıradaki 3–5 küçük görev
 
-1. **DOM-263:** Kullanıcı girdili sıfır-Part levha gruplarında sheet-count ve maliyet revizyonlarını aggregate Part manifest kapsamından bağımsız doğrula.
+1. **DOM-264:** Sıfır-Part levha gruplarındaki sheet-count/cost değişikliklerini teklif revizyonu append ve standalone comparison JSON round-trip boyunca koru; manifest availability ve Part delta semantiğini değiştirme.
 2. **INT-003 (UI-owned):** JSON v2 envelope startup/new/save/open entegrasyonunu yalnızca frontend sahibinin PR/branch'inde tamamla.
 3. **INT-002 (specialist-owned):** JSON v2/v3 ve CSV adapter geometry/quantity round-trip kanıtı; adapter/test dosyalarına dokunma.
 4. **PERF-001 (specialist-owned):** 2D/3D viewport p95, scene-update ve memory için tekrarlanabilir baseline; mevcut ölçüm NOT MEASURED.
 5. **QA-003:** INT-001/INT-002 exact-SHA adapter ve uçtan uca export kanıtı gelene kadar BLOCKED.
 
-## 30 Kasım 2026 02:24 TRT — DOM-263 IMPLEMENTED (exact-SHA verification pending)
+## 30 Kasım 2026 02:24 TRT — DOM-263 VERIFIED
 
 **Kullanıcı akışı:** Bir levha grubu hiç Part içermese bile kullanıcı o grup için levha adedini ve birim fiyatını girmiş olabilir. Teklif revizyonları bu ticari girdilerdeki değişimi göstermeli; aggregate Part manifesti eski veya tek taraflıysa Part ekleme/çıkarma sonucu uydurmamalıdır.
 
@@ -4424,7 +4424,7 @@ The first implementation QA attempt had one stale legacy fixture count (932/933)
 
 **Değişen dosyalar:** domain/production/projectQuoteRevision.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md, AI_PROGRESS.md.
 
-**Doğrulama:** Commit SHA ve exact-SHA CI/QA/Pages sonuçları GitHub commit/Actions oluşturulduktan sonra kaydedilecek; bu kayıt henüz başarılı test veya deployment iddiası taşımaz.
+**Exact-SHA verification:** Implementation commit 00b605cb8972fc49d47cc35c01c7fc9541cf0a0a passed CI [#46323546330](https://github.com/Taylan789/MobilyaCAD/actions/runs/46323546330), QA [#46323546404](https://github.com/Taylan789/MobilyaCAD/actions/runs/46323546404) and Pages [#46323546394](https://github.com/Taylan789/MobilyaCAD/actions/runs/46323546394). QA passed 557/557 frontend + 936/936 domain tests; DOM-263 subtest #520 passed; strict shared-domain TypeScript, production build and production-only audit (0 vulnerabilities) passed; lint 36 warnings / 0 errors. Pages log confirms the exact SHA at https://taylan789.github.io/MobilyaCAD/.
 
 ### Sonraki adım
 

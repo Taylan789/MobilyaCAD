@@ -3020,14 +3020,17 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Parallel ownership:** UI-owned PRs remain separate; no agent/integration-performance-* branch was found and the specialist job remains disabled. INT-002/PERF-001 remain specialist-owned; QA-003 remains blocked on adapter evidence.
 - **Next:** DOM-263 — verify zero-Part stock-sheet group sheet-count and cost revisions independently of aggregate Part manifest coverage.
 
-## 30 Kasım 2026 02:24 TRT — DOM-263 IMPLEMENTED (exact-SHA verification pending)
+## 30 Kasım 2026 02:24 TRT — DOM-263 VERIFIED
 
 - **Base HEAD:** 85f8e720a5d96264101145a53459d567e62f21a8 on dev/github-work.
 - **Delivery:** Added a domain regression for user-entered stock-sheet group sheet-count and unit-price changes when sourcePartIds is empty. The comparison still exposes group-level sheetCount, pricePerSheetMinor and derived stockSheetCostMinor changes independently from aggregate Part-manifest coverage.
 - **Acceptance coverage:** both-unavailable, from-unavailable and to-unavailable manifest states; positive and negative sheet-count/cost deltas; material-category and grand-total reconciliation; zero Part counts; no invented Part changes; immutable input history.
 - **Changed files:** domain/production/projectQuoteRevision.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md, AI_PROGRESS.md.
-- **Commit SHA:** pending GitHub commit creation; record the exact returned SHA with Actions evidence in the verification follow-up.
-- **Automated checks:** exact-SHA CI/QA/Pages pending. No local or GitHub Actions success is claimed before the run completes.
+- **Implementation commit:** [00b605cb8972fc49d47cc35c01c7fc9541cf0a0a](https://github.com/Taylan789/MobilyaCAD/commit/00b605cb8972fc49d47cc35c01c7fc9541cf0a0a).
+- **Exact-SHA CI:** [#46323546330](https://github.com/Taylan789/MobilyaCAD/actions/runs/46323546330) SUCCESS.
+- **Exact-SHA QA:** [#46323546404](https://github.com/Taylan789/MobilyaCAD/actions/runs/46323546404) SUCCESS — 557/557 frontend + 936/936 domain tests; DOM-263 passed as subtest #520; strict shared-domain TypeScript; lint 36 warnings / 0 errors; production build; production-only dependency audit 0 vulnerabilities.
+- **Exact-SHA Pages:** [#46323546394](https://github.com/Taylan789/MobilyaCAD/actions/runs/46323546394) SUCCESS; deploy log confirms pages_build_version=00b605cb8972fc49d47cc35c01c7fc9541cf0a0a at https://taylan789.github.io/MobilyaCAD/.
+- **Verification follow-up:** this documentation commit records the implementation SHA and exact Actions evidence; its own SHA and Actions are tracked by the next automation pass.
 - **Known limits:** Test/contract coverage only; no runtime pricing algorithm, supplier data, frontend, adapter, geometry, nesting, CNC or machine output changed. No prices or sheet quantities are recommended. Viewport p95/memory remain NOT MEASURED; physical workshop validation remains human-only.
 - **Parallel ownership:** No frontend/**, adapter/benchmark-owned, workflow, secret/setting, helper-agent branch or main files changed. UI-owned INT-003 remains separate; INT-002/PERF-001 remain specialist-owned.
 - **Next:** DOM-264 — round-trip zero-Part group cost/sheet-count revisions through quote-history append and standalone comparison JSON without changing manifest availability or Part-delta semantics.
