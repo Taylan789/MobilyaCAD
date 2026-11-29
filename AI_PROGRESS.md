@@ -2858,3 +2858,15 @@
 - **Test site:** Pages [#46274643008](https://github.com/Taylan789/MobilyaCAD/actions/runs/46274643008) SUCCESS; deployment log confirms exact pages_build_version 20efcffdce500dcd19461198780f70dd597cb58f at https://taylan789.github.io/MobilyaCAD/.
 - **Known limits:** full dependency installation reports 4 moderate advisories; frontend bundle warning remains (>500 kB JS). No UI redesign, adapter round-trip, viewport p95/memory, CNC postprocessor or physical workshop verification is claimed.
 - **Next:** DOM-255 — mixed legacy/strict source-integrity markers and stock-sheet manifest availability JSON round-trip.
+
+## 29 Kasım 2026 18:39 TRT — DOM-255 IMPLEMENTED (exact-SHA verification pending)
+
+- Base HEAD: ab66f777b8bbee2a2eefa9e376145636a993418b on dev/github-work.
+- Task: DOM-255 — preserve mixed legacy/strict source-integrity markers and stock-sheet manifest availability through provenance-only comparison JSON v1.
+- Acceptance: legacy null → strict 1 and strict 1 → legacy null round-trip; schema-v1 stock-sheet purchase basis without aggregate manifest versus schema-v2 explicit Part manifest; exact from-unavailable / to-unavailable status; unavailable Part counts/changes remain null; optional group sourceReference change survives.
+- Changed files: domain/production/projectQuoteRevision.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md, AI_PROGRESS.md. No runtime source, frontend, adapter/benchmark, workflow, secrets/settings or main files changed.
+- Automated checks: exact-SHA CI/QA/Pages are pending; no test success or deployment is claimed yet. Current base HEAD ab66f777b8bbee2a2eefa9e376145636a993418b had CI [#46276669141](https://github.com/Taylan789/MobilyaCAD/actions/runs/46276669141), QA [#46276669066](https://github.com/Taylan789/MobilyaCAD/actions/runs/46276669066), and Pages [#46276669063](https://github.com/Taylan789/MobilyaCAD/actions/runs/46276669063) SUCCESS.
+- Known limits: No UI adapter, project JSON v2 editor wiring, viewport p95/memory measurement, supplier verification, CNC postprocessor or physical workshop validation. Existing full-tree moderate dependency advisories, lint warnings and >500 kB bundle warning remain.
+- AI Developer: run [#46271920418](https://github.com/Taylan789/MobilyaCAD/actions/runs/46271920418) log confirms OpenRouter free-model daily HTTP 429, limit 50 / remaining 0 / reset 30 November 2026 03:00 TRT. Not rerun before reset; no paid fallback or secrets/settings change.
+- Parallel ownership: UI-owned PR #325 and INT-003 PR #206 untouched; no Integration/Performance specialist branch/job available (workflow job disabled); INT-002/PERF-001 remain specialist-owned.
+- Next: DOM-256 — comparable schema-v2 manifest JSON v1 round-trip with added/removed Part IDs and count reconciliation.

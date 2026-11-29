@@ -2134,3 +2134,10 @@ serializeProjectQuoteRevisionSourceMapComparisonFile(result) and parseProjectQuo
 - Correction commit 20efcffdce500dcd19461198780f70dd597cb58f passed CI #46274643011 and QA #46274642994. QA: 541/541 frontend + 929/929 domain; strict shared-domain TypeScript and production build passed; lint 36 warnings/0 errors; production-only audit 0 vulnerabilities.
 - Pages #46274643008 succeeded and its deploy log confirms exact pages_build_version 20efcffdce500dcd19461198780f70dd597cb58f at https://taylan789.github.io/MobilyaCAD/.
 - Full dependency installation still reports 4 moderate advisories; the existing >500 kB bundle warning is unchanged. This domain contract does not claim supplier, CNC or physical workshop validation.
+
+## DOM-255 — Mixed legacy/strict provenance comparison JSON v1 round-trip
+
+- The standalone provenance comparison JSON v1 preserves both source-integrity directions: legacy marker absence (null) to strict marker 1, and strict 1 to legacy absence.
+- Stock-sheet purchase material-cost-basis schema v1 has no aggregate Part manifest. Schema v2 carries the explicit aggregate sourcePartIds manifest. When one side lacks that manifest, the comparison preserves the exact from-unavailable or to-unavailable status and keeps Part counts/changes null; it does not infer a Part delta from legacy group rows.
+- The regression serializes and parses both directions, checks exact coverage snapshots and integrity markers, and preserves an optional stock-sheet group provenance change independently of manifest availability.
+- This is compatibility/serialization evidence only. It does not change revision/history schemas, calculate material or monetary values, or claim supplier, nesting, CNC, machine or physical workshop validation.

@@ -4228,3 +4228,24 @@ Sıradaki 3–5 görev:
 
 
 **DOM-254 son durum:** VERIFIED. Implementation commit 897a4cf61c1408a50d3689472557ac66947a5737; correction commit 20efcffdce500dcd19461198780f70dd597cb58f. 10/10 checklist reliability/data integrity alanında provenance-only comparison için ayrı strict JSON v1 round-trip kanıtı eklendi. CAD geometry, UX, viewport performance ve CNC doğrulaması değişmedi; p95/memory NOT MEASURED.
+
+## 29 Kasım 2026 18:39 TRT — DOM-255 (IMPLEMENTED; exact-SHA verification pending)
+
+**Kullanıcı akışı:** Teklif revizyonlarından biri legacy kaynak bütünlüğü işaretçisi veya eski levha manifesti taşırken diğeri strict kaynak bütünlüğü ve schema-v2 Part manifesti taşıyabilir. Atölye yalnızca provenance karşılaştırmasını JSON v1 olarak dışa aktarır ve yeniden açar.
+
+**Bu dilimde teslim edilen:** DOM-255 otomatik regresyonu, hem legacy → strict hem strict → legacy yönlerinde sourceIntegrityVersion değerlerini ve from-unavailable / to-unavailable manifest durumlarını JSON v1 round-trip boyunca korur. Legacy schema-v1 stok levha kaydı için Part listesi türetilmez; manifest Part sayaçları ve değişiklikleri null kalır. Opsiyonel levha grubu sourceReference değişikliği de korunur.
+
+**Kabul kriterleri:** Parse edilen comparison, serialize öncesi domain comparison ile derin eşit; kaynak bütünlüğü işaretçileri tam olarak null / 1; manifest kapsamı ve durumları yönüne göre doğru; manifest yokken Part delta üretilmez; grup provenance değişikliği kaybolmaz.
+
+**Bağımlılıklar ve risk:** DOM-254 standalone serializer/parser ve DOM-172 manifest semantics. Bu dilim fiyat, miktar, para birimi, geometri veya makine standardı üretmez. Üretici/atölye ve CNC doğrulaması kapsam dışıdır. Runtime API ve şema sürümü değişmedi.
+
+**Değişen dosyalar:** domain/production/projectQuoteRevision.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md, AI_PROGRESS.md.
+
+**Sıradaki 3–5 görev:**
+1. DOM-256 — schema-v2 manifest → schema-v2 manifest provenance JSON v1 round-trip; added/removed Part IDs, manifest sayaçları ve grup provenance değişimlerini doğrula.
+2. UI-owned INT-003 — PR #206 startup/new/save/open JSON v2 editor integration; frontend sahipliği korunur.
+3. Specialist-owned INT-002 — JSON v2/v3 + CSV adapter geometry/quantity round-trip; adapter dosyalarına dokunma.
+4. Specialist-owned PERF-001 — tekrarlanabilir viewport p95, scene-update ve bellek baseline'ı; mevcut durum NOT MEASURED.
+5. QA-003 — INT-001/INT-002 exact-SHA adapter kanıtı gelene kadar BLOCKED.
+
+**10/10 checklist delta:** Reliability/data integrity — mixed legacy/strict marker ve unavailable manifest round-trip kanıtı eklendi. CAD geometry, UI/UX, viewport performance ve CNC output değişmedi; p95/memory NOT MEASURED. Gerçek CNC/makine/atölye doğrulaması insan/üretici girdisi gerektirir.

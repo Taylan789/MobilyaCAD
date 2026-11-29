@@ -6644,3 +6644,112 @@ test("DOM-254: provenance JSON rejects tampering, unsupported versions, accessor
   assert.equal(accessorExport.json, null);
   assert.equal(getterCalls, 0);
 });
+
+test("DOM-255: mixed legacy/strict markers and manifest availability survive provenance JSON v1 round-trip", () => {
+  const legacySnapshot = createDom143StockSheetAuditSnapshot();
+  const manifestSnapshot = setDom143StockSheetManifestV2(createDom143StockSheetAuditSnapshot());
+  const legacyGroup = legacySnapshot.materialCostBasis.stockSheetGroups[0];
+  const manifestGroup = manifestSnapshot.materialCostBasis.stockSheetGroups[0];
+  assert.ok(legacyGroup);
+  assert.ok(manifestGroup);
+  manifestGroup.sourceReference = "stock-sheet-price:strict-revision";
+  const manifestPartCount = manifestSnapshot.materialCostBasis.sourcePartIds.length;
+
+  const roundTrip = (history, expectedFromIntegrity, expectedToIntegrity, expectedStatus) => {
+    const comparison = compareProjectQuoteRevisionSourceMaps(history, "quote-r1", "quote-r2");
+    assert.equal(comparison.status, "ready", comparison.diagnostics.join("; "));
+    assert.ok(comparison.comparison);
+    assert.equal(comparison.comparison.fromSourceIntegrityVersion, expectedFromIntegrity);
+    assert.equal(comparison.comparison.toSourceIntegrityVersion, expectedToIntegrity);
+    assert.equal(comparison.comparison.stockSheetManifestComparison.status, expectedStatus);
+    assert.equal(comparison.comparison.stockSheetManifestComparison.counts, null);
+    assert.equal(comparison.comparison.stockSheetManifestComparison.changes, null);
+
+    const serialized = serializeProjectQuoteRevisionSourceMapComparisonFile(comparison);
+    assert.equal(serialized.status, "ready", serialized.diagnostics.join("; "));
+    assert.ok(serialized.json);
+    const envelope = JSON.parse(serialized.json);
+    assert.equal(envelope.comparison.fromSourceIntegrityVersion, expectedFromIntegrity);
+    assert.equal(envelope.comparison.toSourceIntegrityVersion, expectedToIntegrity);
+    assert.equal(envelope.comparison.stockSheetManifestComparison.status, expectedStatus);
+    assert.equal(envelope.comparison.stockSheetManifestComparison.counts, null);
+    assert.equal(envelope.comparison.stockSheetManifestComparison.changes, null);
+
+    const parsed = parseProjectQuoteRevisionSourceMapComparisonFile(serialized.json);
+    assert.equal(parsed.status, "ready", parsed.diagnostics.join("; "));
+    assert.ok(parsed.file);
+    assert.ok(parsed.comparison);
+    assert.deepEqual(parsed.comparison, comparison.comparison);
+    assert.deepEqual(parsed.file.comparison, comparison.comparison);
+    assert.equal(Object.isFrozen(parsed.comparison), true);
+
+    const groupComparison = parsed.comparison.stockSheetGroupProvenanceComparison;
+    assert.ok(groupComparison);
+    assert.equal(groupComparison.counts.changedGroupCount, 1);
+    assert.deepEqual(groupComparison.changes[0].changedFields, ["sourceReference"]);
+    return parsed.comparison;
+  };
+
+  const legacyFirst = createHistoryRevision({ pricingSnapshot: legacySnapshot });
+  const strictSecondResult = createProjectQuoteRevision(createFirstRevision({
+    revisionId: "quote-r2",
+    revisionNumber: 2,
+    createdAt: "2026-11-17T11:00:00Z",
+    previousRevision: {
+      projectId: "project-42",
+      revisionId: "quote-r1",
+      revisionNumber: 1,
+      createdAt: "2026-11-17T10:00:00Z"
+    },
+    pricingSnapshot: manifestSnapshot
+  }));
+  assert.equal(strictSecondResult.status, "ready", strictSecondResult.diagnostics.join("; "));
+  assert.ok(strictSecondResult.revision);
+  const legacyToStrict = roundTrip({
+    projectId: "project-42",
+    revisions: [legacyFirst, strictSecondResult.revision]
+  }, null, 1, "from-unavailable");
+
+  assert.deepEqual(legacyToStrict.stockSheetManifestComparison.from, {
+    basis: "stock-sheet-purchase",
+    materialCostBasisSchemaVersion: 1,
+    manifestVersion: null,
+    partCount: null
+  });
+  assert.deepEqual(legacyToStrict.stockSheetManifestComparison.to, {
+    basis: "stock-sheet-purchase",
+    materialCostBasisSchemaVersion: 2,
+    manifestVersion: 2,
+    partCount: manifestPartCount
+  });
+
+  const strictFirstResult = createProjectQuoteRevision(createFirstRevision({
+    pricingSnapshot: manifestSnapshot
+  }));
+  assert.equal(strictFirstResult.status, "ready", strictFirstResult.diagnostics.join("; "));
+  assert.ok(strictFirstResult.revision);
+  const legacySecond = createHistoryRevision({
+    revisionId: "quote-r2",
+    revisionNumber: 2,
+    createdAt: "2026-11-17T11:00:00Z",
+    previousRevisionId: "quote-r1",
+    pricingSnapshot: legacySnapshot
+  });
+  const strictToLegacy = roundTrip({
+    projectId: "project-42",
+    revisions: [strictFirstResult.revision, legacySecond]
+  }, 1, null, "to-unavailable");
+
+  assert.deepEqual(strictToLegacy.stockSheetManifestComparison.from, {
+    basis: "stock-sheet-purchase",
+    materialCostBasisSchemaVersion: 2,
+    manifestVersion: 2,
+    partCount: manifestPartCount
+  });
+  assert.deepEqual(strictToLegacy.stockSheetManifestComparison.to, {
+    basis: "stock-sheet-purchase",
+    materialCostBasisSchemaVersion: 1,
+    manifestVersion: null,
+    partCount: null
+  });
+});
