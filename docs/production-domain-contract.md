@@ -2117,3 +2117,12 @@ serializeProjectQuoteRevisionSourceMapComparisonFile(result) and parseProjectQuo
 - Serialization copies bounded JSON data properties only; accessors, custom prototypes, sparse/extended arrays, symbols, non-finite numbers and reflection failures fail closed without invoking getters.
 - Acceptance: deterministic serialize/parse round-trip preserves provenance fields and manifest/group metadata, result immutability, zero monetary delta and separation from monetary comparison formats.
 - No frontend adapter, project JSON schema, price calculation, CNC output or machine standard is changed. UI/adapter integration remains separately owned.
+
+
+### DOM-254 QA düzeltmesi — 29 Kasım 2026 17:45 TRT
+
+- İlk implementation commit 897a4cf: CI #46274474852 SUCCESS; QA #46274474859 tüm 929/929 domain testini geçti ancak strict TypeScript iki literal type hatası buldu.
+- Hatalar: resourceType, mevcut ProjectQuoteLineSource union'ı olan material/edge-banding ile daraltılmamıştı; manifest added/removed değişiklik türü nesne literalinde string'e genişliyordu.
+- Düzeltme: yalnızca mevcut iki resourceType değeri kabul edilir ve manifest change type literal union olarak korunur. Test/validation kuralları gevşetilmedi.
+- Pages #46274474856 build artifact oluşturdu fakat exact-SHA CI/QA kapısı beklemede; başarısız QA commit'i dağıtılmadı.
+- Correction commit için exact-SHA kontrolleri bekleniyor.

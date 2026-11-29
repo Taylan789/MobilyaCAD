@@ -123,7 +123,7 @@ function validateProvenance(value: unknown): ProjectQuoteRevisionSourceMapProven
   if(v.sourceReference!==undefined)r.sourceReference=text(v.sourceReference,"Kaynak referansı");
   if(v.tariffId!==undefined)r.tariffId=id(v.tariffId,"Tarife kimliği");
   if(v.sourcePartIds!==undefined)r.sourcePartIds=strings(v.sourcePartIds,"Part kimliği");
-  if(v.resourceType!==undefined)r.resourceType=text(v.resourceType,"Kaynak türü",64);
+  if(v.resourceType!==undefined){if(v.resourceType!=="material"&&v.resourceType!=="edge-banding")throw new Error("Kaynak kaynak türü desteklenmiyor.");r.resourceType=v.resourceType;}
   if(v.resourceId!==undefined)r.resourceId=id(v.resourceId,"Katalog kimliği");
   if(v.resourceUnit!==undefined)r.resourceUnit=text(v.resourceUnit,"Kaynak birimi",32);
   if(v.edgeDirection!==undefined){if(typeof v.edgeDirection!=="string"||!directions.has(v.edgeDirection))throw new Error("Kenar yönü desteklenmiyor.");r.edgeDirection=v.edgeDirection as ProjectQuoteRevisionSourceMapProvenance["edgeDirection"];}
@@ -162,7 +162,7 @@ function validateManifest(value: unknown): ProjectQuoteRevisionStockSheetManifes
   const counts={fromPartCount:integer(c.fromPartCount,"Başlangıç Part adedi"),toPartCount:integer(c.toPartCount,"Hedef Part adedi"),addedPartCount:integer(c.addedPartCount,"Eklenen Part adedi"),removedPartCount:integer(c.removedPartCount,"Kaldırılan Part adedi"),unchangedPartCount:integer(c.unchangedPartCount,"Değişmeyen Part adedi")};
   if(counts.fromPartCount!==from.partCount||counts.toPartCount!==to.partCount||counts.fromPartCount!==counts.removedPartCount+counts.unchangedPartCount||counts.toPartCount!==counts.addedPartCount+counts.unchangedPartCount)throw new Error("Manifest Part sayaçları uzlaşmıyor.");
   if(!Array.isArray(v.changes)||v.changes.length>PROJECT_QUOTE_REVISION_SOURCE_MAP_COMPARISON_MAX_CHANGES)throw new Error("Manifest fark listesi sınırı aşıyor.");
-  const changes=v.changes.map((entry,i)=>{const x=record(entry,"Manifest farkı "+(i+1));keys(x,["type","partId"],["type","partId"],"Manifest farkı");if(x.type!=="added"&&x.type!=="removed")throw new Error("Manifest fark türü geçersiz.");return {type:x.type,partId:id(x.partId,"Part kimliği")};});
+  const changes=v.changes.map((entry,i)=>{const x=record(entry,"Manifest farkı "+(i+1));keys(x,["type","partId"],["type","partId"],"Manifest farkı");if(x.type!=="added"&&x.type!=="removed")throw new Error("Manifest fark türü geçersiz.");return {type:x.type as "added"|"removed",partId:id(x.partId,"Part kimliği")};});
   if(changes.some((x,i)=>i>0&&changes[i-1].partId>=x.partId)||changes.filter(x=>x.type==="added").length!==counts.addedPartCount||changes.filter(x=>x.type==="removed").length!==counts.removedPartCount||changes.length!==counts.addedPartCount+counts.removedPartCount)throw new Error("Manifest farkları sıralı ve sayaçlarla tutarlı olmalıdır.");
   return {schemaVersion:1,from,to,status:"comparable",counts,changes};
 }

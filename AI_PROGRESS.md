@@ -2840,3 +2840,12 @@
 - **Exact-SHA CI / QA / Pages:** pending; no successful test or deployment is claimed before Actions completes.
 - **Known limits:** Frontend and project-file adapter integration are unchanged; UI-owned INT-003 and specialist-owned INT-002/PERF-001 remain separate. No CNC, machine or physical workshop validation is claimed.
 - **Next task:** DOM-255 — exercise mixed legacy/strict source-integrity markers and stock-sheet manifest availability transitions through provenance-only JSON v1 round-trip.
+
+
+### DOM-254 QA correction — 29 Kasım 2026 17:45 TRT (revalidation pending)
+
+- First implementation SHA: 897a4cf61c1408a50d3689472557ac66947a5737.
+- Exact-SHA CI #46274474852 SUCCESS. QA #46274474859 ran all 929/929 domain tests successfully, then strict TypeScript reported two compile-only errors: resourceType lacked narrowing to the existing material/edge-banding union, and manifest change type literals widened to string.
+- Correction: resourceType now accepts only the existing domain union; manifest added/removed rows preserve their literal union. No tests or validation were weakened.
+- Pages #46274474856 created a build artifact but its exact-SHA CI/QA gate was still pending; no deployment is claimed.
+- Correction commit SHA and exact-SHA revalidation results will be recorded after Actions completes.

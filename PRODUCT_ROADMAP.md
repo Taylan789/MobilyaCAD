@@ -4216,3 +4216,12 @@ Sıradaki 3–5 görev:
 5. QA-003 — INT-001/INT-002 exact-SHA adapter kanıtı gelene kadar BLOCKED.
 
 **Known limits:** Supplier authenticity, physical sheet yield/kerf, CNC postprocessor, machine coordinates and workshop safety are not validated. Existing lint warnings, full-tree moderate advisories and bundle-size advisory are unchanged.
+
+
+### DOM-254 QA düzeltmesi — 29 Kasım 2026 17:45 TRT
+
+- İlk implementation commit 897a4cf: CI #46274474852 SUCCESS; QA #46274474859 tüm 929/929 domain testini geçti ancak strict TypeScript iki literal type hatası buldu.
+- Hatalar: resourceType, mevcut ProjectQuoteLineSource union'ı olan material/edge-banding ile daraltılmamıştı; manifest added/removed değişiklik türü nesne literalinde string'e genişliyordu.
+- Düzeltme: yalnızca mevcut iki resourceType değeri kabul edilir ve manifest change type literal union olarak korunur. Test/validation kuralları gevşetilmedi.
+- Pages #46274474856 build artifact oluşturdu fakat exact-SHA CI/QA kapısı beklemede; başarısız QA commit'i dağıtılmadı.
+- Correction commit için exact-SHA kontrolleri bekleniyor.
