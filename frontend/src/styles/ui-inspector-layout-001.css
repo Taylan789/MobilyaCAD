@@ -796,3 +796,89 @@
     background: Highlight;
   }
 }
+
+/* UI-PART-MATERIAL-READOUT-RESPONSIVE-001 — keep material identity and real thickness choices legible in a narrow inspector. */
+.cad-part-inspector .cad-part-material-summary {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  grid-template-areas:
+    "icon copy"
+    ". thickness";
+  align-items: start;
+  gap: 7px 9px;
+}
+
+.cad-part-inspector .cad-part-material-summary__icon {
+  grid-area: icon;
+}
+
+.cad-part-inspector .cad-part-material-summary__copy {
+  grid-area: copy;
+}
+
+.cad-part-inspector .cad-part-material-thickness {
+  display: grid;
+  grid-area: thickness;
+  justify-self: start;
+  gap: 2px;
+  max-width: 100%;
+  white-space: normal;
+  line-height: 1.35;
+}
+
+.cad-part-inspector .cad-part-material-thickness::before {
+  content: "KALINLIK";
+  color: #8199a7;
+  font-size: 7px;
+  font-weight: 780;
+  letter-spacing: .1em;
+}
+
+@container (min-width: 331px) {
+  .cad-part-inspector .cad-part-material-summary {
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+    grid-template-areas: "icon copy thickness";
+    align-items: center;
+    gap: 8px;
+  }
+
+  .cad-part-inspector .cad-part-material-thickness {
+    justify-self: end;
+  }
+}
+
+@container (max-width: 260px) {
+  .cad-part-inspector .cad-part-material-summary {
+    grid-template-columns: 28px minmax(0, 1fr);
+    gap: 6px 7px;
+    padding: 8px;
+  }
+
+  .cad-part-inspector .cad-part-material-summary__icon {
+    width: 28px;
+    height: 28px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cad-part-inspector .cad-part-material-summary,
+  .cad-part-inspector .cad-part-material-thickness {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .cad-part-inspector .cad-part-material-summary,
+  .cad-part-inspector .cad-part-material-thickness {
+    color: CanvasText !important;
+    border: 1px solid CanvasText !important;
+    background: Canvas !important;
+    box-shadow: none !important;
+  }
+
+  .cad-part-inspector .cad-part-material-thickness::before {
+    color: CanvasText !important;
+  }
+}
+
