@@ -4392,3 +4392,23 @@ The first implementation QA attempt had one stale legacy fixture count (932/933)
 4. **PERF-001 (specialist-owned):** 2D/3D viewport p95, scene-update ve memory için tekrarlanabilir baseline; mevcut ölçüm NOT MEASURED.
 5. **QA-003:** INT-001/INT-002 exact-SHA adapter ve uçtan uca export kanıtı gelene kadar BLOCKED.
 
+## 30 Kasım 2026 01:08 TRT — DOM-262 implemented; exact-SHA verification pending
+
+**Kullanıcı akışı:** Eski bir teklif revizyonu manifest taşımayabilir; yeni revizyonda ise schema-v2 manifesti boş olabilir. Bu durumda kullanıcı, levha grubu geçmişini görebilmeli ancak karşılaştırma eksik Part kapsamından eklenen/kaldırılan Part sonucu uydurmamalıdır.
+
+**Bu dilimde:** No-basis legacy, stock-sheet schema-v1 legacy ve tek taraflı schema-v2 manifest durumları her iki yönde otomatik test edildi. Boş Part üyeliğine sahip grup değişiklikleri grup provenance katmanında korunurken aggregate Part counts ve changes alanları unavailable durumda null kalır. JSON v1 round-trip ve sahte Part sayısı/delta reddi kapsandı.
+
+**10/10 checklist delta:** Reliability/data integrity — legacy/no-basis ve tek taraflı manifest kapsamı için fail-closed Part delta davranışı, boş grup üyeliği ve nested v3 provenance round-trip testleri eklendi. CAD Core, görünür frontend, adapter geometry/quantity round-trip, viewport p95/memory ve CNC/machine doğrulaması bu dilimde değişmedi; p95/memory NOT MEASURED ve fiziksel atölye doğrulaması insan/üretici kapısıdır.
+
+**Değişen dosyalar:** domain/production/projectQuoteRevision.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, AI_PROGRESS.md, PRODUCT_ROADMAP.md.
+
+**Doğrulama:** Exact-SHA CI/QA/Pages bekleniyor. Bu kayıt Actions tamamlanmadan başarı veya test sitesi deployment iddiasında bulunmaz.
+
+### Sıradaki 3–5 küçük görev
+
+1. **DOM-263:** Kullanıcı girdili sıfır-Part levha gruplarında sheet-count ve maliyet revizyonlarının, aggregate Part manifest kapsamından bağımsız karşılaştırıldığını doğrula; fiyat veya levha adedi uydurma.
+2. **INT-003 (UI-owned):** JSON v2 envelope startup/new/save/open entegrasyonunu yalnızca frontend sahibinin PR/branch'inde tamamla.
+3. **INT-002 (specialist-owned):** JSON v2/v3 ve CSV adapter geometry/quantity round-trip kanıtı; adapter/test dosyalarına dokunma.
+4. **PERF-001 (specialist-owned):** 2D/3D viewport p95, scene-update ve memory için tekrarlanabilir baseline; mevcut ölçüm NOT MEASURED.
+5. **QA-003:** INT-001/INT-002 exact-SHA adapter ve uçtan uca export kanıtı gelene kadar BLOCKED.
+

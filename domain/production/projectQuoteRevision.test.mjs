@@ -7453,3 +7453,267 @@ test("DOM-261: empty stock-sheet groups and zero-Part manifests round-trip under
   assert.deepEqual(noGroups.comparison.stockSheetGroupProvenanceComparison.unchangedGroups, []);
 });
 
+test("DOM-262: zero-Part group provenance stays separate from legacy and unavailable manifests", () => {
+  const emptyMdfGroup = {
+    materialId: "mdf-18",
+    thicknessMm: 18,
+    sourcePartIds: [],
+    sheetCount: 1,
+    pricePerSheetMinor: 0,
+    sourceReference: "empty:mdf:v1"
+  };
+  const emptyOakGroup = {
+    materialId: "oak",
+    thicknessMm: 18,
+    sourcePartIds: [],
+    sheetCount: 1,
+    pricePerSheetMinor: 0,
+    sourceReference: "empty:oak:v1"
+  };
+
+  const legacyStockSheetSnapshot = (groups) =>
+    setDom143StockSheetGroups(createDom143StockSheetAuditSnapshot(), groups);
+  const schemaV2StockSheetSnapshot = (groups) =>
+    setDom143StockSheetManifestV2(legacyStockSheetSnapshot(groups));
+
+  const matrix = [
+    {
+      name: "legacy snapshot without a material-cost basis",
+      fromSnapshot: createSnapshot(),
+      toSnapshot: createSnapshot(),
+      expectedManifestStatus: "both-unavailable",
+      expectedFromCoverage: {
+        basis: null,
+        materialCostBasisSchemaVersion: null,
+        manifestVersion: null,
+        partCount: null
+      },
+      expectedToCoverage: {
+        basis: null,
+        materialCostBasisSchemaVersion: null,
+        manifestVersion: null,
+        partCount: null
+      },
+      expectedGroupCounts: {
+        fromGroupCount: 0,
+        toGroupCount: 0,
+        addedGroupCount: 0,
+        removedGroupCount: 0,
+        changedGroupCount: 0,
+        unchangedGroupCount: 0
+      },
+      expectedGroupChanges: []
+    },
+    {
+      name: "legacy stock-sheet basis without an aggregate manifest",
+      fromSnapshot: legacyStockSheetSnapshot([emptyMdfGroup]),
+      toSnapshot: legacyStockSheetSnapshot([emptyOakGroup]),
+      expectedManifestStatus: "both-unavailable",
+      expectedFromCoverage: {
+        basis: "stock-sheet-purchase",
+        materialCostBasisSchemaVersion: 1,
+        manifestVersion: null,
+        partCount: null
+      },
+      expectedToCoverage: {
+        basis: "stock-sheet-purchase",
+        materialCostBasisSchemaVersion: 1,
+        manifestVersion: null,
+        partCount: null
+      },
+      expectedGroupCounts: {
+        fromGroupCount: 1,
+        toGroupCount: 1,
+        addedGroupCount: 1,
+        removedGroupCount: 1,
+        changedGroupCount: 0,
+        unchangedGroupCount: 0
+      },
+      expectedGroupChanges: [
+        {
+          type: "removed",
+          groupId: JSON.stringify(["mdf-18", 180]),
+          fromPartIds: [],
+          toPartIds: null,
+          changedFields: []
+        },
+        {
+          type: "added",
+          groupId: JSON.stringify(["oak", 180]),
+          fromPartIds: null,
+          toPartIds: [],
+          changedFields: []
+        }
+      ]
+    },
+    {
+      name: "from-side schema-v2 manifest unavailable",
+      fromSnapshot: legacyStockSheetSnapshot([emptyMdfGroup]),
+      toSnapshot: schemaV2StockSheetSnapshot([emptyOakGroup]),
+      expectedManifestStatus: "from-unavailable",
+      expectedFromCoverage: {
+        basis: "stock-sheet-purchase",
+        materialCostBasisSchemaVersion: 1,
+        manifestVersion: null,
+        partCount: null
+      },
+      expectedToCoverage: {
+        basis: "stock-sheet-purchase",
+        materialCostBasisSchemaVersion: 2,
+        manifestVersion: 2,
+        partCount: 0
+      },
+      expectedGroupCounts: {
+        fromGroupCount: 1,
+        toGroupCount: 1,
+        addedGroupCount: 1,
+        removedGroupCount: 1,
+        changedGroupCount: 0,
+        unchangedGroupCount: 0
+      },
+      expectedGroupChanges: [
+        {
+          type: "removed",
+          groupId: JSON.stringify(["mdf-18", 180]),
+          fromPartIds: [],
+          toPartIds: null,
+          changedFields: []
+        },
+        {
+          type: "added",
+          groupId: JSON.stringify(["oak", 180]),
+          fromPartIds: null,
+          toPartIds: [],
+          changedFields: []
+        }
+      ]
+    },
+    {
+      name: "to-side schema-v2 manifest unavailable",
+      fromSnapshot: schemaV2StockSheetSnapshot([emptyMdfGroup]),
+      toSnapshot: legacyStockSheetSnapshot([emptyOakGroup]),
+      expectedManifestStatus: "to-unavailable",
+      expectedFromCoverage: {
+        basis: "stock-sheet-purchase",
+        materialCostBasisSchemaVersion: 2,
+        manifestVersion: 2,
+        partCount: 0
+      },
+      expectedToCoverage: {
+        basis: "stock-sheet-purchase",
+        materialCostBasisSchemaVersion: 1,
+        manifestVersion: null,
+        partCount: null
+      },
+      expectedGroupCounts: {
+        fromGroupCount: 1,
+        toGroupCount: 1,
+        addedGroupCount: 1,
+        removedGroupCount: 1,
+        changedGroupCount: 0,
+        unchangedGroupCount: 0
+      },
+      expectedGroupChanges: [
+        {
+          type: "removed",
+          groupId: JSON.stringify(["mdf-18", 180]),
+          fromPartIds: [],
+          toPartIds: null,
+          changedFields: []
+        },
+        {
+          type: "added",
+          groupId: JSON.stringify(["oak", 180]),
+          fromPartIds: null,
+          toPartIds: [],
+          changedFields: []
+        }
+      ]
+    }
+  ];
+
+  for (const entry of matrix) {
+    const firstInput = createFirstRevision({ pricingSnapshot: entry.fromSnapshot });
+    delete firstInput.sourceIntegrityVersion;
+    const firstResult = createProjectQuoteRevision(firstInput);
+    assert.equal(firstResult.status, "ready", entry.name + ": " + firstResult.diagnostics.join("; "));
+    assert.ok(firstResult.revision);
+
+    const secondInput = createFirstRevision({
+      revisionId: "quote-r2",
+      revisionNumber: 2,
+      createdAt: "2026-11-17T11:00:00Z",
+      previousRevision: {
+        projectId: "project-42",
+        revisionId: "quote-r1",
+        revisionNumber: 1,
+        createdAt: "2026-11-17T10:00:00Z"
+      },
+      pricingSnapshot: entry.toSnapshot
+    });
+    delete secondInput.sourceIntegrityVersion;
+    const secondResult = createProjectQuoteRevision(secondInput);
+    assert.equal(secondResult.status, "ready", entry.name + ": " + secondResult.diagnostics.join("; "));
+    assert.ok(secondResult.revision);
+
+    const comparison = compareProjectQuoteRevisionSourceMaps({
+      projectId: "project-42",
+      revisions: [firstResult.revision, secondResult.revision]
+    }, "quote-r1", "quote-r2");
+    assert.equal(comparison.status, "ready", entry.name + ": " + comparison.diagnostics.join("; "));
+    assert.ok(comparison.comparison);
+    assert.equal(comparison.comparison.fromSourceIntegrityVersion, null);
+    assert.equal(comparison.comparison.toSourceIntegrityVersion, null);
+
+    const manifest = comparison.comparison.stockSheetManifestComparison;
+    assert.equal(manifest.status, entry.expectedManifestStatus, entry.name);
+    assert.deepEqual(manifest.from, entry.expectedFromCoverage, entry.name);
+    assert.deepEqual(manifest.to, entry.expectedToCoverage, entry.name);
+    assert.equal(manifest.counts, null, entry.name + ": unavailable Part counts must remain null");
+    assert.equal(manifest.changes, null, entry.name + ": unavailable Part deltas must remain null");
+
+    const groups = comparison.comparison.stockSheetGroupProvenanceComparison;
+    assert.ok(groups);
+    assert.equal(groups.schemaVersion, 3);
+    assert.deepEqual(groups.counts, entry.expectedGroupCounts, entry.name);
+    assert.deepEqual(groups.changes.map(change => ({
+      type: change.type,
+      groupId: change.groupId,
+      fromPartIds: change.from?.sourcePartIds ?? null,
+      toPartIds: change.to?.sourcePartIds ?? null,
+      changedFields: change.changedFields
+    })), entry.expectedGroupChanges, entry.name);
+    assert.deepEqual(groups.unchangedGroups, [], entry.name);
+
+    const serialized = serializeProjectQuoteRevisionSourceMapComparisonFile(comparison);
+    assert.equal(serialized.status, "ready", entry.name + ": " + serialized.diagnostics.join("; "));
+    assert.ok(serialized.json);
+    const parsed = parseProjectQuoteRevisionSourceMapComparisonFile(serialized.json);
+    assert.equal(parsed.status, "ready", entry.name + ": " + parsed.diagnostics.join("; "));
+    assert.deepEqual(parsed.comparison, comparison.comparison, entry.name);
+
+    const forgedCounts = JSON.parse(serialized.json);
+    forgedCounts.comparison.stockSheetManifestComparison.counts = {
+      fromPartCount: 0,
+      toPartCount: 0,
+      addedPartCount: 0,
+      removedPartCount: 0,
+      unchangedPartCount: 0
+    };
+    assert.equal(
+      parseProjectQuoteRevisionSourceMapComparisonFile(JSON.stringify(forgedCounts)).status,
+      "blocked",
+      entry.name + ": unavailable manifests must reject forged Part counts"
+    );
+
+    const forgedChanges = JSON.parse(serialized.json);
+    forgedChanges.comparison.stockSheetManifestComparison.changes = [
+      { type: "added", partId: "part-invented" }
+    ];
+    assert.equal(
+      parseProjectQuoteRevisionSourceMapComparisonFile(JSON.stringify(forgedChanges)).status,
+      "blocked",
+      entry.name + ": unavailable manifests must reject invented Part deltas"
+    );
+  }
+});

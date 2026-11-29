@@ -2210,3 +2210,11 @@ This is a provenance and export-validation contract only. It does not change mat
 - The standalone provenance JSON serializer/parser round-trips zero-Part groups and no-group manifests. If a file claims non-zero manifest Part counts without matching group membership, parsing remains blocked; no Part delta is inferred from empty snapshots.
 - This is a data-integrity/serialization change only. It does not alter pricing, material consumption, nesting geometry, CNC operations, machine output or physical workshop validation.
 
+## DOM-262 — Zero-Part groups across legacy and unavailable manifest states
+
+- A legacy quote snapshot without a material-cost basis and a legacy stock-sheet purchase basis at schema v1 do not expose an aggregate Part manifest. Their comparison must report both-unavailable, with counts and changes set to null.
+- When only one side has a schema-v2 stock-sheet manifest, the comparison reports from-unavailable or to-unavailable. Even an explicit empty manifest (sourcePartIds: []) on that side does not make the pair comparable.
+- Nested group provenance v3 remains independently useful: it may report added/removed stock-sheet groups whose sourcePartIds are empty, while aggregate Part counts and deltas remain unavailable.
+- The standalone provenance JSON v1 serializer/parser round-trips these states. A file that forges Part counts or Part changes while manifest coverage is unavailable is rejected.
+- This is a compatibility/data-integrity contract only; no Part ownership, price, quantity, nesting geometry, CNC operation or machine output is inferred.
+

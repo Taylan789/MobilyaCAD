@@ -3006,3 +3006,15 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Parallel ownership:** No frontend/**, adapter/benchmark, workflow, secrets/settings, helper-agent branch or `main` changes. No Integration/Performance specialist branch was found and its workflow job remains skipped; INT-002/PERF-001 remain specialist-owned and QA-003 remains blocked on adapter evidence. UI-owned PRs remain separate and unmerged.
 - **Next:** DOM-262 — validate empty/zero-Part groups across legacy and one-sided manifest-availability states without inferring Part deltas; keep INT-003, INT-002 and PERF-001 ownership boundaries intact.
 
+## 30 Kasım 2026 01:08 TRT — DOM-262 IMPLEMENTED (exact-SHA verification pending)
+
+- **Base HEAD:** 3a05067de37e0b7d0a9eca5dc9480d372a2e8bee on dev/github-work.
+- **Delivery:** Added a regression matrix for legacy snapshots without materialCostBasis, legacy stock-sheet schema v1, and one-sided schema-v2 manifest availability in both directions. Zero-Part group membership remains a valid group-level state without creating aggregate Part deltas.
+- **Acceptance coverage:** no-basis and legacy-v1 comparisons report both-unavailable; one-sided schema-v2 comparisons report from-unavailable / to-unavailable; all unavailable states preserve counts=null and changes=null. Nested v3 group counts and empty Part lists remain deterministic. JSON v1 serialize/parse round-trip is checked; forged Part counts and invented Part changes are rejected.
+- **Changed files:** domain/production/projectQuoteRevision.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md, AI_PROGRESS.md.
+- **Commit SHA:** pending creation of this commit; record the exact SHA with the Actions result in the verification follow-up.
+- **Automated checks:** exact-SHA CI/QA/Pages pending. No local or GitHub Actions success is claimed before the run completes.
+- **Known limits:** This is a domain regression/contract slice, not a runtime pricing, material consumption, CAD geometry, frontend, adapter or CNC feature. Existing lint warnings and the >500 kB bundle advisory are unchanged. Viewport p95/memory remain NOT MEASURED; supplier, machine-standard and physical workshop validation are not claimed.
+- **Parallel ownership:** UI-owned PRs remain separate; INT-002/PERF-001 adapter/benchmark work remains specialist-owned. No Integration/Performance specialist branch is currently present and its workflow job is disabled. No frontend or adapter-owned files were changed.
+- **Next:** DOM-263 — verify user-entered zero-Part stock-sheet group sheet-count and cost revisions independently of aggregate Part manifest coverage.
+
