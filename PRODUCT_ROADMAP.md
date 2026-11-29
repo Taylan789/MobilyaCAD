@@ -3939,3 +3939,25 @@ Düzeltilmiş uygulama commit'i [ea80b08b](https://github.com/Taylan789/MobilyaC
 **Düzeltme:** Test, her seçili Part için açık `grainDirectionsByPartId` girdisi sağlar; üretim kodu varsayılan damar yönü uydurmaz. Açık `materialId` de korunur. Bu yalnızca test fixture düzeltmesidir; üretim geometri/ölçü/damar davranışı değişmedi.
 
 **Doğrulama:** Düzeltme commit'i için exact-SHA CI/QA ve Pages sonucu bekleniyor.
+
+
+## 29 Kasım 2026 06:25 TRT — DOM-244 VERIFIED
+
+**Teslimat:** Project production diagnostics/provenance are now covered at the JSON v2/v3 cut-plan freshness/export boundary. Snapshot freshness remains independent of export-adapter readiness: a `ready` report can remain `fresh` even when `canExport=false` for a known export-only blocker. A `blocked` production report must carry `canExport=false` and `result=null`. The separate JSON export gate requires `ready`, `canExport=true` and no structured production diagnostics. If a malformed blocked report carries a partial Part result, the gate returns `blocked` with `result=null` and `json=null`, retaining validated `productionDiagnostics` provenance.
+
+**Gerçek rapor regresyonları:** JSON v2/v3 plans are generated from `calculateCabinetProjectProductionWithDiagnostics`; full `ProjectPartSnapshot` identity is compared, v3 stock-sheet source/revision is retained, and a real material-identity conflict remains blocked with source provenance. Nesting test inputs explicitly supply catalog `materialId` and per-Part `grainDirectionsByPartId`; no material or grain default is invented.
+
+**Commit zinciri:** implementation [6f6e9bd194710bee38a14b637fc383cc73359f2d](https://github.com/Taylan789/MobilyaCAD/commit/6f6e9bd194710bee38a14b637fc383cc73359f2d), test-fixture correction [cb0f20d6f2ff5636a12bc9111ea60555d230daa2](https://github.com/Taylan789/MobilyaCAD/commit/cb0f20d6f2ff5636a12bc9111ea60555d230daa2).
+
+**Exact-SHA doğrulama:** CI [#46219687715](https://github.com/Taylan789/MobilyaCAD/actions/runs/46219687715) SUCCESS; QA [#46219687754](https://github.com/Taylan789/MobilyaCAD/actions/runs/46219687754) SUCCESS — 521/521 frontend + 913/913 domain tests, strict shared-domain TypeScript, production build, lint 36 warnings / 0 errors, production dependency audit 0 vulnerabilities. Pages [#46219687711](https://github.com/Taylan789/MobilyaCAD/actions/runs/46219687711) SUCCESS; deploy log confirms exact `pages_build_version=cb0f20d6f2ff5636a12bc9111ea60555d230daa2` at https://taylan789.github.io/MobilyaCAD/.
+
+**10/10 checklist delta:** Reliability/data-integrity freshness/export contract and v2/v3 Part provenance coverage improved. CAD Core/UX interaction and viewport p95/memory did not change; p95/memory remain NOT MEASURED. Physical CNC/postprocessor and workshop validation are not claimed.
+
+**Sıradaki 3-5 görev:**
+1. DOM-245 — JSON v2/v3 full Part snapshot round-trip for `panelGeometry`, per-edge edge banding, grain direction, material identity, mm dimensions and quantity.
+2. UI-owned INT-003 — PR #206 remains draft; App startup/new/save/open envelope wiring remains frontend-owned.
+3. Specialist-owned INT-002 — JSON/CSV adapter round-trip and geometry/quantity fidelity; no specialist branch found in this run.
+4. Specialist-owned PERF-001 — reproducible viewport profiling baseline; p95/memory remain NOT MEASURED.
+5. QA-003 — remains blocked until INT-002 exact-SHA adapter evidence is available.
+
+**Bilinen sınırlar:** JSON v1/CSV adapters still fail closed for unsupported `panelGeometry`, `edgeBandingByEdge` and explicit hardware fields. No CNC-ready output or physical production approval is claimed.
