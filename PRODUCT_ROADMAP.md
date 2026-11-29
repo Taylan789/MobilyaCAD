@@ -4133,7 +4133,7 @@ Sıradaki 3–5 görev:
 4. Specialist-owned PERF-001 — tekrarlanabilir viewport p95/bellek profiling; NOT MEASURED.
 5. QA-003 — INT-002 exact-SHA adapter kanıtı gelene kadar BLOCKED.
 
-## 29 Kasım 2026 15:44 TRT — DOM-252 IMPLEMENTED (exact-SHA verification pending)
+## 29 Kasım 2026 15:44 TRT — DOM-252 VERIFIED
 
 **Kullanıcı akışı:** Atölye, teklif revizyon geçmişini ayrı JSON dosyası olarak dışa aktarır veya boş bir MobilyaCAD proje JSON v2 zarfına aktarır; projeyi kaydedip yeniden açar, yeni revizyon ekler ve kaynak farklarını tekrar inceler.
 
@@ -4153,3 +4153,7 @@ Sıradaki 3–5 görev:
 3. Specialist-owned INT-002 — JSON v2/v3 and CSV adapter round-trip; do not touch adapter-owned files.
 4. Specialist-owned PERF-001 — reproducible viewport p95/memory profiling baseline; NOT MEASURED.
 5. QA-003 — remains BLOCKED until INT-002 exact-SHA adapter evidence exists.
+
+
+**DOM-252 teslimat ve doğrulama kanıtı:** [implementation/test commit 4231507d](https://github.com/Taylan789/MobilyaCAD/commit/4231507d323e2af6fb1e59e0a0b8eb0beb671ff3). Exact-SHA CI [#46264107329](https://github.com/Taylan789/MobilyaCAD/actions/runs/46264107329) SUCCESS; QA [#46264107314](https://github.com/Taylan789/MobilyaCAD/actions/runs/46264107314) SUCCESS — 541/541 frontend + 926/926 domain tests, DOM-252 #510, strict TypeScript, production build, lint 36 warnings / 0 errors, production-only audit 0 vulnerabilities. Pages [#46264107308](https://github.com/Taylan789/MobilyaCAD/actions/runs/46264107308) SUCCESS; deployment log confirms exact `pages_build_version=4231507d323e2af6fb1e59e0a0b8eb0beb671ff3` at https://taylan789.github.io/MobilyaCAD/.
+
