@@ -4322,7 +4322,7 @@ Sıradaki 3–5 görev:
 **Bilinen sınırlar:** DOM-258 henüz Actions ile doğrulanmadı; test sitesi güncellendi denemez. Full-tree dependency advisory, mevcut lint uyarıları ve >500 kB bundle advisory bu test-only dilimle çözülmüş değildir.
 
 
-## 29 Kasım 2026 22:35 TRT — DOM-258 verified / DOM-259 implementation
+## 29 Kasım 2026 22:35 TRT — DOM-258 verified / DOM-259 verified
 
 **DOM-258 verification:** The exact current base HEAD `a707cefbc72601affc9dd165371364d47f4c12c5` passed CI [#46298280412](https://github.com/Taylan789/MobilyaCAD/actions/runs/46298280412), QA [#46298280404](https://github.com/Taylan789/MobilyaCAD/actions/runs/46298280404) and Pages [#46298280425](https://github.com/Taylan789/MobilyaCAD/actions/runs/46298280425). QA: 557/557 frontend + 933/933 domain tests, strict shared-domain TypeScript, lint 36 warnings / 0 errors, production build and production-only audit 0 vulnerabilities. Pages deployed that exact SHA to https://taylan789.github.io/MobilyaCAD/.
 
@@ -4330,7 +4330,7 @@ Sıradaki 3–5 görev:
 - `fromGroupCount = removedGroupCount + changedGroupCount + unchangedGroupCount`
 - `toGroupCount = addedGroupCount + changedGroupCount + unchangedGroupCount`
 
-Unchanged group rows remain compact (not duplicated in the detail list); the full cardinalities make their count auditable. The outer standalone provenance JSON remains schema v1, and the parser continues to read the previous nested v1 shape. This slice changes only domain comparison metadata, its strict JSON validator/tests, QA type-check coverage and documentation. Exact-SHA CI/QA/Pages for the new commit are pending and no new deployment is claimed.
+Unchanged group rows remain compact (not duplicated in the detail list); the full cardinalities make their count auditable. The outer standalone provenance JSON remains schema v1, and the parser continues to read the previous nested v1 shape. This slice changes only domain comparison metadata, its strict JSON validator/tests, QA type-check coverage and documentation. Implementation commit 75703b8817bc8315e99fe4b8eaeab4d63a3099e2 initially exposed seven stale expected-count assertions in DOM-188–194; correction commit c1b3e1e4234b4a4b6e751bf4d7a73b8fca700b83 updated those assertions without weakening them. Exact-SHA CI [#46302538873](https://github.com/Taylan789/MobilyaCAD/actions/runs/46302538873), QA [#46302538851](https://github.com/Taylan789/MobilyaCAD/actions/runs/46302538851) and Pages [#46302538833](https://github.com/Taylan789/MobilyaCAD/actions/runs/46302538833) all passed; QA passed 557/557 frontend + 933/933 domain tests, strict TypeScript, lint 36 warnings/0 errors, production build and production-only audit 0 vulnerabilities. Pages deployed exact build version c1b3e1e4234b4a4b6e751bf4d7a73b8fca700b83 to https://taylan789.github.io/MobilyaCAD/.
 
 **10/10 checklist delta:** Reliability/data integrity — full group cardinality reconciliation, deterministic group change rows, legacy nested-v1 parsing and tamper rejection now have direct regression coverage. CAD Core geometry/transform, visible UI, JSON/CSV adapter integration, viewport p95/memory and CNC/postprocessor remain unchanged; viewport p95/memory are NOT MEASURED and physical CNC/workshop validation remains a human/manufacturer gate.
 
@@ -4341,3 +4341,12 @@ Unchanged group rows remain compact (not duplicated in the detail list); the ful
 3. **INT-002 (specialist-owned):** Prove JSON v2/v3 and CSV adapter geometry/quantity round-trip; do not edit specialist-owned adapter/test files.
 4. **PERF-001 (specialist-owned):** Establish reproducible 2D/3D viewport p95, scene-update and memory baselines; currently NOT MEASURED.
 5. **QA-003:** Remain BLOCKED until INT-001/INT-002 exact-SHA adapter and end-to-end export evidence exists.
+
+
+## DOM-259 — VERIFIED (29 Kasım 2026 22:50 TRT)
+
+The nested schema-v2 group provenance contract now reconciles both full group cardinalities against added/removed/changed/unchanged counts. The standalone comparison envelope remains v1 and legacy nested v1 files remain readable. Regression coverage includes a real unchanged group, JSON round-trip, legacy v1 parsing, forged from/to/unchanged count rejection and unknown-version rejection.
+
+Exact-SHA CI [#46302538873](https://github.com/Taylan789/MobilyaCAD/actions/runs/46302538873), QA [#46302538851](https://github.com/Taylan789/MobilyaCAD/actions/runs/46302538851) and Pages [#46302538833](https://github.com/Taylan789/MobilyaCAD/actions/runs/46302538833) all succeeded for correction HEAD c1b3e1e4234b4a4b6e751bf4d7a73b8fca700b83. The Pages deploy log confirms the exact SHA at https://taylan789.github.io/MobilyaCAD/.
+
+The first QA attempt found seven stale expected-count assertions in DOM-188–194; they were updated, not deleted or weakened. The 10/10 reliability/data-integrity checklist now has explicit group cardinality equations and legacy nested-v1 compatibility evidence. CAD geometry, visible UI, adapter round-trip, viewport p95/memory and physical CNC validation remain outside this slice.
