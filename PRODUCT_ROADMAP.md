@@ -4182,3 +4182,10 @@ Sıradaki 3–5 görev:
 5. QA-003 — INT-001/INT-002 exact-SHA adapter kanıtı gelene kadar BLOCKED.
 
 **Known limits:** No supplier authenticity, physical sheet yield/kerf, CNC postprocessor, machine coordinates or workshop safety validation is claimed. The four moderate full-tree dependency advisories and existing lint/bundle warnings are not addressed by this test-only slice.
+
+
+### DOM-253 QA düzeltmesi — 29 Kasım 2026 16:44 TRT
+
+- İlk exact-SHA CI #46269207567 başarılı; QA #46269207568 yalnızca yeni DOM-253 (#511) coverage assertion'ında başarısız oldu (926/927 domain test geçti). Pages #46269207624 exact-SHA QA kapısında deployment'ı atladı.
+- Düzeltme, legacy v1 snapshot ile resourceType geçişini ve legacy labor satırı ile sourceType/tariffId geçişini ayrı ayrı doğrular; bu alanlar artık 19 anahtarın coverage kontrolüne dahil edilir. Strict source-type/category doğrulaması değiştirilmedi, hiçbir test silinmedi veya gevşetilmedi.
+- Corrected SHA için CI/QA/Pages doğrulaması bekleniyor; test sitesi güncellendiği iddia edilmez.

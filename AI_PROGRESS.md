@@ -2811,3 +2811,12 @@
 - Exact-SHA CI/QA/Pages: pending; no success or deployment is claimed yet.
 - Known limits: viewport p95/memory remain NOT MEASURED; JSON/CSV adapter round-trip remains specialist-owned; CNC/postprocessor, supplier truth and physical workshop validation are not covered. The latest AI Developer run remains failed on OpenRouter free-tier HTTP 429 and is not rerun before the documented quota reset.
 - Next: DOM-254 — versioned standalone JSON serialize/parse for provenance-only comparison, separate from the monetary comparison file contract.
+
+
+## 29 Kasım 2026 16:44 TRT — DOM-253 QA correction (exact-SHA verification pending)
+
+- First implementation/test SHA f7dc6539: CI [#46269207567](https://github.com/Taylan789/MobilyaCAD/actions/runs/46269207567) SUCCESS; QA [#46269207568](https://github.com/Taylan789/MobilyaCAD/actions/runs/46269207568) FAILED only at DOM-253 test #511 after 926/927 domain tests passed; Pages [#46269207624](https://github.com/Taylan789/MobilyaCAD/actions/runs/46269207624) withheld deployment at the exact-SHA QA gate.
+- Failure: the coverage assertion checked only strict fixture rows and omitted sourceType/resourceType transitions that were intended to be exercised by the mixed legacy/strict pair.
+- Correction: use a legacy pricing-snapshot v1 target without materialCostBasis; change resourceType/resourceId/resourceUnit on its material row and sourceType/sourceId/tariffId on its labor row. The coverage assertion now includes both legacy transition rows. Strict category/source-type rules and all existing tests remain unchanged.
+- Changed files: domain/production/projectQuoteRevision.test.mjs, AI_COORDINATION.md, PRODUCT_ROADMAP.md, AI_PROGRESS.md.
+- New exact-SHA CI/QA/Pages: pending; no successful test or deployment is claimed.

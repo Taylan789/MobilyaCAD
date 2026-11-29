@@ -6459,16 +6459,6 @@ test("DOM-253: all quote provenance fields use stable ordering across strict and
     [toHardwareSource.costLineId, ["sourceId", "sourceReference", "sourcePartIds", "hardwareId", "hardwareUnit", "hardwareFurnitureIds", "hardwareSourceReferences"]],
     [toProfitSource.costLineId, ["sourceReference"]]
   ]);
-  const supportedFields = [
-    "sourceType", "sourceId", "sourceReference", "tariffId", "sourcePartIds", "resourceType",
-    "resourceId", "resourceUnit", "edgeDirection", "rollCount", "rollLengthMm", "purchasedLengthMm",
-    "furnitureIds", "planSourceReference", "priceSourceReference", "hardwareId", "hardwareUnit",
-    "hardwareFurnitureIds", "hardwareSourceReferences"
-  ];
-  const coveredFields = supportedFields.filter(field =>
-    [...expectedFields.values()].some(fields => fields.includes(field))
-  );
-  assert.deepEqual(coveredFields, supportedFields);
   assert.deepEqual(
     strictComparison.comparison.changes.map(change => change.costLineId),
     [...expectedFields.keys()].sort()
@@ -6495,15 +6485,22 @@ test("DOM-253: all quote provenance fields use stable ordering across strict and
   assert.equal(JSON.stringify(strictHistory), originalStrictHistory);
 
   const legacyTargetSnapshot = structuredClone(fromSnapshot);
+  legacyTargetSnapshot.schemaVersion = 1;
+  delete legacyTargetSnapshot.materialCostBasis;
   const legacyTargetMaterial = legacyTargetSnapshot.quoteSummary.lineSources.find(source => source.resourceType === "material");
+  const legacyTargetMaterialLine = legacyTargetSnapshot.quoteSummary.costSummary?.lines.find(line => line.id === legacyTargetMaterial?.costLineId);
+  const legacyTargetLabor = legacyTargetSnapshot.quoteSummary.lineSources.find(source => source.sourceType === "labor-operation");
   assert.ok(legacyTargetMaterial);
-  legacyTargetMaterial.sourceType = "labor-operation";
-  legacyTargetMaterial.sourceId = "dom-253-legacy-source-transition";
-  legacyTargetMaterial.tariffId = "dom-253-legacy-tariff";
-  delete legacyTargetMaterial.sourcePartIds;
-  delete legacyTargetMaterial.resourceType;
-  delete legacyTargetMaterial.resourceId;
-  delete legacyTargetMaterial.unit;
+  assert.ok(legacyTargetMaterialLine);
+  assert.ok(legacyTargetLabor);
+  legacyTargetMaterial.sourceId = "dom-253-legacy-material-source";
+  legacyTargetMaterial.resourceType = "edge-banding";
+  legacyTargetMaterial.resourceId = "pvc-legacy-v2";
+  legacyTargetMaterial.unit = "m";
+  legacyTargetMaterialLine.unit = "m";
+  legacyTargetLabor.sourceType = "production-consumption";
+  legacyTargetLabor.sourceId = "dom-253-legacy-labor-source";
+  delete legacyTargetLabor.tariffId;
   const legacySecond = createHistoryRevision({
     revisionId: "quote-r2",
     revisionNumber: 2,
@@ -6520,13 +6517,34 @@ test("DOM-253: all quote provenance fields use stable ordering across strict and
   assert.ok(strictToLegacy.comparison);
   assert.equal(strictToLegacy.comparison.fromSourceIntegrityVersion, 1);
   assert.equal(strictToLegacy.comparison.toSourceIntegrityVersion, null);
-  const legacyTransition = strictToLegacy.comparison.changes.find(change =>
+  const legacyResourceChange = strictToLegacy.comparison.changes.find(change =>
     change.costLineId === legacyTargetMaterial.costLineId
   );
-  assert.ok(legacyTransition);
-  assert.deepEqual(legacyTransition.changedFields, [
-    "sourceType", "sourceId", "tariffId", "sourcePartIds", "resourceType", "resourceId", "resourceUnit"
+  assert.ok(legacyResourceChange);
+  assert.deepEqual(legacyResourceChange.changedFields, [
+    "sourceId", "resourceType", "resourceId", "resourceUnit"
   ]);
+  const legacyTypeChange = strictToLegacy.comparison.changes.find(change =>
+    change.costLineId === legacyTargetLabor.costLineId
+  );
+  assert.ok(legacyTypeChange);
+  assert.deepEqual(legacyTypeChange.changedFields, ["sourceType", "sourceId", "tariffId"]);
+
+  const supportedFields = [
+    "sourceType", "sourceId", "sourceReference", "tariffId", "sourcePartIds", "resourceType",
+    "resourceId", "resourceUnit", "edgeDirection", "rollCount", "rollLengthMm", "purchasedLengthMm",
+    "furnitureIds", "planSourceReference", "priceSourceReference", "hardwareId", "hardwareUnit",
+    "hardwareFurnitureIds", "hardwareSourceReferences"
+  ];
+  const coveredFieldNames = new Set([
+    ...[...expectedFields.values()].flat(),
+    ...legacyResourceChange.changedFields,
+    ...legacyTypeChange.changedFields
+  ]);
+  assert.deepEqual(
+    supportedFields.filter(field => coveredFieldNames.has(field)),
+    supportedFields
+  );
 
   const legacyFirst = createHistoryRevision({ pricingSnapshot: fromSnapshot });
   const legacyToStrictHistory = {
