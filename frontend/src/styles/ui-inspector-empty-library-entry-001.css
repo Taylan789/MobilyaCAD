@@ -1,0 +1,56 @@
+/* UI-CAD-STUDIO-001 — give the empty furniture inspector a direct route to the live catalog. */
+.cad-app .cad-inspector-empty__action {
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 5px;
+  padding: 0 12px;
+  color: #e2edf3;
+  background: #294353;
+  border: 1px solid #58788c;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 720;
+  letter-spacing: .02em;
+  cursor: pointer;
+  transition: color .14s ease, background-color .14s ease, border-color .14s ease;
+}
+
+.cad-app .cad-inspector-empty__action svg {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+}
+
+.cad-app .cad-inspector-empty__action:hover {
+  color: #f5f9fb;
+  background: #36566a;
+  border-color: #86a9bd;
+}
+
+.cad-app .cad-inspector-empty__action:focus-visible {
+  outline: 2px solid #a8cce0;
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cad-app .cad-inspector-empty__action {
+    transition: none;
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .cad-app .cad-inspector-empty__action {
+    color: ButtonText;
+    background: ButtonFace;
+    border: 1px solid ButtonText;
+    forced-color-adjust: auto;
+  }
+
+  .cad-app .cad-inspector-empty__action:focus-visible {
+    outline: 2px solid Highlight;
+  }
+}
