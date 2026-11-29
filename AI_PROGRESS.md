@@ -2828,3 +2828,15 @@
 
 
 - **10/10 checklist delta:** reliability/data-integrity coverage now exercises all 19 quote provenance fields, stable cost-line ordering, immutable revision input and both mixed legacy/strict directions. CAD Core/UX unchanged; viewport p95/memory NOT MEASURED; adapter round-trip remains specialist-owned; CNC/machine/workshop verification remains human/producer validation.
+
+
+## 29 Kasım 2026 17:35 TRT — DOM-254 IMPLEMENTED (exact-SHA verification pending)
+
+- **Base HEAD:** 505f309523c7d76bc5defe91846efb657fe49d0f on dev/github-work.
+- **Delivery:** Added domain/production/projectQuoteRevisionSourceMapComparisonFile.ts, a separate strict standalone JSON v1 contract for compareProjectQuoteRevisionSourceMaps. It stores provenance-only fields and excludes monetary totals, prices, quantity and unit values.
+- **Validation:** Revision order, source-integrity marker, manifest availability, stock-sheet group snapshots, deterministic changedFields, sorted unique costLineIds, count reconciliation and 1 MiB UTF-8 limit are validated. Accessor-backed and unsafe JSON object/array shapes fail closed without getter execution.
+- **Changed files:** domain/production/projectQuoteRevisionSourceMapComparisonFile.ts; domain/production/projectQuoteRevision.test.mjs; .github/workflows/qa-test.yml; docs/production-domain-contract.md; AI_COORDINATION.md; PRODUCT_ROADMAP.md; AI_PROGRESS.md.
+- **Regression coverage:** DOM-254 round-trip, provenance/monetary separation, tampered changedFields order, count mismatch, unknown envelope field, unsupported version, malformed/oversized JSON and accessor no-getter execution.
+- **Exact-SHA CI / QA / Pages:** pending; no successful test or deployment is claimed before Actions completes.
+- **Known limits:** Frontend and project-file adapter integration are unchanged; UI-owned INT-003 and specialist-owned INT-002/PERF-001 remain separate. No CNC, machine or physical workshop validation is claimed.
+- **Next task:** DOM-255 — exercise mixed legacy/strict source-integrity markers and stock-sheet manifest availability transitions through provenance-only JSON v1 round-trip.

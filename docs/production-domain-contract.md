@@ -2105,3 +2105,15 @@ compareProjectQuoteRevisionSourceMaps keeps the 19 supported provenance keys in 
 - Mixed legacy → strict and strict → legacy revision pairs are both compared. The sourceType transition is exercised only when the receiving revision is legacy; strict source-type/category constraints are unchanged.
 - The regression keeps every line total and quote category/grand total unchanged while changing selected quantity/unit/price inputs together. compareProjectQuoteRevisions remains the sole commercial-delta API; this provenance comparison performs no unit or currency conversion and invents no supplier or machine data.
 - No history schema, comparison schema, project envelope version or runtime API changed.
+
+
+## DOM-254 — Standalone provenance-only comparison JSON v1
+
+serializeProjectQuoteRevisionSourceMapComparisonFile(result) and parseProjectQuoteRevisionSourceMapComparisonFile(json) persist only the validated output of compareProjectQuoteRevisionSourceMaps. The standalone envelope uses file type mobilyacad-quote-source-map-comparison and its own JSON schema version 1; it is separate from the monetary quote-comparison JSON/CSV formats.
+
+- The file stores revision identity, source-integrity markers, manifest coverage, optional stock-sheet group provenance, line counts, reconciliation counts and source-only added/removed/changed snapshots.
+- It does not store currency, quantities, units, unit prices, line totals, category deltas or monetary lineChanges. Those remain in compareProjectQuoteRevisions and its existing file/CSV contracts.
+- Parsing rejects unknown/missing fields, unsupported versions, invalid revision ordering, unsorted/duplicate change IDs, inconsistent changed-field ordering, mismatched counts, unavailable-manifest Part deltas, malformed JSON and files over 1 MiB UTF-8.
+- Serialization copies bounded JSON data properties only; accessors, custom prototypes, sparse/extended arrays, symbols, non-finite numbers and reflection failures fail closed without invoking getters.
+- Acceptance: deterministic serialize/parse round-trip preserves provenance fields and manifest/group metadata, result immutability, zero monetary delta and separation from monetary comparison formats.
+- No frontend adapter, project JSON schema, price calculation, CNC output or machine standard is changed. UI/adapter integration remains separately owned.

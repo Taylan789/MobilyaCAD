@@ -37,6 +37,12 @@ import {
   PROJECT_QUOTE_REVISION_COMPARISON_CSV_VERSION,
   serializeProjectQuoteRevisionComparisonCsv
 } from "./projectQuoteRevisionComparisonCsv.ts";
+import {
+  parseProjectQuoteRevisionSourceMapComparisonFile,
+  PROJECT_QUOTE_REVISION_SOURCE_MAP_COMPARISON_FILE_MAX_BYTES,
+  PROJECT_QUOTE_REVISION_SOURCE_MAP_COMPARISON_FILE_TYPE,
+  serializeProjectQuoteRevisionSourceMapComparisonFile
+} from "./projectQuoteRevisionSourceMapComparisonFile.ts";
 
 const noBanding = { top: false, bottom: false, left: false, right: false };
 const edgeBandingByGroup = Object.fromEntries(
@@ -6561,4 +6567,80 @@ test("DOM-253: all quote provenance fields use stable ordering across strict and
   );
   assert.ok(mixedMaterialChange);
   assert.deepEqual(mixedMaterialChange.changedFields, expectedFields.get(toMaterialSource.costLineId));
+});
+
+
+test("DOM-254: provenance-only comparison has an isolated versioned JSON round-trip", () => {
+  const fromSnapshot = createSnapshot();
+  const toSnapshot = createSnapshot();
+  const fromSource = fromSnapshot.quoteSummary.lineSources.find(source => source.sourceType === "production-consumption" && source.resourceType === "material");
+  const toSource = toSnapshot.quoteSummary.lineSources.find(source => source.sourceType === "production-consumption" && source.resourceType === "material");
+  assert.ok(fromSource);
+  assert.ok(toSource);
+  toSource.sourceId = "dom-254-source-v2";
+  toSource.resourceId = "mdf-18-dom-254";
+  toSource.sourcePartIds = ["dom-254-part-a", "dom-254-part-b"];
+  const history = createHistoryWithSnapshots(fromSnapshot, toSnapshot);
+  const comparison = compareProjectQuoteRevisionSourceMaps(history, "quote-r1", "quote-r2");
+  assert.equal(comparison.status, "ready", comparison.diagnostics.join("; "));
+  assert.ok(comparison.comparison);
+  const before = JSON.stringify(comparison);
+  const serialized = serializeProjectQuoteRevisionSourceMapComparisonFile(comparison);
+  assert.equal(serialized.status, "ready", serialized.diagnostics.join("; "));
+  assert.ok(serialized.json);
+  const envelope = JSON.parse(serialized.json);
+  assert.equal(envelope.fileType, PROJECT_QUOTE_REVISION_SOURCE_MAP_COMPARISON_FILE_TYPE);
+  assert.equal(envelope.schemaVersion, 1);
+  assert.deepEqual(envelope.comparison.changes[0].changedFields, ["sourceId", "sourcePartIds", "resourceId"]);
+  assert.equal(Object.hasOwn(envelope.comparison, "currencyCode"), false);
+  assert.equal(Object.hasOwn(envelope.comparison, "grandTotalDeltaMinor"), false);
+  assert.equal(Object.hasOwn(envelope.comparison, "lineChanges"), false);
+  assert.equal(serializeProjectQuoteRevisionSourceMapComparisonFile(comparison).json, serialized.json);
+  const parsed = parseProjectQuoteRevisionSourceMapComparisonFile(serialized.json);
+  assert.equal(parsed.status, "ready", parsed.diagnostics.join("; "));
+  assert.ok(parsed.file);
+  assert.ok(parsed.comparison);
+  assert.deepEqual(parsed.comparison, comparison.comparison);
+  assert.equal(Object.isFrozen(parsed.comparison), true);
+  assert.equal(Object.isFrozen(parsed.comparison.changes), true);
+  assert.equal(JSON.stringify(comparison), before);
+  const monetary = compareProjectQuoteRevisions(history, "quote-r1", "quote-r2");
+  assert.equal(monetary.status, "ready", monetary.diagnostics.join("; "));
+  assert.equal(monetary.comparison?.grandTotalDeltaMinor, 0);
+});
+
+test("DOM-254: provenance JSON rejects tampering, unsupported versions, accessors and oversized input", () => {
+  const fromSnapshot = createSnapshot();
+  const toSnapshot = createSnapshot();
+  const toSource = toSnapshot.quoteSummary.lineSources.find(source => source.sourceType === "production-consumption" && source.resourceType === "material");
+  assert.ok(toSource);
+  toSource.sourceId = "dom-254-invalid-source-v2";
+  toSource.resourceId = "mdf-18-invalid-dom-254";
+  toSource.sourcePartIds = ["dom-254-invalid-part-a", "dom-254-invalid-part-b"];
+  const comparison = compareProjectQuoteRevisionSourceMaps(createHistoryWithSnapshots(fromSnapshot, toSnapshot), "quote-r1", "quote-r2");
+  assert.equal(comparison.status, "ready", comparison.diagnostics.join("; "));
+  const serialized = serializeProjectQuoteRevisionSourceMapComparisonFile(comparison);
+  assert.equal(serialized.status, "ready");
+  assert.ok(serialized.json);
+  const reordered = JSON.parse(serialized.json);
+  reordered.comparison.changes[0].changedFields.reverse();
+  assert.equal(parseProjectQuoteRevisionSourceMapComparisonFile(JSON.stringify(reordered)).status, "blocked");
+  const inconsistent = JSON.parse(serialized.json);
+  inconsistent.comparison.counts.changedLineCount += 1;
+  assert.equal(parseProjectQuoteRevisionSourceMapComparisonFile(JSON.stringify(inconsistent)).status, "blocked");
+  const unknown = JSON.parse(serialized.json);
+  unknown.unexpected = true;
+  assert.equal(parseProjectQuoteRevisionSourceMapComparisonFile(JSON.stringify(unknown)).status, "blocked");
+  const unsupported = JSON.parse(serialized.json);
+  unsupported.schemaVersion = 2;
+  assert.equal(parseProjectQuoteRevisionSourceMapComparisonFile(JSON.stringify(unsupported)).status, "blocked");
+  assert.equal(parseProjectQuoteRevisionSourceMapComparisonFile("{").status, "blocked");
+  assert.equal(parseProjectQuoteRevisionSourceMapComparisonFile("x".repeat(PROJECT_QUOTE_REVISION_SOURCE_MAP_COMPARISON_FILE_MAX_BYTES + 1)).status, "blocked");
+  let getterCalls = 0;
+  const accessorResult = { status: "ready", diagnostics: [] };
+  Object.defineProperty(accessorResult, "comparison", { enumerable: true, get() { getterCalls += 1; return comparison.comparison; } });
+  const accessorExport = serializeProjectQuoteRevisionSourceMapComparisonFile(accessorResult);
+  assert.equal(accessorExport.status, "blocked");
+  assert.equal(accessorExport.json, null);
+  assert.equal(getterCalls, 0);
 });

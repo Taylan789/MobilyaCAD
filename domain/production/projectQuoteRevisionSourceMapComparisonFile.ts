@@ -1,0 +1,283 @@
+import type {
+  ProjectQuoteRevisionSourceMapProvenance,
+  ProjectQuoteRevisionSourceMapProvenanceChangedField,
+  ProjectQuoteRevisionSourceMapProvenanceComparison,
+  ProjectQuoteRevisionSourceMapStockSheetGroupProvenance,
+  ProjectQuoteRevisionSourceMapStockSheetGroupChangedField,
+  ProjectQuoteRevisionStockSheetManifestComparison
+} from "./projectQuoteRevision.ts";
+
+export const PROJECT_QUOTE_REVISION_SOURCE_MAP_COMPARISON_FILE_TYPE = "mobilyacad-quote-source-map-comparison" as const;
+export const PROJECT_QUOTE_REVISION_SOURCE_MAP_COMPARISON_FILE_SCHEMA_VERSION = 1 as const;
+export const PROJECT_QUOTE_REVISION_SOURCE_MAP_COMPARISON_FILE_MAX_BYTES = 1_048_576;
+export const PROJECT_QUOTE_REVISION_SOURCE_MAP_COMPARISON_MAX_CHANGES = 2_000;
+
+export interface ProjectQuoteRevisionSourceMapComparisonFile {
+  fileType: typeof PROJECT_QUOTE_REVISION_SOURCE_MAP_COMPARISON_FILE_TYPE;
+  schemaVersion: typeof PROJECT_QUOTE_REVISION_SOURCE_MAP_COMPARISON_FILE_SCHEMA_VERSION;
+  comparison: ProjectQuoteRevisionSourceMapProvenanceComparison;
+}
+export interface ProjectQuoteRevisionSourceMapComparisonFileSerializationResult {
+  status: "ready" | "blocked";
+  json: string | null;
+  diagnostics: readonly string[];
+}
+export interface ProjectQuoteRevisionSourceMapComparisonFileParseResult {
+  status: "ready" | "blocked";
+  file: ProjectQuoteRevisionSourceMapComparisonFile | null;
+  comparison: ProjectQuoteRevisionSourceMapProvenanceComparison | null;
+  diagnostics: readonly string[];
+}
+
+type R = Record<string, unknown>;
+type Budget = { nodes: number };
+const ids = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
+const sourceTypes = new Set(["production-consumption", "labor-operation", "quote-adjustment"]);
+const directions = new Set(["top", "bottom", "left", "right"]);
+const provenanceOrder: readonly ProjectQuoteRevisionSourceMapProvenanceChangedField[] = [
+  "sourceType", "sourceId", "sourceReference", "tariffId", "sourcePartIds",
+  "resourceType", "resourceId", "resourceUnit", "edgeDirection", "rollCount",
+  "rollLengthMm", "purchasedLengthMm", "furnitureIds", "planSourceReference",
+  "priceSourceReference", "hardwareId", "hardwareUnit", "hardwareFurnitureIds",
+  "hardwareSourceReferences"
+];
+
+function isRecord(value: unknown): value is R {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function copyJson(value: unknown, budget: Budget = { nodes: 0 }, depth = 0): unknown {
+  if (depth > 64 || ++budget.nodes > 50_000) throw new Error("JSON veri derinlik veya kaynak sınırını aşıyor.");
+  if (value === null || typeof value === "string" || typeof value === "boolean") return value;
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) throw new Error("JSON sayıları sonlu olmalıdır.");
+    return value;
+  }
+  if (Array.isArray(value)) {
+    if (Object.getPrototypeOf(value) !== Array.prototype) throw new Error("Listeler standart diziler olmalıdır.");
+    const ld = Object.getOwnPropertyDescriptor(value, "length");
+    const length = ld && "value" in ld ? ld.value : -1;
+    if (!Number.isSafeInteger(length) || length < 0 || length > 10_000) throw new Error("Liste 10.000 kaydı aşamaz.");
+    const keys = Reflect.ownKeys(value);
+    if (keys.length !== length + 1) throw new Error("Listeler yoğun ve ek özelliksiz olmalıdır.");
+    for (const key of keys) if (key !== "length" &&
+      (typeof key !== "string" || !/^(0|[1-9]\d*)$/.test(key) || Number(key) >= length)) {
+      throw new Error("Liste yalnızca sıralı indeks içerebilir.");
+    }
+    const result: unknown[] = [];
+    for (let i = 0; i < length; i += 1) {
+      const d = Object.getOwnPropertyDescriptor(value, String(i));
+      if (!d || !d.enumerable || !("value" in d)) throw new Error("Liste elemanları own data property olmalıdır.");
+      result.push(copyJson(d.value, budget, depth + 1));
+    }
+    return result;
+  }
+  if (typeof value === "object") {
+    const proto = Object.getPrototypeOf(value);
+    if (proto !== Object.prototype && proto !== null) throw new Error("Nesneler düz JSON nesnesi olmalıdır.");
+    const result = Object.create(null) as R;
+    for (const key of Reflect.ownKeys(value)) {
+      if (typeof key !== "string") throw new Error("JSON nesnesi sembol anahtarı içeremez.");
+      const d = Object.getOwnPropertyDescriptor(value, key);
+      if (!d || !d.enumerable || !("value" in d)) throw new Error("Nesne alanları own data property olmalıdır.");
+      Object.defineProperty(result, key, { value: copyJson(d.value, budget, depth + 1), enumerable: true, configurable: true, writable: true });
+    }
+    return result;
+  }
+  throw new Error("Yalnızca JSON veri türleri desteklenir.");
+}
+function record(value: unknown, label: string): R {
+  if (!isRecord(value)) throw new Error(label + " nesne olmalıdır.");
+  return value;
+}
+function keys(value: R, allowed: readonly string[], required: readonly string[], label: string): void {
+  for (const key of Object.keys(value)) if (!allowed.includes(key)) throw new Error(label + " bilinmeyen alan içeriyor: " + key);
+  for (const key of required) if (!Object.prototype.hasOwnProperty.call(value, key)) throw new Error(label + " alanı eksik: " + key);
+}
+function text(value: unknown, label: string, max = 512): string {
+  if (typeof value !== "string" || !value || value.trim() !== value || value.length > max) throw new Error(label + " geçersiz metin.");
+  return value;
+}
+function id(value: unknown, label: string): string {
+  const result = text(value, label, 128);
+  if (!ids.test(result)) throw new Error(label + " geçersiz kimlik.");
+  return result;
+}
+function integer(value: unknown, label: string, min = 0): number {
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < min) throw new Error(label + " güvenli tam sayı olmalıdır.");
+  return value;
+}
+function positive(value: unknown, label: string): number {
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) throw new Error(label + " pozitif ve sonlu olmalıdır.");
+  return value;
+}
+function strings(value: unknown, label: string, identifiers = true): string[] {
+  if (!Array.isArray(value) || value.length > 10_000) throw new Error(label + " listesi geçersiz.");
+  return value.map((v,i)=>identifiers?id(v,label+" "+(i+1)):text(v,label+" "+(i+1)));
+}
+function validateProvenance(value: unknown): ProjectQuoteRevisionSourceMapProvenance {
+  const v=record(value,"Kaynak snapshot");
+  const allowed=["sourceType","sourceId","sourceReference","tariffId","sourcePartIds","resourceType","resourceId","resourceUnit","edgeDirection","rollCount","rollLengthMm","purchasedLengthMm","furnitureIds","planSourceReference","priceSourceReference","hardwareId","hardwareUnit","hardwareFurnitureIds","hardwareSourceReferences"];
+  keys(v,allowed,["sourceType","sourceId"],"Kaynak snapshot");
+  if(typeof v.sourceType!=="string"||!sourceTypes.has(v.sourceType))throw new Error("Kaynak türü desteklenmiyor.");
+  const r:ProjectQuoteRevisionSourceMapProvenance={sourceType:v.sourceType as ProjectQuoteRevisionSourceMapProvenance["sourceType"],sourceId:id(v.sourceId,"Kaynak kimliği")};
+  if(v.sourceReference!==undefined)r.sourceReference=text(v.sourceReference,"Kaynak referansı");
+  if(v.tariffId!==undefined)r.tariffId=id(v.tariffId,"Tarife kimliği");
+  if(v.sourcePartIds!==undefined)r.sourcePartIds=strings(v.sourcePartIds,"Part kimliği");
+  if(v.resourceType!==undefined)r.resourceType=text(v.resourceType,"Kaynak türü",64);
+  if(v.resourceId!==undefined)r.resourceId=id(v.resourceId,"Katalog kimliği");
+  if(v.resourceUnit!==undefined)r.resourceUnit=text(v.resourceUnit,"Kaynak birimi",32);
+  if(v.edgeDirection!==undefined){if(typeof v.edgeDirection!=="string"||!directions.has(v.edgeDirection))throw new Error("Kenar yönü desteklenmiyor.");r.edgeDirection=v.edgeDirection as ProjectQuoteRevisionSourceMapProvenance["edgeDirection"];}
+  if(v.rollCount!==undefined)r.rollCount=integer(v.rollCount,"Rulo adedi",1);
+  if(v.rollLengthMm!==undefined)r.rollLengthMm=positive(v.rollLengthMm,"Rulo uzunluğu");
+  if(v.purchasedLengthMm!==undefined)r.purchasedLengthMm=positive(v.purchasedLengthMm,"Satın alınan uzunluk");
+  if(v.furnitureIds!==undefined)r.furnitureIds=strings(v.furnitureIds,"Mobilya kimliği");
+  if(v.planSourceReference!==undefined)r.planSourceReference=text(v.planSourceReference,"Plan referansı");
+  if(v.priceSourceReference!==undefined)r.priceSourceReference=text(v.priceSourceReference,"Fiyat referansı");
+  if(v.hardwareId!==undefined)r.hardwareId=id(v.hardwareId,"Donanım kimliği");
+  if(v.hardwareUnit!==undefined)r.hardwareUnit=text(v.hardwareUnit,"Donanım birimi",32);
+  if(v.hardwareFurnitureIds!==undefined)r.hardwareFurnitureIds=strings(v.hardwareFurnitureIds,"Donanım mobilya kimliği");
+  if(v.hardwareSourceReferences!==undefined)r.hardwareSourceReferences=strings(v.hardwareSourceReferences,"Donanım kaynak referansı",false);
+  return r;
+}
+function validateCoverage(value: unknown): ProjectQuoteRevisionStockSheetManifestComparison["from"] {
+  const v=record(value,"Manifest kapsamı");
+  keys(v,["basis","materialCostBasisSchemaVersion","manifestVersion","partCount"],["basis","materialCostBasisSchemaVersion","manifestVersion","partCount"],"Manifest kapsamı");
+  if(v.basis!==null&&v.basis!=="net-consumption"&&v.basis!=="stock-sheet-purchase")throw new Error("Maliyet temeli desteklenmiyor.");
+  if(v.materialCostBasisSchemaVersion!==null&&v.materialCostBasisSchemaVersion!==1&&v.materialCostBasisSchemaVersion!==2)throw new Error("Maliyet temeli sürümü desteklenmiyor.");
+  if(v.manifestVersion!==null&&v.manifestVersion!==2)throw new Error("Manifest sürümü desteklenmiyor.");
+  const partCount=v.partCount===null?null:integer(v.partCount,"Manifest Part adedi");
+  if((v.manifestVersion===2)!==(partCount!==null))throw new Error("Manifest Part adedi v2 kapsamıyla uyuşmuyor.");
+  return {basis:v.basis as "net-consumption"|"stock-sheet-purchase"|null,materialCostBasisSchemaVersion:v.materialCostBasisSchemaVersion as 1|2|null,manifestVersion:v.manifestVersion as 2|null,partCount};
+}
+function validateManifest(value: unknown): ProjectQuoteRevisionStockSheetManifestComparison {
+  const v=record(value,"Manifest karşılaştırması");
+  keys(v,["schemaVersion","from","to","status","counts","changes"],["schemaVersion","from","to","status","counts","changes"],"Manifest karşılaştırması");
+  if(v.schemaVersion!==1||typeof v.status!=="string")throw new Error("Manifest karşılaştırma sürümü/durumu geçersiz.");
+  const from=validateCoverage(v.from),to=validateCoverage(v.to);
+  const expected=from.manifestVersion===2?(to.manifestVersion===2?"comparable":"to-unavailable"):(to.manifestVersion===2?"from-unavailable":"both-unavailable");
+  if(v.status!==expected)throw new Error("Manifest karşılaştırma durumu kapsamla uyuşmuyor.");
+  if(expected!=="comparable"){if(v.counts!==null||v.changes!==null)throw new Error("Eksik manifest kapsamından Part farkı üretilemez.");return {schemaVersion:1,from,to,status:expected,counts:null,changes:null};}
+  const c=record(v.counts,"Manifest sayaçları");
+  keys(c,["fromPartCount","toPartCount","addedPartCount","removedPartCount","unchangedPartCount"],["fromPartCount","toPartCount","addedPartCount","removedPartCount","unchangedPartCount"],"Manifest sayaçları");
+  const counts={fromPartCount:integer(c.fromPartCount,"Başlangıç Part adedi"),toPartCount:integer(c.toPartCount,"Hedef Part adedi"),addedPartCount:integer(c.addedPartCount,"Eklenen Part adedi"),removedPartCount:integer(c.removedPartCount,"Kaldırılan Part adedi"),unchangedPartCount:integer(c.unchangedPartCount,"Değişmeyen Part adedi")};
+  if(counts.fromPartCount!==from.partCount||counts.toPartCount!==to.partCount||counts.fromPartCount!==counts.removedPartCount+counts.unchangedPartCount||counts.toPartCount!==counts.addedPartCount+counts.unchangedPartCount)throw new Error("Manifest Part sayaçları uzlaşmıyor.");
+  if(!Array.isArray(v.changes)||v.changes.length>PROJECT_QUOTE_REVISION_SOURCE_MAP_COMPARISON_MAX_CHANGES)throw new Error("Manifest fark listesi sınırı aşıyor.");
+  const changes=v.changes.map((entry,i)=>{const x=record(entry,"Manifest farkı "+(i+1));keys(x,["type","partId"],["type","partId"],"Manifest farkı");if(x.type!=="added"&&x.type!=="removed")throw new Error("Manifest fark türü geçersiz.");return {type:x.type,partId:id(x.partId,"Part kimliği")};});
+  if(changes.some((x,i)=>i>0&&changes[i-1].partId>=x.partId)||changes.filter(x=>x.type==="added").length!==counts.addedPartCount||changes.filter(x=>x.type==="removed").length!==counts.removedPartCount||changes.length!==counts.addedPartCount+counts.removedPartCount)throw new Error("Manifest farkları sıralı ve sayaçlarla tutarlı olmalıdır.");
+  return {schemaVersion:1,from,to,status:"comparable",counts,changes};
+}
+function validateGroupSnapshot(value: unknown): ProjectQuoteRevisionSourceMapStockSheetGroupProvenance {
+  const v=record(value,"Levha grubu snapshot");
+  keys(v,["groupId","materialId","thicknessMm","sourcePartIds","sourceReference"],["groupId","materialId","thicknessMm","sourcePartIds"],"Levha grubu snapshot");
+  const r:ProjectQuoteRevisionSourceMapStockSheetGroupProvenance={groupId:id(v.groupId,"Grup kimliği"),materialId:id(v.materialId,"Malzeme kimliği"),thicknessMm:positive(v.thicknessMm,"Kalınlık"),sourcePartIds:strings(v.sourcePartIds,"Grup Part kimliği")};
+  if(v.sourceReference!==undefined)r.sourceReference=text(v.sourceReference,"Levha fiyat referansı");
+  return r;
+}
+function validateGroupComparison(value: unknown) {
+  const v=record(value,"Levha grubu provenance karşılaştırması");
+  keys(v,["counts","changes"],["counts","changes"],"Levha grubu provenance karşılaştırması");
+  const c=record(v.counts,"Levha grubu sayaçları");
+  keys(c,["addedGroupCount","removedGroupCount","changedGroupCount","unchangedGroupCount"],["addedGroupCount","removedGroupCount","changedGroupCount","unchangedGroupCount"],"Levha grubu sayaçları");
+  const counts={addedGroupCount:integer(c.addedGroupCount,"Eklenen grup"),removedGroupCount:integer(c.removedGroupCount,"Kaldırılan grup"),changedGroupCount:integer(c.changedGroupCount,"Değişen grup"),unchangedGroupCount:integer(c.unchangedGroupCount,"Değişmeyen grup")};
+  if(!Array.isArray(v.changes)||v.changes.length>PROJECT_QUOTE_REVISION_SOURCE_MAP_COMPARISON_MAX_CHANGES)throw new Error("Levha grubu fark listesi sınırı aşıyor.");
+  const changes=v.changes.map((entry,i)=>{
+    const x=record(entry,"Levha grubu farkı "+(i+1));
+    keys(x,["type","groupId","from","to","changedFields"],["type","groupId","from","to","changedFields"],"Levha grubu farkı");
+    if(x.type!=="added"&&x.type!=="removed"&&x.type!=="changed")throw new Error("Levha grubu fark türü geçersiz.");
+    const groupId=id(x.groupId,"Grup kimliği"),from=x.from===null?null:validateGroupSnapshot(x.from),to=x.to===null?null:validateGroupSnapshot(x.to);
+    if((from&&from.groupId!==groupId)||(to&&to.groupId!==groupId)||!Array.isArray(x.changedFields))throw new Error("Levha grubu snapshot kimliği/fark alanı geçersiz.");
+    const changedFields=x.changedFields.map(f=>{if(f!=="sourcePartIds"&&f!=="sourceReference")throw new Error("Grup changedFields anahtarı geçersiz.");return f as ProjectQuoteRevisionSourceMapStockSheetGroupChangedField;});
+    if(new Set(changedFields).size!==changedFields.length)throw new Error("Grup changedFields yinelenemez.");
+    if(x.type==="added"){if(from!==null||to===null||changedFields.length)throw new Error("Eklenen grup yalnızca hedefte bulunmalıdır.");}
+    else if(x.type==="removed"){if(from===null||to!==null||changedFields.length)throw new Error("Kaldırılan grup yalnızca başlangıçta bulunmalıdır.");}
+    else {
+      if(from===null||to===null)throw new Error("Değişen grup iki snapshot içermelidir.");
+      const expected:ProjectQuoteRevisionSourceMapStockSheetGroupChangedField[]=[];
+      if(JSON.stringify(from.sourcePartIds)!==JSON.stringify(to.sourcePartIds))expected.push("sourcePartIds");
+      if((from.sourceReference??null)!==(to.sourceReference??null))expected.push("sourceReference");
+      if(!expected.length||JSON.stringify(changedFields)!==JSON.stringify(expected))throw new Error("Grup changedFields snapshot farkıyla uyuşmuyor.");
+    }
+    return {type:x.type as "added"|"removed"|"changed",groupId,from,to,changedFields};
+  });
+  if(changes.some((x,i)=>i>0&&changes[i-1].groupId>=x.groupId)||changes.filter(x=>x.type==="added").length!==counts.addedGroupCount||changes.filter(x=>x.type==="removed").length!==counts.removedGroupCount||changes.filter(x=>x.type==="changed").length!==counts.changedGroupCount||changes.length!==counts.addedGroupCount+counts.removedGroupCount+counts.changedGroupCount)throw new Error("Levha grubu farkları sıralı ve sayaçlarla tutarlı olmalıdır.");
+  return {counts,changes};
+}
+function validateComparison(value: unknown): ProjectQuoteRevisionSourceMapProvenanceComparison {
+  const v=record(value,"Kaynak eşleme karşılaştırması");
+  const required=["schemaVersion","projectId","fromRevisionId","fromRevisionNumber","toRevisionId","toRevisionNumber","fromSourceIntegrityVersion","toSourceIntegrityVersion","stockSheetManifestComparison","fromLineCount","toLineCount","counts","changes"];
+  keys(v,[...required,"stockSheetGroupProvenanceComparison"],required,"Kaynak eşleme karşılaştırması");
+  if(v.schemaVersion!==1)throw new Error("Kaynak eşleme karşılaştırma sürümü desteklenmiyor.");
+  const projectId=id(v.projectId,"Proje kimliği"),fromRevisionId=id(v.fromRevisionId,"Başlangıç revizyonu"),toRevisionId=id(v.toRevisionId,"Hedef revizyonu");
+  const fromRevisionNumber=integer(v.fromRevisionNumber,"Başlangıç revizyon numarası",1),toRevisionNumber=integer(v.toRevisionNumber,"Hedef revizyon numarası",1);
+  if(fromRevisionId===toRevisionId||toRevisionNumber<=fromRevisionNumber)throw new Error("Hedef revizyon başlangıçtan daha yeni olmalıdır.");
+  const fromSourceIntegrityVersion=v.fromSourceIntegrityVersion,toSourceIntegrityVersion=v.toSourceIntegrityVersion;
+  if((fromSourceIntegrityVersion!==1&&fromSourceIntegrityVersion!==null)||(toSourceIntegrityVersion!==1&&toSourceIntegrityVersion!==null))throw new Error("Kaynak bütünlüğü sürümü geçersiz.");
+  const stockSheetManifestComparison=validateManifest(v.stockSheetManifestComparison);
+  const stockSheetGroupProvenanceComparison=v.stockSheetGroupProvenanceComparison===undefined?undefined:validateGroupComparison(v.stockSheetGroupProvenanceComparison);
+  const fromLineCount=integer(v.fromLineCount,"Başlangıç satır adedi"),toLineCount=integer(v.toLineCount,"Hedef satır adedi");
+  const c=record(v.counts,"Kaynak eşleme sayaçları");
+  keys(c,["addedLineCount","removedLineCount","changedLineCount","unchangedLineCount"],["addedLineCount","removedLineCount","changedLineCount","unchangedLineCount"],"Kaynak eşleme sayaçları");
+  const counts={addedLineCount:integer(c.addedLineCount,"Eklenen satır"),removedLineCount:integer(c.removedLineCount,"Kaldırılan satır"),changedLineCount:integer(c.changedLineCount,"Değişen satır"),unchangedLineCount:integer(c.unchangedLineCount,"Değişmeyen satır")};
+  if(!Array.isArray(v.changes)||v.changes.length>PROJECT_QUOTE_REVISION_SOURCE_MAP_COMPARISON_MAX_CHANGES)throw new Error("Kaynak eşleme fark listesi 2.000 kaydı aşamaz.");
+  const changes=v.changes.map((entry,i)=>{
+    const x=record(entry,"Kaynak eşleme farkı "+(i+1)),req=["type","costLineId","from","to"];
+    keys(x,[...req,"changedFields"],req,"Kaynak eşleme farkı");
+    if(x.type!=="added"&&x.type!=="removed"&&x.type!=="changed")throw new Error("Kaynak eşleme fark türü geçersiz.");
+    const costLineId=id(x.costLineId,"Maliyet satırı kimliği"),from=x.from===null?null:validateProvenance(x.from),to=x.to===null?null:validateProvenance(x.to);
+    if(x.type==="added"){if(from!==null||to===null||x.changedFields!==undefined)throw new Error("Eklenen kaynak satırı yalnızca hedefte bulunmalıdır.");}
+    else if(x.type==="removed"){if(from===null||to!==null||x.changedFields!==undefined)throw new Error("Kaldırılan kaynak satırı yalnızca başlangıçta bulunmalıdır.");}
+    else {
+      if(from===null||to===null||!Array.isArray(x.changedFields))throw new Error("Değişen kaynak satırı iki snapshot ve changedFields içermelidir.");
+      const fields=x.changedFields.map(f=>{if(typeof f!=="string"||!provenanceOrder.includes(f as ProjectQuoteRevisionSourceMapProvenanceChangedField))throw new Error("changedFields anahtarı geçersiz.");return f as ProjectQuoteRevisionSourceMapProvenanceChangedField;});
+      const expected=provenanceOrder.filter(f=>JSON.stringify(from[f])!==JSON.stringify(to[f]));
+      if(!expected.length||JSON.stringify(fields)!==JSON.stringify(expected)||new Set(fields).size!==fields.length)throw new Error("changedFields snapshot farkı ve sabit sırayla uyuşmuyor.");
+      return {type:"changed" as const,costLineId,from,to,changedFields:fields};
+    }
+    return {type:x.type as "added"|"removed",costLineId,from,to};
+  });
+  if(changes.some((x,i)=>i>0&&changes[i-1].costLineId>=x.costLineId))throw new Error("Farklar benzersiz costLineId sırasını korumalıdır.");
+  const added=changes.filter(x=>x.type==="added").length,removed=changes.filter(x=>x.type==="removed").length,changed=changes.filter(x=>x.type==="changed").length;
+  if(added!==counts.addedLineCount||removed!==counts.removedLineCount||changed!==counts.changedLineCount||changes.length!==added+removed+changed||fromLineCount!==removed+changed+counts.unchangedLineCount||toLineCount!==added+changed+counts.unchangedLineCount)throw new Error("Kaynak eşleme farkları ve sayaçları uzlaşmıyor.");
+  return {schemaVersion:1,projectId,fromRevisionId,fromRevisionNumber,toRevisionId,toRevisionNumber,fromSourceIntegrityVersion:fromSourceIntegrityVersion as 1|null,toSourceIntegrityVersion:toSourceIntegrityVersion as 1|null,stockSheetManifestComparison,...(stockSheetGroupProvenanceComparison===undefined?{}:{stockSheetGroupProvenanceComparison}),fromLineCount,toLineCount,counts,changes};
+}
+function freeze<T>(value:T):T {
+  if(typeof value==="object"&&value!==null&&!Object.isFrozen(value)){for(const child of Object.values(value as unknown as R))freeze(child);Object.freeze(value);}
+  return value;
+}
+function tooLarge(value:string):boolean {
+  return value.length>PROJECT_QUOTE_REVISION_SOURCE_MAP_COMPARISON_FILE_MAX_BYTES||new TextEncoder().encode(value).byteLength>PROJECT_QUOTE_REVISION_SOURCE_MAP_COMPARISON_FILE_MAX_BYTES;
+}
+function message(error:unknown,fallback:string):string{return error instanceof Error?error.message:fallback;}
+function blockedExport(text:string):ProjectQuoteRevisionSourceMapComparisonFileSerializationResult{return Object.freeze({status:"blocked",json:null,diagnostics:Object.freeze([text])});}
+function blockedImport(text:string):ProjectQuoteRevisionSourceMapComparisonFileParseResult{return Object.freeze({status:"blocked",file:null,comparison:null,diagnostics:Object.freeze([text])});}
+
+/** Exports provenance only; monetary comparison data remains in its own JSON/CSV contract. */
+export function serializeProjectQuoteRevisionSourceMapComparisonFile(value:unknown):ProjectQuoteRevisionSourceMapComparisonFileSerializationResult {
+  try {
+    const copied=copyJson(value),r=record(copied,"Kaynak eşleme sonucu");
+    keys(r,["status","comparison","diagnostics"],["status","comparison","diagnostics"],"Kaynak eşleme sonucu");
+    if(r.status!=="ready"||!Array.isArray(r.diagnostics)||r.diagnostics.length!==0)throw new Error("Yalnızca tanısız hazır kaynak karşılaştırması aktarılabilir.");
+    const comparison=validateComparison(r.comparison);
+    const file:ProjectQuoteRevisionSourceMapComparisonFile={fileType:PROJECT_QUOTE_REVISION_SOURCE_MAP_COMPARISON_FILE_TYPE,schemaVersion:1,comparison};
+    const json=JSON.stringify(file);
+    if(typeof json!=="string"||tooLarge(json))throw new Error("Kaynak karşılaştırma JSON dosyası 1 MiB UTF-8 sınırını aşamaz.");
+    return Object.freeze({status:"ready",json,diagnostics:Object.freeze([])});
+  } catch(error) {return blockedExport(message(error,"Kaynak karşılaştırması güvenli biçimde aktarılamadı."));}
+}
+
+/** Imports only standalone provenance comparison JSON v1; monetary comparison files are separate. */
+export function parseProjectQuoteRevisionSourceMapComparisonFile(value:unknown):ProjectQuoteRevisionSourceMapComparisonFileParseResult {
+  if(typeof value!=="string")return blockedImport("Kaynak karşılaştırma dosyası JSON metni olmalıdır.");
+  if(tooLarge(value))return blockedImport("Kaynak karşılaştırma JSON dosyası 1 MiB UTF-8 sınırını aşamaz.");
+  let parsed:unknown;
+  try{parsed=JSON.parse(value) as unknown;}catch{return blockedImport("Kaynak karşılaştırma dosyası geçerli JSON içermiyor.");}
+  try {
+    const copied=copyJson(parsed),r=record(copied,"Kaynak karşılaştırma zarfı");
+    keys(r,["fileType","schemaVersion","comparison"],["fileType","schemaVersion","comparison"],"Kaynak karşılaştırma zarfı");
+    if(r.fileType!==PROJECT_QUOTE_REVISION_SOURCE_MAP_COMPARISON_FILE_TYPE)throw new Error("Dosya türü MobilyaCAD kaynak karşılaştırması değildir.");
+    if(r.schemaVersion!==1)throw new Error("Desteklenmeyen kaynak karşılaştırma JSON sürümü.");
+    const comparison=freeze(validateComparison(r.comparison));
+    const file=freeze({fileType:PROJECT_QUOTE_REVISION_SOURCE_MAP_COMPARISON_FILE_TYPE,schemaVersion:1 as const,comparison});
+    return Object.freeze({status:"ready",file,comparison,diagnostics:Object.freeze([])});
+  } catch(error) {return blockedImport(message(error,"Kaynak karşılaştırma dosyası güvenli biçimde okunamadı."));}
+}

@@ -4192,3 +4192,27 @@ Sıradaki 3–5 görev:
 - Düzeltme, legacy v1 snapshot ile resourceType geçişini ve legacy labor satırı ile sourceType/tariffId geçişini ayrı ayrı doğrular; bu alanlar artık 19 anahtarın coverage kontrolüne dahil edilir. Strict source-type/category doğrulaması değiştirilmedi, hiçbir test silinmedi veya gevşetilmedi.
 - Correction implementation/test SHA 2c2a68ff: CI #46269407494 SUCCESS, QA #46269407499 SUCCESS (541/541 frontend + 927/927 domain), Pages #46269407505 SUCCESS; exact deployed SHA confirmed.
 - Documentation-only follow-up HEAD 3fcb30dc666643cf4a789c56c2ef3c9c7299f303: CI #46269570930 SUCCESS, QA #46269570806 SUCCESS, Pages #46269570858 SUCCESS; pages_build_version exactly matches 3fcb30dc666643cf4a789c56c2ef3c9c7299f303.
+
+
+## 29 Kasım 2026 17:35 TRT — DOM-254 (verification pending)
+
+**Kullanıcı akışı:** Atölye, iki teklif revizyonu arasındaki yalnızca kaynak/katalog/Part provenance farkını bağımsız JSON dosyası olarak saklar ve yeniden açar. Ticari fiyat ve miktar karşılaştırması mevcut parasal dosya formatında kalır.
+
+**Teslimat:** mobilyacad-quote-source-map-comparison file type ve bağımsız schema v1 eklendi. Serializer/parser kaynak satırı ve levha grubu provenance snapshot'larını, source-integrity işaretlerini, manifest kapsamını, deterministic changedFields sırasını ve sayaç uzlaşmasını doğrular. 1 MiB UTF-8 sınırı ve accessor-safe fail-closed kopyalama uygulanır.
+
+**Kabul kriterleri:** JSON v1 round-trip birebir; changedFields ve costLineId sırası sabit; satır sayaçları fromLineCount/toLineCount ile uzlaşır; manifest unavailable durumunda Part farkı taşınmaz; accessor, unknown key, yanlış sürüm, bozuk sayaç ve oversized dosya bloklanır. Parasal alanlar bu dosya sözleşmesine girmez.
+
+**Değişen dosyalar:** domain/production/projectQuoteRevisionSourceMapComparisonFile.ts, domain/production/projectQuoteRevision.test.mjs, .github/workflows/qa-test.yml, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md, AI_PROGRESS.md.
+
+**10/10 checklist delta:** Reliability/data integrity — provenance-only comparison ayrı, sürümlü, strict JSON round-trip sözleşmesine sahip. CAD geometry, frontend UX, viewport performance ve CNC/machine output değişmedi; p95/memory NOT MEASURED; fiziksel atölye/makine doğrulaması kapsam dışı.
+
+**Doğrulama:** Implementation commit için exact-SHA CI/QA/Pages bekleniyor; bu kayıt doğrulama tamamlanmadan başarı iddiasında bulunmaz.
+
+**Sıradaki 3–5 görev:**
+1. DOM-255 — mixed legacy/strict source-integrity marker ve manifest availability geçişlerinin provenance comparison JSON v1 round-trip doğrulaması.
+2. UI-owned INT-003 — PR #206 startup/new/save/open JSON v2 editor integration; frontend sahipliği korunur.
+3. Specialist-owned INT-002 — JSON v2/v3 + CSV adapter geometry/quantity round-trip; adapter dosyalarına dokunma.
+4. Specialist-owned PERF-001 — tekrarlanabilir viewport p95, scene-update ve bellek baseline'ı; NOT MEASURED.
+5. QA-003 — INT-001/INT-002 exact-SHA adapter kanıtı gelene kadar BLOCKED.
+
+**Known limits:** Supplier authenticity, physical sheet yield/kerf, CNC postprocessor, machine coordinates and workshop safety are not validated. Existing lint warnings, full-tree moderate advisories and bundle-size advisory are unchanged.
