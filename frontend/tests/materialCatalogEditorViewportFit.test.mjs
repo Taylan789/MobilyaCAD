@@ -14,7 +14,7 @@ const styles = readFileSync(
 test("desktop material editor stays within the viewport and scrolls its own long form", () => {
   assert.match(component, /import "\.\/MaterialCatalogManagerContainerLayout\.css";/);
   const desktopRail = styles.match(
-    /@container material-catalog \(min-width: 1121px\)\s*\{\s*\.mc-material-library__editor\s*\{([^}]*)\}\s*\}/,
+    /@container material-catalog \(min-width: 961px\)\s*\{\s*\.mc-material-library__editor\s*\{([^}]*)\}\s*\}/,
   )?.[1] ?? "";
   assert.ok(desktopRail, "wide material panels must own a dedicated editor scroll rail");
   assert.match(desktopRail, /max-height:\s*calc\(100vh - 160px\)/);
@@ -27,10 +27,10 @@ test("desktop material editor stays within the viewport and scrolls its own long
 
 test("compact material panels keep their existing unconstrained single-column layout", () => {
   const desktopRail = styles.match(
-    /@container material-catalog \(min-width: 1121px\)\s*\{\s*\.mc-material-library__editor\s*\{([^}]*)\}\s*\}/,
+    /@container material-catalog \(min-width: 961px\)\s*\{\s*\.mc-material-library__editor\s*\{([^}]*)\}\s*\}/,
   )?.[1] ?? "";
   assert.ok(desktopRail);
-  assert.match(styles, /@container material-catalog \(max-width: 1120px\)/);
+  assert.match(styles, /@container material-catalog \(max-width: 960px\)/);
   assert.match(styles, /\.mc-material-library__editor\s*\{\s*position:\s*static;/);
   assert.doesNotMatch(desktopRail, /position:\s*sticky/);
 });
