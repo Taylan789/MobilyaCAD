@@ -68,7 +68,7 @@ test("changing selected furniture resets drafts and stale validation messages", 
 });
 
 test("uncommitted values have a visible state with responsive and high-contrast fallbacks", () => {
-  assert.match(styles, /data-dirty="true":not\(\[aria-invalid="true"\]\)/);
+  assert.match(styles, /input\[data-dirty="true"\]:not\(\[aria-invalid="true"\]\)/);
   assert.match(styles, /@media \(max-width: 350px\)/);
   assert.match(styles, /@container \(max-width: 250px\)/);
   assert.match(styles, /@media \(prefers-reduced-motion: reduce\)/);
