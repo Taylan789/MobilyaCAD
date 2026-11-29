@@ -1,12 +1,13 @@
-## 29 Kasım 2026 09:35 TRT — DOM-247 IMPLEMENTED (exact-SHA verification pending)
+## 29 Kasım 2026 09:42 TRT — DOM-247 VERIFIED
 
-- **Base HEAD:** `51afea8c448395b0babd4736008c0fdf744c3de0` on `dev/github-work`; target blob SHAs and branch HEAD were re-read immediately before the write.
+- **Base HEAD:** `51afea8c448395b0babd4736008c0fdf744c3de0`. **Implementation/test commit:** [9e8770391c73ec204eb17efd7bf0b3332d245dd3](https://github.com/Taylan789/MobilyaCAD/commit/9e8770391c73ec204eb17efd7bf0b3332d245dd3).
 - **Delivery:** Added a JSON v2/v3 freshness/export regression matrix for directional `edgeBandingByEdge` catalog identity and explicit `mm` / `m` unit changes. The unchanged plan remains fresh; either edit makes the complete Part snapshot stale and the export gate returns blocked with null result/JSON. v3 stock-sheet source/revision metadata remains unchanged.
 - **Changed files:** `domain/production/projectSheetCutPlanExport.test.mjs`, `docs/production-domain-contract.md`, `AI_COORDINATION.md`, `PRODUCT_ROADMAP.md`, `AI_PROGRESS.md`.
-- **Automated checks:** Exact-SHA CI, QA, strict shared-domain TypeScript, lint, production build, production-only dependency audit and Pages deployment are pending; no success is claimed for this implementation SHA.
-- **Base SHA checks:** CI [#46230150055](https://github.com/Taylan789/MobilyaCAD/actions/runs/46230150055), QA [#46230150087](https://github.com/Taylan789/MobilyaCAD/actions/runs/46230150087) and Pages [#46230150051](https://github.com/Taylan789/MobilyaCAD/actions/runs/46230150051) succeeded for the base SHA.
-- **Ownership:** Domain regression and documentation only; no `frontend/**`, adapter/benchmark-owned files, workflows, secrets/settings, helper-agent branches or `main` changes. INT-002/PERF-001 remain specialist-owned; no integration/performance branch or PR was found. UI-owned INT-003 PR #206 remains separate.
-- **Known limits:** Legacy JSON v1/CSV unsupported geometry/per-edge fields remain fail-closed; no CNC/machine or physical workshop validation is claimed; viewport p95/memory remain NOT MEASURED.
+- **Exact-SHA CI:** [#46234433618](https://github.com/Taylan789/MobilyaCAD/actions/runs/46234433618) SUCCESS.
+- **Exact-SHA QA:** [#46234433615](https://github.com/Taylan789/MobilyaCAD/actions/runs/46234433615) SUCCESS — 525/525 frontend + 916/916 domain tests; DOM-247 regression #736 passed; strict shared-domain TypeScript passed; lint 36 warnings / 0 errors; production build passed; production-only audit found 0 vulnerabilities.
+- **Exact-SHA Pages:** [#46234433707](https://github.com/Taylan789/MobilyaCAD/actions/runs/46234433707) SUCCESS; deployment log confirms `pages_build_version=9e8770391c73ec204eb17efd7bf0b3332d245dd3` and https://taylan789.github.io/MobilyaCAD/.
+- **Ownership:** Domain regression/documentation only; no `frontend/**`, adapter/benchmark-owned files, workflows, secrets/settings, helper-agent branches or `main` changes. INT-002/PERF-001 remain specialist-owned; no integration/performance branch or PR was found. UI-owned INT-003 PR #206 remains separate.
+- **Known limits:** Legacy JSON v1/CSV unsupported geometry/per-edge fields remain fail-closed; no CNC/machine or physical workshop validation is claimed; viewport p95/memory remain NOT MEASURED. Existing lint warnings and bundle-size advisory remain.
 - **AI Developer:** run [#46228346765](https://github.com/Taylan789/MobilyaCAD/actions/runs/46228346765) failed before product work on OpenRouter free daily HTTP 429 (50/50, remaining 0; reset 30 November 2026 03:00 TRT). It was not rerun and no paid fallback or credential/settings change was made.
 - **Next:** DOM-248 — audit quote-revision snapshots and priced edge-band lines for directional catalog identity/unit provenance while keeping price/currency inputs explicit.
 

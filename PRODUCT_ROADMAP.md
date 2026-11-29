@@ -4011,7 +4011,7 @@ Sıradaki 3-5 görev:
 
 Bilinen sınırlar: Legacy JSON v1/CSV continue to fail closed for unsupported panelGeometry, edgeBandingByEdge and explicit hardware fields. No CNC-ready output, machine-specific postprocessor or physical production approval is claimed.
 
-## 29 Kasım 2026 09:35 TRT — DOM-247 IMPLEMENTED (exact-SHA verification pending)
+## 29 Kasım 2026 09:42 TRT — DOM-247 VERIFIED
 
 **Teslimat:** JSON v2 and v3 saved cut plans now have a regression matrix for directional edge-band catalog identity and explicit unit edits. The unchanged restored plan remains fresh/exportable; changing either field makes the complete Part snapshot stale and the export gate returns blocked with `result: null` and `json: null`. JSON v3 stock-sheet source/revision metadata remains untouched.
 
@@ -4019,7 +4019,7 @@ Bilinen sınırlar: Legacy JSON v1/CSV continue to fail closed for unsupported p
 
 **Değişen dosyalar:** `domain/production/projectSheetCutPlanExport.test.mjs`, `docs/production-domain-contract.md`, `AI_COORDINATION.md`, `PRODUCT_ROADMAP.md`, `AI_PROGRESS.md`.
 
-**Exact-SHA doğrulama:** This implementation commit's CI, QA, strict shared-domain TypeScript, lint, production build, production-only audit and Pages deployment are pending. The base HEAD `51afea8c448395b0babd4736008c0fdf744c3de0` has successful CI [#46230150055](https://github.com/Taylan789/MobilyaCAD/actions/runs/46230150055), QA [#46230150087](https://github.com/Taylan789/MobilyaCAD/actions/runs/46230150087) and Pages [#46230150051](https://github.com/Taylan789/MobilyaCAD/actions/runs/46230150051).
+**Exact-SHA doğrulama:** Code/test commit [9e8770391c73ec204eb17efd7bf0b3332d245dd3](https://github.com/Taylan789/MobilyaCAD/commit/9e8770391c73ec204eb17efd7bf0b3332d245dd3). CI [#46234433618](https://github.com/Taylan789/MobilyaCAD/actions/runs/46234433618) SUCCESS. QA [#46234433615](https://github.com/Taylan789/MobilyaCAD/actions/runs/46234433615) SUCCESS — 525/525 frontend + 916/916 domain tests; DOM-247 regression #736 passed; strict shared-domain TypeScript passed; lint 36 warnings / 0 errors; production build passed; production-only audit found 0 vulnerabilities. Pages [#46234433707](https://github.com/Taylan789/MobilyaCAD/actions/runs/46234433707) SUCCESS; deploy log confirms exact `pages_build_version=9e8770391c73ec204eb17efd7bf0b3332d245dd3` at https://taylan789.github.io/MobilyaCAD/.
 
 **10/10 checklist delta:** Reliability/data integrity gains explicit v2/v3 freshness/export regression coverage for directional edge-band catalog identity and units. Geometry calculations, CAD interactions, UX and viewport performance are unchanged; p95/memory remain NOT MEASURED. CNC/postprocessor and physical workshop validation are not claimed.
 
