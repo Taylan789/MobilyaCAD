@@ -3986,3 +3986,23 @@ Düzeltilmiş uygulama commit'i [ea80b08b](https://github.com/Taylan789/MobilyaC
 5. QA-003 — remains blocked until INT-002 exact-SHA adapter evidence is available.
 
 **Human validation:** CNC machine standards, manufacturer-specific postprocessors, installation hardware and physical workshop production remain unverified and require operator/manufacturer evidence.
+
+
+## 29 Kasım 2026 08:34 TRT — DOM-246 IMPLEMENTED (exact-SHA verification pending)
+
+Teslimat: Canonical Part snapshot → JSON restore → material consumption and per-edge banding summaries now have one domain regression. It reconciles material-summary physical edge length and edge count against all catalog/unit grouped banding rows, verifies explicit mm/m quantity conversion, and proves that changing only a directional unit changes snapshot freshness and unit quantity while preserving physical length and material geometry totals.
+
+Dosyalar: domain/production/projectEdgeBandingConsumption.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md, AI_PROGRESS.md. Runtime calculation code and adapters were not changed.
+
+Doğrulama: New commit exact-SHA CI/QA/Pages are pending. The base HEAD ff2d18afcf0af9db19d1ff759c670e193766af07 has successful CI #46227458246, QA #46227458120 and Pages #46227458129; its deployment was verified at https://taylan789.github.io/MobilyaCAD/.
+
+10/10 checklist delta: Reliability/data integrity — same-snapshot reconciliation now has direct automated coverage for material totals, per-edge catalog provenance, mm/m units and snapshot invalidation. Geometry algorithms, UI, CAD interactions and viewport performance are unchanged; p95/memory remain NOT MEASURED. CNC/postprocessor and physical workshop validation are not claimed.
+
+Sıradaki 3-5 görev:
+1. DOM-247 — verify restored JSON v2/v3 cut-plan freshness invalidates on directional edge-band catalog ID/unit changes and keeps blocked exports atomic/null.
+2. UI-owned INT-003 — PR #206 remains separate; startup/new/save/open envelope wiring stays frontend-owned.
+3. Specialist-owned INT-002 — JSON v2/v3 and CSV adapter round-trip for complete geometry/quantity fidelity; no specialist branch was found and its workflow job remains disabled.
+4. Specialist-owned PERF-001 — reproducible 2D/3D viewport profiling baseline; p95/memory remain NOT MEASURED.
+5. QA-003 — remains blocked until INT-002 exact-SHA adapter evidence exists.
+
+Bilinen sınırlar: Legacy JSON v1/CSV continue to fail closed for unsupported panelGeometry, edgeBandingByEdge and explicit hardware fields. No CNC-ready output, machine-specific postprocessor or physical production approval is claimed.

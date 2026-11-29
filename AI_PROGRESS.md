@@ -1,3 +1,14 @@
+## 29 Kasım 2026 08:34 TRT — DOM-246 IMPLEMENTED (exact-SHA verification pending)
+
+- Base HEAD: ff2d18afcf0af9db19d1ff759c670e193766af07. The implementation commit SHA is the commit containing this entry and will be recorded with exact-SHA Actions evidence on the next verification pass.
+- Delivery: Added a domain regression that creates the canonical snapshot from the complete Part list, JSON-restores it, and compares material-consumption and per-edge banding summaries from the restored Parts. Physical mm totals and edge counts reconcile; explicit mm/m quantities remain distinct. Changing only a directional assignment unit marks the snapshot changed and changes only the declared quantity unit, not physical length or material geometry totals.
+- Changed files: domain/production/projectEdgeBandingConsumption.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md, AI_PROGRESS.md.
+- Automated checks: New commit exact-SHA CI, QA, strict shared-domain TypeScript, lint, production build, production-only audit and Pages are pending. No local test result is claimed.
+- Base SHA checks: CI #46227458246 SUCCESS; QA #46227458120 SUCCESS; Pages #46227458129 SUCCESS with exact pages_build_version=ff2d18afcf0af9db19d1ff759c670e193766af07 at https://taylan789.github.io/MobilyaCAD/.
+- Known limits: Runtime production calculations and public APIs are unchanged. No frontend, adapter, benchmark, workflow, secret/setting or main files changed. JSON v1/CSV unsupported geometry/per-edge fields remain fail-closed; CNC/machine and physical workshop validation remain human-only; viewport p95/memory remain NOT MEASURED.
+- AI Developer: run #46228346765 failed on OpenRouter free daily HTTP 429 (50/50, remaining 0; reset 30 November 2026 03:00 TRT). It was not rerun and no paid fallback or credential/settings change was made.
+- Next: DOM-247 — restored JSON v2/v3 cut-plan freshness and atomic export regression for directional edge-band catalog identity/unit changes.
+
 ## 29 Kasım 2026 05:53 TRT — DOM-243 VERIFIED
 
 - **Base HEAD:** `cdda06663923d31c97d342931bec6a7a7630c308`; implementation/test commit: [39097668d0f2c40c4f00a5f0343aaa71c08c426d](https://github.com/Taylan789/MobilyaCAD/commit/39097668d0f2c40c4f00a5f0343aaa71c08c426d).

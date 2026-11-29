@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { calculateProjectEdgeBandingConsumptionSummary, calculateProjectMaterialConsumptionSummary } from "./projectMaterialSummary.ts";
-import { createProjectPartSnapshot, validateProjectPartSnapshot } from "./projectPartSnapshot.ts";
+import { compareProjectPartSnapshots, createProjectPartSnapshot, validateProjectPartSnapshot } from "./projectPartSnapshot.ts";
 
 const noBanding = { top: false, bottom: false, left: false, right: false };
 
@@ -285,4 +285,123 @@ test("mixed-family material and edge-band summary provenance reconciles to canon
   };
   assert.deepEqual(calculateProjectMaterialConsumptionSummary(reorderedProduction), materialSummaries);
   assert.deepEqual(calculateProjectEdgeBandingConsumptionSummary(reorderedProduction), edgeSummaries);
+});
+
+
+test("DOM-246 material and per-edge banding totals reconcile to one canonical Part snapshot and preserve explicit units", () => {
+  const production = {
+    schemaVersion: 1,
+    furniture: [
+      { furnitureId: "cabinet-dom246", family: "cabinet" },
+      { furnitureId: "bookshelf-dom246", family: "bookshelf" }
+    ],
+    parts: [
+      {
+        ...createPart({
+          id: "cab-side-dom246",
+          furnitureId: "cabinet-dom246",
+          width: 600,
+          length: 400,
+          quantity: 2,
+          edgeBanding: { top: true, bottom: true, left: true, right: true },
+          edgeBandingMaterialId: "pvc-default",
+          edgeBandingUnit: "mm"
+        }),
+        materialId: "mdf-18",
+        edgeBandingByEdge: {
+          top: { edgeBandingId: "pvc-top", unit: "m" },
+          right: { edgeBandingId: "pvc-right", unit: "mm" }
+        }
+      },
+      {
+        ...createPart({
+          id: "book-shelf-dom246",
+          furnitureId: "bookshelf-dom246",
+          width: 300,
+          length: 250,
+          quantity: 3,
+          edgeBanding: { top: true, bottom: false, left: false, right: true },
+          edgeBandingMaterialId: "pvc-default",
+          edgeBandingUnit: "mm"
+        }),
+        materialId: "mdf-18"
+      }
+    ]
+  };
+
+  const snapshot = validateProjectPartSnapshot(
+    JSON.parse(JSON.stringify(createProjectPartSnapshot(production.parts)))
+  );
+  const canonicalParts = snapshot.parts.map((entry) => JSON.parse(entry.snapshot));
+  assert.deepEqual(canonicalParts, production.parts);
+
+  const materialSummary = calculateProjectMaterialConsumptionSummary(production);
+  const edgeSummary = calculateProjectEdgeBandingConsumptionSummary(production);
+  const restoredProduction = { ...production, parts: canonicalParts };
+  assert.deepEqual(calculateProjectMaterialConsumptionSummary(restoredProduction), materialSummary);
+  assert.deepEqual(calculateProjectEdgeBandingConsumptionSummary(restoredProduction), edgeSummary);
+
+  assert.equal(materialSummary.length, 1);
+  assert.deepEqual(materialSummary[0].partIds, canonicalParts.map((part) => part.id).sort());
+  assert.equal(materialSummary[0].panelAreaM2, 0.705);
+  assert.equal(materialSummary[0].edgeBanding.widthEdgesLengthMm, 3300);
+  assert.equal(materialSummary[0].edgeBanding.lengthEdgesLengthMm, 2350);
+  assert.equal(materialSummary[0].edgeBanding.totalLengthMm, 5650);
+  assert.equal(materialSummary[0].edgeBanding.edgeCount, 14);
+
+  assert.deepEqual(
+    edgeSummary.map(({ edgeBandingId, unit, edge, totalLengthMm, totalQuantity, edgeCount }) =>
+      [edgeBandingId, unit, edge ?? null, totalLengthMm, totalQuantity, edgeCount]
+    ),
+    [
+      ["pvc-default", "mm", null, 3650, 3650, 10],
+      ["pvc-right", "mm", "right", 800, 800, 2],
+      ["pvc-top", "m", "top", 1200, 1.2, 2]
+    ]
+  );
+  assert.equal(
+    edgeSummary.reduce((total, row) => total + row.totalLengthMm, 0),
+    materialSummary[0].edgeBanding.totalLengthMm
+  );
+  assert.equal(
+    edgeSummary.reduce((total, row) => total + row.edgeCount, 0),
+    materialSummary[0].edgeBanding.edgeCount
+  );
+  for (const row of edgeSummary) {
+    assert.equal(
+      row.totalQuantity,
+      row.unit === "mm" ? row.totalLengthMm : Math.round(row.totalLengthMm / 1000 * 10000) / 10000
+    );
+  }
+
+  const changedUnitProduction = {
+    ...production,
+    parts: production.parts.map((part) => part.id === "cab-side-dom246"
+      ? {
+          ...part,
+          edgeBandingByEdge: {
+            ...part.edgeBandingByEdge,
+            top: { ...part.edgeBandingByEdge.top, unit: "mm" }
+          }
+        }
+      : part)
+  };
+  const changedSnapshot = createProjectPartSnapshot(changedUnitProduction.parts);
+  assert.equal(compareProjectPartSnapshots(snapshot, changedSnapshot).changed, true);
+  assert.deepEqual(calculateProjectMaterialConsumptionSummary(changedUnitProduction), materialSummary);
+  const changedEdgeSummary = calculateProjectEdgeBandingConsumptionSummary(changedUnitProduction);
+  assert.deepEqual(
+    changedEdgeSummary.map(({ edgeBandingId, unit, edge, totalLengthMm, totalQuantity }) =>
+      [edgeBandingId, unit, edge ?? null, totalLengthMm, totalQuantity]
+    ),
+    [
+      ["pvc-default", "mm", null, 3650, 3650],
+      ["pvc-right", "mm", "right", 800, 800],
+      ["pvc-top", "mm", "top", 1200, 1200]
+    ]
+  );
+  assert.equal(
+    changedEdgeSummary.reduce((total, row) => total + row.totalLengthMm, 0),
+    materialSummary[0].edgeBanding.totalLengthMm
+  );
 });

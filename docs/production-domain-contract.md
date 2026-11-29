@@ -73,6 +73,11 @@ Girdi, agregatörün aynı `parts` listesini kullanan sürüm 1 sonucudur. Grupl
 
 Bu değerler net tüketimdir. Fire, levha verimi, kerf, bant kalınlığı, rulo payı, donanım, fiyat, nesting, delik, CNC veya işçilik eklenmez.
 
+Aynı Part listesinden gelen katalog/ölçü özeti ile calculateProjectEdgeBandingConsumptionSummary(value) kenar bandı tüketim özeti birlikte okunmalıdır. İkinci özet, açık edgeBandingByEdge yönsel atamasını ilgili kenarda kullanır; atanmamış yönlerde açık Part düzeyi edgeBandingMaterialId / edgeBandingUnit fallback'ini korur. Her iki kaynak da yoksa legacy tüketim edgeBandingId: null, unit: "mm" olarak görünür; fiyatlanmış katalog kimliği varmış gibi davranılmaz.
+
+Kenar bandı tüketim satırındaki totalLengthMm fiziksel uzunluğu daima mm olarak verir. totalQuantity, yalnızca satırın açık unit alanına göre mm veya m cinsindedir; m dönüşümü açıkça totalLengthMm / 1000 olarak yapılır. Birim otomatik tahmin edilmez. Aynı Part snapshot'ından hesaplandığında tüm kenar bandı satırlarının totalLengthMm ve edgeCount toplamları, malzeme özetindeki edgeBanding.totalLengthMm ve edgeBanding.edgeCount ile eşleşmelidir. Snapshot, her yönün katalog kimliğini ve açık birimini de korur; bu atamalardan birinin değişmesi snapshot freshness karşılaştırmasında değişiklik sayılır. Bu çapraz kontrol JSON v2/CSV adapter desteği veya CNC üretim onayı anlamına gelmez.
+
+
 ### 2.4 Çekmece kutusu konstrüksiyon domain motoru
 
 Kaynak: `domain/production/drawerBoxConstruction.ts`
