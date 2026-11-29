@@ -4159,7 +4159,7 @@ Sıradaki 3–5 görev:
 
 
 
-## 29 Kasım 2026 16:39 TRT — DOM-253 implementation (exact-SHA verification pending)
+## 29 Kasım 2026 16:39 TRT — DOM-253 VERIFIED (29 Kasım 2026 16:46 TRT)
 
 **Kullanıcı akışı:** Atölye iki teklif revizyonunu karşılaştırırken malzeme, tarife, yönlü kenar bandı, rulo, donanım BOM ve kullanıcı ek maliyet kaynaklarındaki tüm değişen provenance alanlarını aynı sırada görür; eski revizyonlar da strict revizyonlarla karşılaştırılabilir.
 
@@ -4172,7 +4172,9 @@ Sıradaki 3–5 görev:
 
 **10/10 checklist etkisi:** Reliability/data integrity — teklif kaynak alanlarının 19/19 değişiklik anahtarı ve mixed legacy/strict karşılaştırması otomatik kapsamda. CAD Core ve UX değişmedi; viewport p95/bellek NOT MEASURED. JSON/CSV adapter round-trip INT-002 uzman sahipliğinde; CNC/makine/atölye doğrulaması insan/üretici kontrolü gerektirir.
 
-**Bu turdaki değişiklik:** domain/production/projectQuoteRevision.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md, AI_PROGRESS.md. Runtime API ve schema sürümleri değişmedi. Exact-SHA doğrulama henüz bekleniyor.
+**Doğrulama:** correction commit [2c2a68ff](https://github.com/Taylan789/MobilyaCAD/commit/2c2a68ff4b5729466c23c44f9de886b418bbfb62). CI [#46269407494](https://github.com/Taylan789/MobilyaCAD/actions/runs/46269407494) SUCCESS; QA [#46269407499](https://github.com/Taylan789/MobilyaCAD/actions/runs/46269407499) SUCCESS — 541/541 frontend + 927/927 domain; strict shared-domain TypeScript, production build, lint 36 warnings/0 errors, production-only audit 0 vulnerabilities. Full dependency install still reports 4 moderate advisories. Pages [#46269407505](https://github.com/Taylan789/MobilyaCAD/actions/runs/46269407505) SUCCESS; deploy log confirms exact pages_build_version 2c2a68ff4b5729466c23c44f9de886b418bbfb62 at https://taylan789.github.io/MobilyaCAD/. First SHA f7dc6539 failed only the new coverage assertion (926/927); correction changed fixture coverage only, no existing tests or strict validation rules were weakened.
+
+**Bu turdaki değişiklik:** domain/production/projectQuoteRevision.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md, AI_PROGRESS.md. Runtime API ve schema sürümleri değişmedi.
 
 **Sıradaki 3–5 görev:**
 1. DOM-254 — provenance-only comparison için sürümlü standalone JSON serializer/parser ve strict round-trip; parasal comparison formatından ayrı tut.

@@ -2801,14 +2801,18 @@
 - **Next:** DOM-253 — verify deterministic ordering for the full supported provenance-field set across strict and legacy revision pairs; keep commercial values in the monetary comparison API.
 
 
-## 29 Kasım 2026 16:39 TRT — DOM-253 IMPLEMENTED (exact-SHA verification pending)
+## 29 Kasım 2026 16:46 TRT — DOM-253 VERIFIED
 
 - Base HEAD: 4b6ea9dc8e5f2fe9cb7723e28870c08d8f07f9fe on dev/github-work.
 - Task: DOM-253 — verify the complete deterministic provenance-field ordering across all supported quote source rows and both mixed legacy/strict revision directions.
 - Acceptance: all 19 supported changedFields keys are exercised; comparison rows sort by costLineId; strict → strict, legacy → strict and strict → legacy histories remain readable; source-type/category validation is not relaxed; commercial totals remain in the monetary API and the test fixture has zero grand-total/category delta.
 - Changed files: domain/production/projectQuoteRevision.test.mjs; docs/production-domain-contract.md; AI_COORDINATION.md; PRODUCT_ROADMAP.md; AI_PROGRESS.md. No runtime source, frontend, adapter, benchmark, workflow or schema files changed.
 - Regression: added DOM-253 covering material, labor tariff, directional edge-band, roll purchase, hardware BOM and quote-adjustment provenance. It verifies all 19 keys in the canonical order, stable cost-line ordering, immutable revision history and both mixed legacy/strict directions. sourceType transition is tested only with a legacy receiving revision.
-- Exact-SHA CI/QA/Pages: pending; no success or deployment is claimed yet.
+- First implementation/test SHA f7dc6539: CI #46269207567 SUCCESS; QA #46269207568 FAILED only at the new DOM-253 coverage assertion after 926/927 domain tests; Pages #46269207624 correctly skipped deployment.
+- Correction commit: [2c2a68ff](https://github.com/Taylan789/MobilyaCAD/commit/2c2a68ff4b5729466c23c44f9de886b418bbfb62). It uses a legacy v1 pricing snapshot without materialCostBasis for the legacy-only resourceType transition and a legacy labor row for the sourceType/tariffId transition; strict validation remains unchanged.
+- Exact-SHA CI: [#46269407494](https://github.com/Taylan789/MobilyaCAD/actions/runs/46269407494) SUCCESS.
+- Exact-SHA QA: [#46269407499](https://github.com/Taylan789/MobilyaCAD/actions/runs/46269407499) SUCCESS — 541/541 frontend + 927/927 domain; DOM-253 #511 passed; strict shared-domain TypeScript and production build passed; lint 36 warnings / 0 errors; production-only audit 0 vulnerabilities. Full install reports 4 moderate advisories.
+- Exact-SHA Pages: [#46269407505](https://github.com/Taylan789/MobilyaCAD/actions/runs/46269407505) SUCCESS; deployment log confirms pages_build_version=2c2a68ff4b5729466c23c44f9de886b418bbfb62 at https://taylan789.github.io/MobilyaCAD/.
 - Known limits: viewport p95/memory remain NOT MEASURED; JSON/CSV adapter round-trip remains specialist-owned; CNC/postprocessor, supplier truth and physical workshop validation are not covered. The latest AI Developer run remains failed on OpenRouter free-tier HTTP 429 and is not rerun before the documented quota reset.
 - Next: DOM-254 — versioned standalone JSON serialize/parse for provenance-only comparison, separate from the monetary comparison file contract.
 
@@ -2820,3 +2824,6 @@
 - Correction: use a legacy pricing-snapshot v1 target without materialCostBasis; change resourceType/resourceId/resourceUnit on its material row and sourceType/sourceId/tariffId on its labor row. The coverage assertion now includes both legacy transition rows. Strict category/source-type rules and all existing tests remain unchanged.
 - Changed files: domain/production/projectQuoteRevision.test.mjs, AI_COORDINATION.md, PRODUCT_ROADMAP.md, AI_PROGRESS.md.
 - New exact-SHA CI/QA/Pages: pending; no successful test or deployment is claimed.
+
+
+- **10/10 checklist delta:** reliability/data-integrity coverage now exercises all 19 quote provenance fields, stable cost-line ordering, immutable revision input and both mixed legacy/strict directions. CAD Core/UX unchanged; viewport p95/memory NOT MEASURED; adapter round-trip remains specialist-owned; CNC/machine/workshop verification remains human/producer validation.
