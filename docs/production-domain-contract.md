@@ -2164,3 +2164,14 @@ The standalone provenance comparison JSON v1 parser now reconciles changed stock
 - Regression coverage builds two material/thickness groups, moves one Part between them, round-trips the standalone JSON v1 comparison, and rejects duplicate membership, missing movement evidence and a count-consistent but false aggregate delta.
 
 This is provenance validation only. It does not recalculate material consumption, sheet yield, prices, currency, nesting geometry, CNC operations or machine output. Physical production and manufacturer/operator validation remain separate.
+
+
+## DOM-258 — Added/removed stock-sheet group lifecycle and manifest availability
+
+The standalone provenance comparison JSON v1 contract must preserve group-level lifecycle independently from project-wide Part-manifest availability.
+
+- A comparison may contain a changed group, a newly added group and a removed group in the same revision pair. Group rows are ordered by canonical groupId; added rows carry only the target snapshot and an empty changedFields array, removed rows carry only the source snapshot and an empty changedFields array, and changed rows list the exact ordered sourcePartIds/sourceReference differences.
+- A Part moved from a group that is removed to a newly added material/thickness group remains present in the project-wide Part manifest. For comparable schema-v2 manifests it is not emitted as an aggregate add/remove; only genuinely new or removed Part IDs appear in the manifest delta.
+- Manifest availability is a four-state matrix: both-unavailable, from-unavailable, to-unavailable and comparable. When either side lacks the schema-v2 aggregate manifest, Part counts and changes remain null. Group-level added/removed/changed snapshots remain available and are not used to invent an aggregate Part delta.
+- The regression round-trips every availability state through the standalone JSON v1 serializer/parser and rejects malformed added/removed group shapes. In the comparable case, a forged aggregate Part delta that conflicts with group membership is blocked.
+- This is provenance-only validation and test coverage. It does not change quote pricing, material consumption, persisted quote revision schema, frontend adapters, geometry, nesting, CNC operations or machine output. Physical workshop validation remains separate.
