@@ -1,6 +1,9 @@
 /* UI-CATALOG-DRAG-SOURCE-FEEDBACK-001 — expose the existing catalog drag lifecycle without changing placement. */
 .cad-catalog-card.mc-catalog-card[data-dragging="true"] {
   cursor: grabbing !important;
+  border-style: dashed !important;
+  outline: 1px dashed rgba(164, 200, 220, .52);
+  outline-offset: 2px;
   border-color: #a4c8dc !important;
   background: linear-gradient(145deg, #2a4351 0%, #203642 100%) !important;
   box-shadow:
@@ -19,7 +22,7 @@
   top: 7px;
   right: 7px;
   padding: 4px 5px;
-  content: "SÜRÜKLENİYOR";
+  content: "KOPYA → 3D";
   color: #e9f4fa;
   background: rgba(23, 42, 53, .94);
   border: 1px solid rgba(157, 196, 219, .65);
@@ -41,6 +44,7 @@
 
 @media (forced-colors: active) {
   .cad-catalog-card.mc-catalog-card[data-dragging="true"] {
+    border-style: dashed !important;
     color: HighlightText;
     background: Canvas !important;
     border-color: Highlight !important;
