@@ -2726,3 +2726,13 @@
 - **Parallel agents:** UI-owned INT-003 PR #206 remains draft. No agent/integration-performance-* branch was found; the integration/performance workflow job is disabled/skipped, so INT-002/PERF-001 remain specialist-owned and QA-003 remains blocked.
 - **AI Developer:** Run [#46204057797](https://github.com/Taylan789/MobilyaCAD/actions/runs/46204057797) failed due OpenRouter free-tier HTTP 429 (limit 50, remaining 0); reset is 30 November 2026 03:00 TRT. No stale-SHA rerun, paid fallback, secret or setting change.
 - **Next:** DOM-246 — reconcile per-edge banding/material provenance against the same Part snapshot and material-consumption summary, preserving explicit units.
+
+
+## 29 Kasım 2026 10:31 TRT — DOM-248 VERIFIED
+
+- **Commit:** f2e4cf29535dc8e6fa0937813778179b13803b79 — https://github.com/Taylan789/MobilyaCAD/commit/f2e4cf29535dc8e6fa0937813778179b13803b79
+- **Files:** domain/production/projectQuoteRevision.ts; domain/production/projectQuoteRevision.test.mjs; domain/production/projectEdgeBandingQuoteRevision.test.mjs; docs/production-domain-contract.md; AI_COORDINATION.md; PRODUCT_ROADMAP.md.
+- **Behavior:** strict quote revisions block directional edge-band lines without edge-band catalog ID/unit provenance; legacy unmarked revisions remain readable. Real production reports cover price-source-only changes versus catalog-ID/mm/m identity changes in revision comparisons.
+- **Automatic checks:** CI #46238782646 SUCCESS; QA #46238782663 SUCCESS — 529 frontend + 919 domain tests passed, DOM-248 tests #151/#152 passed, strict shared-domain TypeScript and production build passed, lint 36 warnings / 0 errors, production-only audit 0 vulnerabilities. Pages #46238782674 SUCCESS and deployed exact pages_build_version f2e4cf29535dc8e6fa0937813778179b13803b79 to https://taylan789.github.io/MobilyaCAD/.
+- **Known limits:** no adapter, frontend, CNC/postprocessor or physical workshop validation was added. Legacy records are readable but do not gain retroactive catalog provenance. Frontend bundle size warnings remain UI-agent owned.
+- **Next:** DOM-249 — expand strict directional provenance validation for malformed/missing/mismatched resource metadata and Part ownership; INT-002/PERF-001 remain specialist-owned and unassigned.

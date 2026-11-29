@@ -1604,9 +1604,14 @@ Bu dosya dört geliştirme/denetim rolünün ortak görev panosu ve entegrasyon 
 - Next: DOM-247 — verify restored JSON v2/v3 cut-plan freshness invalidates on directional edge-band catalog ID/unit changes and keeps blocked exports atomic/null.
 
 
-## 29 Kasım 2026 10:31 TRT — DOM-248 IN PROGRESS
+## 29 Kasım 2026 10:31 TRT — DOM-248 VERIFIED
 
-- **Scope:** strict quote-revision snapshots must not accept a directional edge-band cost line without exact catalog identity and unit provenance. Legacy revisions without sourceIntegrityVersion 1 remain readable.
-- **Implementation/test:** require edge-banding resource metadata for strict directional lines; exercise real priced Part reports through strict revision snapshots and comparisons. Price-source-only edits remain value changes; catalog-ID or mm/m changes split into removed/added lines.
-- **Ownership:** domain validation/tests and documentation only. No frontend, JSON/CSV adapter, specialist benchmark/profiling, workflow, secret/setting, helper-agent branch or main files are changed.
-- **Verification:** pending exact-SHA CI, QA, production build and Pages.
+- **Implementation:** [f2e4cf29535dc8e6fa0937813778179b13803b79](https://github.com/Taylan789/MobilyaCAD/commit/f2e4cf29535dc8e6fa0937813778179b13803b79).
+- **Domain behavior:** strict source-integrity quote revisions now reject directional edge-band lines without an explicit edge-band catalog identity/unit; legacy revisions without sourceIntegrityVersion 1 remain readable. Real priced Part reports verify that a price-source-only change is a value change, while catalog-ID or mm/m changes are removed/added pairs.
+- **Exact-SHA CI:** [#46238782646](https://github.com/Taylan789/MobilyaCAD/actions/runs/46238782646) SUCCESS.
+- **Exact-SHA QA:** [#46238782663](https://github.com/Taylan789/MobilyaCAD/actions/runs/46238782663) SUCCESS — 529/529 frontend + 919/919 domain tests; DOM-248 regressions #151 and #152 passed; strict shared-domain TypeScript, production build, lint (36 warnings / 0 errors), and production-only audit (0 vulnerabilities) passed.
+- **Exact-SHA Pages:** [#46238782674](https://github.com/Taylan789/MobilyaCAD/actions/runs/46238782674) SUCCESS; deploy log confirms pages_build_version=f2e4cf29535dc8e6fa0937813778179b13803b79 at https://taylan789.github.io/MobilyaCAD/.
+- **Ownership:** domain validation/tests and documentation only. No frontend, JSON/CSV adapter, specialist benchmark/profiling, workflow, secret/setting, helper-agent branch or main changes. UI-owned INT-003 remains separate; no integration-performance specialist branch exists, so INT-002/PERF-001 remain specialist-owned and QA-003 remains blocked on adapter evidence.
+- **Known limits:** legacy records remain readable but do not gain retroactive catalog provenance; JSON v1/CSV adapter support, CNC/postprocessor and physical workshop validation are not claimed. Frontend bundle warnings remain (1.72 MB JS / 540 KB CSS); frontend ownership stays with the UI agent.
+- **AI Developer:** [#46228346765](https://github.com/Taylan789/MobilyaCAD/actions/runs/46228346765) remains failed on OpenRouter free-tier HTTP 429 (50 limit / 0 remaining; reset 30 November 2026 03:00 TRT). No rerun before reset; no paid fallback or secret/settings changes.
+- **Next:** DOM-249 — expand strict directional provenance validation for wrong resource type, missing catalog ID, mismatched unit/direction and Part ownership while preserving legacy compatibility.

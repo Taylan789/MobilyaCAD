@@ -4033,14 +4033,25 @@ Bilinen sınırlar: Legacy JSON v1/CSV continue to fail closed for unsupported p
 **Bilinen sınırlar:** Legacy JSON v1/CSV still fail closed for unsupported `panelGeometry`, `edgeBandingByEdge` and explicit hardware fields. No CNC-ready output, machine-specific postprocessor or physical production approval is claimed.
 
 
-## 29 Kasım 2026 10:31 TRT — DOM-248 delivery slice
+## 29 Kasım 2026 10:31 TRT — DOM-248 VERIFIED
 
-**Goal:** make strict quote revisions retain a verifiable directional edge-band catalog identity and unit, then prove comparison semantics against real priced production reports.
+**Teslimat:** strict source-integrity quote revisions now require a directional edge-band line to carry the exact edge-band catalog resource ID, explicit matching mm/m unit, matching direction and source Part IDs. Legacy records without sourceIntegrityVersion 1 remain readable. Real priced Part reports prove that changing only price source metadata is a value change with unchanged totals; catalog-ID or unit changes become removed/added comparison lines.
 
-**Acceptance:** strict directional lines require edge-band resource ID, explicit matching mm/m unit, matching edge direction and source Part IDs; legacy unmarked revisions remain readable. Price-source-only changes are value changes with unchanged totals. Catalog-ID/unit changes are explicit removed/added lines. Currency and prices are never inferred or converted.
+**Değişen dosyalar:** domain/production/projectQuoteRevision.ts, domain/production/projectQuoteRevision.test.mjs, domain/production/projectEdgeBandingQuoteRevision.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md.
 
-**Dependencies:** existing Part-level edge-band assignments, priced-consumption summary and quote-revision snapshot/comparison domain.
+**Exact-SHA doğrulama:**
+- Implementation commit [f2e4cf29535dc8e6fa0937813778179b13803b79](https://github.com/Taylan789/MobilyaCAD/commit/f2e4cf29535dc8e6fa0937813778179b13803b79).
+- CI [#46238782646](https://github.com/Taylan789/MobilyaCAD/actions/runs/46238782646) SUCCESS.
+- QA [#46238782663](https://github.com/Taylan789/MobilyaCAD/actions/runs/46238782663) SUCCESS — 529/529 frontend + 919/919 domain tests; DOM-248 regressions #151/#152 passed; strict shared-domain TypeScript, production build, lint 36 warnings / 0 errors, production-only audit 0 vulnerabilities.
+- Pages [#46238782674](https://github.com/Taylan789/MobilyaCAD/actions/runs/46238782674) SUCCESS; exact pages_build_version=f2e4cf29535dc8e6fa0937813778179b13803b79 at https://taylan789.github.io/MobilyaCAD/.
 
-**Risk:** tightening legacy validation would break older saved histories; the strict marker is therefore the boundary and receives an explicit backward-compatibility regression.
+**10/10 checklist delta:** reliability/data integrity gains strict directional edge-band catalog/unit provenance and explicit revision-comparison behavior. Geometry, CAD interactions, UI and viewport performance are unchanged; viewport p95/memory remain NOT MEASURED. Frontend bundle warnings remain 1.72 MB JS / 540 KB CSS and are UI-agent owned. CNC/postprocessor and physical workshop validation are not claimed.
 
-**Next 3–5 tasks:** DOM-249 — audit strict quote revision snapshots for directional edge-band source/resource consistency across malformed, missing and mismatched metadata; UI-owned INT-003 remains separate; specialist-owned INT-002 and PERF-001 remain unverified until a real specialist branch/job exists; QA-003 continues to wait for adapter round-trip evidence.
+**Sıradaki 3–5 görev:**
+1. DOM-249 — expand strict directional provenance validation for wrong resource type, missing catalog ID, mismatched unit/direction and Part ownership while preserving legacy compatibility.
+2. UI-owned INT-003 — keep startup/new/save/open integration on the dedicated frontend branch/PR.
+3. Specialist-owned INT-002 — JSON v2/v3 and CSV adapter round-trip for geometry/quantity fidelity; no specialist branch was found.
+4. Specialist-owned PERF-001 — reproducible 2D/3D viewport profiling baseline; p95/memory remain NOT MEASURED.
+5. QA-003 — remains blocked until INT-002 exact-SHA adapter evidence exists.
+
+**Bilinen sınırlar:** Legacy JSON v1/CSV continue to fail closed for unsupported panelGeometry, edgeBandingByEdge and explicit hardware. No CNC-ready output, machine-specific postprocessor or physical production approval is claimed.
