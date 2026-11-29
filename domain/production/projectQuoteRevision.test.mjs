@@ -6827,6 +6827,8 @@ test("DOM-256: comparable schema-v2 manifest Part deltas round-trip deterministi
   const groupComparison = comparison.comparison.stockSheetGroupProvenanceComparison;
   assert.ok(groupComparison);
   assert.deepEqual(groupComparison.counts, {
+    fromGroupCount: 1,
+    toGroupCount: 1,
     addedGroupCount: 0,
     removedGroupCount: 0,
     changedGroupCount: 1,
@@ -6919,6 +6921,8 @@ test("DOM-257: multi-group Part movement remains unchanged in the aggregate mani
   const groupComparison = comparison.comparison.stockSheetGroupProvenanceComparison;
   assert.ok(groupComparison);
   assert.deepEqual(groupComparison.counts, {
+    fromGroupCount: 2,
+    toGroupCount: 2,
     addedGroupCount: 0,
     removedGroupCount: 0,
     changedGroupCount: 2,
@@ -7004,6 +7008,14 @@ test("DOM-258: added/removed stock-sheet groups round-trip across every manifest
       sheetCount: 1,
       pricePerSheetMinor: 80,
       sourceReference: "price:plywood"
+    },
+    {
+      materialId: "walnut",
+      thicknessMm: 16,
+      sourcePartIds: ["part-unchanged"],
+      sheetCount: 1,
+      pricePerSheetMinor: 90,
+      sourceReference: "price:walnut"
     }
   ];
   const toGroupSpecs = [
@@ -7022,6 +7034,14 @@ test("DOM-258: added/removed stock-sheet groups round-trip across every manifest
       sheetCount: 1,
       pricePerSheetMinor: 120,
       sourceReference: "price:oak"
+    },
+    {
+      materialId: "walnut",
+      thicknessMm: 16,
+      sourcePartIds: ["part-unchanged"],
+      sheetCount: 1,
+      pricePerSheetMinor: 90,
+      sourceReference: "price:walnut"
     }
   ];
 
@@ -7077,11 +7097,11 @@ test("DOM-258: added/removed stock-sheet groups round-trip across every manifest
     assert.equal(manifest.to.manifestVersion, entry.toManifestV2 ? 2 : null);
     if (entry.expectedStatus === "comparable") {
       assert.deepEqual(manifest.counts, {
-        fromPartCount: 3,
-        toPartCount: 3,
+        fromPartCount: 4,
+        toPartCount: 4,
         addedPartCount: 1,
         removedPartCount: 1,
-        unchangedPartCount: 2
+        unchangedPartCount: 3
       });
       assert.deepEqual(manifest.changes, [
         { type: "added", partId: "part-add" },
@@ -7094,11 +7114,14 @@ test("DOM-258: added/removed stock-sheet groups round-trip across every manifest
 
     const groups = comparison.comparison.stockSheetGroupProvenanceComparison;
     assert.ok(groups);
+    assert.equal(groups.schemaVersion, 2);
     assert.deepEqual(groups.counts, {
+      fromGroupCount: 3,
+      toGroupCount: 3,
       addedGroupCount: 1,
       removedGroupCount: 1,
       changedGroupCount: 1,
-      unchangedGroupCount: 0
+      unchangedGroupCount: 1
     });
     assert.deepEqual(groups.changes.map(change => ({
       type: change.type,
@@ -7137,6 +7160,46 @@ test("DOM-258: added/removed stock-sheet groups round-trip across every manifest
     assert.equal(parsed.status, "ready", parsed.diagnostics.join("; "));
     assert.ok(parsed.comparison);
     assert.deepEqual(parsed.comparison, comparison.comparison);
+
+    const legacyGroupFile = JSON.parse(serialized.json);
+    const legacyGroup = legacyGroupFile.comparison.stockSheetGroupProvenanceComparison;
+    delete legacyGroup.schemaVersion;
+    delete legacyGroup.counts.fromGroupCount;
+    delete legacyGroup.counts.toGroupCount;
+    const legacyGroupParsed = parseProjectQuoteRevisionSourceMapComparisonFile(JSON.stringify(legacyGroupFile));
+    assert.equal(legacyGroupParsed.status, "ready", legacyGroupParsed.diagnostics.join("; "));
+    assert.equal(legacyGroupParsed.comparison.stockSheetGroupProvenanceComparison.schemaVersion, undefined);
+    assert.deepEqual(legacyGroupParsed.comparison.stockSheetGroupProvenanceComparison.counts, {
+      addedGroupCount: 1,
+      removedGroupCount: 1,
+      changedGroupCount: 1,
+      unchangedGroupCount: 1
+    });
+
+    const forgedFromGroupCount = JSON.parse(serialized.json);
+    forgedFromGroupCount.comparison.stockSheetGroupProvenanceComparison.counts.fromGroupCount += 1;
+    assert.equal(
+      parseProjectQuoteRevisionSourceMapComparisonFile(JSON.stringify(forgedFromGroupCount)).status,
+      "blocked"
+    );
+    const forgedToGroupCount = JSON.parse(serialized.json);
+    forgedToGroupCount.comparison.stockSheetGroupProvenanceComparison.counts.toGroupCount += 1;
+    assert.equal(
+      parseProjectQuoteRevisionSourceMapComparisonFile(JSON.stringify(forgedToGroupCount)).status,
+      "blocked"
+    );
+    const forgedUnchangedGroupCount = JSON.parse(serialized.json);
+    forgedUnchangedGroupCount.comparison.stockSheetGroupProvenanceComparison.counts.unchangedGroupCount += 1;
+    assert.equal(
+      parseProjectQuoteRevisionSourceMapComparisonFile(JSON.stringify(forgedUnchangedGroupCount)).status,
+      "blocked"
+    );
+    const unsupportedGroupVersion = JSON.parse(serialized.json);
+    unsupportedGroupVersion.comparison.stockSheetGroupProvenanceComparison.schemaVersion = 3;
+    assert.equal(
+      parseProjectQuoteRevisionSourceMapComparisonFile(JSON.stringify(unsupportedGroupVersion)).status,
+      "blocked"
+    );
 
     const malformedAddedGroup = JSON.parse(serialized.json);
     const addedGroup = malformedAddedGroup.comparison.stockSheetGroupProvenanceComparison.changes

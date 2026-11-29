@@ -2175,3 +2175,16 @@ The standalone provenance comparison JSON v1 contract must preserve group-level 
 - Manifest availability is a four-state matrix: both-unavailable, from-unavailable, to-unavailable and comparable. When either side lacks the schema-v2 aggregate manifest, Part counts and changes remain null. Group-level added/removed/changed snapshots remain available and are not used to invent an aggregate Part delta.
 - The regression round-trips every availability state through the standalone JSON v1 serializer/parser and rejects malformed added/removed group shapes. In the comparable case, a forged aggregate Part delta that conflicts with group membership is blocked.
 - This is provenance-only validation and test coverage. It does not change quote pricing, material consumption, persisted quote revision schema, frontend adapters, geometry, nesting, CNC operations or machine output. Physical workshop validation remains separate.
+
+
+## DOM-259 — Versioned stock-sheet group cardinality provenance
+
+The standalone provenance-only comparison file keeps its outer JSON envelope at schema v1. Its optional `stockSheetGroupProvenanceComparison` now carries a separately versioned nested contract:
+
+- New comparisons use nested `schemaVersion: 2` and include `fromGroupCount` and `toGroupCount` alongside added, removed, changed and unchanged group counts.
+- The counts must reconcile exactly: `fromGroupCount = removedGroupCount + changedGroupCount + unchangedGroupCount`; `toGroupCount = addedGroupCount + changedGroupCount + unchangedGroupCount`.
+- Unchanged groups remain omitted from the detailed `changes` list; their contribution is represented by the explicit unchanged count and the two full cardinalities.
+- The parser continues to accept the previous nested v1 shape (no nested version and no from/to cardinality fields). Legacy files are normalized as v1 and are not presented as having cardinality checks that their data cannot support.
+- Unknown nested versions, partial v2 cardinality fields, unsafe counts, and inconsistent from/to totals are rejected. Monetary values, quote currency, source Part membership, and the outer file envelope are unchanged.
+
+This is a provenance serialization contract only. It does not add supplier prices, nesting/yield assumptions, CNC coordinates, or machine-ready output; physical machine/workshop validation remains an operator and manufacturer responsibility.

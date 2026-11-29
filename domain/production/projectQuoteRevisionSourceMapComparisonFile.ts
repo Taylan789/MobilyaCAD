@@ -4,6 +4,7 @@ import type {
   ProjectQuoteRevisionSourceMapProvenanceComparison,
   ProjectQuoteRevisionSourceMapStockSheetGroupProvenance,
   ProjectQuoteRevisionSourceMapStockSheetGroupChangedField,
+  ProjectQuoteRevisionSourceMapStockSheetGroupProvenanceComparison,
   ProjectQuoteRevisionStockSheetManifestComparison
 } from "./projectQuoteRevision.ts";
 
@@ -179,12 +180,23 @@ function validateGroupSnapshot(value: unknown): ProjectQuoteRevisionSourceMapSto
   if(v.sourceReference!==undefined)r.sourceReference=text(v.sourceReference,"Levha fiyat referansı");
   return r;
 }
-function validateGroupComparison(value: unknown) {
+function validateGroupComparison(value: unknown): ProjectQuoteRevisionSourceMapStockSheetGroupProvenanceComparison {
   const v=record(value,"Levha grubu provenance karşılaştırması");
-  keys(v,["counts","changes"],["counts","changes"],"Levha grubu provenance karşılaştırması");
+  const version=v.schemaVersion;
+  if(version!==undefined&&version!==1&&version!==2)throw new Error("Levha grubu provenance sürümü desteklenmiyor.");
+  const version2=version===2;
+  const comparisonKeys=version===undefined?["counts","changes"]:["schemaVersion","counts","changes"];
+  keys(v,comparisonKeys,comparisonKeys,"Levha grubu provenance karşılaştırması");
   const c=record(v.counts,"Levha grubu sayaçları");
-  keys(c,["addedGroupCount","removedGroupCount","changedGroupCount","unchangedGroupCount"],["addedGroupCount","removedGroupCount","changedGroupCount","unchangedGroupCount"],"Levha grubu sayaçları");
-  const counts={addedGroupCount:integer(c.addedGroupCount,"Eklenen grup"),removedGroupCount:integer(c.removedGroupCount,"Kaldırılan grup"),changedGroupCount:integer(c.changedGroupCount,"Değişen grup"),unchangedGroupCount:integer(c.unchangedGroupCount,"Değişmeyen grup")};
+  const baseCountKeys=["addedGroupCount","removedGroupCount","changedGroupCount","unchangedGroupCount"];
+  const countKeys=version2?["fromGroupCount","toGroupCount",...baseCountKeys]:baseCountKeys;
+  keys(c,countKeys,countKeys,"Levha grubu sayaçları");
+  const baseCounts={
+    addedGroupCount:integer(c.addedGroupCount,"Eklenen grup"),
+    removedGroupCount:integer(c.removedGroupCount,"Kaldırılan grup"),
+    changedGroupCount:integer(c.changedGroupCount,"Değişen grup"),
+    unchangedGroupCount:integer(c.unchangedGroupCount,"Değişmeyen grup")
+  };
   if(!Array.isArray(v.changes)||v.changes.length>PROJECT_QUOTE_REVISION_SOURCE_MAP_COMPARISON_MAX_CHANGES)throw new Error("Levha grubu fark listesi sınırı aşıyor.");
   const changes=v.changes.map((entry,i)=>{
     const x=record(entry,"Levha grubu farkı "+(i+1));
@@ -205,8 +217,17 @@ function validateGroupComparison(value: unknown) {
     }
     return {type:x.type as "added"|"removed"|"changed",groupId,from,to,changedFields};
   });
-  if(changes.some((x,i)=>i>0&&changes[i-1].groupId>=x.groupId)||changes.filter(x=>x.type==="added").length!==counts.addedGroupCount||changes.filter(x=>x.type==="removed").length!==counts.removedGroupCount||changes.filter(x=>x.type==="changed").length!==counts.changedGroupCount||changes.length!==counts.addedGroupCount+counts.removedGroupCount+counts.changedGroupCount)throw new Error("Levha grubu farkları sıralı ve sayaçlarla tutarlı olmalıdır.");
-  return {counts,changes};
+  if(changes.some((x,i)=>i>0&&changes[i-1].groupId>=x.groupId)||changes.filter(x=>x.type==="added").length!==baseCounts.addedGroupCount||changes.filter(x=>x.type==="removed").length!==baseCounts.removedGroupCount||changes.filter(x=>x.type==="changed").length!==baseCounts.changedGroupCount||changes.length!==baseCounts.addedGroupCount+baseCounts.removedGroupCount+baseCounts.changedGroupCount)throw new Error("Levha grubu farkları sıralı ve sayaçlarla tutarlı olmalıdır.");
+  if(version2){
+    const counts={
+      fromGroupCount:integer(c.fromGroupCount,"Başlangıç grup adedi"),
+      toGroupCount:integer(c.toGroupCount,"Hedef grup adedi"),
+      ...baseCounts
+    };
+    if(counts.fromGroupCount!==counts.removedGroupCount+counts.changedGroupCount+counts.unchangedGroupCount||counts.toGroupCount!==counts.addedGroupCount+counts.changedGroupCount+counts.unchangedGroupCount)throw new Error("Levha grubu toplam sayıları ile grup fark sayaçları uzlaşmıyor.");
+    return {schemaVersion:2,counts,changes};
+  }
+  return {counts:baseCounts,changes};
 }
 function validateGroupManifestConsistency(
   manifest: ProjectQuoteRevisionStockSheetManifestComparison,

@@ -2834,7 +2834,8 @@ export interface ProjectQuoteRevisionSourceMapStockSheetGroupProvenanceChange {
   changedFields: readonly ProjectQuoteRevisionSourceMapStockSheetGroupChangedField[];
 }
 
-export interface ProjectQuoteRevisionSourceMapStockSheetGroupProvenanceComparison {
+export interface ProjectQuoteRevisionSourceMapStockSheetGroupProvenanceComparisonV1 {
+  /** Legacy nested comparison shape; full group cardinalities are unavailable. */
   counts: {
     addedGroupCount: number;
     removedGroupCount: number;
@@ -2843,6 +2844,23 @@ export interface ProjectQuoteRevisionSourceMapStockSheetGroupProvenanceCompariso
   };
   changes: readonly ProjectQuoteRevisionSourceMapStockSheetGroupProvenanceChange[];
 }
+
+export interface ProjectQuoteRevisionSourceMapStockSheetGroupProvenanceComparisonV2 {
+  schemaVersion: 2;
+  counts: {
+    fromGroupCount: number;
+    toGroupCount: number;
+    addedGroupCount: number;
+    removedGroupCount: number;
+    changedGroupCount: number;
+    unchangedGroupCount: number;
+  };
+  changes: readonly ProjectQuoteRevisionSourceMapStockSheetGroupProvenanceChange[];
+}
+
+export type ProjectQuoteRevisionSourceMapStockSheetGroupProvenanceComparison =
+  | ProjectQuoteRevisionSourceMapStockSheetGroupProvenanceComparisonV1
+  | ProjectQuoteRevisionSourceMapStockSheetGroupProvenanceComparisonV2;
 
 export interface ProjectQuoteRevisionSourceMapProvenanceComparison {
   schemaVersion: 1;
@@ -2944,11 +2962,13 @@ function createSourceMapStockSheetGroupProvenanceSnapshot(
 function compareSourceMapStockSheetGroupProvenance(
   fromGroups: readonly ProjectQuoteRevisionSourceMapAuditStockSheetGroup[],
   toGroups: readonly ProjectQuoteRevisionSourceMapAuditStockSheetGroup[]
-): ProjectQuoteRevisionSourceMapStockSheetGroupProvenanceComparison {
+): ProjectQuoteRevisionSourceMapStockSheetGroupProvenanceComparisonV2 {
   const fromById = new Map(fromGroups.map(group => [group.groupId, group]));
   const toById = new Map(toGroups.map(group => [group.groupId, group]));
   const groupIds = [...new Set([...fromById.keys(), ...toById.keys()])].sort();
   const counts = {
+    fromGroupCount: fromGroups.length,
+    toGroupCount: toGroups.length,
     addedGroupCount: 0,
     removedGroupCount: 0,
     changedGroupCount: 0,
@@ -3005,7 +3025,7 @@ function compareSourceMapStockSheetGroupProvenance(
     });
   }
 
-  return { counts, changes };
+  return { schemaVersion: 2, counts, changes };
 }
 
 function blockedSourceMapProvenanceComparison(

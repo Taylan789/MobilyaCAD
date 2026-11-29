@@ -4320,3 +4320,24 @@ Sıradaki 3–5 görev:
 5. **QA-003:** adapter exact-SHA kanıtı gelene kadar BLOCKED.
 
 **Bilinen sınırlar:** DOM-258 henüz Actions ile doğrulanmadı; test sitesi güncellendi denemez. Full-tree dependency advisory, mevcut lint uyarıları ve >500 kB bundle advisory bu test-only dilimle çözülmüş değildir.
+
+
+## 29 Kasım 2026 22:35 TRT — DOM-258 verified / DOM-259 implementation
+
+**DOM-258 verification:** The exact current base HEAD `a707cefbc72601affc9dd165371364d47f4c12c5` passed CI [#46298280412](https://github.com/Taylan789/MobilyaCAD/actions/runs/46298280412), QA [#46298280404](https://github.com/Taylan789/MobilyaCAD/actions/runs/46298280404) and Pages [#46298280425](https://github.com/Taylan789/MobilyaCAD/actions/runs/46298280425). QA: 557/557 frontend + 933/933 domain tests, strict shared-domain TypeScript, lint 36 warnings / 0 errors, production build and production-only audit 0 vulnerabilities. Pages deployed that exact SHA to https://taylan789.github.io/MobilyaCAD/.
+
+**DOM-259 vertical slice:** The source-map provenance comparison now emits a nested schema-v2 stock-sheet group summary with full from/to group cardinalities. Validation enforces both equations:
+- `fromGroupCount = removedGroupCount + changedGroupCount + unchangedGroupCount`
+- `toGroupCount = addedGroupCount + changedGroupCount + unchangedGroupCount`
+
+Unchanged group rows remain compact (not duplicated in the detail list); the full cardinalities make their count auditable. The outer standalone provenance JSON remains schema v1, and the parser continues to read the previous nested v1 shape. This slice changes only domain comparison metadata, its strict JSON validator/tests, QA type-check coverage and documentation. Exact-SHA CI/QA/Pages for the new commit are pending and no new deployment is claimed.
+
+**10/10 checklist delta:** Reliability/data integrity — full group cardinality reconciliation, deterministic group change rows, legacy nested-v1 parsing and tamper rejection now have direct regression coverage. CAD Core geometry/transform, visible UI, JSON/CSV adapter integration, viewport p95/memory and CNC/postprocessor remain unchanged; viewport p95/memory are NOT MEASURED and physical CNC/workshop validation remains a human/manufacturer gate.
+
+### Sıradaki 3–5 küçük görev
+
+1. **DOM-260:** Reconcile full group-level Part membership coverage against from/to group cardinalities, including unchanged groups, while preserving aggregate manifest movement semantics.
+2. **INT-003 (UI-owned):** Complete JSON v2 editor startup/new/save/open integration only on the frontend-owned branch/PR.
+3. **INT-002 (specialist-owned):** Prove JSON v2/v3 and CSV adapter geometry/quantity round-trip; do not edit specialist-owned adapter/test files.
+4. **PERF-001 (specialist-owned):** Establish reproducible 2D/3D viewport p95, scene-update and memory baselines; currently NOT MEASURED.
+5. **QA-003:** Remain BLOCKED until INT-001/INT-002 exact-SHA adapter and end-to-end export evidence exists.
