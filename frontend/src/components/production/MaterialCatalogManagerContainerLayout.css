@@ -186,3 +186,26 @@
     scrollbar-color: auto;
   }
 }
+
+
+/* UI-MATERIAL-EDITOR-ADAPTIVE-FORM-001 — use the editor's own width to keep wide desktop forms compact without squeezing narrow rails. */
+.mc-material-library__editor {
+  container-name: material-editor;
+  container-type: inline-size;
+}
+
+@container material-catalog (min-width: 961px) {
+  @container material-editor (min-width: 420px) {
+    .mc-material-library__editor form {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: start;
+    }
+
+    .mc-material-library__editor-heading,
+    .mc-material-library__draft-preview,
+    .mc-material-library__error,
+    .mc-material-library__form-actions {
+      grid-column: 1 / -1;
+    }
+  }
+}
