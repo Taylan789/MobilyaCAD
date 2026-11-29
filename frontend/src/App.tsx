@@ -1468,28 +1468,30 @@ function App() {
             <SidebarHeader className="cad-sidebar-header">
               <div className="cad-sidebar-heading">
                 <div className="cad-sidebar-heading-icon">
-                  <Package />
+                  {leftPanelMode === "catalog" ? <Package /> : <Layers3 />}
                 </div>
                 <div>
-                  <strong>Mobilya Kütüphanesi</strong>
-                  <span>ÖLÇÜ VARYANTLI MODELLER</span>
+                  <strong>{leftPanelMode === "catalog" ? "Mobilya Kütüphanesi" : "Sahne Ağacı"}</strong>
+                  <span>{leftPanelMode === "catalog" ? "ÖLÇÜ VARYANTLI MODELLER" : "NESNE VE PARÇA AĞACI"}</span>
                 </div>
                 <span className="cad-library-count">
-                  {furnitureCatalog.length}
+                  {leftPanelMode === "catalog" ? furnitureCatalog.length : furniture.length}
                 </span>
               </div>
 
-              <div className="cad-search">
-                <Search />
-                <Input
-                  id="cad-catalog-search"
-                  aria-keyshortcuts="Control+K Meta+K"
-                  value={catalogSearch}
-                  onChange={(event) => setCatalogSearch(event.target.value)}
-                  placeholder="Model veya mobilya ara..."
-                />
-                <kbd>Ctrl K</kbd>
-              </div>
+              {leftPanelMode === "catalog" && (
+                <div className="cad-search">
+                  <Search />
+                  <Input
+                    id="cad-catalog-search"
+                    aria-keyshortcuts="Control+K Meta+K"
+                    value={catalogSearch}
+                    onChange={(event) => setCatalogSearch(event.target.value)}
+                    placeholder="Model veya mobilya ara..."
+                  />
+                  <kbd>Ctrl K</kbd>
+                </div>
+              )}
             </SidebarHeader>
 
             <SidebarSeparator />
