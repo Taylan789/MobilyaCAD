@@ -2126,3 +2126,11 @@ serializeProjectQuoteRevisionSourceMapComparisonFile(result) and parseProjectQuo
 - Düzeltme: yalnızca mevcut iki resourceType değeri kabul edilir ve manifest change type literal union olarak korunur. Test/validation kuralları gevşetilmedi.
 - Pages #46274474856 build artifact oluşturdu fakat exact-SHA CI/QA kapısı beklemede; başarısız QA commit'i dağıtılmadı.
 - Correction commit için exact-SHA kontrolleri bekleniyor.
+
+
+### DOM-254 exact-SHA verification — 29 Kasım 2026 17:47 TRT
+
+- Implementation commit 897a4cf61c1408a50d3689472557ac66947a5737 passed CI and all 929 domain tests; strict TypeScript identified two literal-narrowing issues. No first-attempt Pages deployment occurred.
+- Correction commit 20efcffdce500dcd19461198780f70dd597cb58f passed CI #46274643011 and QA #46274642994. QA: 541/541 frontend + 929/929 domain; strict shared-domain TypeScript and production build passed; lint 36 warnings/0 errors; production-only audit 0 vulnerabilities.
+- Pages #46274643008 succeeded and its deploy log confirms exact pages_build_version 20efcffdce500dcd19461198780f70dd597cb58f at https://taylan789.github.io/MobilyaCAD/.
+- Full dependency installation still reports 4 moderate advisories; the existing >500 kB bundle warning is unchanged. This domain contract does not claim supplier, CNC or physical workshop validation.

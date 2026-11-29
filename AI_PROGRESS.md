@@ -2837,7 +2837,7 @@
 - **Validation:** Revision order, source-integrity marker, manifest availability, stock-sheet group snapshots, deterministic changedFields, sorted unique costLineIds, count reconciliation and 1 MiB UTF-8 limit are validated. Accessor-backed and unsafe JSON object/array shapes fail closed without getter execution.
 - **Changed files:** domain/production/projectQuoteRevisionSourceMapComparisonFile.ts; domain/production/projectQuoteRevision.test.mjs; .github/workflows/qa-test.yml; docs/production-domain-contract.md; AI_COORDINATION.md; PRODUCT_ROADMAP.md; AI_PROGRESS.md.
 - **Regression coverage:** DOM-254 round-trip, provenance/monetary separation, tampered changedFields order, count mismatch, unknown envelope field, unsupported version, malformed/oversized JSON and accessor no-getter execution.
-- **Exact-SHA CI / QA / Pages:** pending; no successful test or deployment is claimed before Actions completes.
+- **Exact-SHA CI / QA / Pages:** correction commit 20efcffdce500dcd19461198780f70dd597cb58f verified — CI #46274643011 SUCCESS; QA #46274642994 SUCCESS (541/541 frontend + 929/929 domain; strict TypeScript/build; lint 36 warnings/0 errors; production audit 0 vulnerabilities); Pages #46274643008 SUCCESS with exact pages_build_version 20efcffdce500dcd19461198780f70dd597cb58f at https://taylan789.github.io/MobilyaCAD/.
 - **Known limits:** Frontend and project-file adapter integration are unchanged; UI-owned INT-003 and specialist-owned INT-002/PERF-001 remain separate. No CNC, machine or physical workshop validation is claimed.
 - **Next task:** DOM-255 — exercise mixed legacy/strict source-integrity markers and stock-sheet manifest availability transitions through provenance-only JSON v1 round-trip.
 
@@ -2848,4 +2848,13 @@
 - Exact-SHA CI #46274474852 SUCCESS. QA #46274474859 ran all 929/929 domain tests successfully, then strict TypeScript reported two compile-only errors: resourceType lacked narrowing to the existing material/edge-banding union, and manifest change type literals widened to string.
 - Correction: resourceType now accepts only the existing domain union; manifest added/removed rows preserve their literal union. No tests or validation were weakened.
 - Pages #46274474856 created a build artifact but its exact-SHA CI/QA gate was still pending; no deployment is claimed.
-- Correction commit SHA and exact-SHA revalidation results will be recorded after Actions completes.
+- **Correction commit:** 20efcffdce500dcd19461198780f70dd597cb58f. Both compile-only TypeScript issues were corrected without changing the 929 passing domain tests or weakening validation. Exact-SHA CI/QA/Pages are successful as listed above.
+
+
+## 29 Kasım 2026 17:47 TRT — DOM-254 VERIFIED
+
+- **Implementation commit:** 897a4cf61c1408a50d3689472557ac66947a5737. Initial CI passed and 929/929 domain tests passed; strict TypeScript exposed two literal type errors, so the first Pages deployment gate correctly withheld the revision.
+- **Correction commit:** 20efcffdce500dcd19461198780f70dd597cb58f. Exact-SHA CI [#46274643011](https://github.com/Taylan789/MobilyaCAD/actions/runs/46274643011) SUCCESS; QA [#46274642994](https://github.com/Taylan789/MobilyaCAD/actions/runs/46274642994) SUCCESS — 541/541 frontend + 929/929 domain; strict shared-domain TypeScript and production build passed; lint 36 warnings / 0 errors; production-only audit 0 vulnerabilities.
+- **Test site:** Pages [#46274643008](https://github.com/Taylan789/MobilyaCAD/actions/runs/46274643008) SUCCESS; deployment log confirms exact pages_build_version 20efcffdce500dcd19461198780f70dd597cb58f at https://taylan789.github.io/MobilyaCAD/.
+- **Known limits:** full dependency installation reports 4 moderate advisories; frontend bundle warning remains (>500 kB JS). No UI redesign, adapter round-trip, viewport p95/memory, CNC postprocessor or physical workshop verification is claimed.
+- **Next:** DOM-255 — mixed legacy/strict source-integrity markers and stock-sheet manifest availability JSON round-trip.

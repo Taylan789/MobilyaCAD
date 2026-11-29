@@ -4206,7 +4206,7 @@ Sıradaki 3–5 görev:
 
 **10/10 checklist delta:** Reliability/data integrity — provenance-only comparison ayrı, sürümlü, strict JSON round-trip sözleşmesine sahip. CAD geometry, frontend UX, viewport performance ve CNC/machine output değişmedi; p95/memory NOT MEASURED; fiziksel atölye/makine doğrulaması kapsam dışı.
 
-**Doğrulama:** Implementation commit için exact-SHA CI/QA/Pages bekleniyor; bu kayıt doğrulama tamamlanmadan başarı iddiasında bulunmaz.
+**Doğrulama:** Correction commit 20efcffdce500dcd19461198780f70dd597cb58f için CI #46274643011 SUCCESS; QA #46274642994 SUCCESS (541/541 frontend + 929/929 domain, strict TypeScript, production build, lint 36 warnings/0 errors, production-only audit 0 vulnerabilities); Pages #46274643008 SUCCESS ve exact pages_build_version 20efcffdce500dcd19461198780f70dd597cb58f https://taylan789.github.io/MobilyaCAD/ adresine dağıtıldı. İlk implementation commit 897a4cf QA'da yalnızca iki strict-TypeScript literal tipi hatası nedeniyle başarısız oldu; düzeltme testleri gevşetmedi.
 
 **Sıradaki 3–5 görev:**
 1. DOM-255 — mixed legacy/strict source-integrity marker ve manifest availability geçişlerinin provenance comparison JSON v1 round-trip doğrulaması.
@@ -4225,3 +4225,6 @@ Sıradaki 3–5 görev:
 - Düzeltme: yalnızca mevcut iki resourceType değeri kabul edilir ve manifest change type literal union olarak korunur. Test/validation kuralları gevşetilmedi.
 - Pages #46274474856 build artifact oluşturdu fakat exact-SHA CI/QA kapısı beklemede; başarısız QA commit'i dağıtılmadı.
 - Correction commit için exact-SHA kontrolleri bekleniyor.
+
+
+**DOM-254 son durum:** VERIFIED. Implementation commit 897a4cf61c1408a50d3689472557ac66947a5737; correction commit 20efcffdce500dcd19461198780f70dd597cb58f. 10/10 checklist reliability/data integrity alanında provenance-only comparison için ayrı strict JSON v1 round-trip kanıtı eklendi. CAD geometry, UX, viewport performance ve CNC doğrulaması değişmedi; p95/memory NOT MEASURED.
