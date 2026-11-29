@@ -2031,3 +2031,13 @@ This hardening does not change the canonical JSON format, field ordering, UTF-8 
 All validation and numeric-safety failures produced by `calculatePanelCutoutGeometry` are registered through the shared WeakMap-backed `createSafeValidationError` factory. The project-production panel-cutout boundary reads failures with `safeThrownMessage`: registered internal messages remain actionable, while arbitrary thrown objects and Proxies are not inspected, coerced, reflected or stringified.
 
 An invalid or hostile panel-cutout request blocks the complete project production report (`canExport=false`, `result=null`); no partial Part list is returned. This diagnostic hardening does not change panel geometry formulas, 0.1 mm normalization, Part IDs, quantity, outer/inner edge-banding totals or the existing JSON v1/CSV export blocker for `panelGeometry`. It does not define corner radii, hardware, drilling, CNC coordinates or machine postprocessor behavior; physical manufacturing remains subject to operator/manufacturer validation.
+
+
+## DOM-243 — project production report outer fail-closed boundary
+
+`calculateCabinetProjectProductionWithDiagnostics` now wraps the complete project validation, construction, reconciliation and report-assembly pipeline in one public diagnostic boundary. Unexpected failures from the root request envelope, collection iteration or late project reconciliation no longer escape as exceptions or expose arrays accumulated before the failure.
+
+- Registered internal validation errors retain their original safe message through the shared `safeThrownMessage` registry. Arbitrary thrown objects and Proxies are never reflected, coerced, read or stringified; they receive the stable project-report fallback.
+- An unexpected failure returns `status: "blocked"`, `canExport: false`, `result: null`, no supported/blocked/unsupported partial rows, and one project-level diagnostic. The strict `calculateCabinetProjectProduction` API continues to reject the blocked report.
+- Regression coverage includes a hostile root request getter, a late `drawerBoxes.entries` failure after a valid furniture calculation (proving accumulated Parts are discarded), and preservation of a registered internal diagnostic.
+- Normal JSON inputs, family-specific diagnostics, mm/0.1 mm normalization, quantity, Part IDs, material/edge-banding provenance and JSON v1/CSV export blockers are unchanged. This boundary does not add CNC/postprocessor output, machine coordinates or physical-production approval; those still require manufacturer/operator validation.

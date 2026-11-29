@@ -11,6 +11,7 @@ import {
   calculateProjectMaterialConsumptionSummary
 } from "./projectMaterialSummary.ts";
 import { compareProjectPartSnapshots, createProjectPartSnapshot, validateProjectPartSnapshot } from "./projectPartSnapshot.ts";
+import { createSafeValidationError } from "./safeThrownMessage.ts";
 
 const materials = [
   { id: "mdf-18", name: "MDF Lam 18", category: "panel", thicknessesMm: [18], unit: "mm" },
@@ -2613,4 +2614,86 @@ test("DOM-241B panel-cutout geometry preserves registered diagnostics and blocks
     ownKeys: 0,
     getOwnPropertyDescriptor: 0
   });
+});
+
+
+test("DOM-243 root project request failures return one opaque-safe blocked report", () => {
+  const { thrown, traps } = createOpaqueThrownValueForProjectProductionTests();
+  let schemaVersionReads = 0;
+  const request = new Proxy({}, {
+    get(_target, property) {
+      if (property === "schemaVersion") {
+        schemaVersionReads += 1;
+        throw thrown;
+      }
+      return undefined;
+    }
+  });
+
+  const report = calculateCabinetProjectProductionWithDiagnostics(request);
+  const fallback = "Proje üretim raporu güvenli biçimde oluşturulamadı.";
+
+  assert.equal(schemaVersionReads, 1);
+  assert.equal(report.status, "blocked");
+  assert.equal(report.canExport, false);
+  assert.equal(report.isEmpty, false);
+  assert.deepEqual(report.supportedFurniture, []);
+  assert.deepEqual(report.unsupportedFurniture, []);
+  assert.deepEqual(report.blockedFurniture, []);
+  assert.deepEqual(report.projectErrors, [fallback]);
+  assert.equal(report.firstError, fallback);
+  assert.deepEqual(report.exportBlockers, []);
+  assert.equal(report.result, null);
+  assert.deepEqual(traps, {
+    getPrototypeOf: 0,
+    get: 0,
+    ownKeys: 0,
+    getOwnPropertyDescriptor: 0
+  });
+});
+
+test("DOM-243 late project iteration failures discard accumulated parts and preserve registered diagnostics", () => {
+  const { thrown, traps } = createOpaqueThrownValueForProjectProductionTests();
+  const drawerBoxes = new Proxy([], {
+    get(target, property, receiver) {
+      if (property === "entries") throw thrown;
+      return Reflect.get(target, property, receiver);
+    }
+  });
+  const report = calculateCabinetProjectProductionWithDiagnostics({
+    schemaVersion: 1,
+    furniture: [createRequest("cab-dom243-partial")],
+    drawerBoxes
+  });
+  const fallback = "Proje üretim raporu güvenli biçimde oluşturulamadı.";
+
+  assert.equal(report.status, "blocked");
+  assert.equal(report.canExport, false);
+  assert.equal(report.isEmpty, false);
+  assert.deepEqual(report.supportedFurniture, []);
+  assert.deepEqual(report.unsupportedFurniture, []);
+  assert.deepEqual(report.blockedFurniture, []);
+  assert.deepEqual(report.projectErrors, [fallback]);
+  assert.equal(report.firstError, fallback);
+  assert.equal(report.result, null);
+  assert.deepEqual(traps, {
+    getPrototypeOf: 0,
+    get: 0,
+    ownKeys: 0,
+    getOwnPropertyDescriptor: 0
+  });
+
+  const registeredMessage = "Kayıtlı proje zarfı doğrulama tanısı korunmalı.";
+  const registeredRequest = new Proxy({}, {
+    get(_target, property) {
+      if (property === "schemaVersion") throw createSafeValidationError(registeredMessage);
+      return undefined;
+    }
+  });
+  const registeredReport = calculateCabinetProjectProductionWithDiagnostics(registeredRequest);
+
+  assert.equal(registeredReport.status, "blocked");
+  assert.equal(registeredReport.projectErrors[0], registeredMessage);
+  assert.equal(registeredReport.firstError, registeredMessage);
+  assert.equal(registeredReport.result, null);
 });

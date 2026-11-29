@@ -385,7 +385,7 @@ function normalizePanelMm(value: number, label: string): number {
  * Unsupported families and invalid furniture/drawer configurations are
  * reported independently so the UI can explain every blocked item.
  */
-export function calculateCabinetProjectProductionWithDiagnostics(
+function calculateCabinetProjectProductionWithDiagnosticsInternal(
   value: unknown
 ): CabinetProjectProductionReport {
   const supportedFurniture: CabinetProjectProductionReport["supportedFurniture"] = [];
@@ -915,6 +915,38 @@ export function calculateCabinetProjectProductionWithDiagnostics(
     result
   };
 }
+
+/**
+ * Public fail-closed boundary for the complete project report pipeline.
+ * Unexpected root-envelope, iteration or reconciliation failures must never
+ * escape or expose the partial arrays accumulated by the internal aggregator.
+ */
+export function calculateCabinetProjectProductionWithDiagnostics(
+  value: unknown
+): CabinetProjectProductionReport {
+  try {
+    return calculateCabinetProjectProductionWithDiagnosticsInternal(value);
+  } catch (error) {
+    const message = safeThrownMessage(
+      error,
+      "Proje üretim raporu güvenli biçimde oluşturulamadı."
+    );
+    return {
+      schemaVersion: 1,
+      status: "blocked",
+      canExport: false,
+      isEmpty: false,
+      supportedFurniture: [],
+      unsupportedFurniture: [],
+      blockedFurniture: [],
+      projectErrors: [message],
+      exportBlockers: [],
+      firstError: message,
+      result: null
+    };
+  }
+}
+
 function readDrawerGroupId(value: unknown, index: number): string {
   if (!isRecord(value) || !isRecord(value.drawerGroup)) {
     throw createSafeValidationError(`Projenin ${index + 1}. çekmece grubu isteği geçersiz.`);
