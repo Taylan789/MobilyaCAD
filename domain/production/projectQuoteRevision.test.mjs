@@ -7317,14 +7317,13 @@ test("DOM-261: empty stock-sheet groups and zero-Part manifests round-trip under
       toGroupSpecs
     ));
 
-    const firstResult = createProjectQuoteRevision(createFirstRevision({
-      pricingSnapshot: fromSnapshot,
-      sourceIntegrityVersion: null
-    }));
+    const firstInput = createFirstRevision({ pricingSnapshot: fromSnapshot });
+    delete firstInput.sourceIntegrityVersion;
+    const firstResult = createProjectQuoteRevision(firstInput);
     assert.equal(firstResult.status, "ready", firstResult.diagnostics.join("; "));
     assert.ok(firstResult.revision);
 
-    const secondResult = createProjectQuoteRevision(createFirstRevision({
+    const secondInput = createFirstRevision({
       revisionId: "quote-r2",
       revisionNumber: 2,
       createdAt: "2026-11-17T11:00:00Z",
@@ -7334,9 +7333,10 @@ test("DOM-261: empty stock-sheet groups and zero-Part manifests round-trip under
         revisionNumber: 1,
         createdAt: "2026-11-17T10:00:00Z"
       },
-      pricingSnapshot: toSnapshot,
-      sourceIntegrityVersion: null
-    }));
+      pricingSnapshot: toSnapshot
+    });
+    delete secondInput.sourceIntegrityVersion;
+    const secondResult = createProjectQuoteRevision(secondInput);
     assert.equal(secondResult.status, "ready", secondResult.diagnostics.join("; "));
     assert.ok(secondResult.revision);
 
