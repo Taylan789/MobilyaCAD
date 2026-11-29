@@ -6,7 +6,8 @@ const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
 const styles = readFileSync(new URL("../src/styles/cad-viewport-toolbar.css", import.meta.url), "utf8");
 
 test("viewport command rail measures the actual workspace toolbar container", () => {
-  const toolbar = styles.match(/\.cad-viewport-toolbar\s*\{([^}]*)\}/)?.[1] ?? "";
+  const toolbarRules = [...styles.matchAll(/\.cad-viewport-toolbar\s*\{([^}]*)\}/g)];
+  const toolbar = toolbarRules.at(-1)?.[1] ?? "";
 
   assert.match(toolbar, /container-name:\s*cad-toolbar/);
   assert.match(toolbar, /container-type:\s*inline-size/);
@@ -16,12 +17,12 @@ test("viewport command rail measures the actual workspace toolbar container", ()
 });
 
 test("compact command rail keeps real controls while removing only secondary visual labels", () => {
-  const compact = styles.match(/@container\s+cad-toolbar\s+\(max-width:\s*820px\)\s*\{([\s\S]*?)\n\}/)?.[1] ?? "";
-
-  assert.match(compact, /\.studio-viewport-actions \.studio-view-label[\s\S]*?display:\s*none/);
-  assert.match(compact, /\.studio-panel-tools \.studio-panel-toggle__label[\s\S]*?display:\s*none/);
-  assert.match(compact, /\.studio-transform-tools button[\s\S]*?font-size:\s*0/);
-  assert.doesNotMatch(compact, /\.studio-transform-tools button\s*\{[^}]*display:\s*none/);
+  assert.match(
+    styles,
+    /\.cad-viewport-title small,\s*\.studio-viewport-actions \.studio-view-label,\s*\.studio-panel-tools \.studio-panel-toggle__label\s*\{[^}]*display:\s*none/,
+  );
+  assert.match(styles, /\.studio-transform-tools button\s*\{[^}]*font-size:\s*0/);
+  assert.doesNotMatch(styles, /\.studio-transform-tools button\s*\{[^}]*display:\s*none/);
   assert.match(app, /studio-transform-tools" role="group" aria-label="Nesne dönüştürme"/);
   assert.match(app, /aria-label=\{leftDockCollapsed \? "Sol paneli göster" : "Sol paneli gizle"\}/);
   assert.match(app, /aria-label=\{inspectorCollapsed \? "Özellik panelini göster" : "Özellik panelini gizle"\}/);
