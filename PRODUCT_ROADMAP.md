@@ -3988,13 +3988,17 @@ Düzeltilmiş uygulama commit'i [ea80b08b](https://github.com/Taylan789/MobilyaC
 **Human validation:** CNC machine standards, manufacturer-specific postprocessors, installation hardware and physical workshop production remain unverified and require operator/manufacturer evidence.
 
 
-## 29 Kasım 2026 08:34 TRT — DOM-246 IMPLEMENTED (exact-SHA verification pending)
+## 29 Kasım 2026 08:39 TRT — DOM-246 VERIFIED
 
 Teslimat: Canonical Part snapshot → JSON restore → material consumption and per-edge banding summaries now have one domain regression. It reconciles material-summary physical edge length and edge count against all catalog/unit grouped banding rows, verifies explicit mm/m quantity conversion, and proves that changing only a directional unit changes snapshot freshness and unit quantity while preserving physical length and material geometry totals.
 
 Dosyalar: domain/production/projectEdgeBandingConsumption.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md, AI_PROGRESS.md. Runtime calculation code and adapters were not changed.
 
-Doğrulama: New commit exact-SHA CI/QA/Pages are pending. The base HEAD ff2d18afcf0af9db19d1ff759c670e193766af07 has successful CI #46227458246, QA #46227458120 and Pages #46227458129; its deployment was verified at https://taylan789.github.io/MobilyaCAD/.
+Exact-SHA doğrulama:
+- Code/test commit: [1cf2607b272387d1addf70391d4a3633582cb12d](https://github.com/Taylan789/MobilyaCAD/commit/1cf2607b272387d1addf70391d4a3633582cb12d).
+- CI [#46229984915](https://github.com/Taylan789/MobilyaCAD/actions/runs/46229984915) SUCCESS.
+- QA [#46229984938](https://github.com/Taylan789/MobilyaCAD/actions/runs/46229984938) SUCCESS — 525/525 frontend + 915/915 domain tests; DOM-246 regression passed; strict shared-domain TypeScript; lint 36 warnings / 0 errors; production build; production-only audit 0 vulnerabilities.
+- Pages [#46229984943](https://github.com/Taylan789/MobilyaCAD/actions/runs/46229984943) SUCCESS; exact pages_build_version=1cf2607b272387d1addf70391d4a3633582cb12d at https://taylan789.github.io/MobilyaCAD/.
 
 10/10 checklist delta: Reliability/data integrity — same-snapshot reconciliation now has direct automated coverage for material totals, per-edge catalog provenance, mm/m units and snapshot invalidation. Geometry algorithms, UI, CAD interactions and viewport performance are unchanged; p95/memory remain NOT MEASURED. CNC/postprocessor and physical workshop validation are not claimed.
 

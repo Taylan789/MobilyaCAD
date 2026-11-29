@@ -1,13 +1,15 @@
-## 29 Kasım 2026 08:34 TRT — DOM-246 IMPLEMENTED (exact-SHA verification pending)
+## 29 Kasım 2026 08:39 TRT — DOM-246 VERIFIED
 
-- Base HEAD: ff2d18afcf0af9db19d1ff759c670e193766af07. The implementation commit SHA is the commit containing this entry and will be recorded with exact-SHA Actions evidence on the next verification pass.
-- Delivery: Added a domain regression that creates the canonical snapshot from the complete Part list, JSON-restores it, and compares material-consumption and per-edge banding summaries from the restored Parts. Physical mm totals and edge counts reconcile; explicit mm/m quantities remain distinct. Changing only a directional assignment unit marks the snapshot changed and changes only the declared quantity unit, not physical length or material geometry totals.
-- Changed files: domain/production/projectEdgeBandingConsumption.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md, AI_PROGRESS.md.
-- Automated checks: New commit exact-SHA CI, QA, strict shared-domain TypeScript, lint, production build, production-only audit and Pages are pending. No local test result is claimed.
-- Base SHA checks: CI #46227458246 SUCCESS; QA #46227458120 SUCCESS; Pages #46227458129 SUCCESS with exact pages_build_version=ff2d18afcf0af9db19d1ff759c670e193766af07 at https://taylan789.github.io/MobilyaCAD/.
-- Known limits: Runtime production calculations and public APIs are unchanged. No frontend, adapter, benchmark, workflow, secret/setting or main files changed. JSON v1/CSV unsupported geometry/per-edge fields remain fail-closed; CNC/machine and physical workshop validation remain human-only; viewport p95/memory remain NOT MEASURED.
-- AI Developer: run #46228346765 failed on OpenRouter free daily HTTP 429 (50/50, remaining 0; reset 30 November 2026 03:00 TRT). It was not rerun and no paid fallback or credential/settings change was made.
-- Next: DOM-247 — restored JSON v2/v3 cut-plan freshness and atomic export regression for directional edge-band catalog identity/unit changes.
+- **Base HEAD:** ff2d18afcf0af9db19d1ff759c670e193766af07. **Implementation/test commit:** [1cf2607b272387d1addf70391d4a3633582cb12d](https://github.com/Taylan789/MobilyaCAD/commit/1cf2607b272387d1addf70391d4a3633582cb12d).
+- **Delivery:** Added a domain regression that creates the canonical snapshot from the complete Part list, JSON-restores it, and compares material-consumption and per-edge banding summaries from the restored Parts. Physical mm totals and edge counts reconcile; explicit mm/m quantities remain distinct. Changing only a directional assignment unit marks the snapshot changed and changes only the declared quantity unit, not physical length or material geometry totals.
+- **Changed files:** domain/production/projectEdgeBandingConsumption.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md, AI_PROGRESS.md.
+- **Exact-SHA CI:** [#46229984915](https://github.com/Taylan789/MobilyaCAD/actions/runs/46229984915) SUCCESS.
+- **Exact-SHA QA:** [#46229984938](https://github.com/Taylan789/MobilyaCAD/actions/runs/46229984938) SUCCESS — 525/525 frontend + 915/915 domain tests; DOM-246 regression #126 passed; strict shared-domain TypeScript; lint 36 warnings / 0 errors; production build; production-only audit 0 vulnerabilities.
+- **Exact-SHA Pages:** [#46229984943](https://github.com/Taylan789/MobilyaCAD/actions/runs/46229984943) SUCCESS; deployment log confirms pages_build_version=1cf2607b272387d1addf70391d4a3633582cb12d and https://taylan789.github.io/MobilyaCAD/.
+- **Known limits:** Runtime production calculations and public APIs are unchanged. No frontend, adapter, benchmark, workflow, secret/setting or main files changed. JSON v1/CSV unsupported geometry/per-edge fields remain fail-closed; CNC/machine and physical workshop validation remain human-only; viewport p95/memory remain NOT MEASURED.
+- **Parallel ownership:** UI-owned INT-003 PR #206 remains draft and separate. No integration/performance specialist branch was found; the specialist workflow job remains disabled, so INT-002/PERF-001 remain specialist-owned and QA-003 remains blocked.
+- **AI Developer:** run [#46228346765](https://github.com/Taylan789/MobilyaCAD/actions/runs/46228346765) failed on OpenRouter free daily HTTP 429 (50/50, remaining 0; reset 30 November 2026 03:00 TRT). It was not rerun and no paid fallback or credential/settings change was made.
+- **Next:** DOM-247 — restored JSON v2/v3 cut-plan freshness and atomic export regression for directional edge-band catalog identity/unit changes.
 
 ## 29 Kasım 2026 05:53 TRT — DOM-243 VERIFIED
 
