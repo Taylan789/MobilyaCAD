@@ -2879,3 +2879,12 @@
 - Correction commit being prepared: accept only bounded material ID text, positive thickness at existing 0.1 mm precision, and exact JSON.stringify([materialId, normalizedThicknessTicks]) group identity; comparison-row group ID is bounded text and must equal its validated from/to snapshot IDs. Added a tampered-group-ID blocked assertion.
 - Pages #46280088529 build job SUCCESS; exact-SHA QA gate pending, so no deployment is claimed.
 - Next: commit the parser correction and rerun exact-SHA CI/QA/Pages.
+
+## 29 Kasım 2026 18:48 TRT — DOM-255 VERIFIED
+
+- **Implementation commit:** [9e024a2f50ae424cadb2a3e237171daf11d121be](https://github.com/Taylan789/MobilyaCAD/commit/9e024a2f50ae424cadb2a3e237171daf11d121be). First QA correctly caught the parser's simple-ID validation rejecting the canonical JSON tuple group ID; Pages was withheld by the exact-SHA QA gate.
+- **Correction commit:** [d650bb1a2657166b443af34790055a7f31f4df36](https://github.com/Taylan789/MobilyaCAD/commit/d650bb1a2657166b443af34790055a7f31f4df36). It validates bounded material ID text, 0.1 mm thickness ticks, canonical JSON tuple identity, and comparison-row/snapshot identity equality. Added a tampered-group-ID blocked regression.
+- **Changed files:** domain/production/projectQuoteRevisionSourceMapComparisonFile.ts; domain/production/projectQuoteRevision.test.mjs; docs/production-domain-contract.md; AI_COORDINATION.md; PRODUCT_ROADMAP.md; AI_PROGRESS.md.
+- **Exact-SHA checks:** CI [#46280277505](https://github.com/Taylan789/MobilyaCAD/actions/runs/46280277505) SUCCESS; QA [#46280277504](https://github.com/Taylan789/MobilyaCAD/actions/runs/46280277504) SUCCESS — 545/545 unit + 930/930 domain tests, strict TypeScript, production build, lint 36 warnings/0 errors, production audit 0 vulnerabilities. Pages [#46280277448](https://github.com/Taylan789/MobilyaCAD/actions/runs/46280277448) SUCCESS; exact pages_build_version d650bb1a2657166b443af34790055a7f31f4df36 deployed to https://taylan789.github.io/MobilyaCAD/.
+- **Known limits:** No frontend integration, adapter/benchmark, viewport p95/memory, supplier authenticity, CNC postprocessor or physical workshop verification. Existing 36 lint warnings, 4 moderate full-tree dependency advisories and >500 kB bundle warning remain.
+- **Next:** DOM-256 — comparable schema-v2 manifest provenance JSON v1 round-trip with deterministic added/removed Part IDs and count reconciliation.

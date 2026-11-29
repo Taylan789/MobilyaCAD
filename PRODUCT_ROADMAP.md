@@ -4229,7 +4229,7 @@ Sıradaki 3–5 görev:
 
 **DOM-254 son durum:** VERIFIED. Implementation commit 897a4cf61c1408a50d3689472557ac66947a5737; correction commit 20efcffdce500dcd19461198780f70dd597cb58f. 10/10 checklist reliability/data integrity alanında provenance-only comparison için ayrı strict JSON v1 round-trip kanıtı eklendi. CAD geometry, UX, viewport performance ve CNC doğrulaması değişmedi; p95/memory NOT MEASURED.
 
-## 29 Kasım 2026 18:39 TRT — DOM-255 (CORRECTION IN PROGRESS; first QA run exposed parser mismatch)
+## 29 Kasım 2026 18:39 TRT — DOM-255 VERIFIED (exact-SHA CI/QA/Pages passed)
 
 **Kullanıcı akışı:** Teklif revizyonlarından biri legacy kaynak bütünlüğü işaretçisi veya eski levha manifesti taşırken diğeri strict kaynak bütünlüğü ve schema-v2 Part manifesti taşıyabilir. Atölye yalnızca provenance karşılaştırmasını JSON v1 olarak dışa aktarır ve yeniden açar.
 
@@ -4258,3 +4258,10 @@ Sıradaki 3–5 görev:
 - Correction preserves the domain identity contract: bounded material ID text, 0.1 mm thickness precision, canonical tuple equality, and bounded comparison-row group IDs matched to validated snapshots. A tampered tuple is explicitly blocked.
 - Pages #46280088529 built successfully but has not passed its exact-SHA CI/QA gate; no deployment is claimed.
 - Next: exact-SHA CI/QA/Pages for the correction commit. Do not weaken validation or remove the failing regression.
+
+### DOM-255 exact-SHA verification — 29 Kasım 2026 18:48 TRT
+
+- Correction commit d650bb1a2657166b443af34790055a7f31f4df36 passed CI #46280277505, QA #46280277504 and Pages #46280277448.
+- QA evidence: 545/545 unit tests, 930/930 domain tests, strict shared-domain TypeScript, production build, lint 36 warnings/0 errors, production-only audit 0 vulnerabilities.
+- Pages deploy log confirms exact pages_build_version d650bb1a2657166b443af34790055a7f31f4df36 at https://taylan789.github.io/MobilyaCAD/.
+- Initial commit 9e024a2 failed only because a valid canonical JSON-tuple group ID was checked with the simple ID regex; the correction enforces the actual domain identity and keeps a tamper-rejection regression. No test was weakened.
