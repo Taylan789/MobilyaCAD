@@ -3006,15 +3006,28 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Parallel ownership:** No frontend/**, adapter/benchmark, workflow, secrets/settings, helper-agent branch or `main` changes. No Integration/Performance specialist branch was found and its workflow job remains skipped; INT-002/PERF-001 remain specialist-owned and QA-003 remains blocked on adapter evidence. UI-owned PRs remain separate and unmerged.
 - **Next:** DOM-262 — validate empty/zero-Part groups across legacy and one-sided manifest-availability states without inferring Part deltas; keep INT-003, INT-002 and PERF-001 ownership boundaries intact.
 
-## 30 Kasım 2026 01:08 TRT — DOM-262 IMPLEMENTED (exact-SHA verification pending)
+## 30 Kasım 2026 01:08 TRT — DOM-262 VERIFIED
 
 - **Base HEAD:** 3a05067de37e0b7d0a9eca5dc9480d372a2e8bee on dev/github-work.
-- **Delivery:** Added a regression matrix for legacy snapshots without materialCostBasis, legacy stock-sheet schema v1, and one-sided schema-v2 manifest availability in both directions. Zero-Part group membership remains a valid group-level state without creating aggregate Part deltas.
-- **Acceptance coverage:** no-basis and legacy-v1 comparisons report both-unavailable; one-sided schema-v2 comparisons report from-unavailable / to-unavailable; all unavailable states preserve counts=null and changes=null. Nested v3 group counts and empty Part lists remain deterministic. JSON v1 serialize/parse round-trip is checked; forged Part counts and invented Part changes are rejected.
+- **Implementation/test commit:** [85f8e720a5d96264101145a53459d567e62f21a8](https://github.com/Taylan789/MobilyaCAD/commit/85f8e720a5d96264101145a53459d567e62f21a8).
+- **Delivery:** Added a regression matrix for legacy snapshots without materialCostBasis, legacy stock-sheet schema v1, and one-sided schema-v2 aggregate manifest availability in both directions. Zero-Part group membership remains valid group-level provenance without creating aggregate Part deltas.
 - **Changed files:** domain/production/projectQuoteRevision.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md, AI_PROGRESS.md.
-- **Commit SHA:** pending creation of this commit; record the exact SHA with the Actions result in the verification follow-up.
-- **Automated checks:** exact-SHA CI/QA/Pages pending. No local or GitHub Actions success is claimed before the run completes.
-- **Known limits:** This is a domain regression/contract slice, not a runtime pricing, material consumption, CAD geometry, frontend, adapter or CNC feature. Existing lint warnings and the >500 kB bundle advisory are unchanged. Viewport p95/memory remain NOT MEASURED; supplier, machine-standard and physical workshop validation are not claimed.
-- **Parallel ownership:** UI-owned PRs remain separate; INT-002/PERF-001 adapter/benchmark work remains specialist-owned. No Integration/Performance specialist branch is currently present and its workflow job is disabled. No frontend or adapter-owned files were changed.
-- **Next:** DOM-263 — verify user-entered zero-Part stock-sheet group sheet-count and cost revisions independently of aggregate Part manifest coverage.
+- **Exact-SHA CI:** [#46316478934](https://github.com/Taylan789/MobilyaCAD/actions/runs/46316478934) SUCCESS.
+- **Exact-SHA QA:** [#46316479113](https://github.com/Taylan789/MobilyaCAD/actions/runs/46316479113) SUCCESS — 557/557 frontend + 935/935 domain tests; strict shared-domain TypeScript; lint 36 warnings / 0 errors; production build; production-only dependency audit 0 vulnerabilities.
+- **Exact-SHA Pages:** [#46316478958](https://github.com/Taylan789/MobilyaCAD/actions/runs/46316478958) SUCCESS; deploy log confirms pages_build_version=85f8e720a5d96264101145a53459d567e62f21a8 at https://taylan789.github.io/MobilyaCAD/.
+- **Known limits:** This was a domain regression/contract slice, not a runtime pricing, material-consumption, CAD geometry, frontend, adapter or CNC feature. Existing lint warnings and the >500 kB bundle advisory remain; viewport p95/memory are NOT MEASURED; machine/workshop validation is not claimed.
+- **AI Developer:** run [#46314083005](https://github.com/Taylan789/MobilyaCAD/actions/runs/46314083005) failed before product work on OpenRouter free-model daily HTTP 429 (limit 50, remaining 0; reset 30 November 2026 03:00 TRT). It was not rerun before the reset; no paid fallback or credential/settings change was made.
+- **Parallel ownership:** UI-owned PRs remain separate; no agent/integration-performance-* branch was found and the specialist job remains disabled. INT-002/PERF-001 remain specialist-owned; QA-003 remains blocked on adapter evidence.
+- **Next:** DOM-263 — verify zero-Part stock-sheet group sheet-count and cost revisions independently of aggregate Part manifest coverage.
 
+## 30 Kasım 2026 02:24 TRT — DOM-263 IMPLEMENTED (exact-SHA verification pending)
+
+- **Base HEAD:** 85f8e720a5d96264101145a53459d567e62f21a8 on dev/github-work.
+- **Delivery:** Added a domain regression for user-entered stock-sheet group sheet-count and unit-price changes when sourcePartIds is empty. The comparison still exposes group-level sheetCount, pricePerSheetMinor and derived stockSheetCostMinor changes independently from aggregate Part-manifest coverage.
+- **Acceptance coverage:** both-unavailable, from-unavailable and to-unavailable manifest states; positive and negative sheet-count/cost deltas; material-category and grand-total reconciliation; zero Part counts; no invented Part changes; immutable input history.
+- **Changed files:** domain/production/projectQuoteRevision.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md, AI_PROGRESS.md.
+- **Commit SHA:** pending GitHub commit creation; record the exact returned SHA with Actions evidence in the verification follow-up.
+- **Automated checks:** exact-SHA CI/QA/Pages pending. No local or GitHub Actions success is claimed before the run completes.
+- **Known limits:** Test/contract coverage only; no runtime pricing algorithm, supplier data, frontend, adapter, geometry, nesting, CNC or machine output changed. No prices or sheet quantities are recommended. Viewport p95/memory remain NOT MEASURED; physical workshop validation remains human-only.
+- **Parallel ownership:** No frontend/**, adapter/benchmark-owned, workflow, secret/setting, helper-agent branch or main files changed. UI-owned INT-003 remains separate; INT-002/PERF-001 remain specialist-owned.
+- **Next:** DOM-264 — round-trip zero-Part group cost/sheet-count revisions through quote-history append and standalone comparison JSON without changing manifest availability or Part-delta semantics.

@@ -2218,3 +2218,12 @@ This is a provenance and export-validation contract only. It does not change mat
 - The standalone provenance JSON v1 serializer/parser round-trips these states. A file that forges Part counts or Part changes while manifest coverage is unavailable is rejected.
 - This is a compatibility/data-integrity contract only; no Part ownership, price, quantity, nesting geometry, CNC operation or machine output is inferred.
 
+## DOM-263 — Zero-Part group sheet-count and cost revisions independent of manifest coverage
+
+- A stock-sheet purchase group may have an empty sourcePartIds list while retaining a real user-entered sheetCount, pricePerSheetMinor, derived stockSheetCostMinor, currency and source reference.
+- compareProjectQuoteRevisionStockSheetGroups compares the validated group-level sheet count, unit price and derived group cost independently from the aggregate schema-v2 Part manifest.
+- When aggregate manifest coverage is missing on both sides or only one side, stockSheetManifestComparison remains both-unavailable, from-unavailable or to-unavailable; its Part counts and changes remain null. This does not suppress the independent group-level cost/quantity comparison.
+- Zero-Part groups reconcile to zero Part membership counts and an empty Part-change list. They must not produce invented added, removed or moved Part IDs.
+- Stock-sheet cost, material-category and grand-total deltas must reconcile with the user-entered group sheet-count and unit-price changes. No price, currency, sheet quantity or supplier reference is inferred by the comparison.
+- Regression coverage exercises both-unavailable, from-unavailable and to-unavailable manifest states, including positive and negative sheet-count/cost deltas, while preserving immutable input history.
+- This is a quote-revision comparison contract/test slice. It does not add pricing defaults, change material consumption, modify nesting geometry, emit CNC operations or claim machine/workshop validation.

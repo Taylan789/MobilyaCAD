@@ -7717,3 +7717,123 @@ test("DOM-262: zero-Part group provenance stays separate from legacy and unavail
     );
   }
 });
+
+
+test("DOM-263: zero-Part stock-sheet group cost and sheet-count revisions remain comparable without aggregate manifests", () => {
+  const createZeroPartStockSheetSnapshot = ({ sheetCount, pricePerSheetMinor, manifestV2 }) => {
+    const snapshot = setDom143StockSheetGroups(
+      createDom143StockSheetAuditSnapshot({ emptyBase: true }),
+      [{
+        materialId: "mdf-18",
+        thicknessMm: 18,
+        sourcePartIds: [],
+        sheetCount,
+        pricePerSheetMinor,
+        sourceReference: "operator:zero-part-stock-sheet"
+      }]
+    );
+    return manifestV2 ? setDom143StockSheetManifestV2(snapshot) : snapshot;
+  };
+
+  const scenarios = [
+    {
+      name: "both legacy manifests unavailable",
+      from: { sheetCount: 1, pricePerSheetMinor: 500, manifestV2: false },
+      to: { sheetCount: 3, pricePerSheetMinor: 750, manifestV2: false },
+      expectedManifestStatus: "both-unavailable",
+      expectedFromManifestPartCount: null,
+      expectedToManifestPartCount: null
+    },
+    {
+      name: "from-side legacy manifest unavailable",
+      from: { sheetCount: 1, pricePerSheetMinor: 500, manifestV2: false },
+      to: { sheetCount: 3, pricePerSheetMinor: 750, manifestV2: true },
+      expectedManifestStatus: "from-unavailable",
+      expectedFromManifestPartCount: null,
+      expectedToManifestPartCount: 0
+    },
+    {
+      name: "to-side legacy manifest unavailable",
+      from: { sheetCount: 3, pricePerSheetMinor: 750, manifestV2: true },
+      to: { sheetCount: 1, pricePerSheetMinor: 500, manifestV2: false },
+      expectedManifestStatus: "to-unavailable",
+      expectedFromManifestPartCount: 0,
+      expectedToManifestPartCount: null
+    }
+  ];
+
+  for (const scenario of scenarios) {
+    const fromSnapshot = createZeroPartStockSheetSnapshot(scenario.from);
+    const toSnapshot = createZeroPartStockSheetSnapshot(scenario.to);
+    const history = createHistoryWithSnapshots(fromSnapshot, toSnapshot);
+    const originalHistoryJson = JSON.stringify(history);
+    const result = compareProjectQuoteRevisionStockSheetGroups(history, "quote-r1", "quote-r2");
+
+    assert.equal(result.status, "ready", scenario.name + ": " + result.diagnostics.join("; "));
+    assert.ok(result.comparison);
+    const comparison = result.comparison;
+    const fromCostMinor = scenario.from.sheetCount * scenario.from.pricePerSheetMinor;
+    const toCostMinor = scenario.to.sheetCount * scenario.to.pricePerSheetMinor;
+    const expectedCostDeltaMinor = toCostMinor - fromCostMinor;
+    const expectedSheetCountDelta = scenario.to.sheetCount - scenario.from.sheetCount;
+
+    assert.equal(comparison.stockSheetManifestComparison.status, scenario.expectedManifestStatus, scenario.name);
+    assert.equal(
+      comparison.stockSheetManifestComparison.from.partCount,
+      scenario.expectedFromManifestPartCount,
+      scenario.name
+    );
+    assert.equal(
+      comparison.stockSheetManifestComparison.to.partCount,
+      scenario.expectedToManifestPartCount,
+      scenario.name
+    );
+    assert.equal(comparison.stockSheetManifestComparison.counts, null, scenario.name);
+    assert.equal(comparison.stockSheetManifestComparison.changes, null, scenario.name);
+
+    assert.deepEqual(comparison.stockSheetPartCounts, {
+      fromPartCount: 0,
+      toPartCount: 0,
+      addedPartCount: 0,
+      removedPartCount: 0,
+      movedPartCount: 0,
+      unchangedPartCount: 0
+    }, scenario.name);
+    assert.deepEqual(comparison.stockSheetPartChanges, [], scenario.name);
+
+    assert.equal(comparison.fromStockSheetCostMinor, fromCostMinor, scenario.name);
+    assert.equal(comparison.toStockSheetCostMinor, toCostMinor, scenario.name);
+    assert.equal(comparison.stockSheetCostDeltaMinor, expectedCostDeltaMinor, scenario.name);
+    assert.equal(comparison.fromSheetCount, scenario.from.sheetCount, scenario.name);
+    assert.equal(comparison.toSheetCount, scenario.to.sheetCount, scenario.name);
+    assert.equal(comparison.sheetCountDelta, expectedSheetCountDelta, scenario.name);
+    assert.equal(comparison.categoryDeltasMinor.material, expectedCostDeltaMinor, scenario.name);
+    assert.equal(comparison.grandTotalDeltaMinor, expectedCostDeltaMinor, scenario.name);
+
+    assert.deepEqual(comparison.groupCounts, {
+      addedGroupCount: 0,
+      removedGroupCount: 0,
+      changedGroupCount: 1,
+      unchangedGroupCount: 0
+    }, scenario.name);
+    assert.equal(comparison.groupChanges.length, 1, scenario.name);
+    const groupChange = comparison.groupChanges[0];
+    assert.equal(groupChange.type, "changed", scenario.name);
+    assert.equal(groupChange.groupId, JSON.stringify(["mdf-18", 180]), scenario.name);
+    assert.deepEqual(groupChange.changedFields, [
+      "sheetCount",
+      "pricePerSheetMinor",
+      "stockSheetCostMinor"
+    ], scenario.name);
+    assert.deepEqual(groupChange.from.sourcePartIds, [], scenario.name);
+    assert.deepEqual(groupChange.to.sourcePartIds, [], scenario.name);
+    assert.equal(groupChange.from.sheetCount, scenario.from.sheetCount, scenario.name);
+    assert.equal(groupChange.to.sheetCount, scenario.to.sheetCount, scenario.name);
+    assert.equal(groupChange.from.pricePerSheetMinor, scenario.from.pricePerSheetMinor, scenario.name);
+    assert.equal(groupChange.to.pricePerSheetMinor, scenario.to.pricePerSheetMinor, scenario.name);
+    assert.equal(groupChange.from.stockSheetCostMinor, fromCostMinor, scenario.name);
+    assert.equal(groupChange.to.stockSheetCostMinor, toCostMinor, scenario.name);
+    assert.equal(JSON.stringify(history), originalHistoryJson, scenario.name + ": input history must remain unchanged");
+    assert.ok(Object.isFrozen(comparison), scenario.name + ": result must remain immutable");
+  }
+});

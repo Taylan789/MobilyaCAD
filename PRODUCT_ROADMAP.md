@@ -4392,7 +4392,7 @@ The first implementation QA attempt had one stale legacy fixture count (932/933)
 4. **PERF-001 (specialist-owned):** 2D/3D viewport p95, scene-update ve memory için tekrarlanabilir baseline; mevcut ölçüm NOT MEASURED.
 5. **QA-003:** INT-001/INT-002 exact-SHA adapter ve uçtan uca export kanıtı gelene kadar BLOCKED.
 
-## 30 Kasım 2026 01:08 TRT — DOM-262 implemented; exact-SHA verification pending
+## 30 Kasım 2026 01:08 TRT — DOM-262 VERIFIED
 
 **Kullanıcı akışı:** Eski bir teklif revizyonu manifest taşımayabilir; yeni revizyonda ise schema-v2 manifesti boş olabilir. Bu durumda kullanıcı, levha grubu geçmişini görebilmeli ancak karşılaştırma eksik Part kapsamından eklenen/kaldırılan Part sonucu uydurmamalıdır.
 
@@ -4402,13 +4402,30 @@ The first implementation QA attempt had one stale legacy fixture count (932/933)
 
 **Değişen dosyalar:** domain/production/projectQuoteRevision.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, AI_PROGRESS.md, PRODUCT_ROADMAP.md.
 
-**Doğrulama:** Exact-SHA CI/QA/Pages bekleniyor. Bu kayıt Actions tamamlanmadan başarı veya test sitesi deployment iddiasında bulunmaz.
+**Exact-SHA verification:** Commit 85f8e720a5d96264101145a53459d567e62f21a8 passed CI [#46316478934](https://github.com/Taylan789/MobilyaCAD/actions/runs/46316478934), QA [#46316479113](https://github.com/Taylan789/MobilyaCAD/actions/runs/46316479113) and Pages [#46316478958](https://github.com/Taylan789/MobilyaCAD/actions/runs/46316478958). QA: 557/557 frontend + 935/935 domain tests; strict shared-domain TypeScript, production build and production-only audit (0 vulnerabilities) passed; lint 36 existing warnings / 0 errors. Pages log confirms the exact SHA at https://taylan789.github.io/MobilyaCAD/.
 
 ### Sıradaki 3–5 küçük görev
 
-1. **DOM-263:** Kullanıcı girdili sıfır-Part levha gruplarında sheet-count ve maliyet revizyonlarının, aggregate Part manifest kapsamından bağımsız karşılaştırıldığını doğrula; fiyat veya levha adedi uydurma.
+1. **DOM-263:** Kullanıcı girdili sıfır-Part levha gruplarında sheet-count ve maliyet revizyonlarını aggregate Part manifest kapsamından bağımsız doğrula.
 2. **INT-003 (UI-owned):** JSON v2 envelope startup/new/save/open entegrasyonunu yalnızca frontend sahibinin PR/branch'inde tamamla.
 3. **INT-002 (specialist-owned):** JSON v2/v3 ve CSV adapter geometry/quantity round-trip kanıtı; adapter/test dosyalarına dokunma.
 4. **PERF-001 (specialist-owned):** 2D/3D viewport p95, scene-update ve memory için tekrarlanabilir baseline; mevcut ölçüm NOT MEASURED.
 5. **QA-003:** INT-001/INT-002 exact-SHA adapter ve uçtan uca export kanıtı gelene kadar BLOCKED.
 
+## 30 Kasım 2026 02:24 TRT — DOM-263 IMPLEMENTED (exact-SHA verification pending)
+
+**Kullanıcı akışı:** Bir levha grubu hiç Part içermese bile kullanıcı o grup için levha adedini ve birim fiyatını girmiş olabilir. Teklif revizyonları bu ticari girdilerdeki değişimi göstermeli; aggregate Part manifesti eski veya tek taraflıysa Part ekleme/çıkarma sonucu uydurmamalıdır.
+
+**Bu dilimde:** compareProjectQuoteRevisionStockSheetGroups için üç manifest-availability senaryosu test edildi: both-unavailable, from-unavailable ve to-unavailable. Sıfır Part üyeliği korunurken sheetCount, pricePerSheetMinor ve türetilmiş stockSheetCostMinor değişimleri; toplam levha, malzeme kategorisi ve teklif genel toplam farklarıyla uzlaştırılır. Pozitif ve negatif maliyet/adet farkları kapsanır.
+
+**Kabul kriterleri:** Aggregate manifest counts/changes unavailable durumda null kalır; gerçek group-level ticari değerler karşılaştırılır; Part üyelik sayıları sıfır, Part değişiklik listesi boştur; giriş history nesnesi değişmeden kalır.
+
+**10/10 checklist delta:** Reliability/data integrity ve quote correctness — sıfır-Part group maliyet/adet değişiklikleri eksik manifest kapsamından bağımsız doğrulanır; Part delta uydurulmaz. CAD Core, frontend, adapter geometry/quantity round-trip, viewport p95/memory ve CNC/machine validation bu dilimde değişmedi; p95/memory NOT MEASURED, fiziksel atölye doğrulaması insan/üretici kapısıdır.
+
+**Değişen dosyalar:** domain/production/projectQuoteRevision.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md, AI_PROGRESS.md.
+
+**Doğrulama:** Commit SHA ve exact-SHA CI/QA/Pages sonuçları GitHub commit/Actions oluşturulduktan sonra kaydedilecek; bu kayıt henüz başarılı test veya deployment iddiası taşımaz.
+
+### Sonraki adım
+
+**DOM-264:** Sıfır-Part levha gruplarındaki sheet-count/cost değişikliklerini teklif revizyonu append ve standalone comparison JSON round-trip boyunca koru; manifest availability ve Part delta sözleşmesini değiştirme.
