@@ -2893,7 +2893,7 @@
 ## 29 Kasım 2026 19:12 TRT — DOM-256 VERIFIED (exact-SHA CI/QA/Pages passed)
 
 - **Base HEAD:** a12eab1c8056ec333459de230eca191a87219704 on `dev/github-work`.
-- **Implementation commit:** GitHub commit SHA is recorded in the exact-SHA verification follow-up after this commit object is created.
+- **Implementation commit:** [6229e013a156f278cc09171c9338bd0ee9376fa4](https://github.com/Taylan789/MobilyaCAD/commit/6229e013a156f278cc09171c9338bd0ee9376fa4). **Verification record commit:** [c2000cde1ae4868568a0d9b6adc29b601363536f](https://github.com/Taylan789/MobilyaCAD/commit/c2000cde1ae4868568a0d9b6adc29b601363536f).
 - **Delivery:** Added a comparable schema-v2 aggregate Part-manifest provenance JSON v1 regression. It checks deterministic removed/added Part IDs, from/to/added/removed/unchanged counts, an independent stock-sheet group provenance change, deterministic serialization and strict rejection of tampered counts/unsorted deltas.
 - **Changed files:** domain/production/projectQuoteRevision.test.mjs; docs/production-domain-contract.md; AI_COORDINATION.md; PRODUCT_ROADMAP.md; AI_PROGRESS.md.
 - **Automatic checks:** Exact-SHA CI [#46283004965](https://github.com/Taylan789/MobilyaCAD/actions/runs/46283004965) SUCCESS; QA [#46283004983](https://github.com/Taylan789/MobilyaCAD/actions/runs/46283004983) SUCCESS — 545/545 frontend + 931/931 domain tests, strict shared-domain TypeScript, production build, lint 36 warnings / 0 errors, production-only audit 0 vulnerabilities. Pages [#46283005032](https://github.com/Taylan789/MobilyaCAD/actions/runs/46283005032) SUCCESS; deployment log confirms exact pages_build_version=6229e013a156f278cc09171c9338bd0ee9376fa4 at https://taylan789.github.io/MobilyaCAD/.
