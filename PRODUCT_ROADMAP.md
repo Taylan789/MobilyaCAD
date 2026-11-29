@@ -3961,3 +3961,26 @@ Düzeltilmiş uygulama commit'i [ea80b08b](https://github.com/Taylan789/MobilyaC
 5. QA-003 — remains blocked until INT-002 exact-SHA adapter evidence is available.
 
 **Bilinen sınırlar:** JSON v1/CSV adapters still fail closed for unsupported `panelGeometry`, `edgeBandingByEdge` and explicit hardware fields. No CNC-ready output or physical production approval is claimed.
+
+## 29 Kasım 2026 07:45 TRT — DOM-245 IMPLEMENTED (exact-SHA verification pending)
+
+**Teslimat sınırı:** Domain-owned canonical Part snapshot primitive now has a representative full production-Part regression. It proves that the opaque snapshot retains panelGeometry and nested cutouts, per-edge edgeBandingByEdge catalog IDs and explicit mm/m units, grainDirection, materialId, millimetre dimensions, and quantity after JSON persistence and validation.
+
+**Kabul kriterleri:** Canonical snapshot JSON restores the complete input record without dropping nested geometry/material fields; changing any of the covered fields marks the project snapshot stale. The test uses internally consistent mm geometry and does not infer a material, grain direction, banding unit, hardware specification, or CNC operation.
+
+**Değişen dosyalar:** domain/production/projectPartSnapshot.test.mjs, AI_COORDINATION.md, PRODUCT_ROADMAP.md, AI_PROGRESS.md.
+
+**Sahiplik ayrımı:** This slice covers only the domain snapshot primitive. JSON v2/v3 envelope and CSV adapter-level round-trip coverage remains specialist-owned INT-002; no adapter test, frontend, benchmark, workflow, secret, helper-agent branch, or main file is changed.
+
+**10/10 checklist delta:** Reliability — canonical snapshot field fidelity now has direct regression coverage for nested panel geometry, per-edge banding, grain, material identity, mm dimensions, and quantity. JSON v2/v3 envelope integration evidence remains pending INT-002. Viewport p95/memory remain NOT MEASURED; physical CNC/workshop validation is not claimed.
+
+**Doğrulama:** Exact-SHA CI/QA/Pages are pending for the implementation commit. No successful result or deployment is claimed yet.
+
+**Sıradaki 3-5 görev:**
+1. DOM-246 — reconcile per-edge banding/material provenance against the same Part snapshot and material-consumption summary, preserving explicit units.
+2. UI-owned INT-003 — PR #206 remains draft; startup/new/save/open envelope wiring remains frontend-owned.
+3. Specialist-owned INT-002 — JSON v2/v3 and CSV adapter round-trip for complete geometry/quantity fidelity; no specialist branch is currently active.
+4. Specialist-owned PERF-001 — reproducible 2D/3D viewport profiling baseline; p95/memory remain NOT MEASURED.
+5. QA-003 — remains blocked until INT-002 exact-SHA adapter evidence is available.
+
+**Risk:** Legacy JSON v1/CSV still fail closed for unsupported panelGeometry, edgeBandingByEdge, and explicit hardware fields. This domain snapshot test does not claim those adapters are production-ready.

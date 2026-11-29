@@ -215,3 +215,78 @@ test("DOM-230 Proxy reflection traps reject Part snapshot creation without execu
     assert.equal(getterCalls, 0, scenario.name + " trap must not evaluate unrelated getters");
   }
 });
+
+test("DOM-245 canonical Part snapshot preserves full production geometry and material fields", () => {
+  const part = {
+    id: "vanity-top",
+    furnitureId: "vanity-1",
+    family: "bathroom-vanity",
+    name: "Üst panel",
+    width: 1200,
+    length: 600,
+    thickness: 18,
+    quantity: 2,
+    material: "MDF Lam 18",
+    materialId: "mdf-18",
+    grainDirection: "length",
+    edgeBanding: { top: true, bottom: false, left: true, right: false },
+    edgeBandingByEdge: {
+      top: { edgeBandingId: "abs-top", unit: "mm" },
+      left: { edgeBandingId: "abs-left", unit: "m" }
+    },
+    panelGeometry: {
+      schemaVersion: 1,
+      widthMm: 1200,
+      lengthMm: 600,
+      thicknessMm: 18,
+      outerEdgeBanding: { top: true, bottom: false, left: true, right: false },
+      cutouts: [{
+        id: "sink-opening",
+        xMm: 350,
+        yMm: 125,
+        widthMm: 500,
+        lengthMm: 350,
+        edgeBanding: { top: true, bottom: false, left: true, right: false }
+      }],
+      outerFaceAreaMm2: 720000,
+      cutoutAreaMm2: 175000,
+      netFaceAreaMm2: 545000,
+      netVolumeMm3: 9810000,
+      outerPerimeterMm: 3600,
+      cutoutPerimeterMm: 1700,
+      edgeBanding: {
+        outerLengthMm: 1800,
+        cutoutLengthMm: 850,
+        totalLengthMm: 2650,
+        outerEdgeCount: 2,
+        cutoutEdgeCount: 2,
+        totalEdgeCount: 4
+      }
+    }
+  };
+
+  const created = createProjectPartSnapshot([part]);
+  const persisted = JSON.parse(JSON.stringify(created));
+  const restored = validateProjectPartSnapshot(persisted);
+
+  assert.deepEqual(restored, created);
+  assert.deepEqual(JSON.parse(restored.parts[0].snapshot), part);
+
+  const changedParts = [
+    { ...part, panelGeometry: { ...part.panelGeometry, cutouts: [{ ...part.panelGeometry.cutouts[0], xMm: 350.1 }] } },
+    { ...part, edgeBandingByEdge: { ...part.edgeBandingByEdge, top: { edgeBandingId: "abs-new", unit: "mm" } } },
+    { ...part, grainDirection: "width" },
+    { ...part, materialId: "mdf-8" },
+    { ...part, width: 1200.1 },
+    { ...part, length: 600.1 },
+    { ...part, thickness: 18.1 },
+    { ...part, quantity: 3 }
+  ];
+
+  for (const changedPart of changedParts) {
+    assert.equal(
+      compareProjectPartSnapshots(created, createProjectPartSnapshot([changedPart])).changed,
+      true
+    );
+  }
+});

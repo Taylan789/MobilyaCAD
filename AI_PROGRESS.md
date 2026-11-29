@@ -2685,3 +2685,14 @@
 - **AI Developer:** run [#46204057797](https://github.com/Taylan789/MobilyaCAD/actions/runs/46204057797) remains failed due OpenRouter free-tier HTTP 429 (50/50, remaining 0); reset is 30 November 2026 03:00 TRT. It was not rerun on the stale SHA before reset; no paid fallback or secret/settings change.
 - **Known limits:** viewport p95/memory NOT MEASURED; 36 lint warnings and bundle-size advisory remain. JSON v1/CSV adapter blockers for `panelGeometry`, `edgeBandingByEdge` and explicit hardware remain fail-closed. CNC/postprocessor standard and physical workshop validation require manufacturer/operator evidence.
 - **Next:** DOM-245 — verify full JSON v2/v3 Part-snapshot round-trip for panel geometry, per-edge banding, grain, material identity, dimensions and quantity.
+
+## 29 Kasım 2026 07:45 TRT — DOM-245 IMPLEMENTED (verification pending)
+
+- **Base HEAD:** 2040fe9ec18a2c9c5defa150a5a2d6b48985a764 on dev/github-work.
+- **Implementation SHA:** pending commit object creation; exact SHA and Actions evidence will be recorded after the branch update and verification.
+- **Delivery:** Added a domain-level canonical Part snapshot regression covering nested panelGeometry/cutouts, per-edge edgeBandingByEdge catalog identity and explicit unit, grainDirection, materialId, mm dimensions, and quantity. JSON stringify/parse followed by validateProjectPartSnapshot must restore the complete Part record; changing any covered field must mark the snapshot changed.
+- **Changed files:** domain/production/projectPartSnapshot.test.mjs, AI_COORDINATION.md, PRODUCT_ROADMAP.md, AI_PROGRESS.md.
+- **Ownership:** Domain primitive test only. JSON v2/v3 envelope and CSV adapter round-trip remain specialist-owned INT-002. No frontend/**, adapter tests, benchmark/profiling files, workflow, secret/setting, helper-agent branch, or main changes.
+- **Validation:** Exact-SHA CI/QA/Pages pending. Do not treat the new regression or test-site deployment as verified until Actions reports success for the exact commit.
+- **Known limits:** This does not enable legacy JSON v1/CSV for panelGeometry or edgeBandingByEdge; those adapters must continue to fail closed. CNC/postprocessor and physical workshop validation are not claimed. Viewport p95/memory remain NOT MEASURED.
+- **Next:** DOM-246 — reconcile per-edge banding/material provenance against the same Part snapshot and material-consumption summary, preserving explicit units. INT-002 remains specialist-owned for adapter round-trip.
