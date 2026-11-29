@@ -6985,3 +6985,186 @@ test("DOM-257: multi-group Part movement remains unchanged in the aggregate mani
     "blocked"
   );
 });
+
+
+test("DOM-258: added/removed stock-sheet groups round-trip across every manifest availability state", () => {
+  const fromGroupSpecs = [
+    {
+      materialId: "mdf-18",
+      thicknessMm: 18,
+      sourcePartIds: ["part-stay", "part-remove"],
+      sheetCount: 1,
+      pricePerSheetMinor: 100,
+      sourceReference: "price:mdf"
+    },
+    {
+      materialId: "plywood",
+      thicknessMm: 12,
+      sourcePartIds: ["part-move"],
+      sheetCount: 1,
+      pricePerSheetMinor: 80,
+      sourceReference: "price:plywood"
+    }
+  ];
+  const toGroupSpecs = [
+    {
+      materialId: "mdf-18",
+      thicknessMm: 18,
+      sourcePartIds: ["part-stay"],
+      sheetCount: 1,
+      pricePerSheetMinor: 100,
+      sourceReference: "price:mdf"
+    },
+    {
+      materialId: "oak",
+      thicknessMm: 18,
+      sourcePartIds: ["part-add", "part-move"],
+      sheetCount: 1,
+      pricePerSheetMinor: 120,
+      sourceReference: "price:oak"
+    }
+  ];
+
+  const matrix = [
+    { fromManifestV2: false, toManifestV2: false, expectedStatus: "both-unavailable" },
+    { fromManifestV2: false, toManifestV2: true, expectedStatus: "from-unavailable" },
+    { fromManifestV2: true, toManifestV2: false, expectedStatus: "to-unavailable" },
+    { fromManifestV2: true, toManifestV2: true, expectedStatus: "comparable" }
+  ];
+
+  for (const entry of matrix) {
+    const fromSnapshot = setDom143StockSheetGroups(
+      createDom143StockSheetAuditSnapshot(),
+      fromGroupSpecs
+    );
+    const toSnapshot = setDom143StockSheetGroups(
+      createDom143StockSheetAuditSnapshot(),
+      toGroupSpecs
+    );
+    if (entry.fromManifestV2) setDom143StockSheetManifestV2(fromSnapshot);
+    if (entry.toManifestV2) setDom143StockSheetManifestV2(toSnapshot);
+
+    const firstResult = createProjectQuoteRevision(createFirstRevision({
+      pricingSnapshot: fromSnapshot
+    }));
+    assert.equal(firstResult.status, "ready", firstResult.diagnostics.join("; "));
+    assert.ok(firstResult.revision);
+    const secondResult = createProjectQuoteRevision(createFirstRevision({
+      revisionId: "quote-r2",
+      revisionNumber: 2,
+      createdAt: "2026-11-17T11:00:00Z",
+      previousRevision: {
+        projectId: "project-42",
+        revisionId: "quote-r1",
+        revisionNumber: 1,
+        createdAt: "2026-11-17T10:00:00Z"
+      },
+      pricingSnapshot: toSnapshot
+    }));
+    assert.equal(secondResult.status, "ready", secondResult.diagnostics.join("; "));
+    assert.ok(secondResult.revision);
+
+    const comparison = compareProjectQuoteRevisionSourceMaps({
+      projectId: "project-42",
+      revisions: [firstResult.revision, secondResult.revision]
+    }, "quote-r1", "quote-r2");
+    assert.equal(comparison.status, "ready", comparison.diagnostics.join("; "));
+    assert.ok(comparison.comparison);
+
+    const manifest = comparison.comparison.stockSheetManifestComparison;
+    assert.equal(manifest.status, entry.expectedStatus);
+    assert.equal(manifest.from.manifestVersion, entry.fromManifestV2 ? 2 : null);
+    assert.equal(manifest.to.manifestVersion, entry.toManifestV2 ? 2 : null);
+    if (entry.expectedStatus === "comparable") {
+      assert.deepEqual(manifest.counts, {
+        fromPartCount: 3,
+        toPartCount: 3,
+        addedPartCount: 1,
+        removedPartCount: 1,
+        unchangedPartCount: 2
+      });
+      assert.deepEqual(manifest.changes, [
+        { type: "added", partId: "part-add" },
+        { type: "removed", partId: "part-remove" }
+      ]);
+    } else {
+      assert.equal(manifest.counts, null);
+      assert.equal(manifest.changes, null);
+    }
+
+    const groups = comparison.comparison.stockSheetGroupProvenanceComparison;
+    assert.ok(groups);
+    assert.deepEqual(groups.counts, {
+      addedGroupCount: 1,
+      removedGroupCount: 1,
+      changedGroupCount: 1,
+      unchangedGroupCount: 0
+    });
+    assert.deepEqual(groups.changes.map(change => ({
+      type: change.type,
+      groupId: change.groupId,
+      fromPartIds: change.from?.sourcePartIds ?? null,
+      toPartIds: change.to?.sourcePartIds ?? null,
+      changedFields: change.changedFields
+    })), [
+      {
+        type: "changed",
+        groupId: JSON.stringify(["mdf-18", 180]),
+        fromPartIds: ["part-remove", "part-stay"],
+        toPartIds: ["part-stay"],
+        changedFields: ["sourcePartIds"]
+      },
+      {
+        type: "added",
+        groupId: JSON.stringify(["oak", 180]),
+        fromPartIds: null,
+        toPartIds: ["part-add", "part-move"],
+        changedFields: []
+      },
+      {
+        type: "removed",
+        groupId: JSON.stringify(["plywood", 120]),
+        fromPartIds: ["part-move"],
+        toPartIds: null,
+        changedFields: []
+      }
+    ]);
+
+    const serialized = serializeProjectQuoteRevisionSourceMapComparisonFile(comparison);
+    assert.equal(serialized.status, "ready", serialized.diagnostics.join("; "));
+    assert.ok(serialized.json);
+    const parsed = parseProjectQuoteRevisionSourceMapComparisonFile(serialized.json);
+    assert.equal(parsed.status, "ready", parsed.diagnostics.join("; "));
+    assert.ok(parsed.comparison);
+    assert.deepEqual(parsed.comparison, comparison.comparison);
+
+    const malformedAddedGroup = JSON.parse(serialized.json);
+    const addedGroup = malformedAddedGroup.comparison.stockSheetGroupProvenanceComparison.changes
+      .find(change => change.type === "added");
+    assert.ok(addedGroup);
+    addedGroup.from = addedGroup.to;
+    assert.equal(
+      parseProjectQuoteRevisionSourceMapComparisonFile(JSON.stringify(malformedAddedGroup)).status,
+      "blocked"
+    );
+
+    const malformedRemovedGroup = JSON.parse(serialized.json);
+    const removedGroup = malformedRemovedGroup.comparison.stockSheetGroupProvenanceComparison.changes
+      .find(change => change.type === "removed");
+    assert.ok(removedGroup);
+    removedGroup.changedFields = ["sourcePartIds"];
+    assert.equal(
+      parseProjectQuoteRevisionSourceMapComparisonFile(JSON.stringify(malformedRemovedGroup)).status,
+      "blocked"
+    );
+
+    if (entry.expectedStatus === "comparable") {
+      const forgedManifestDelta = JSON.parse(serialized.json);
+      forgedManifestDelta.comparison.stockSheetManifestComparison.changes[0].partId = "part-bogus";
+      assert.equal(
+        parseProjectQuoteRevisionSourceMapComparisonFile(JSON.stringify(forgedManifestDelta)).status,
+        "blocked"
+      );
+    }
+  }
+});
