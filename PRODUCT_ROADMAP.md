@@ -3893,3 +3893,25 @@ Düzeltilmiş uygulama commit'i [ea80b08b](https://github.com/Taylan789/MobilyaC
 5. QA-003 — remain blocked until INT-001/INT-002 integration evidence is available.
 
 **Risk:** JSON v1/CSV adapters still fail closed for unsupported `panelGeometry`, `edgeBandingByEdge` and explicit hardware fields. No CNC-ready output or physical-production approval is claimed.
+
+
+## 29 Kasım 2026 06:08 TRT — DOM-244 IMPLEMENTED (exact-SHA verification pending)
+
+**Ürün davranışı:** `validateProjectSheetCutPlanFreshness` artık proje üretim raporunun durum sözleşmesini doğrular. `blocked` rapor `canExport=false` ve `result=null` olmalıdır; `ready` rapor `canExport=true` taşımalı ve desteklenmeyen/engellenmiş mobilya, proje hatası veya export blocker tanısı içermemelidir. `empty` rapor export edilebilir olarak işaretlenemez. Çelişkili raporlar freshness aşamasında `blocked` döner; `result` ve JSON `null` kalır.
+
+**Regresyonlar:** Gerçek `calculateCabinetProjectProductionWithDiagnostics` çıktısı üzerinden JSON v2 ve v3 planı oluşturulup freshness/export kapısından geçiriliyor. Tam `ProjectPartSnapshot` karşılaştırılıyor; v3 kullanıcı levha kaynağı/revizyonu korunuyor. Gerçek malzeme kimliği çakışması tanısı ve provenance bilgisi export raporuna taşınıyor; bloklu veya tutarsız rapordan kısmi JSON üretilemiyor.
+
+**Değişen dosyalar:** `domain/production/projectSheetCutPlanFreshness.ts`, `domain/production/projectSheetCutPlanFreshness.test.mjs`, `domain/production/projectSheetCutPlanExport.test.mjs`, `AI_COORDINATION.md`.
+
+**Doğrulama:** Bu implementation SHA için exact-SHA CI/QA, strict TypeScript, lint, production build, dependency audit ve Pages deployment henüz bekleniyor. Doğrulanmış yayın iddiası yok.
+
+**10/10 checklist delta:** Veri güvenilirliği/freshness-export tutarlılığı için contradictory report states fail-closed hale getirildi; gerçek v2/v3 Part snapshot ve material-conflict provenance testleri eklendi. CAD Core/UX ve viewport performansı bu dilimde değişmedi; p95/bellek NOT MEASURED. CNC/makine/atölye doğrulaması kapsam dışı.
+
+**Sıradaki 3-5 görev:**
+1. DOM-245 — JSON v2/v3 full Part snapshot round-trip'inde `panelGeometry`, per-edge edge-banding, grain, material identity, dimensions and quantity provenance'ını uçtan uca doğrula.
+2. UI-owned INT-003 — PR #206 draft; startup/new/save/open envelope integration remains frontend-owned.
+3. Specialist-owned INT-002 — JSON/CSV adapter round-trip and geometry/quantity fidelity; no specialist branch found in this run.
+4. Specialist-owned PERF-001 — reproducible viewport profiling baseline; p95/memory remain NOT MEASURED.
+5. QA-003 — remains blocked until INT-002 exact-SHA adapter evidence exists.
+
+**Bilinen sınırlar:** JSON v1/CSV adapter desteği olmayan `panelGeometry`, `edgeBandingByEdge` and explicit hardware fields remain fail-closed. No CNC-ready output or physical production approval is claimed.

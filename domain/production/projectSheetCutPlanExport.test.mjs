@@ -7,6 +7,7 @@ import { createProjectSheetCutPlan } from "./projectSheetCutPlan.ts";
 import { createFreshProjectSheetCutPlanExport } from "./projectSheetCutPlanExport.ts";
 import { validateProjectSheetCutPlanFreshness } from "./projectSheetCutPlanFreshness.ts";
 import { calculateSheetNestingLayout } from "./sheetNestingLayout.ts";
+import { createProjectPartSnapshot } from "./projectPartSnapshot.ts";
 
 function part(id, overrides = {}) {
   return {
@@ -232,6 +233,32 @@ function cabinetRequest(id) {
   };
 }
 
+function savedPlanFromProductionReport(report) {
+  const partIds = report.result.parts.map((entry) => entry.id);
+  const batches = createProjectSheetNestingBatches({
+    schemaVersion: 1, productionReport: report, partIds,
+    stockSheets: [{
+      sheet: {
+        materialId: "mdf-18", widthMm: 2800, lengthMm: 2070,
+        thicknessMm: 18, grainDirection: "length"
+      },
+      kerfMm: 3
+    }]
+  });
+  assert.equal(batches.status, "ready", batches.diagnostics.join(" "));
+  assert.ok(batches.result);
+  const layouts = batches.result.batches.map((group) => ({
+    groupId: JSON.stringify([group.materialId, Math.round(group.thicknessMm * 10)]),
+    layoutReport: calculateSheetNestingLayout(group.batch)
+  }));
+  const plan = createProjectSheetCutPlan({
+    schemaVersion: 1, batchReport: batches, layoutReports: layouts
+  });
+  assert.equal(plan.status, "ready", plan.diagnostics.join(" "));
+  assert.ok(plan.json);
+  return { json: plan.json, partIds };
+}
+
 function projectReportWithCutout({ invalid = false } = {}) {
   const furniture = cabinetRequest("cutout-cabinet");
   const base = calculateCabinetProjectProductionWithDiagnostics({
@@ -266,6 +293,122 @@ function projectReportWithCutout({ invalid = false } = {}) {
     }]
   });
 }
+
+test("DOM-244 real project report preserves complete Part identity through JSON v2/v3 freshness and export", () => {
+  const report = calculateCabinetProjectProductionWithDiagnostics({
+    schemaVersion: 1, furniture: [cabinetRequest("dom244-ready-cabinet")]
+  });
+  assert.equal(report.status, "ready", report.firstError ?? "");
+  assert.equal(report.canExport, true);
+  assert.ok(report.result);
+
+  const { json: jsonV2, partIds } = savedPlanFromProductionReport(report);
+  const expectedSnapshot = createProjectPartSnapshot(report.result.parts);
+  const v2Freshness = validateProjectSheetCutPlanFreshness({
+    schemaVersion: 1, savedPlanJson: jsonV2,
+    productionReport: report, currentSelectedPartIds: partIds
+  });
+  assert.equal(v2Freshness.status, "fresh");
+  assert.deepEqual(v2Freshness.result?.projectPartSnapshot, expectedSnapshot);
+
+  const v2Export = createFreshProjectSheetCutPlanExport({
+    schemaVersion: 1,
+    freshness: {
+      schemaVersion: 1, savedPlanJson: jsonV2,
+      productionReport: report, currentSelectedPartIds: partIds
+    }
+  });
+  assert.equal(v2Export.status, "ready");
+  assert.equal(v2Export.json, jsonV2);
+  assert.deepEqual(v2Export.result.projectPartSnapshot, expectedSnapshot);
+  assert.deepEqual(v2Export.sourcePartIds, partIds);
+
+  const envelopeV3 = JSON.parse(jsonV2);
+  const stockSheetSource = { sourceId: "atelier-sheet-18", revision: "rev-dom244-01" };
+  envelopeV3.formatVersion = 3;
+  envelopeV3.result.groups[0].stockSheetSource = stockSheetSource;
+  const jsonV3 = JSON.stringify(envelopeV3);
+  const v3Freshness = validateProjectSheetCutPlanFreshness({
+    schemaVersion: 1, savedPlanJson: jsonV3,
+    productionReport: report, currentSelectedPartIds: partIds
+  });
+  assert.equal(v3Freshness.status, "fresh");
+  assert.equal(v3Freshness.json, jsonV3);
+  assert.deepEqual(v3Freshness.result?.projectPartSnapshot, expectedSnapshot);
+  assert.deepEqual(v3Freshness.result?.groups[0]?.stockSheetSource, stockSheetSource);
+
+  const v3Export = createFreshProjectSheetCutPlanExport({
+    schemaVersion: 1,
+    freshness: {
+      schemaVersion: 1, savedPlanJson: jsonV3,
+      productionReport: report, currentSelectedPartIds: partIds
+    }
+  });
+  assert.equal(v3Export.status, "ready");
+  assert.equal(v3Export.json, jsonV3);
+  assert.deepEqual(v3Export.result.projectPartSnapshot, expectedSnapshot);
+  assert.deepEqual(v3Export.result.groups[0]?.stockSheetSource, stockSheetSource);
+});
+
+test("DOM-244 real material-identity conflict provenance remains blocked at JSON v2/v3 export", () => {
+  const premium = cabinetRequest("dom244-material-premium");
+  premium.furniture.material = "MDF Lam Premium";
+  premium.furniture.materialId = "mdf-18";
+  premium.materials = premium.materials.map((entry) =>
+    entry.id === "mdf-18" ? { ...entry, name: "MDF Lam Premium" } : entry
+  );
+  const standard = cabinetRequest("dom244-material-standard");
+  standard.furniture.material = "MDF Lam 18";
+  standard.furniture.materialId = "mdf-18";
+  standard.materials = standard.materials.map((entry) =>
+    entry.id === "mdf-18" ? { ...entry, name: "MDF Lam 18" } : entry
+  );
+
+  const blockedReport = calculateCabinetProjectProductionWithDiagnostics({
+    schemaVersion: 1, furniture: [premium, standard]
+  });
+  assert.equal(blockedReport.status, "blocked");
+  assert.equal(blockedReport.canExport, false);
+  assert.equal(blockedReport.result, null);
+  const conflictDiagnostic = blockedReport.blockedFurniture.find(
+    (entry) => entry.materialIdentityConflict !== undefined
+  );
+  assert.ok(conflictDiagnostic?.materialIdentityConflict);
+
+  const readyReport = calculateCabinetProjectProductionWithDiagnostics({
+    schemaVersion: 1, furniture: [cabinetRequest("dom244-source-cabinet")]
+  });
+  assert.equal(readyReport.status, "ready", readyReport.firstError ?? "");
+  assert.ok(readyReport.result);
+  const { json: jsonV2, partIds } = savedPlanFromProductionReport(readyReport);
+  const blockedV2 = createFreshProjectSheetCutPlanExport({
+    schemaVersion: 1,
+    freshness: {
+      schemaVersion: 1, savedPlanJson: jsonV2,
+      productionReport: blockedReport, currentSelectedPartIds: partIds
+    }
+  });
+  assertBlocked(blockedV2, "blocked", /mdf-18/);
+  assert.equal(blockedV2.result, null);
+  assert.equal(blockedV2.json, null);
+  assert.deepEqual(
+    blockedV2.productionDiagnostics.find((entry) => entry.materialIdentityConflict !== undefined)
+      ?.materialIdentityConflict,
+    conflictDiagnostic.materialIdentityConflict
+  );
+
+  const malformedBlocked = { ...blockedReport, result: readyReport.result };
+  const blockedV3 = createFreshProjectSheetCutPlanExport({
+    schemaVersion: 1,
+    freshness: {
+      schemaVersion: 1, savedPlanJson: jsonV2,
+      productionReport: malformedBlocked, currentSelectedPartIds: partIds
+    }
+  });
+  assertBlocked(blockedV3, "blocked", /kısmi Part sonucu taşıyamaz/);
+  assert.equal(blockedV3.result, null);
+  assert.equal(blockedV3.json, null);
+});
 
 test("unsupported family diagnostics reach the export gate with source context and no partial JSON", () => {
   const report = calculateCabinetProjectProductionWithDiagnostics({

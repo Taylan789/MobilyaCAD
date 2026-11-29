@@ -113,6 +113,25 @@ function notFresh(
   };
 }
 
+function hasDiagnosticEntries(report: RecordValue): boolean {
+  const fields: Array<[string, string]> = [
+    ["unsupportedFurniture", "Güncel proje üretim raporu unsupportedFurniture"],
+    ["blockedFurniture", "Güncel proje üretim raporu blockedFurniture"],
+    ["projectErrors", "Güncel proje üretim raporu projectErrors"],
+    ["exportBlockers", "Güncel proje üretim raporu exportBlockers"]
+  ];
+  for (const [field, label] of fields) {
+    const value = report[field];
+    if (!Array.isArray(value)) throw createSafeValidationError(label + " bir liste olmalıdır.");
+    const length = Object.getOwnPropertyDescriptor(value, "length");
+    if (length === undefined || !("value" in length) || !Number.isSafeInteger(length.value) || length.value < 0) {
+      throw createSafeValidationError(label + " güvenli bir liste uzunluğu taşımalıdır.");
+    }
+    if (length.value > 0) return true;
+  }
+  return false;
+}
+
 function changedFields(
   expected: ProjectSheetCutPlanFileResult["groups"][number]["cutPlan"]["sourceParts"][number],
   actual: {
@@ -182,15 +201,59 @@ export function validateProjectSheetCutPlanFreshness(
     if (productionReport.schemaVersion !== 1) {
       throw createSafeValidationError("Desteklenmeyen güncel proje üretim raporu şema sürümü.");
     }
+    if (
+      productionReport.status !== "ready" &&
+      productionReport.status !== "empty" &&
+      productionReport.status !== "blocked"
+    ) {
+      throw createSafeValidationError("Güncel proje üretim raporu ready, empty veya blocked durumunda olmalıdır.");
+    }
+
+    const firstError = productionReport.firstError;
+    if (firstError !== null && (typeof firstError !== "string" || firstError.trim() === "")) {
+      throw createSafeValidationError("Güncel proje üretim raporu firstError alanı boş olmayan metin veya null olmalıdır.");
+    }
+
     if (productionReport.status === "blocked") {
-      const detail = typeof productionReport.firstError === "string" &&
-        productionReport.firstError.trim() !== ""
-        ? productionReport.firstError
+      if (productionReport.canExport !== false || productionReport.result !== null) {
+        return notFresh("blocked", [
+          "Blocked proje üretim raporu canExport=false ve result=null taşımalıdır."
+        ], sourcePartIds);
+      }
+      const detail = typeof firstError === "string"
+        ? firstError
         : "Güncel proje üretim raporu blocked durumunda.";
       return notFresh("blocked", [detail], sourcePartIds);
     }
-    if (productionReport.status !== "ready" && productionReport.status !== "empty") {
-      throw createSafeValidationError("Güncel proje üretim raporu ready, empty veya blocked durumunda olmalıdır.");
+
+    if (productionReport.status === "ready") {
+      if (productionReport.canExport !== true) {
+        return notFresh("blocked", [
+          typeof firstError === "string"
+            ? firstError
+            : "Güncel proje üretim raporu canExport=true olmalıdır."
+        ], sourcePartIds);
+      }
+      if (hasDiagnosticEntries(productionReport) || firstError !== null) {
+        return notFresh("blocked", [
+          typeof firstError === "string"
+            ? firstError
+            : "Ready proje üretim raporu üretim tanısı veya export blocker taşıyamaz."
+        ], sourcePartIds);
+      }
+    }
+
+    if (productionReport.status === "empty") {
+      if (productionReport.canExport !== false) {
+        return notFresh("blocked", ["Empty proje üretim raporu canExport=false taşımalıdır."], sourcePartIds);
+      }
+      if (hasDiagnosticEntries(productionReport) || firstError !== null) {
+        return notFresh("blocked", [
+          typeof firstError === "string"
+            ? firstError
+            : "Empty proje üretim raporu üretim tanısı veya export blocker taşıyamaz."
+        ], sourcePartIds);
+      }
     }
 
     const productionResult = safeRecord(productionReport.result, "Güncel proje üretim sonucu");
