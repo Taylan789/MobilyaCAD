@@ -4110,7 +4110,7 @@ Sıradaki 3–5 görev:
 **DOM-250 teslimat kanıtı:** [Initial implementation 6ff7c471](https://github.com/Taylan789/MobilyaCAD/commit/6ff7c471313be95d6ef3edab84ae247ca8fac42d) · [diagnostic compatibility 91a742e9](https://github.com/Taylan789/MobilyaCAD/commit/91a742e95ac259acc7bd9bd46ecb8eeecb451fdc) · [final verified commit 3c420335](https://github.com/Taylan789/MobilyaCAD/commit/3c42033514e2543a08894577988db2482384332b). Exact-SHA CI [#46252479218](https://github.com/Taylan789/MobilyaCAD/actions/runs/46252479218) · QA [#46252479202](https://github.com/Taylan789/MobilyaCAD/actions/runs/46252479202) · Pages [#46252479186](https://github.com/Taylan789/MobilyaCAD/actions/runs/46252479186). Test sitesi: https://taylan789.github.io/MobilyaCAD/.
 
 
-## 29 Kasım 2026 14:19 TRT — DOM-251 IMPLEMENTED (exact-SHA verification pending)
+## 29 Kasım 2026 14:19 TRT — DOM-251 VERIFIED
 
 **Kullanıcı akışı:** Atölye iki ardışık teklif revizyonunu karşılaştırırken aynı maliyet satırının kaynak kimliği, katalog kaynağı veya bağlı fiziksel Part kümesi değişmişse farkı tek satırda ve alan bazında görür. Fiyat, miktar, birim ve para birimi değişmeden kalırsa provenance karşılaştırması bu ticari değerleri değiştirmez.
 
@@ -4124,7 +4124,7 @@ Sıradaki 3–5 görev:
 
 **10/10 checklist delta:** Güvenilirlik/veri bütünlüğü — kaynak/katalog/Part sahipliği farkları artık deterministik alan listesiyle otomatik doğrulanabilir. CAD Core, UX ve viewport performansı değişmedi; p95/bellek NOT MEASURED. CNC, tedarikçi veya fiziksel atölye doğrulaması iddia edilmez.
 
-**Doğrulama:** exact-SHA CI, QA, strict TypeScript, production build, dependency audit ve Pages deployment bekleniyor; sonuç görülmeden başarılı sayılmayacak.
+**Exact-SHA doğrulama:** implementation [aed08b22361a09da633073a1b1428e50729b0e60](https://github.com/Taylan789/MobilyaCAD/commit/aed08b22361a09da633073a1b1428e50729b0e60); CI [#46257055832](https://github.com/Taylan789/MobilyaCAD/actions/runs/46257055832) SUCCESS; QA [#46257055728](https://github.com/Taylan789/MobilyaCAD/actions/runs/46257055728) SUCCESS — 537/537 frontend + 925/925 domain tests, DOM-251 #509 passed, strict shared-domain TypeScript, production build, lint 36 warnings / 0 errors, production-only audit 0 vulnerabilities. Pages [#46257055784](https://github.com/Taylan789/MobilyaCAD/actions/runs/46257055784) SUCCESS; deployment log confirms exact `pages_build_version=aed08b22361a09da633073a1b1428e50729b0e60` at https://taylan789.github.io/MobilyaCAD/.
 
 **Sıradaki 3–5 görev:**
 1. DOM-252 — standalone quote-history JSON ve project JSON v2 restore/append sonrasında DOM-251 provenance diff round-trip doğrulaması.

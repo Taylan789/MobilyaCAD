@@ -2767,3 +2767,19 @@
 - **Known limits:** This does not validate supplier catalogue truth, actual material composition, CNC/postprocessor output or physical workshop safety. Viewport p95/memory remain NOT MEASURED. JSON/CSV adapter work remains specialist-owned; no integration-performance specialist branch/job was found.
 - **Parallel work:** UI PR #289 and INT-003 PR #206 remain untouched. INT-002/PERF-001 remain specialist-owned; QA-003 remains blocked pending adapter evidence. No main, frontend, secret/setting or workflow changes.
 - **Next task:** DOM-251 — reconcile sourceId/resourceId/Part ownership changes across consecutive quote revisions while keeping user-supplied prices, currency and units value-only.
+
+
+## 29 Kasım 2026 14:19 TRT — DOM-251 VERIFIED
+
+- **Base HEAD:** `a5c1c66228906663bc5e5001cf2f345d93304b5c` on `dev/github-work`.
+- **Implementation commit:** [`aed08b22361a09da633073a1b1428e50729b0e60`](https://github.com/Taylan789/MobilyaCAD/commit/aed08b22361a09da633073a1b1428e50729b0e60) — `feat(domain): expose quote provenance field diffs`.
+- **Changed files:** `domain/production/projectQuoteRevision.ts`; `domain/production/projectQuoteRevision.test.mjs`; `docs/production-domain-contract.md`; `AI_COORDINATION.md`; `PRODUCT_ROADMAP.md`.
+- **Delivery:** `compareProjectQuoteRevisionSourceMaps` now exposes a deterministic, additive `changedFields` list for matched cost-line provenance changes. It distinguishes `sourceId`, `resourceId`, `sourcePartIds` and the remaining source-map metadata. Added/removed rows retain their existing shape; persisted history and comparison schema versions are unchanged.
+- **Regression:** QA passed DOM-251 subtest **#509**. Two consecutive strict revisions change only source identity, catalog ID and Part ownership. The test confirms exact field names, unchanged quantity/unit/unit price/line total/TRY currency, zero monetary delta, immutable input history and the existing added/removed behavior of the monetary comparison.
+- **CI:** [#46257055832](https://github.com/Taylan789/MobilyaCAD/actions/runs/46257055832) SUCCESS — frontend build, TypeScript and lint completed.
+- **QA:** [#46257055728](https://github.com/Taylan789/MobilyaCAD/actions/runs/46257055728) SUCCESS — **537/537 frontend + 925/925 domain tests**; DOM-251 #509 passed; shared-domain TypeScript and production build passed; lint **36 warnings / 0 errors**; production dependency audit **0 vulnerabilities**.
+- **Pages:** [#46257055784](https://github.com/Taylan789/MobilyaCAD/actions/runs/46257055784) SUCCESS — deployment log confirms exact `pages_build_version=aed08b22361a09da633073a1b1428e50729b0e60` at https://taylan789.github.io/MobilyaCAD/.
+- **10/10 checklist delta:** Reliability/data integrity gains deterministic field-level source/catalog/Part provenance diffs with commercial values kept separate. CAD geometry, viewport, UX and performance were not changed; viewport p95/memory remain **NOT MEASURED**. CNC, supplier truth and physical workshop validation are not claimed.
+- **Parallel ownership:** no `frontend/**`, adapter/benchmark-owned files, secrets/settings, workflow definitions or `main` changes. UI-owned PRs #323, #289 and INT-003 PR #206 remain separate and untouched. No `agent/integration-performance-*` branch was found; INT-002/PERF-001 remain specialist-owned and QA-003 remains blocked on adapter evidence.
+- **AI Developer:** latest known run [#46228346765](https://github.com/Taylan789/MobilyaCAD/actions/runs/46228346765) failed because OpenRouter free-model daily quota was exhausted (limit 50, remaining 0; reset **30 November 2026 03:00 TRT**). No rerun, paid fallback, secret or setting change was attempted.
+- **Next:** DOM-252 — verify the field-level provenance diff after standalone quote-history JSON and project JSON v2 restore/append without changing the schema version.
