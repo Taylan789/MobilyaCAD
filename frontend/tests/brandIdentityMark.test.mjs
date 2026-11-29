@@ -24,7 +24,7 @@ test("the app wordmark and favicon share the original MobilyaCAD panel monogram"
   assert.ok(appMark, "the app brand mark should expose its main M-panel path");
   assert.equal(faviconMark, appMark);
   assert.match(component, /MOBİLYA<span>CAD<\/span>/);
-  assert.match(component, /aria-label="MobilyaCAD — mobilya tasarım stüdyosu"/);
+  assert.match(component, /role="img" aria-label="MobilyaCAD Studio"/);
   assert.match(html, /rel="icon"[^>]*href="\/favicon\.svg"/);
 });
 
