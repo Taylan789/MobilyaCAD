@@ -2151,3 +2151,16 @@ serializeProjectQuoteRevisionSourceMapComparisonFile(result) and parseProjectQuo
 - The same revision pair changes the stock-sheet group's Part membership and source reference. Group-level provenance remains independently represented as one changed group with the exact ordered fields `sourcePartIds` and `sourceReference`.
 - The standalone JSON v1 serializer/parser round-trips the full comparison deterministically. A tampered manifest count and an unsorted Part-delta list are rejected.
 - This contract stores provenance only. It does not add prices, quantities, currency, material-cost calculations, machine coordinates or CNC readiness; physical production validation remains outside automated JSON tests.
+
+
+## DOM-257 — Multi-group Part movement and aggregate manifest reconciliation
+
+The standalone provenance comparison JSON v1 parser now reconciles changed stock-sheet group snapshots with the schema-v2 aggregate Part manifest when both revisions use stock-sheet-purchase and both manifests are comparable.
+
+- A Part that moves from one material/thickness group to another remains present in the project-wide manifest. The comparison records the source Part membership change on both groups, while aggregate addedPartCount and removedPartCount remain zero for that Part.
+- A Part appearing in only one side of the changed-group snapshots must match the aggregate manifest's exact added or removed entry. A forged group change that omits the destination group, or an aggregate add/remove pair for a moved Part, is blocked.
+- Duplicate Part ownership across changed group snapshots on the same revision is rejected. This also catches a Part repeated inside one changed group's own sourcePartIds list.
+- Legacy/unavailable manifests and non-stock-sheet cost bases do not gain inferred Part deltas; the existing compatibility behavior remains unchanged.
+- Regression coverage builds two material/thickness groups, moves one Part between them, round-trips the standalone JSON v1 comparison, and rejects duplicate membership, missing movement evidence and a count-consistent but false aggregate delta.
+
+This is provenance validation only. It does not recalculate material consumption, sheet yield, prices, currency, nesting geometry, CNC operations or machine output. Physical production and manufacturer/operator validation remain separate.

@@ -2899,3 +2899,16 @@
 - **Automatic checks:** Exact-SHA CI [#46283004965](https://github.com/Taylan789/MobilyaCAD/actions/runs/46283004965) SUCCESS; QA [#46283004983](https://github.com/Taylan789/MobilyaCAD/actions/runs/46283004983) SUCCESS — 545/545 frontend + 931/931 domain tests, strict shared-domain TypeScript, production build, lint 36 warnings / 0 errors, production-only audit 0 vulnerabilities. Pages [#46283005032](https://github.com/Taylan789/MobilyaCAD/actions/runs/46283005032) SUCCESS; deployment log confirms exact pages_build_version=6229e013a156f278cc09171c9338bd0ee9376fa4 at https://taylan789.github.io/MobilyaCAD/.
 - **Known limits:** No runtime calculation/schema change, frontend integration, adapter/benchmark measurement, supplier verification, CNC postprocessor or physical workshop validation. Existing lint warnings, dependency advisories and bundle-size warning remain.
 - **Next:** DOM-257 — validate multi-group schema-v2 manifest Part movement across material/thickness groups without conflating aggregate manifest identity with group provenance.
+
+
+## 29 Kasım 2026 20:17 TRT — DOM-257 IMPLEMENTED (exact-SHA verification pending)
+
+- Base HEAD: e531906a28cb20a863ad70a89f3a21fdac5339a8 on dev/github-work. The implementation commit SHA will be recorded with exact-SHA Actions evidence after the commit is created.
+- Delivery: The standalone provenance comparison JSON v1 parser now reconciles changed stock-sheet group Part membership with the schema-v2 aggregate manifest. A Part moved between material/thickness groups remains unchanged at project-manifest level; false add/remove deltas, omitted movement evidence and duplicate ownership fail closed.
+- Changed files: domain/production/projectQuoteRevisionSourceMapComparisonFile.ts, domain/production/projectQuoteRevision.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md, AI_PROGRESS.md.
+- Regression acceptance: Two-group Part movement round-trip; aggregate counts remain 3/3 with zero added/removed; both group membership changes are deterministic; duplicate Part membership, missing destination-group evidence and a count-consistent forged aggregate delta are rejected.
+- Automatic checks: CI, QA and Pages for the implementation SHA are pending. No test success or deployment is claimed until the exact-SHA runs complete.
+- Parallel ownership: No frontend files, adapter/performance-owned files, helper-agent branches, workflow definitions, secrets/settings or main were changed. UI PR #328 and UI-owned INT-003 PR #206 remain separate; no integration-performance branch exists and its specialist workflow job was skipped.
+- AI Developer: run #46271920418 was inspected; OpenRouter free-model daily limit returned HTTP 429 (50/50, remaining 0; reset 30 November 2026 03:00 TRT). It was not rerun before reset; no paid fallback or credential/setting change was made.
+- Known limits: No price/currency inference, CNC/machine output, supplier verification or physical workshop validation is claimed. Existing lint warnings, full-tree dependency advisories and bundle-size advisory remain; viewport p95/memory are NOT MEASURED.
+- Next: DOM-258 — verify strict manifest reconciliation across added/removed stock-sheet groups and mixed legacy/unavailable manifest transitions.

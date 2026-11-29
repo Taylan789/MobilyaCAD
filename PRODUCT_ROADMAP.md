@@ -257,15 +257,13 @@ Temel ilke: ekrandaki model, hesaplama motoru, kesim listesi ve dışa aktarıla
 - [Test commit 96553086](https://github.com/Taylan789/MobilyaCAD/commit/96553086a370c93fd870086f7aaaedde80c60535) mixed-family Part/furniture kaynak izini, quantity-weighted edgeCount ve mm/m tüketim birimlerini doğrular.
 - [CI #44487103626](https://github.com/Taylan789/MobilyaCAD/actions/runs/44487103626) ve [QA #44487103661](https://github.com/Taylan789/MobilyaCAD/actions/runs/44487103661) başarılı: 124 frontend + 411 domain test; strict TypeScript, lint, production build ve audit 0 bulgu. [Pages #44487103615](https://github.com/Taylan789/MobilyaCAD/actions/runs/44487103615) başarılı.
 
-## Sıradaki 3 küçük görev — domain sahipliği
+## Sıradaki 3–5 küçük görev — 29 Kasım 2026 20:17 TRT
 
-1. DOM-099 DONE — CSV import/export 1 MiB UTF-8 payload ve 2.000 satır fark limiti; eski CSV v1/v2/v3 korundu. [CI #44958138720](https://github.com/Taylan789/MobilyaCAD/actions/runs/44958138720), [QA #44958138801](https://github.com/Taylan789/MobilyaCAD/actions/runs/44958138801), [Pages #44958138729](https://github.com/Taylan789/MobilyaCAD/actions/runs/44958138729) passed.
-2. DOM-100 VERIFIED — JSON v2 ↔ CSV v3 exact round-trip, source/Part metadata preservation and corrupted row-version fail-closed; CI/QA/Pages successful.
-3. DOM-101 VERIFIED — BOM/no-BOM, CRLF/LF/single-CR boundaries round-trip; malformed quote/row-width and blank/truncated records fail closed. [CI #44968313006](https://github.com/Taylan789/MobilyaCAD/actions/runs/44968313006), [QA #44968312997](https://github.com/Taylan789/MobilyaCAD/actions/runs/44968312997), [Pages #44968312947](https://github.com/Taylan789/MobilyaCAD/actions/runs/44968312947) passed.
-4. DOM-102 PLANNED — JSON v1/v2 and CSV v1/v2/v3 legacy compatibility matrix; explicitly verify metadata preservation/loss.
-5. INT-001 FRONTEND-OWNED — comparison download and production report/export contract; product agent does not edit frontend files.
-6. INT-002/PERF-001 INTEGRATION-OWNED — adapter round-trip and measured CAD profiling on the specialist-owned branch.
-7. QA-003 BLOCKED — end-to-end export reconciliation after INT-001/INT-002 evidence.
+1. DOM-258 — strict stock-sheet manifest reconciliation for added/removed groups and mixed legacy/unavailable revisions; preserve the no-inference rule.
+2. UI-owned INT-003 — PR #206 startup/new/save/open JSON v2 editor integration; frontend ownership and the draft PR boundary remain separate.
+3. Specialist-owned INT-002 — JSON v2/v3 and CSV geometry/quantity adapter round-trip; do not edit adapter-owned files.
+4. Specialist-owned PERF-001 — reproducible viewport p95, scene-update and memory baseline; currently NOT MEASURED.
+5. QA-003 — remains BLOCKED until INT-001/INT-002 exact-SHA adapter evidence is available.
 
 ## DOM-100 — JSON v2 / CSV v3 çapraz format bütünlüğü (VERIFIED, 22 Kasım 2026)
 
@@ -4287,3 +4285,13 @@ Sıradaki 3–5 görev:
 3. Specialist-owned INT-002 — JSON v2/v3 + CSV adapter geometry/quantity round-trip; adapter dosyalarına dokunma.
 4. Specialist-owned PERF-001 — viewport p95, scene-update ve memory için tekrarlanabilir baseline; mevcut ölçüm NOT MEASURED.
 5. QA-003 — INT-001/INT-002 exact-SHA adapter kanıtı gelene kadar BLOCKED.
+
+
+## DOM-257 — Multi-group Part movement and aggregate manifest reconciliation (implementation pending exact-SHA verification)
+
+- A schema-v2 stock-sheet manifest represents the project-wide Part set; moving a Part between material/thickness groups must not become a project-wide removal plus addition.
+- The standalone provenance JSON v1 parser reconciles net Part additions/removals derived from changed group snapshots against the aggregate manifest. A Part present on both sides may change group identity while remaining unchanged in the aggregate manifest.
+- Same-revision duplicate Part membership across changed group snapshots is rejected. Missing movement evidence and count-consistent forged manifest deltas fail closed.
+- Regression covers two material/thickness groups, a Part moving between them, deterministic group IDs, zero aggregate additions/removals, JSON round-trip and three tamper cases.
+- Runtime calculation, quote pricing, currency, material geometry, persisted schema versions and frontend adapters are unchanged. Legacy/unavailable manifest coverage is not inferred.
+- Exact-SHA CI/QA/Pages verification is pending. No test-site update is claimed for this implementation commit until all three workflows succeed.

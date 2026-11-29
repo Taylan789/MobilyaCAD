@@ -6863,3 +6863,125 @@ test("DOM-256: comparable schema-v2 manifest Part deltas round-trip deterministi
     "blocked"
   );
 });
+
+
+test("DOM-257: multi-group Part movement remains unchanged in the aggregate manifest and round-trips", () => {
+  const fromSnapshot = setDom143StockSheetManifestV2(setDom143StockSheetGroups(
+    createDom143StockSheetAuditSnapshot(),
+    [
+      { materialId: "mdf-18", thicknessMm: 18, sourcePartIds: ["part-move", "part-stay-a"], sheetCount: 1, pricePerSheetMinor: 100, sourceReference: "price:mdf" },
+      { materialId: "plywood", thicknessMm: 12, sourcePartIds: ["part-stay-b"], sheetCount: 1, pricePerSheetMinor: 80, sourceReference: "price:plywood" }
+    ]
+  ));
+  const toSnapshot = setDom143StockSheetManifestV2(setDom143StockSheetGroups(
+    createDom143StockSheetAuditSnapshot(),
+    [
+      { materialId: "mdf-18", thicknessMm: 18, sourcePartIds: ["part-stay-a"], sheetCount: 1, pricePerSheetMinor: 100, sourceReference: "price:mdf" },
+      { materialId: "plywood", thicknessMm: 12, sourcePartIds: ["part-move", "part-stay-b"], sheetCount: 1, pricePerSheetMinor: 80, sourceReference: "price:plywood" }
+    ]
+  ));
+
+  const firstResult = createProjectQuoteRevision(createFirstRevision({
+    pricingSnapshot: fromSnapshot
+  }));
+  assert.equal(firstResult.status, "ready", firstResult.diagnostics.join("; "));
+  assert.ok(firstResult.revision);
+  const secondResult = createProjectQuoteRevision(createFirstRevision({
+    revisionId: "quote-r2",
+    revisionNumber: 2,
+    createdAt: "2026-11-17T11:00:00Z",
+    previousRevision: {
+      projectId: "project-42",
+      revisionId: "quote-r1",
+      revisionNumber: 1,
+      createdAt: "2026-11-17T10:00:00Z"
+    },
+    pricingSnapshot: toSnapshot
+  }));
+  assert.equal(secondResult.status, "ready", secondResult.diagnostics.join("; "));
+  assert.ok(secondResult.revision);
+
+  const comparison = compareProjectQuoteRevisionSourceMaps({
+    projectId: "project-42",
+    revisions: [firstResult.revision, secondResult.revision]
+  }, "quote-r1", "quote-r2");
+  assert.equal(comparison.status, "ready", comparison.diagnostics.join("; "));
+  assert.ok(comparison.comparison);
+  assert.deepEqual(comparison.comparison.stockSheetManifestComparison.counts, {
+    fromPartCount: 3,
+    toPartCount: 3,
+    addedPartCount: 0,
+    removedPartCount: 0,
+    unchangedPartCount: 3
+  });
+  assert.deepEqual(comparison.comparison.stockSheetManifestComparison.changes, []);
+
+  const groupComparison = comparison.comparison.stockSheetGroupProvenanceComparison;
+  assert.ok(groupComparison);
+  assert.deepEqual(groupComparison.counts, {
+    addedGroupCount: 0,
+    removedGroupCount: 0,
+    changedGroupCount: 2,
+    unchangedGroupCount: 0
+  });
+  assert.deepEqual(groupComparison.changes.map(change => change.groupId), [
+    JSON.stringify(["mdf-18", 180]),
+    JSON.stringify(["plywood", 120])
+  ]);
+  assert.deepEqual(groupComparison.changes.map(change => ({
+    from: change.from?.sourcePartIds,
+    to: change.to?.sourcePartIds,
+    changedFields: change.changedFields
+  })), [
+    {
+      from: ["part-move", "part-stay-a"],
+      to: ["part-stay-a"],
+      changedFields: ["sourcePartIds"]
+    },
+    {
+      from: ["part-stay-b"],
+      to: ["part-move", "part-stay-b"],
+      changedFields: ["sourcePartIds"]
+    }
+  ]);
+
+  const serialized = serializeProjectQuoteRevisionSourceMapComparisonFile(comparison);
+  assert.equal(serialized.status, "ready", serialized.diagnostics.join("; "));
+  assert.ok(serialized.json);
+  const parsed = parseProjectQuoteRevisionSourceMapComparisonFile(serialized.json);
+  assert.equal(parsed.status, "ready", parsed.diagnostics.join("; "));
+  assert.deepEqual(parsed.comparison, comparison.comparison);
+
+  const duplicateMembership = JSON.parse(serialized.json);
+  duplicateMembership.comparison.stockSheetGroupProvenanceComparison.changes[1].to.sourcePartIds = [
+    "part-move", "part-stay-a", "part-stay-b"
+  ];
+  assert.equal(
+    parseProjectQuoteRevisionSourceMapComparisonFile(JSON.stringify(duplicateMembership)).status,
+    "blocked"
+  );
+
+  const missingDestinationGroup = JSON.parse(serialized.json);
+  const missingGroupComparison = missingDestinationGroup.comparison.stockSheetGroupProvenanceComparison;
+  missingGroupComparison.changes.splice(1, 1);
+  missingGroupComparison.counts.changedGroupCount = 1;
+  missingGroupComparison.counts.unchangedGroupCount = 1;
+  assert.equal(
+    parseProjectQuoteRevisionSourceMapComparisonFile(JSON.stringify(missingDestinationGroup)).status,
+    "blocked"
+  );
+
+  const falseAggregateDelta = JSON.parse(serialized.json);
+  const manifest = falseAggregateDelta.comparison.stockSheetManifestComparison;
+  manifest.counts.addedPartCount = 1;
+  manifest.counts.removedPartCount = 1;
+  manifest.counts.unchangedPartCount = 2;
+  manifest.changes = [
+    { type: "removed", partId: "part-move" },
+    { type: "added", partId: "part-stay-a" }
+  ];
+  assert.equal(
+    parseProjectQuoteRevisionSourceMapComparisonFile(JSON.stringify(falseAggregateDelta)).status,
+    "blocked"
+  );
+});

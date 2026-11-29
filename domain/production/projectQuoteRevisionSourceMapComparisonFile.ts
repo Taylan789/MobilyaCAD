@@ -208,6 +208,56 @@ function validateGroupComparison(value: unknown) {
   if(changes.some((x,i)=>i>0&&changes[i-1].groupId>=x.groupId)||changes.filter(x=>x.type==="added").length!==counts.addedGroupCount||changes.filter(x=>x.type==="removed").length!==counts.removedGroupCount||changes.filter(x=>x.type==="changed").length!==counts.changedGroupCount||changes.length!==counts.addedGroupCount+counts.removedGroupCount+counts.changedGroupCount)throw new Error("Levha grubu farkları sıralı ve sayaçlarla tutarlı olmalıdır.");
   return {counts,changes};
 }
+function validateGroupManifestConsistency(
+  manifest: ProjectQuoteRevisionStockSheetManifestComparison,
+  groupComparison: ReturnType<typeof validateGroupComparison> | undefined
+): void {
+  if (groupComparison === undefined) return;
+
+  const collectMembership = (side: "from" | "to"): Map<string, string> => {
+    const membership = new Map<string, string>();
+    for (const change of groupComparison.changes) {
+      const snapshot = side === "from" ? change.from : change.to;
+      if (snapshot === null) continue;
+      for (const partId of snapshot.sourcePartIds) {
+        if (membership.has(partId)) {
+          throw new Error("Aynı Part kimliği bir revizyonda birden fazla stok levha grubuna atanamaz.");
+        }
+        membership.set(partId, change.groupId);
+      }
+    }
+    return membership;
+  };
+
+  const fromMembership = collectMembership("from");
+  const toMembership = collectMembership("to");
+
+  // Legacy and net-consumption comparisons intentionally do not infer stock-sheet Part deltas.
+  if (
+    manifest.status !== "comparable" ||
+    manifest.from.basis !== "stock-sheet-purchase" ||
+    manifest.to.basis !== "stock-sheet-purchase"
+  ) return;
+
+  const expectedChanges: { type: "added" | "removed"; partId: string }[] = [];
+  const partIds = [...new Set([...fromMembership.keys(), ...toMembership.keys()])].sort();
+  for (const partId of partIds) {
+    const fromGroupId = fromMembership.get(partId);
+    const toGroupId = toMembership.get(partId);
+    if (fromGroupId === undefined && toGroupId !== undefined) {
+      expectedChanges.push({ type: "added", partId });
+    } else if (fromGroupId !== undefined && toGroupId === undefined) {
+      expectedChanges.push({ type: "removed", partId });
+    }
+    // A Part present on both sides may move between material/thickness groups.
+    // That is a group-provenance change, not an aggregate manifest add/remove.
+  }
+
+  if (JSON.stringify(manifest.changes ?? []) !== JSON.stringify(expectedChanges)) {
+    throw new Error("Stok levha grubu Part üyeliği ile aggregate manifest ekleme/kaldırma farkları uzlaşmıyor.");
+  }
+}
+
 function validateComparison(value: unknown): ProjectQuoteRevisionSourceMapProvenanceComparison {
   const v=record(value,"Kaynak eşleme karşılaştırması");
   const required=["schemaVersion","projectId","fromRevisionId","fromRevisionNumber","toRevisionId","toRevisionNumber","fromSourceIntegrityVersion","toSourceIntegrityVersion","stockSheetManifestComparison","fromLineCount","toLineCount","counts","changes"];
@@ -220,6 +270,7 @@ function validateComparison(value: unknown): ProjectQuoteRevisionSourceMapProven
   if((fromSourceIntegrityVersion!==1&&fromSourceIntegrityVersion!==null)||(toSourceIntegrityVersion!==1&&toSourceIntegrityVersion!==null))throw new Error("Kaynak bütünlüğü sürümü geçersiz.");
   const stockSheetManifestComparison=validateManifest(v.stockSheetManifestComparison);
   const stockSheetGroupProvenanceComparison=v.stockSheetGroupProvenanceComparison===undefined?undefined:validateGroupComparison(v.stockSheetGroupProvenanceComparison);
+  validateGroupManifestConsistency(stockSheetManifestComparison,stockSheetGroupProvenanceComparison);
   const fromLineCount=integer(v.fromLineCount,"Başlangıç satır adedi"),toLineCount=integer(v.toLineCount,"Hedef satır adedi");
   const c=record(v.counts,"Kaynak eşleme sayaçları");
   keys(c,["addedLineCount","removedLineCount","changedLineCount","unchangedLineCount"],["addedLineCount","removedLineCount","changedLineCount","unchangedLineCount"],"Kaynak eşleme sayaçları");
