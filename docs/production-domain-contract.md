@@ -2087,3 +2087,11 @@ Automated coverage includes disjoint material groups, cross-group Part overlap, 
 - The source-map comparison remains provenance-only. Quantity, cost-line unit, unit price, line total and currency remain the responsibility of `compareProjectQuoteRevisions`; a source/catalog/Part ownership change does not rewrite any commercial value.
 - DOM-251 regression coverage changes only `sourceId`, `resourceId` and `sourcePartIds` across two consecutive strict revisions, asserts the exact field list, preserves m² quantity/price/TRY values, and verifies zero monetary delta plus immutable input history.
 - This API result does not add supplier verification, adapter round-trip, CNC output or physical workshop approval.
+
+## DOM-252 — Quote provenance diffs across history persistence
+
+The field-level `changedFields` value is derived from validated revision source maps at comparison time; it is not stored as a second, potentially stale copy inside the revision history. A standalone quote-history v1 JSON export/import must preserve the underlying source-map snapshots so the same comparison reconstructs the same ordered field list after parsing.
+
+The project JSON v2 extension follows the same rule: importing a standalone history into an empty project, serializing and restoring the project envelope, appending another immutable revision, and restoring again must preserve `projectId`, revision order, source-map provenance and the derived field-level diff. The project envelope remains `formatVersion: 2`; the standalone history envelope and revision-history schema remain version 1.
+
+The regression does not persist comparison output, rewrite user-entered prices, convert units/currencies, or add frontend adapter support. Quantity, unit, unit price, line total and currency remain the monetary comparison contract. Import never overwrites a non-empty history, and append does not mutate the source project.

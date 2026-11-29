@@ -18,6 +18,7 @@ import {
 } from "./projectQuoteRevision.ts";
 import {
   appendProjectQuoteRevisionToProjectFile,
+  importProjectQuoteRevisionHistoryFileIntoProject,
   PROJECT_QUOTE_REVISION_HISTORY_FIELD,
   readProjectQuoteRevisionHistoryFromProjectFile
 } from "./projectQuoteRevisionProjectFile.ts";
@@ -6199,3 +6200,109 @@ test("DOM-251 source-map comparison exposes exact source/catalog/Part changes wi
   assert.equal(JSON.stringify(history), originalHistoryJson);
   assert.ok(Object.isFrozen(sourceMap.comparison));
 });
+
+test("DOM-252: field-level provenance diffs survive standalone history JSON and project v2 import, restore and append", () => {
+  const fromSnapshot = createSnapshot();
+  const toSnapshot = createSnapshot();
+  const fromSource = fromSnapshot.quoteSummary.lineSources.find(
+    source => source.sourceType === "production-consumption" && source.resourceType === "material"
+  );
+  const toSource = toSnapshot.quoteSummary.lineSources.find(
+    source => source.sourceType === "production-consumption" && source.resourceType === "material"
+  );
+  assert.ok(fromSource);
+  assert.ok(toSource);
+  assert.ok(fromSource.sourcePartIds?.length);
+
+  toSource.sourceId = "dom-252-panel-material-source-v2";
+  toSource.resourceId = "mdf-18-revision-2";
+  toSource.sourcePartIds = ["dom-252-panel-part-a", "dom-252-panel-part-b"];
+
+  const history = createHistoryWithSnapshots(fromSnapshot, toSnapshot);
+  const expectedChangedFields = ["sourceId", "sourcePartIds", "resourceId"];
+  const readChangedFields = (historyValue, fromRevisionId, toRevisionId) => {
+    const result = compareProjectQuoteRevisionSourceMaps(historyValue, fromRevisionId, toRevisionId);
+    assert.equal(result.status, "ready", result.diagnostics.join("; "));
+    assert.ok(result.comparison);
+    assert.equal(result.comparison.changes.length, 1);
+    assert.deepEqual(result.comparison.changes[0].changedFields, expectedChangedFields);
+    return result.comparison;
+  };
+
+  const originalComparison = readChangedFields(history, "quote-r1", "quote-r2");
+  const standalone = serializeProjectQuoteRevisionHistoryFile(history);
+  assert.equal(standalone.status, "ready", standalone.diagnostics.join("; "));
+  assert.ok(standalone.json);
+  const standaloneEnvelope = JSON.parse(standalone.json);
+  assert.equal(standaloneEnvelope.schemaVersion, 1);
+  assert.equal(standaloneEnvelope.history.schemaVersion, 1);
+
+  const parsedStandalone = parseProjectQuoteRevisionHistoryFile(standalone.json);
+  assert.equal(parsedStandalone.status, "ready", parsedStandalone.diagnostics.join("; "));
+  assert.ok(parsedStandalone.history);
+  assert.deepEqual(
+    readChangedFields(parsedStandalone.history, "quote-r1", "quote-r2"),
+    originalComparison
+  );
+
+  const emptyProjectV2 = {
+    format: "MobilyaCAD",
+    formatVersion: 2,
+    projectId: "project-42",
+    room: { widthMm: 4000, heightMm: 2600, depthMm: 3000, unit: "mm" },
+    furniture: [],
+    materials: []
+  };
+  const imported = importProjectQuoteRevisionHistoryFileIntoProject(emptyProjectV2, standalone.json);
+  assert.equal(imported.status, "ready", imported.diagnostics.join("; "));
+  assert.ok(imported.project);
+  assert.equal(emptyProjectV2.quoteRevisionHistory, undefined);
+
+  const restoredProject = JSON.parse(JSON.stringify(imported.project));
+  const restoredRead = readProjectQuoteRevisionHistoryFromProjectFile(restoredProject);
+  assert.equal(restoredRead.status, "ready", restoredRead.diagnostics.join("; "));
+  assert.ok(restoredRead.history);
+  assert.equal(restoredProject.formatVersion, 2);
+  assert.deepEqual(
+    readChangedFields(restoredRead.history, "quote-r1", "quote-r2"),
+    originalComparison
+  );
+
+  const thirdSnapshot = structuredClone(toSnapshot);
+  const thirdSource = thirdSnapshot.quoteSummary.lineSources.find(
+    source => source.sourceType === "production-consumption" && source.resourceType === "material"
+  );
+  assert.ok(thirdSource);
+  thirdSource.sourceId = "dom-252-panel-material-source-v3";
+  thirdSource.resourceId = "mdf-18-revision-3";
+  thirdSource.sourcePartIds = ["dom-252-panel-part-c", "dom-252-panel-part-d"];
+
+  const restoredProjectBeforeAppend = JSON.stringify(restoredProject);
+  const appended = appendProjectQuoteRevisionToProjectFile(restoredProject, {
+    revisionId: "quote-r3",
+    createdAt: "2026-11-17T12:00:00Z",
+    pricingSnapshot: thirdSnapshot
+  });
+  assert.equal(appended.status, "ready", appended.diagnostics.join("; "));
+  assert.ok(appended.project);
+  assert.equal(JSON.stringify(restoredProject), restoredProjectBeforeAppend);
+
+  const reopenedProject = JSON.parse(JSON.stringify(appended.project));
+  const reopenedRead = readProjectQuoteRevisionHistoryFromProjectFile(reopenedProject);
+  assert.equal(reopenedRead.status, "ready", reopenedRead.diagnostics.join("; "));
+  assert.ok(reopenedRead.history);
+  assert.equal(reopenedProject.formatVersion, 2);
+  assert.deepEqual(
+    reopenedRead.history.revisions.map(revision => revision.revisionId),
+    ["quote-r1", "quote-r2", "quote-r3"]
+  );
+  assert.deepEqual(
+    readChangedFields(reopenedRead.history, "quote-r2", "quote-r3").changes[0].changedFields,
+    expectedChangedFields
+  );
+
+  const monetary = compareProjectQuoteRevisions(reopenedRead.history, "quote-r2", "quote-r3");
+  assert.equal(monetary.status, "ready", monetary.diagnostics.join("; "));
+  assert.equal(monetary.comparison?.grandTotalDeltaMinor, 0);
+});
+

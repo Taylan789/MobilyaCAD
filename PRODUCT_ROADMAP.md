@@ -4132,3 +4132,24 @@ Sıradaki 3–5 görev:
 3. Specialist-owned INT-002 — JSON v2/v3 ve CSV adapter round-trip; uzman dalı bulunana kadar adapter dosyalarına dokunma.
 4. Specialist-owned PERF-001 — tekrarlanabilir viewport p95/bellek profiling; NOT MEASURED.
 5. QA-003 — INT-002 exact-SHA adapter kanıtı gelene kadar BLOCKED.
+
+## 29 Kasım 2026 15:44 TRT — DOM-252 IMPLEMENTED (exact-SHA verification pending)
+
+**Kullanıcı akışı:** Atölye, teklif revizyon geçmişini ayrı JSON dosyası olarak dışa aktarır veya boş bir MobilyaCAD proje JSON v2 zarfına aktarır; projeyi kaydedip yeniden açar, yeni revizyon ekler ve kaynak farklarını tekrar inceler.
+
+**Kabul kriterleri:**
+- Standalone quote-history v1 serialize/parse sonrasında DOM-251 `changedFields` sırası ve içeriği aynı kalır.
+- History, boş project JSON v2 içine yalnızca aynı `projectId` ile aktarılır; JSON stringify/parse/read sonrasında karşılaştırma aynı sonucu verir.
+- Restore edilmiş v2 projeye yeni revizyon eklenir; giriş proje nesnesi değişmez ve ikinci restore sonrası yeni revizyon çifti için alan farkı tekrar üretilir.
+- Project `formatVersion: 2`, standalone history envelope ve revision-history schema version 1 kalır; parasal toplam farkı sıfırdır.
+
+**Değişen dosyalar:** `domain/production/projectQuoteRevision.test.mjs`, `docs/production-domain-contract.md`, `AI_COORDINATION.md`, `PRODUCT_ROADMAP.md`.
+
+**10/10 checklist delta:** Reliability/data integrity — quote provenance diffs are now tested through both standalone history JSON and project-v2 import/restore/append/restore. CAD geometry, UI/UX, viewport performance and production machine output are unchanged; viewport p95/memory remain NOT MEASURED. CNC, supplier catalogue and physical workshop validation are not claimed.
+
+**Sıradaki 3–5 görev:**
+1. DOM-253 — verify the complete deterministic provenance-field ordering across multiple changed metadata fields and legacy/strict revision pairs; keep monetary comparison separate.
+2. UI-owned INT-003 — PR #206 startup/new/save/open JSON v2 envelope integration remains frontend-owned.
+3. Specialist-owned INT-002 — JSON v2/v3 and CSV adapter round-trip; do not touch adapter-owned files.
+4. Specialist-owned PERF-001 — reproducible viewport p95/memory profiling baseline; NOT MEASURED.
+5. QA-003 — remains BLOCKED until INT-002 exact-SHA adapter evidence exists.
