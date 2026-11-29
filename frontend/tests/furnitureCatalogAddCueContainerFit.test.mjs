@@ -12,10 +12,12 @@ const styles = readFileSync(
 );
 
 test("catalog add cue uses the card's actual inline size as its responsive source", () => {
-  assert.match(
-    styles,
-    /\.cad-catalog-card\.mc-catalog-card\s*\{[^}]*container-name:\s*mc-catalog-card;[^}]*container-type:\s*inline-size;/s
-  );
+  const containerRuleStart = styles.lastIndexOf(".cad-catalog-card.mc-catalog-card {");
+  assert.ok(containerRuleStart >= 0);
+  const containerRuleEnd = styles.indexOf("}", containerRuleStart);
+  const containerRule = styles.slice(containerRuleStart, containerRuleEnd);
+  assert.match(containerRule, /container-name:\s*mc-catalog-card;/);
+  assert.match(containerRule, /container-type:\s*inline-size;/);
   assert.match(styles, /@container mc-catalog-card \(max-width: 247px\)/);
   assert.match(styles, /@container mc-catalog-card \(min-width: 248px\)/);
 });
