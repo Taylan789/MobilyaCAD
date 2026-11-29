@@ -872,3 +872,124 @@
     outline-offset: 3px !important;
   }
 }
+
+
+/* UI-LAUNCH-PRIMARY-ACTION-HIERARCHY-001 — give the real furniture workflow a clear primary lane.
+   The two existing secondary actions stay visible as compact, stacked entry points. */
+@media (min-width: 1101px) and (min-height: 720px) {
+  .atelier-start-section {
+    display: flex !important;
+    min-height: 0 !important;
+    flex-direction: column !important;
+  }
+
+  .atelier-start-grid {
+    display: grid !important;
+    min-height: clamp(292px, 38vh, 350px) !important;
+    grid-template-columns: minmax(0, 1.12fr) minmax(220px, .88fr) !important;
+    grid-template-rows: repeat(2, minmax(0, 1fr)) !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+  }
+
+  .atelier-start-card-wide {
+    grid-column: 1 !important;
+    grid-row: 1 / span 2 !important;
+    display: grid !important;
+    min-height: 0 !important;
+    height: 100% !important;
+    grid-template-rows: 20px minmax(0, 1fr) auto !important;
+    gap: 10px !important;
+    padding: 14px !important;
+    border-left: 2px solid #8eb5ce !important;
+    background: linear-gradient(150deg, #243b48, #172832) !important;
+  }
+
+  .atelier-start-card-wide .atelier-card-visual {
+    min-height: 0 !important;
+    height: 100% !important;
+  }
+
+  .atelier-start-card-wide .mini-cabinet {
+    transform: scale(1.22) skewY(-5deg);
+  }
+
+  .atelier-start-card:not(.atelier-start-card-wide) {
+    grid-column: 2 !important;
+    grid-row: auto !important;
+    display: grid !important;
+    min-height: 0 !important;
+    height: 100% !important;
+    grid-template-columns: 68px minmax(0, 1fr) !important;
+    grid-template-rows: 18px minmax(0, 1fr) !important;
+    align-items: center !important;
+    gap: 7px 11px !important;
+    padding: 10px 12px !important;
+  }
+
+  .atelier-start-card:not(.atelier-start-card-wide) .atelier-card-number {
+    grid-column: 1 / -1 !important;
+    grid-row: 1 !important;
+    align-self: center !important;
+  }
+
+  .atelier-start-card:not(.atelier-start-card-wide) .atelier-card-visual {
+    grid-column: 1 !important;
+    grid-row: 2 !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 58px !important;
+  }
+
+  .atelier-start-card:not(.atelier-start-card-wide) .atelier-card-copy {
+    grid-column: 2 !important;
+    grid-row: 2 !important;
+    align-self: center !important;
+    min-width: 0 !important;
+    padding-right: 12px !important;
+  }
+
+  .atelier-start-card:not(.atelier-start-card-wide) .atelier-card-copy b {
+    font-size: 10px !important;
+    line-height: 1.3 !important;
+  }
+
+  .atelier-start-card:not(.atelier-start-card-wide) .atelier-card-copy span {
+    font-size: 8px !important;
+    line-height: 1.4 !important;
+  }
+
+  .atelier-start-card:not(.atelier-start-card-wide) .atelier-card-arrow {
+    right: 9px !important;
+    bottom: 8px !important;
+  }
+}
+
+/* The 1280×800 class of short desktop windows keeps both secondary workflows in reach. */
+@media (min-width: 1101px) and (min-height: 720px) and (max-height: 820px) {
+  .atelier-start-grid {
+    min-height: 276px !important;
+    gap: 8px !important;
+  }
+
+  .atelier-start-card-wide {
+    gap: 8px !important;
+    padding: 11px !important;
+  }
+
+  .atelier-start-card:not(.atelier-start-card-wide) {
+    grid-template-columns: 62px minmax(0, 1fr) !important;
+    gap: 5px 9px !important;
+    padding: 8px 10px !important;
+  }
+
+  .atelier-start-card:not(.atelier-start-card-wide) .atelier-card-visual {
+    min-height: 52px !important;
+  }
+}
+
+@media (forced-colors: active) and (min-width: 1101px) {
+  .atelier-start-card-wide {
+    border-left: 1px solid CanvasText !important;
+  }
+}
