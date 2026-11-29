@@ -2048,3 +2048,12 @@ An invalid or hostile panel-cutout request blocks the complete project productio
 - An unexpected failure returns `status: "blocked"`, `canExport: false`, `result: null`, no supported/blocked/unsupported partial rows, and one project-level diagnostic. The strict `calculateCabinetProjectProduction` API continues to reject the blocked report.
 - Regression coverage includes a hostile root request getter, a late `drawerBoxes.entries` failure after a valid furniture calculation (proving accumulated Parts are discarded), and preservation of a registered internal diagnostic.
 - Normal JSON inputs, family-specific diagnostics, mm/0.1 mm normalization, quantity, Part IDs, material/edge-banding provenance and JSON v1/CSV export blockers are unchanged. This boundary does not add CNC/postprocessor output, machine coordinates or physical-production approval; those still require manufacturer/operator validation.
+
+
+## DOM-248 — strict directional edge-band quote provenance
+
+For strict quote revisions (sourceIntegrityVersion: 1), a cost line carrying edgeDirection must also carry a complete edge-band catalog source: resourceType "edge-banding", a valid resourceId, an explicit unit equal to the cost line unit, the same edge direction, and non-empty sorted source Part IDs. A directional line without the catalog identity is blocked; legacy revisions without the strict source-integrity marker remain readable for backward compatibility.
+
+Quote revision comparisons match directional edge-band lines by exact source identity, catalog ID, unit, direction and Part provenance. A price-list sourceReference or price change with that identity unchanged is a value change; a catalog-ID or mm/m unit change is represented as a removed/added pair. Comparison remains within one explicit currency. No price, currency conversion, or unit conversion is inferred.
+
+Regression coverage uses real production reports and explicit fixture price rows. It does not change edge-length calculations, manufacturing rules, adapters, CNC output, or physical production approval.

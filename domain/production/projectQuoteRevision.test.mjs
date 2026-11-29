@@ -191,7 +191,13 @@ function createEdgeQuoteLine({
       costLineId: id,
       sourceType: "production-consumption",
       sourceId,
-      sourcePartIds
+      sourcePartIds,
+      ...(edgeDirection === undefined ? {} : {
+        resourceType: "edge-banding",
+        resourceId: "pvc-directional",
+        unit,
+        edgeDirection
+      })
     }
   };
 }
@@ -5874,4 +5880,38 @@ test("DOM-194 project JSON v2 envelope appends preserve legacy → explicit → 
   assert.deepEqual(restoredProject.furniture, sourceProject.furniture);
   assert.deepEqual(restoredProject.materials, sourceProject.materials);
   assert.equal(({}).polluted, undefined);
+});
+
+
+test("strict quote revisions require catalog identity and unit provenance for directional edge-band lines while legacy records remain readable", () => {
+  const snapshot = createSnapshotWithQuoteLines([createEdgeQuoteLine({
+    id: "edge-direction-missing-catalog",
+    edge: "üst",
+    edgeDirection: "top",
+    description: "Kenar bandı",
+    quantity: 0.42,
+    unit: "m",
+    unitPriceMinor: 25,
+    sourceReference: "edge-band-catalog:v1",
+    sourceId: "edge-direction-missing-catalog-source",
+    sourcePartIds: ["part-direction"]
+  })]);
+  const source = snapshot.quoteSummary.lineSources.find(
+    (item) => item.sourceId === "edge-direction-missing-catalog-source"
+  );
+  assert.ok(source);
+  delete source.resourceType;
+  delete source.resourceId;
+  delete source.unit;
+  delete source.edgeDirection;
+
+  const strict = createProjectQuoteRevision(createFirstRevision({ pricingSnapshot: snapshot }));
+  assert.equal(strict.status, "blocked");
+  assert.equal(strict.revision, null);
+  assert.match(strict.diagnostics.join(" "), /Yönlü kenar bandı satırı katalog kimliği ve birim metadata'sı içermelidir/);
+
+  const legacyInput = createFirstRevision({ pricingSnapshot: snapshot });
+  delete legacyInput.sourceIntegrityVersion;
+  const legacy = createProjectQuoteRevision(legacyInput);
+  assert.equal(legacy.status, "ready");
 });

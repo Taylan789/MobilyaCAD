@@ -1602,3 +1602,11 @@ Bu dosya dört geliştirme/denetim rolünün ortak görev panosu ve entegrasyon 
 - Known limits: JSON v1/CSV still fail closed for unsupported panelGeometry, edgeBandingByEdge and explicit hardware; viewport p95/memory NOT MEASURED; CNC/postprocessor and physical workshop validation are not claimed.
 - AI Developer run [#46228346765](https://github.com/Taylan789/MobilyaCAD/actions/runs/46228346765) failed on OpenRouter free daily HTTP 429 (50/50, remaining 0; reset 30 November 2026 03:00 TRT). It was not rerun; no paid fallback or credential/settings change.
 - Next: DOM-247 — verify restored JSON v2/v3 cut-plan freshness invalidates on directional edge-band catalog ID/unit changes and keeps blocked exports atomic/null.
+
+
+## 29 Kasım 2026 10:31 TRT — DOM-248 IN PROGRESS
+
+- **Scope:** strict quote-revision snapshots must not accept a directional edge-band cost line without exact catalog identity and unit provenance. Legacy revisions without sourceIntegrityVersion 1 remain readable.
+- **Implementation/test:** require edge-banding resource metadata for strict directional lines; exercise real priced Part reports through strict revision snapshots and comparisons. Price-source-only edits remain value changes; catalog-ID or mm/m changes split into removed/added lines.
+- **Ownership:** domain validation/tests and documentation only. No frontend, JSON/CSV adapter, specialist benchmark/profiling, workflow, secret/setting, helper-agent branch or main files are changed.
+- **Verification:** pending exact-SHA CI, QA, production build and Pages.

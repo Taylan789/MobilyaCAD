@@ -504,6 +504,13 @@ function validateQuoteSummary(value: unknown, strictSourceIntegrity = false, all
     if (edgeDirection !== undefined && (!Array.isArray(source.sourcePartIds) || source.sourcePartIds.length === 0)) {
       throw new Error("Yönlü kenar bandı satırı kaynak Part kimlikleriyle eşleşmelidir.");
     }
+    if (
+      strictSourceIntegrity &&
+      edgeDirection !== undefined &&
+      source.resourceType !== "edge-banding"
+    ) {
+      throw new Error("Yönlü kenar bandı satırı katalog kimliği ve birim metadata'sı içermelidir.");
+    }
     if (source.resourceType !== undefined) {
       if (source.sourceType !== "production-consumption") {
         throw new Error("Kaynak malzeme/kenar bandı kimliği yalnızca üretim tüketimi satırlarında kullanılabilir.");

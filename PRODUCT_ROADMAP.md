@@ -4031,3 +4031,16 @@ Bilinen sınırlar: Legacy JSON v1/CSV continue to fail closed for unsupported p
 5. QA-003 — remains blocked until INT-002 exact-SHA adapter evidence is available.
 
 **Bilinen sınırlar:** Legacy JSON v1/CSV still fail closed for unsupported `panelGeometry`, `edgeBandingByEdge` and explicit hardware fields. No CNC-ready output, machine-specific postprocessor or physical production approval is claimed.
+
+
+## 29 Kasım 2026 10:31 TRT — DOM-248 delivery slice
+
+**Goal:** make strict quote revisions retain a verifiable directional edge-band catalog identity and unit, then prove comparison semantics against real priced production reports.
+
+**Acceptance:** strict directional lines require edge-band resource ID, explicit matching mm/m unit, matching edge direction and source Part IDs; legacy unmarked revisions remain readable. Price-source-only changes are value changes with unchanged totals. Catalog-ID/unit changes are explicit removed/added lines. Currency and prices are never inferred or converted.
+
+**Dependencies:** existing Part-level edge-band assignments, priced-consumption summary and quote-revision snapshot/comparison domain.
+
+**Risk:** tightening legacy validation would break older saved histories; the strict marker is therefore the boundary and receives an explicit backward-compatibility regression.
+
+**Next 3–5 tasks:** DOM-249 — audit strict quote revision snapshots for directional edge-band source/resource consistency across malformed, missing and mismatched metadata; UI-owned INT-003 remains separate; specialist-owned INT-002 and PERF-001 remain unverified until a real specialist branch/job exists; QA-003 continues to wait for adapter round-trip evidence.

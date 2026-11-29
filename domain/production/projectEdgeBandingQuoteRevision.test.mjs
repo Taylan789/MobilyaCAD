@@ -6,7 +6,7 @@ import { calculateCabinetProjectProductionWithDiagnostics } from "./projectProdu
 import { calculateProjectEdgeBandingConsumptionSummary } from "./projectMaterialSummary.ts";
 import { calculateProjectPricedConsumptionSummary } from "./projectPricedConsumption.ts";
 import { createProjectQuotePricingSnapshot } from "./projectQuotePricingSnapshot.ts";
-import { createProjectQuoteRevision } from "./projectQuoteRevision.ts";
+import { compareProjectQuoteRevisions, createProjectQuoteRevision } from "./projectQuoteRevision.ts";
 import {
   parseProjectQuoteRevisionHistoryFile,
   PROJECT_QUOTE_REVISION_FILE_TYPE,
@@ -102,6 +102,41 @@ function createSnapshot(prices = priceTable, report = productionReport) {
   });
 }
 
+
+function compareEdgeBandingSnapshots(firstSnapshot, secondSnapshot, suffix) {
+  const firstRevisionResult = createProjectQuoteRevision({
+    projectId: "project-42",
+    revisionId: "quote-" + suffix + "-r1",
+    revisionNumber: 1,
+    createdAt: "2026-11-19T10:00:00Z",
+    previousRevision: null,
+    sourceIntegrityVersion: 1,
+    pricingSnapshot: firstSnapshot
+  });
+  const previous = firstRevisionResult.revision;
+  const secondRevisionResult = createProjectQuoteRevision({
+    projectId: "project-42",
+    revisionId: "quote-" + suffix + "-r2",
+    revisionNumber: 2,
+    createdAt: "2026-11-19T11:00:00Z",
+    previousRevision: previous === null ? null : {
+      projectId: previous.projectId,
+      revisionId: previous.revisionId,
+      revisionNumber: previous.revisionNumber,
+      createdAt: previous.createdAt
+    },
+    sourceIntegrityVersion: 1,
+    pricingSnapshot: secondSnapshot
+  });
+  const comparison = previous === null || secondRevisionResult.revision === null
+    ? null
+    : compareProjectQuoteRevisions({
+        projectId: "project-42",
+        revisions: [previous, secondRevisionResult.revision]
+      }, previous.revisionId, secondRevisionResult.revision.revisionId);
+  return { firstRevisionResult, secondRevisionResult, comparison };
+}
+
 test("exact edge-band ID/unit pricing keeps Part provenance through quote revision JSON round-trip", () => {
   assert.equal(productionReport.status, "ready");
   const edgeBanding = calculateProjectEdgeBandingConsumptionSummary(productionReport.result);
@@ -143,6 +178,7 @@ test("exact edge-band ID/unit pricing keeps Part provenance through quote revisi
     projectId: "project-42",
     revisionId: "quote-edge-band-r1",
     revisionNumber: 1,
+    sourceIntegrityVersion: 1,
     createdAt: "2026-11-19T10:00:00Z",
     previousRevision: null,
     pricingSnapshot: snapshotResult.snapshot
@@ -255,6 +291,7 @@ test("directional edge-band quote lines preserve edge, exact unit, price source,
     projectId: "project-42",
     revisionId: "quote-directional-r1",
     revisionNumber: 1,
+    sourceIntegrityVersion: 1,
     createdAt: "2026-11-19T19:30:00Z",
     previousRevision: null,
     pricingSnapshot: snapshotResult.snapshot
@@ -542,4 +579,136 @@ test("edge-band price with the wrong unit cannot complete the quote snapshot", (
     requiredUnit: "m",
     availableUnits: ["mm"]
   }]);
+});
+
+
+test("DOM-248 directional edge-band price-source-only changes remain one value change with exact catalog, unit and Part provenance", () => {
+  const report = createEdgeBandingReport({
+    leftSideEdges: { top: true },
+    edgeBandingAssignments: [
+      { partId: "cab-cost-1-left-side", edge: "top", edgeBandingId: "pvc-directional", unit: "m" }
+    ]
+  });
+  const firstPrices = [
+    priceTable[0],
+    {
+      resourceType: "edge-banding",
+      resourceId: "pvc-directional",
+      unit: "m",
+      unitPriceMinor: 25,
+      currencyCode: "TRY",
+      sourceReference: "edge-band-catalog:meter:v1"
+    }
+  ];
+  const secondPrices = [
+    priceTable[0],
+    {
+      resourceType: "edge-banding",
+      resourceId: "pvc-directional",
+      unit: "m",
+      unitPriceMinor: 25,
+      currencyCode: "TRY",
+      sourceReference: "edge-band-catalog:meter:v2"
+    }
+  ];
+  const firstSnapshot = createSnapshot(firstPrices, report);
+  const secondSnapshot = createSnapshot(secondPrices, report);
+  assert.equal(firstSnapshot.status, "ready");
+  assert.equal(secondSnapshot.status, "ready");
+  const result = compareEdgeBandingSnapshots(firstSnapshot.snapshot, secondSnapshot.snapshot, "dom248-price-source");
+  assert.equal(result.firstRevisionResult.status, "ready");
+  assert.equal(result.secondRevisionResult.status, "ready");
+  assert.equal(result.comparison.status, "ready");
+  assert.equal(result.comparison.comparison.currencyCode, "TRY");
+
+  const edgeChanges = result.comparison.comparison.lineChanges.filter(
+    (change) => (change.from ?? change.to).resourceType === "edge-banding"
+  );
+  assert.equal(edgeChanges.length, 1);
+  assert.equal(edgeChanges[0].type, "changed");
+  const from = edgeChanges[0].from;
+  const to = edgeChanges[0].to;
+  assert.equal(from.resourceId, "pvc-directional");
+  assert.equal(to.resourceId, "pvc-directional");
+  assert.equal(from.resourceUnit, "m");
+  assert.equal(to.resourceUnit, "m");
+  assert.equal(from.unit, "m");
+  assert.equal(to.unit, "m");
+  assert.equal(from.edgeDirection, "top");
+  assert.equal(to.edgeDirection, "top");
+  assert.deepEqual(from.sourcePartIds, ["cab-cost-1-left-side"]);
+  assert.deepEqual(to.sourcePartIds, ["cab-cost-1-left-side"]);
+  assert.equal(from.unitPriceMinor, 25);
+  assert.equal(to.unitPriceMinor, 25);
+  assert.equal(from.sourceReference, "edge-band-catalog:meter:v1");
+  assert.equal(to.sourceReference, "edge-band-catalog:meter:v2");
+  assert.equal(from.lineTotalMinor, to.lineTotalMinor);
+  assert.equal(result.comparison.comparison.categoryDeltasMinor.material, 0);
+  assert.equal(result.comparison.comparison.grandTotalDeltaMinor, 0);
+});
+
+test("DOM-248 directional edge-band catalog-ID or mm/m identity changes are removed/added pairs, never implicit conversions", () => {
+  const firstReport = createEdgeBandingReport({
+    leftSideEdges: { top: true },
+    edgeBandingAssignments: [
+      { partId: "cab-cost-1-left-side", edge: "top", edgeBandingId: "pvc-directional", unit: "m" }
+    ]
+  });
+  const secondReport = createEdgeBandingReport({
+    leftSideEdges: { top: true },
+    edgeBandingAssignments: [
+      { partId: "cab-cost-1-left-side", edge: "top", edgeBandingId: "pvc-directional-v2", unit: "mm" }
+    ]
+  });
+  const firstSnapshot = createSnapshot([
+    priceTable[0],
+    {
+      resourceType: "edge-banding",
+      resourceId: "pvc-directional",
+      unit: "m",
+      unitPriceMinor: 25,
+      currencyCode: "TRY",
+      sourceReference: "edge-band-catalog:meter:v1"
+    }
+  ], firstReport);
+  const secondSnapshot = createSnapshot([
+    priceTable[0],
+    {
+      resourceType: "edge-banding",
+      resourceId: "pvc-directional-v2",
+      unit: "mm",
+      unitPriceMinor: 2,
+      currencyCode: "TRY",
+      sourceReference: "edge-band-catalog:mm:v2"
+    }
+  ], secondReport);
+  assert.equal(firstSnapshot.status, "ready");
+  assert.equal(secondSnapshot.status, "ready");
+  const result = compareEdgeBandingSnapshots(firstSnapshot.snapshot, secondSnapshot.snapshot, "dom248-identity");
+  assert.equal(result.firstRevisionResult.status, "ready");
+  assert.equal(result.secondRevisionResult.status, "ready");
+  assert.equal(result.comparison.status, "ready");
+  assert.equal(result.comparison.comparison.currencyCode, "TRY");
+
+  const edgeChanges = result.comparison.comparison.lineChanges.filter(
+    (change) => (change.from ?? change.to).resourceType === "edge-banding"
+  );
+  assert.equal(edgeChanges.length, 2);
+  const removed = edgeChanges.find((change) => change.type === "removed");
+  const added = edgeChanges.find((change) => change.type === "added");
+  assert.ok(removed);
+  assert.ok(added);
+  assert.equal(removed.from.resourceId, "pvc-directional");
+  assert.equal(removed.from.resourceUnit, "m");
+  assert.equal(removed.from.unit, "m");
+  assert.equal(removed.from.sourceReference, "edge-band-catalog:meter:v1");
+  assert.equal(added.to.resourceId, "pvc-directional-v2");
+  assert.equal(added.to.resourceUnit, "mm");
+  assert.equal(added.to.unit, "mm");
+  assert.equal(added.to.unitPriceMinor, 2);
+  assert.equal(added.to.sourceReference, "edge-band-catalog:mm:v2");
+  assert.equal(removed.from.edgeDirection, "top");
+  assert.equal(added.to.edgeDirection, "top");
+  assert.deepEqual(removed.from.sourcePartIds, ["cab-cost-1-left-side"]);
+  assert.deepEqual(added.to.sourcePartIds, ["cab-cost-1-left-side"]);
 });
