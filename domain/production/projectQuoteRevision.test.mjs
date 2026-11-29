@@ -7305,3 +7305,151 @@ test("DOM-258: added/removed stock-sheet groups round-trip across every manifest
     }
   }
 });
+
+test("DOM-261: empty stock-sheet groups and zero-Part manifests round-trip under nested v3", () => {
+  const createComparison = (fromGroupSpecs, toGroupSpecs) => {
+    const fromSnapshot = setDom143StockSheetManifestV2(setDom143StockSheetGroups(
+      createDom143StockSheetAuditSnapshot(),
+      fromGroupSpecs
+    ));
+    const toSnapshot = setDom143StockSheetManifestV2(setDom143StockSheetGroups(
+      createDom143StockSheetAuditSnapshot(),
+      toGroupSpecs
+    ));
+
+    const firstResult = createProjectQuoteRevision(createFirstRevision({
+      pricingSnapshot: fromSnapshot,
+      sourceIntegrityVersion: null
+    }));
+    assert.equal(firstResult.status, "ready", firstResult.diagnostics.join("; "));
+    assert.ok(firstResult.revision);
+
+    const secondResult = createProjectQuoteRevision(createFirstRevision({
+      revisionId: "quote-r2",
+      revisionNumber: 2,
+      createdAt: "2026-11-17T11:00:00Z",
+      previousRevision: {
+        projectId: "project-42",
+        revisionId: "quote-r1",
+        revisionNumber: 1,
+        createdAt: "2026-11-17T10:00:00Z"
+      },
+      pricingSnapshot: toSnapshot,
+      sourceIntegrityVersion: null
+    }));
+    assert.equal(secondResult.status, "ready", secondResult.diagnostics.join("; "));
+    assert.ok(secondResult.revision);
+
+    const result = compareProjectQuoteRevisionSourceMaps({
+      projectId: "project-42",
+      revisions: [firstResult.revision, secondResult.revision]
+    }, "quote-r1", "quote-r2");
+    assert.equal(result.status, "ready", result.diagnostics.join("; "));
+    assert.ok(result.comparison);
+
+    const serialized = serializeProjectQuoteRevisionSourceMapComparisonFile(result);
+    assert.equal(serialized.status, "ready", serialized.diagnostics.join("; "));
+    assert.ok(serialized.json);
+    const parsed = parseProjectQuoteRevisionSourceMapComparisonFile(serialized.json);
+    assert.equal(parsed.status, "ready", parsed.diagnostics.join("; "));
+    assert.deepEqual(parsed.comparison, result.comparison);
+    return { comparison: result.comparison, json: serialized.json };
+  };
+
+  const zeroPartTransition = createComparison(
+    [
+      { materialId: "mdf-18", thicknessMm: 18, sourcePartIds: [], sheetCount: 1, pricePerSheetMinor: 0, sourceReference: "empty:mdf" },
+      { materialId: "plywood", thicknessMm: 12, sourcePartIds: [], sheetCount: 1, pricePerSheetMinor: 0, sourceReference: "empty:plywood:v1" }
+    ],
+    [
+      { materialId: "mdf-18", thicknessMm: 18, sourcePartIds: [], sheetCount: 1, pricePerSheetMinor: 0, sourceReference: "empty:mdf" },
+      { materialId: "oak", thicknessMm: 18, sourcePartIds: [], sheetCount: 1, pricePerSheetMinor: 0, sourceReference: "empty:oak" },
+      { materialId: "plywood", thicknessMm: 12, sourcePartIds: [], sheetCount: 1, pricePerSheetMinor: 0, sourceReference: "empty:plywood:v2" }
+    ]
+  );
+
+  const manifest = zeroPartTransition.comparison.stockSheetManifestComparison;
+  assert.equal(manifest.status, "comparable");
+  assert.deepEqual(manifest.counts, {
+    fromPartCount: 0,
+    toPartCount: 0,
+    addedPartCount: 0,
+    removedPartCount: 0,
+    unchangedPartCount: 0
+  });
+  assert.deepEqual(manifest.changes, []);
+
+  const groups = zeroPartTransition.comparison.stockSheetGroupProvenanceComparison;
+  assert.ok(groups);
+  assert.equal(groups.schemaVersion, 3);
+  assert.deepEqual(groups.counts, {
+    fromGroupCount: 2,
+    toGroupCount: 3,
+    addedGroupCount: 1,
+    removedGroupCount: 0,
+    changedGroupCount: 1,
+    unchangedGroupCount: 1
+  });
+  assert.deepEqual(groups.unchangedGroups.map(group => ({
+    groupId: group.groupId,
+    sourcePartIds: group.sourcePartIds
+  })), [{
+    groupId: JSON.stringify(["mdf-18", 180]),
+    sourcePartIds: []
+  }]);
+  assert.deepEqual(groups.changes.map(change => ({
+    type: change.type,
+    groupId: change.groupId,
+    fromPartIds: change.from?.sourcePartIds ?? null,
+    toPartIds: change.to?.sourcePartIds ?? null,
+    changedFields: change.changedFields
+  })), [
+    {
+      type: "added",
+      groupId: JSON.stringify(["oak", 180]),
+      fromPartIds: null,
+      toPartIds: [],
+      changedFields: []
+    },
+    {
+      type: "changed",
+      groupId: JSON.stringify(["plywood", 120]),
+      fromPartIds: [],
+      toPartIds: [],
+      changedFields: ["sourceReference"]
+    }
+  ]);
+
+  const forgedCoverage = JSON.parse(zeroPartTransition.json);
+  const forgedManifest = forgedCoverage.comparison.stockSheetManifestComparison;
+  forgedManifest.from.partCount = 1;
+  forgedManifest.to.partCount = 1;
+  forgedManifest.counts.fromPartCount = 1;
+  forgedManifest.counts.toPartCount = 1;
+  forgedManifest.counts.unchangedPartCount = 1;
+  assert.equal(
+    parseProjectQuoteRevisionSourceMapComparisonFile(JSON.stringify(forgedCoverage)).status,
+    "blocked"
+  );
+
+  const noGroups = createComparison([], []);
+  assert.deepEqual(noGroups.comparison.stockSheetManifestComparison.counts, {
+    fromPartCount: 0,
+    toPartCount: 0,
+    addedPartCount: 0,
+    removedPartCount: 0,
+    unchangedPartCount: 0
+  });
+  assert.deepEqual(noGroups.comparison.stockSheetManifestComparison.changes, []);
+  assert.deepEqual(noGroups.comparison.stockSheetGroupProvenanceComparison.counts, {
+    fromGroupCount: 0,
+    toGroupCount: 0,
+    addedGroupCount: 0,
+    removedGroupCount: 0,
+    changedGroupCount: 0,
+    unchangedGroupCount: 0
+  });
+  assert.deepEqual(noGroups.comparison.stockSheetGroupProvenanceComparison.changes, []);
+  assert.deepEqual(noGroups.comparison.stockSheetGroupProvenanceComparison.unchangedGroups, []);
+});
+

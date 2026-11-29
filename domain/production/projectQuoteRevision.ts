@@ -289,9 +289,11 @@ function requireRollLengthTenths(value: unknown, label: string, maxMm?: number):
   return tenths;
 }
 
-function validateSortedIdentifiers(value: unknown, label: string): void {
-  if (!Array.isArray(value) || value.length === 0 || value.length > 10000) {
-    throw new Error(label + " 1-10.000 arası kimlik içeren bir liste olmalıdır.");
+function validateSortedIdentifiers(value: unknown, label: string, allowEmpty = false): void {
+  if (!Array.isArray(value) || (!allowEmpty && value.length === 0) || value.length > 10000) {
+    throw new Error(label + (allowEmpty
+      ? " 0-10.000 arası kimlik içeren bir liste olmalıdır."
+      : " 1-10.000 arası kimlik içeren bir liste olmalıdır."));
   }
   let previous: string | undefined;
   for (const raw of value) {
@@ -755,7 +757,7 @@ function validateMaterialCostBasisSnapshot(value: unknown, quoteSummary: Record<
     if (!currencyPattern.test(groupCurrency) || groupCurrency !== currencyCode) {
       throw new Error(groupId + " para birimi panel maliyet snapshot'ıyla eşleşmiyor.");
     }
-    validateSortedIdentifiers(rawGroup.sourcePartIds, groupId + " kaynak Part kimlikleri");
+    validateSortedIdentifiers(rawGroup.sourcePartIds, groupId + " kaynak Part kimlikleri", true);
     for (const partId of rawGroup.sourcePartIds as string[]) {
       if (partIds.has(partId)) throw new Error("Snapshot kaynak Part kimliği gruplar arasında yineleniyor: " + partId + ".");
       partIds.add(partId);

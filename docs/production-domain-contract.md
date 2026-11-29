@@ -2201,3 +2201,12 @@ The outer standalone provenance comparison file remains schema v1. New stock-she
 - Missing snapshots, duplicate Part ownership, incomplete Part coverage, unsorted/overlapping group rows and inconsistent cardinalities fail closed. The existing 1 MiB standalone JSON file limit still applies.
 
 This is a provenance and export-validation contract only. It does not change material consumption, pricing, nesting geometry, CNC coordinates, machine-specific output or physical workshop validation.
+
+## DOM-261 — Empty stock-sheet groups and zero-Part manifests under nested v3
+
+- A stock-sheet group may carry an empty `sourcePartIds` list when the group exists but has no assigned Parts. This exception is scoped only to stock-sheet group snapshots; other required production-consumption Part references remain non-empty.
+- A schema-v2 aggregate manifest may be an empty list when no Part is assigned, including when the stock-sheet group list itself is empty.
+- Nested group provenance v3 still emits exact from/to group cardinalities, deterministic added/changed/unchanged group rows and a complete empty Part-membership map.
+- The standalone provenance JSON serializer/parser round-trips zero-Part groups and no-group manifests. If a file claims non-zero manifest Part counts without matching group membership, parsing remains blocked; no Part delta is inferred from empty snapshots.
+- This is a data-integrity/serialization change only. It does not alter pricing, material consumption, nesting geometry, CNC operations, machine output or physical workshop validation.
+

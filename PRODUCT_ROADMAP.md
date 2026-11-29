@@ -4363,3 +4363,25 @@ Implementation [`8d2500fb297b8be8d14469e2bc139feb848f446a`](https://github.com/T
 The first implementation QA attempt had one stale legacy fixture count (932/933); it was corrected from one unchanged group to two. No test was removed or weakened. The UI-owned [PR #332](https://github.com/Taylan789/MobilyaCAD/pull/332) remains open and unmerged (its CI and QA are successful); it is not owned or merged by this domain automation, so its visual redesign is not yet part of the live test site.
 
 **10/10 checklist delta:** Reliability/data integrity gains complete unchanged-group membership evidence and exact per-side manifest Part-count reconciliation. CAD geometry, frontend UX, adapter integration, viewport p95/memory and CNC/machine output are unchanged; p95/memory remain NOT MEASURED and physical workshop validation is not claimed.
+
+## 30 Kasım 2026 — DOM-261: Empty stock-sheet groups and zero-Part manifests (IMPLEMENTED; exact-SHA verification pending)
+
+**Ürün davranışı:** Stock-sheet purchase snapshot'larında bir malzeme/kalınlık grubu sıfır Part içerebilir. Bu durumda grup kimliği, levha adedi, kullanıcı fiyatı ve kaynak referansı korunur; `sourcePartIds: []` geçerli kabul edilir. Proje genelindeki schema-v2 Part manifest'i de sıfır Part için boş liste olabilir. Hiç grup bulunmayan stock-sheet snapshot'ı da açıkça sıfır grup/sıfır Part olarak karşılaştırılır.
+
+**Fail-closed kabul kriterleri:**
+- Yalnızca stock-sheet group Part listeleri boş olabilir; diğer zorunlu üretim kaynağı Part listelerinin non-empty doğrulaması korunur.
+- Nested v3 from/to group cardinality ve added/removed/changed/unchanged grup denklemleri sıfır değerlerinde de tutarlı kalır.
+- Boş manifest, empty group snapshots ile tam olarak uzlaşır; sıfır Part'tan added/removed delta üretilmez.
+- Grup üyeliği boşken manifest'in non-zero Part count iddiası standalone JSON parser tarafından bloklanır.
+- Empty-group, changed/added/unchanged group, no-group ve serialize/parse round-trip senaryoları otomatik regresyonla doğrulanır.
+
+**Sınır:** Bu dilim fiyat, levha verimi/fire, nesting geometrisi, CNC koordinatı veya makineye hazır çıktı üretmez. Gerçek atölye/makine doğrulaması insan/üretici kapısıdır.
+
+### Sıradaki 3–5 küçük görev
+
+1. **DOM-262:** Empty/zero-Part group karşılaştırmalarını legacy/no-basis ve tek taraflı schema-v2 manifest availability durumlarında doğrula; Part delta alanlarını null/empty sözleşmesine göre koru.
+2. **INT-003 (UI-owned):** JSON v2 envelope startup/new/save/open entegrasyonunu yalnızca frontend sahibinin PR/branch'inde tamamla.
+3. **INT-002 (specialist-owned):** JSON v2/v3 ve CSV adapter geometry/quantity round-trip kanıtı; adapter/test dosyalarına dokunma.
+4. **PERF-001 (specialist-owned):** 2D/3D viewport p95, scene-update ve memory için tekrarlanabilir baseline; mevcut ölçüm NOT MEASURED.
+5. **QA-003:** INT-001/INT-002 exact-SHA adapter ve uçtan uca export kanıtı gelene kadar BLOCKED.
+
