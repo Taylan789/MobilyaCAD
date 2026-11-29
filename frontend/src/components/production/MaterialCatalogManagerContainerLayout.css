@@ -1,10 +1,10 @@
-/* UI-MATERIAL-CATALOG-CONTAINER-FIT-001 — fit the editor and inventory to the panel's real width, not the browser viewport. */
+/* UI-MATERIAL-CATALOG-EDITOR-SPLIT-001 — keep inventory and editor side by side while the actual panel can support both. */
 .mc-material-library {
   container-name: material-catalog;
   container-type: inline-size;
 }
 
-@container material-catalog (max-width: 1120px) {
+@container material-catalog (max-width: 960px) {
   .mc-material-library__workspace {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -167,7 +167,7 @@
 
 
 /* UI-MATERIAL-EDITOR-VIEWPORT-FIT-001 — keep long material forms reachable inside the desktop rail without pushing the workspace beyond the viewport. */
-@container material-catalog (min-width: 1121px) {
+@container material-catalog (min-width: 961px) {
   .mc-material-library__editor {
     min-height: 0;
     max-height: calc(100vh - 160px);
