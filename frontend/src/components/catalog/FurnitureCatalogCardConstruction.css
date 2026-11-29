@@ -286,3 +286,59 @@
   }
 }
 
+
+
+/* UI-CATALOG-CONSTRUCTION-DESKTOP-REGISTER-001 — use the real card width to arrange construction metadata as a compact two-column specification register. */
+@container mc-catalog-construction (min-width: 230px) {
+  .cad-catalog-card.mc-catalog-card .mc-catalog-card__construction-entries {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+  }
+
+  .cad-catalog-card.mc-catalog-card .mc-catalog-card__construction-entry {
+    display: grid;
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 3px;
+    padding: 5px 6px;
+    border: 1px solid rgba(125, 153, 169, .2);
+    border-radius: 4px;
+    background: rgba(14, 24, 31, .32);
+  }
+
+  .cad-catalog-card.mc-catalog-card .mc-catalog-card__construction-entry-label {
+    font-size: 6.5px;
+    letter-spacing: .09em;
+    line-height: 1.2;
+  }
+
+  .cad-catalog-card.mc-catalog-card .mc-catalog-card__construction-entry-value {
+    min-width: 0;
+    overflow: hidden;
+    color: #dce7ec;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.35;
+  }
+
+  .cad-catalog-card.mc-catalog-card .mc-catalog-card__construction-entry--material {
+    grid-column: 1 / -1;
+  }
+
+  .cad-catalog-card.mc-catalog-card .mc-catalog-card__construction-entry--material .mc-catalog-card__construction-entry-value {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+  }
+}
+
+@media (forced-colors: active) {
+  .cad-catalog-card.mc-catalog-card .mc-catalog-card__construction-entry {
+    border-color: CanvasText;
+    background: Canvas;
+  }
+}
