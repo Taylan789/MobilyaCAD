@@ -16,7 +16,11 @@ export function MobilyaCadLogo({
     .join(" ");
 
   return (
-    <div className={classes} role="img" aria-label="MobilyaCAD Studio">
+    <div
+      className={classes}
+      role="img"
+      aria-label="MobilyaCAD — mobilya tasarım stüdyosu"
+    >
       <span className="mc-brand__mark" aria-hidden="true">
         <svg
           className="mc-brand__mark-art"
@@ -34,40 +38,40 @@ export function MobilyaCadLogo({
           />
           <path
             className="mc-brand-mark__carcass"
-            d="M14 20 32 10 50 20V42L32 52 14 42V20Z"
+            d="M15 47V18L32 31L49 18V47"
             fill="none"
           />
           <path
             className="mc-brand-mark__top"
-            d="M14 20 32 30 50 20M32 10V30"
+            d="M15 18L32 9L49 18M32 9V31"
             fill="none"
           />
           <path
             className="mc-brand-mark__interior"
-            d="M20 24 32 31 44 24V38.5L32 45.5 20 38.5Z M38 27.5V35.5"
+            d="M22 28V40L32 47L42 40V28"
             fill="none"
           />
           <path
             className="mc-brand-mark__shelf"
-            d="M20 31.5 32 38.5 44 31.5M32 31V45.5"
+            d="M22 35.5L32 42L42 35.5"
             fill="none"
           />
           <path
             className="mc-brand-mark__dimension-ticks"
-            d="M10 31H14M50 31H54"
+            d="M11 31H15M49 31H53"
             fill="none"
           />
           <path
             className="mc-brand-mark__dimension-vertical"
-            d="M8 20V42M6 20H10M6 42H10"
+            d="M8 18V47M6 18H10M6 47H10"
             fill="none"
           />
           <path
             className="mc-brand-mark__dimension-base"
-            d="M14 57H50M14 55V59M50 55V59"
+            d="M15 56H49M15 54V58M49 54V58"
             fill="none"
           />
-          <circle className="mc-brand-mark__joint" cx="40" cy="34" r="1.5" />
+          <circle className="mc-brand-mark__joint" cx="32" cy="35.5" r="1.6" />
         </svg>
       </span>
       <span className="mc-brand__copy">
