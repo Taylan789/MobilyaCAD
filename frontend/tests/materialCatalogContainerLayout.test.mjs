@@ -19,7 +19,7 @@ test("material catalog container layout is wired after the existing material sty
 test("material editor stacks when its own workspace is narrower than the desktop split", () => {
   assert.match(layout, /container-name:\s*material-catalog/);
   assert.match(layout, /container-type:\s*inline-size/);
-  const compactWorkspace = layout.split("@container material-catalog (max-width: 1120px)")[1]?.split("@container")[0] ?? "";
+  const compactWorkspace = layout.split("@container material-catalog (max-width: 960px)")[1]?.split("@container")[0] ?? "";
   assert.match(compactWorkspace, /\.mc-material-library__workspace\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\)/);
   assert.match(compactWorkspace, /\.mc-material-library__editor\s*\{[^}]*position:\s*static/);
 });
