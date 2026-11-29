@@ -209,3 +209,38 @@
     color: CanvasText;
   }
 }
+
+
+/* UI-VIEWPORT-SELECTION-KIND-ACCENT-001 — distinguish the live selected object type without changing selection or camera behavior. */
+.cad-viewport-selection-readout[data-selection-kind="furniture"] {
+  border-left-width: 3px;
+  border-left-color: #8db7d2;
+  background: linear-gradient(90deg, rgba(109, 151, 178, .13), rgba(92, 126, 148, .07));
+}
+
+.cad-viewport-selection-readout[data-selection-kind="furniture"] .cad-viewport-selection-readout__kind {
+  color: #b5d0df;
+}
+
+.cad-viewport-selection-readout[data-selection-kind="part"] {
+  border-left-width: 3px;
+  border-left-color: #c39470;
+  background: linear-gradient(90deg, rgba(195, 148, 112, .14), rgba(92, 126, 148, .055));
+}
+
+.cad-viewport-selection-readout[data-selection-kind="part"] .cad-viewport-selection-readout__kind {
+  color: #e1b99b;
+}
+
+@media (forced-colors: active) {
+  .cad-viewport-selection-readout[data-selection-kind="furniture"],
+  .cad-viewport-selection-readout[data-selection-kind="part"] {
+    border-left-color: Highlight;
+    background: Canvas;
+  }
+
+  .cad-viewport-selection-readout[data-selection-kind="furniture"] .cad-viewport-selection-readout__kind,
+  .cad-viewport-selection-readout[data-selection-kind="part"] .cad-viewport-selection-readout__kind {
+    color: CanvasText;
+  }
+}
