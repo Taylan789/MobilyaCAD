@@ -2142,3 +2142,12 @@ serializeProjectQuoteRevisionSourceMapComparisonFile(result) and parseProjectQuo
 - The regression serializes and parses both directions, checks exact coverage snapshots and integrity markers, and preserves an optional stock-sheet group provenance change independently of manifest availability.
 - Stock-sheet group IDs are canonical JSON tuples of material ID and normalized 0.1 mm thickness ticks. The parser validates this exact identity rather than applying the simple catalog-ID character set to the tuple; malformed/non-canonical group IDs remain blocked.
 - This is compatibility/serialization evidence only. It does not change revision/history schemas, calculate material or monetary values, or claim supplier, nesting, CNC, machine or physical workshop validation.
+
+
+## DOM-256 — Comparable schema-v2 manifest provenance JSON v1 round-trip
+
+- Both quote revisions carry an explicit schema-v2 aggregate Part manifest, so the provenance comparison must report `comparable` rather than an unavailable state.
+- The regression verifies one retained Part, one removed Part and one added Part; IDs are emitted in deterministic lexical order and all from/to/added/removed/unchanged counts reconcile.
+- The same revision pair changes the stock-sheet group's Part membership and source reference. Group-level provenance remains independently represented as one changed group with the exact ordered fields `sourcePartIds` and `sourceReference`.
+- The standalone JSON v1 serializer/parser round-trips the full comparison deterministically. A tampered manifest count and an unsorted Part-delta list are rejected.
+- This contract stores provenance only. It does not add prices, quantities, currency, material-cost calculations, machine coordinates or CNC readiness; physical production validation remains outside automated JSON tests.

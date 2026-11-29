@@ -4265,3 +4265,25 @@ Sıradaki 3–5 görev:
 - QA evidence: 545/545 unit tests, 930/930 domain tests, strict shared-domain TypeScript, production build, lint 36 warnings/0 errors, production-only audit 0 vulnerabilities.
 - Pages deploy log confirms exact pages_build_version d650bb1a2657166b443af34790055a7f31f4df36 at https://taylan789.github.io/MobilyaCAD/.
 - Initial commit 9e024a2 failed only because a valid canonical JSON-tuple group ID was checked with the simple ID regex; the correction enforces the actual domain identity and keeps a tamper-rejection regression. No test was weakened.
+
+
+## 29 Kasım 2026 19:12 TRT — DOM-256 (implementation committed; exact-SHA verification pending)
+
+**Kullanıcı akışı:** İki teklif revizyonu da doğrulanmış schema-v2 stok levha Part manifesti taşır. Kullanıcı, revizyonlar arasında hangi Part kimliklerinin eklendiğini/kaldırıldığını ve ortak kalanları provenance JSON dosyasında kayıpsız karşılaştırır.
+
+**Bu dilim:** Standalone provenance JSON v1 karşılaştırma sözleşmesi için v2→v2 round-trip regresyonu eklendi. Test; deterministik sıralı added/removed Part ID listesini, from/to/added/removed/unchanged sayaçlarını, aynı levha grubundaki Part üyeliği + sourceReference farkını ve parser'ın bozuk sayaç/sırasız delta reddini doğrular. Group provenance ile aggregate manifest farkları ayrı kalır.
+
+**Kabul kriterleri:** Her iki manifest schema v2 ve status comparable; 2 başlangıç / 2 hedef Part, 1 ortak / 1 eklenen / 1 kaldırılan; Part değişiklikleri lexical ID sırasıyla; tüm sayaçlar uzlaşır; grup değişim alanları sabit sırada; JSON serialize→parse derin eşit; sayaç ve sıra kurcalaması blocked.
+
+**Değişen dosyalar:** domain/production/projectQuoteRevision.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md, AI_PROGRESS.md. Runtime hesaplama, persisted schema, frontend/**, adapter/benchmark, workflow, secrets/settings ve main değişmedi.
+
+**10/10 checklist delta:** Reliability/data integrity — comparable schema-v2 aggregate manifest için deterministic Part delta + count reconciliation + strict JSON round-trip test kapsamı. CAD geometry, frontend UX, viewport p95/memory, adapter integration ve CNC/makine doğrulaması bu dilimde değişmedi; p95/memory NOT MEASURED, fiziksel atölye doğrulaması insan/üretici girdisi gerektirir.
+
+**Doğrulama:** Bu commit için exact-SHA CI/QA/Pages bekleniyor; sonuç görülmeden başarı veya deployment iddiası yok.
+
+**Sıradaki 3–5 küçük görev:**
+1. DOM-257 — çoklu materialId/normalize kalınlık gruplarında schema-v2 manifest Part movement ve group provenance delta round-trip.
+2. UI-owned INT-003 — PR #206 startup/new/save/open JSON v2 editor integration; frontend sahipliği ve PR ayrımı korunur.
+3. Specialist-owned INT-002 — JSON v2/v3 + CSV adapter geometry/quantity round-trip; adapter dosyalarına dokunma.
+4. Specialist-owned PERF-001 — viewport p95, scene-update ve memory için tekrarlanabilir baseline; mevcut ölçüm NOT MEASURED.
+5. QA-003 — INT-001/INT-002 exact-SHA adapter kanıtı gelene kadar BLOCKED.

@@ -2888,3 +2888,14 @@
 - **Exact-SHA checks:** CI [#46280277505](https://github.com/Taylan789/MobilyaCAD/actions/runs/46280277505) SUCCESS; QA [#46280277504](https://github.com/Taylan789/MobilyaCAD/actions/runs/46280277504) SUCCESS — 545/545 unit + 930/930 domain tests, strict TypeScript, production build, lint 36 warnings/0 errors, production audit 0 vulnerabilities. Pages [#46280277448](https://github.com/Taylan789/MobilyaCAD/actions/runs/46280277448) SUCCESS; exact pages_build_version d650bb1a2657166b443af34790055a7f31f4df36 deployed to https://taylan789.github.io/MobilyaCAD/.
 - **Known limits:** No frontend integration, adapter/benchmark, viewport p95/memory, supplier authenticity, CNC postprocessor or physical workshop verification. Existing 36 lint warnings, 4 moderate full-tree dependency advisories and >500 kB bundle warning remain.
 - **Next:** DOM-256 — comparable schema-v2 manifest provenance JSON v1 round-trip with deterministic added/removed Part IDs and count reconciliation.
+
+
+## 29 Kasım 2026 19:12 TRT — DOM-256 IMPLEMENTED (exact-SHA verification pending)
+
+- **Base HEAD:** a12eab1c8056ec333459de230eca191a87219704 on `dev/github-work`.
+- **Implementation commit:** GitHub commit SHA is recorded in the exact-SHA verification follow-up after this commit object is created.
+- **Delivery:** Added a comparable schema-v2 aggregate Part-manifest provenance JSON v1 regression. It checks deterministic removed/added Part IDs, from/to/added/removed/unchanged counts, an independent stock-sheet group provenance change, deterministic serialization and strict rejection of tampered counts/unsorted deltas.
+- **Changed files:** domain/production/projectQuoteRevision.test.mjs; docs/production-domain-contract.md; AI_COORDINATION.md; PRODUCT_ROADMAP.md; AI_PROGRESS.md.
+- **Automatic checks:** exact-SHA CI, QA and Pages have not yet completed for this implementation; no test success or deployment is claimed.
+- **Known limits:** No runtime calculation/schema change, frontend integration, adapter/benchmark measurement, supplier verification, CNC postprocessor or physical workshop validation. Existing lint warnings, dependency advisories and bundle-size warning remain.
+- **Next:** DOM-257 — validate multi-group schema-v2 manifest Part movement across material/thickness groups without conflating aggregate manifest identity with group provenance.

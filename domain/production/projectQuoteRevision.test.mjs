@@ -6756,3 +6756,110 @@ test("DOM-255: mixed legacy/strict markers and manifest availability survive pro
     partCount: null
   });
 });
+
+
+test("DOM-256: comparable schema-v2 manifest Part deltas round-trip deterministically", () => {
+  const fromSnapshot = setDom143StockSheetManifestV2(createDom143StockSheetAuditSnapshot());
+  const toSnapshot = setDom143StockSheetManifestV2(createDom143StockSheetAuditSnapshot());
+  const fromBasis = fromSnapshot.materialCostBasis;
+  const toBasis = toSnapshot.materialCostBasis;
+  assert.ok(fromBasis);
+  assert.ok(toBasis);
+  const fromGroup = fromBasis.stockSheetGroups[0];
+  const toGroup = toBasis.stockSheetGroups[0];
+  assert.ok(fromGroup);
+  assert.ok(toGroup);
+
+  const sharedPartId = fromBasis.sourcePartIds[0];
+  assert.ok(sharedPartId);
+  const removedPartId = "aa-dom-256-removed-part";
+  const addedPartId = "zz-dom-256-added-part";
+  const fromPartIds = [sharedPartId, removedPartId].sort();
+  const toPartIds = [sharedPartId, addedPartId].sort();
+  fromGroup.sourcePartIds = fromPartIds;
+  fromBasis.sourcePartIds = fromPartIds;
+  toGroup.sourcePartIds = toPartIds;
+  toBasis.sourcePartIds = toPartIds;
+  fromGroup.sourceReference = "stock-sheet-price:dom-256-from";
+  toGroup.sourceReference = "stock-sheet-price:dom-256-to";
+
+  const firstResult = createProjectQuoteRevision(createFirstRevision({
+    pricingSnapshot: fromSnapshot
+  }));
+  assert.equal(firstResult.status, "ready", firstResult.diagnostics.join("; "));
+  assert.ok(firstResult.revision);
+  const secondResult = createProjectQuoteRevision(createFirstRevision({
+    revisionId: "quote-r2",
+    revisionNumber: 2,
+    createdAt: "2026-11-17T11:00:00Z",
+    previousRevision: {
+      projectId: "project-42",
+      revisionId: "quote-r1",
+      revisionNumber: 1,
+      createdAt: "2026-11-17T10:00:00Z"
+    },
+    pricingSnapshot: toSnapshot
+  }));
+  assert.equal(secondResult.status, "ready", secondResult.diagnostics.join("; "));
+  assert.ok(secondResult.revision);
+
+  const history = {
+    projectId: "project-42",
+    revisions: [firstResult.revision, secondResult.revision]
+  };
+  const comparison = compareProjectQuoteRevisionSourceMaps(history, "quote-r1", "quote-r2");
+  assert.equal(comparison.status, "ready", comparison.diagnostics.join("; "));
+  assert.ok(comparison.comparison);
+  const manifest = comparison.comparison.stockSheetManifestComparison;
+  assert.equal(manifest.status, "comparable");
+  assert.deepEqual(manifest.counts, {
+    fromPartCount: 2,
+    toPartCount: 2,
+    addedPartCount: 1,
+    removedPartCount: 1,
+    unchangedPartCount: 1
+  });
+  assert.deepEqual(manifest.changes, [
+    { type: "removed", partId: removedPartId },
+    { type: "added", partId: addedPartId }
+  ]);
+
+  const groupComparison = comparison.comparison.stockSheetGroupProvenanceComparison;
+  assert.ok(groupComparison);
+  assert.deepEqual(groupComparison.counts, {
+    addedGroupCount: 0,
+    removedGroupCount: 0,
+    changedGroupCount: 1,
+    unchangedGroupCount: 0
+  });
+  assert.deepEqual(groupComparison.changes[0].changedFields, [
+    "sourcePartIds",
+    "sourceReference"
+  ]);
+
+  const serialized = serializeProjectQuoteRevisionSourceMapComparisonFile(comparison);
+  assert.equal(serialized.status, "ready", serialized.diagnostics.join("; "));
+  assert.ok(serialized.json);
+  assert.equal(
+    serializeProjectQuoteRevisionSourceMapComparisonFile(comparison).json,
+    serialized.json
+  );
+  const parsed = parseProjectQuoteRevisionSourceMapComparisonFile(serialized.json);
+  assert.equal(parsed.status, "ready", parsed.diagnostics.join("; "));
+  assert.ok(parsed.comparison);
+  assert.deepEqual(parsed.comparison, comparison.comparison);
+  assert.deepEqual(parsed.comparison.stockSheetManifestComparison.changes, manifest.changes);
+
+  const tamperedCount = JSON.parse(serialized.json);
+  tamperedCount.comparison.stockSheetManifestComparison.counts.addedPartCount += 1;
+  assert.equal(
+    parseProjectQuoteRevisionSourceMapComparisonFile(JSON.stringify(tamperedCount)).status,
+    "blocked"
+  );
+  const unsortedChanges = JSON.parse(serialized.json);
+  unsortedChanges.comparison.stockSheetManifestComparison.changes.reverse();
+  assert.equal(
+    parseProjectQuoteRevisionSourceMapComparisonFile(JSON.stringify(unsortedChanges)).status,
+    "blocked"
+  );
+});
