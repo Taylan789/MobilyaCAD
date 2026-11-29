@@ -4157,3 +4157,28 @@ Sıradaki 3–5 görev:
 
 **DOM-252 teslimat ve doğrulama kanıtı:** [implementation/test commit 4231507d](https://github.com/Taylan789/MobilyaCAD/commit/4231507d323e2af6fb1e59e0a0b8eb0beb671ff3). Exact-SHA CI [#46264107329](https://github.com/Taylan789/MobilyaCAD/actions/runs/46264107329) SUCCESS; QA [#46264107314](https://github.com/Taylan789/MobilyaCAD/actions/runs/46264107314) SUCCESS — 541/541 frontend + 926/926 domain tests, DOM-252 #510, strict TypeScript, production build, lint 36 warnings / 0 errors, production-only audit 0 vulnerabilities. Pages [#46264107308](https://github.com/Taylan789/MobilyaCAD/actions/runs/46264107308) SUCCESS; deployment log confirms exact `pages_build_version=4231507d323e2af6fb1e59e0a0b8eb0beb671ff3` at https://taylan789.github.io/MobilyaCAD/.
 
+
+
+## 29 Kasım 2026 16:39 TRT — DOM-253 implementation (exact-SHA verification pending)
+
+**Kullanıcı akışı:** Atölye iki teklif revizyonunu karşılaştırırken malzeme, tarife, yönlü kenar bandı, rulo, donanım BOM ve kullanıcı ek maliyet kaynaklarındaki tüm değişen provenance alanlarını aynı sırada görür; eski revizyonlar da strict revizyonlarla karşılaştırılabilir.
+
+**Kabul kriterleri:**
+- 19 desteklenen provenance alanının tamamı otomatik regresyonda kapsanır ve her satırdaki changedFields sabit sözleşme sırasını izler.
+- Karşılaştırma satırları costLineId ile deterministik sıralanır.
+- Strict → strict, legacy → strict ve strict → legacy çiftleri doğrulanır; sourceType geçişi yalnızca legacy hedefte kabul edilir, strict kategori/source-type doğrulaması gevşetilmez.
+- Parasal toplam, kategori farkları ve revizyon girdilerinin immutable niteliği korunur; provenance karşılaştırması birim/kur dönüşümü yapmaz.
+- History, comparison ve project JSON sürümleri değişmez.
+
+**10/10 checklist etkisi:** Reliability/data integrity — teklif kaynak alanlarının 19/19 değişiklik anahtarı ve mixed legacy/strict karşılaştırması otomatik kapsamda. CAD Core ve UX değişmedi; viewport p95/bellek NOT MEASURED. JSON/CSV adapter round-trip INT-002 uzman sahipliğinde; CNC/makine/atölye doğrulaması insan/üretici kontrolü gerektirir.
+
+**Bu turdaki değişiklik:** domain/production/projectQuoteRevision.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md, AI_PROGRESS.md. Runtime API ve schema sürümleri değişmedi. Exact-SHA doğrulama henüz bekleniyor.
+
+**Sıradaki 3–5 görev:**
+1. DOM-254 — provenance-only comparison için sürümlü standalone JSON serializer/parser ve strict round-trip; parasal comparison formatından ayrı tut.
+2. UI-owned INT-003 — PR #206 startup/new/save/open JSON v2 editor integration; frontend sahipliği korunur.
+3. Specialist-owned INT-002 — JSON v2/v3 + CSV adapter geometry/quantity round-trip; adapter dosyalarına dokunma.
+4. Specialist-owned PERF-001 — tekrarlanabilir viewport p95, scene-update ve bellek baseline'ı; mevcut durum NOT MEASURED.
+5. QA-003 — INT-001/INT-002 exact-SHA adapter kanıtı gelene kadar BLOCKED.
+
+**Known limits:** No supplier authenticity, physical sheet yield/kerf, CNC postprocessor, machine coordinates or workshop safety validation is claimed. The four moderate full-tree dependency advisories and existing lint/bundle warnings are not addressed by this test-only slice.

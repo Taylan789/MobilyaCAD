@@ -2095,3 +2095,13 @@ The field-level `changedFields` value is derived from validated revision source 
 The project JSON v2 extension follows the same rule: importing a standalone history into an empty project, serializing and restoring the project envelope, appending another immutable revision, and restoring again must preserve `projectId`, revision order, source-map provenance and the derived field-level diff. The project envelope remains `formatVersion: 2`; the standalone history envelope and revision-history schema remain version 1.
 
 The regression does not persist comparison output, rewrite user-entered prices, convert units/currencies, or add frontend adapter support. Quantity, unit, unit price, line total and currency remain the monetary comparison contract. Import never overwrites a non-empty history, and append does not mutate the source project.
+
+## DOM-253 — deterministic full quote-provenance field ordering
+
+compareProjectQuoteRevisionSourceMaps keeps the 19 supported provenance keys in one stable order: sourceType, sourceId, sourceReference, tariffId, sourcePartIds, resourceType, resourceId, resourceUnit, edgeDirection, rollCount, rollLengthMm, purchasedLengthMm, furnitureIds, planSourceReference, priceSourceReference, hardwareId, hardwareUnit, hardwareFurnitureIds, hardwareSourceReferences.
+
+- Each matched cost line reports only the keys whose validated provenance values differ; comparison rows remain sorted by costLineId.
+- Coverage spans panel material, labor/operation tariff, directional edge-band, roll purchase, hardware BOM and user quote-adjustment rows. sourceReference remains the cost-line price/source reference; hardware BOM references remain separate.
+- Mixed legacy → strict and strict → legacy revision pairs are both compared. The sourceType transition is exercised only when the receiving revision is legacy; strict source-type/category constraints are unchanged.
+- The regression keeps every line total and quote category/grand total unchanged while changing selected quantity/unit/price inputs together. compareProjectQuoteRevisions remains the sole commercial-delta API; this provenance comparison performs no unit or currency conversion and invents no supplier or machine data.
+- No history schema, comparison schema, project envelope version or runtime API changed.

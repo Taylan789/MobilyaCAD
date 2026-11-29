@@ -2799,3 +2799,15 @@
 - **AI Developer:** [run #46228346765](https://github.com/Taylan789/MobilyaCAD/actions/runs/46228346765) was inspected; OpenRouter free-model daily limit returned HTTP 429 (limit 50, remaining 0; reset **30 November 2026 03:00 TRT**). No rerun before reset, paid fallback, secret or setting change.
 - **Known limits:** 36 existing lint warnings, the 4 moderate full-tree advisories and >500 kB bundle warning remain. JSON v1/CSV adapter gaps, viewport p95/memory and physical CNC/workshop validation are not resolved by this test-only domain slice.
 - **Next:** DOM-253 — verify deterministic ordering for the full supported provenance-field set across strict and legacy revision pairs; keep commercial values in the monetary comparison API.
+
+
+## 29 Kasım 2026 16:39 TRT — DOM-253 IMPLEMENTED (exact-SHA verification pending)
+
+- Base HEAD: 4b6ea9dc8e5f2fe9cb7723e28870c08d8f07f9fe on dev/github-work.
+- Task: DOM-253 — verify the complete deterministic provenance-field ordering across all supported quote source rows and both mixed legacy/strict revision directions.
+- Acceptance: all 19 supported changedFields keys are exercised; comparison rows sort by costLineId; strict → strict, legacy → strict and strict → legacy histories remain readable; source-type/category validation is not relaxed; commercial totals remain in the monetary API and the test fixture has zero grand-total/category delta.
+- Changed files: domain/production/projectQuoteRevision.test.mjs; docs/production-domain-contract.md; AI_COORDINATION.md; PRODUCT_ROADMAP.md; AI_PROGRESS.md. No runtime source, frontend, adapter, benchmark, workflow or schema files changed.
+- Regression: added DOM-253 covering material, labor tariff, directional edge-band, roll purchase, hardware BOM and quote-adjustment provenance. It verifies all 19 keys in the canonical order, stable cost-line ordering, immutable revision history and both mixed legacy/strict directions. sourceType transition is tested only with a legacy receiving revision.
+- Exact-SHA CI/QA/Pages: pending; no success or deployment is claimed yet.
+- Known limits: viewport p95/memory remain NOT MEASURED; JSON/CSV adapter round-trip remains specialist-owned; CNC/postprocessor, supplier truth and physical workshop validation are not covered. The latest AI Developer run remains failed on OpenRouter free-tier HTTP 429 and is not rerun before the documented quota reset.
+- Next: DOM-254 — versioned standalone JSON serialize/parse for provenance-only comparison, separate from the monetary comparison file contract.

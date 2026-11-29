@@ -6306,3 +6306,241 @@ test("DOM-252: field-level provenance diffs survive standalone history JSON and 
   assert.equal(monetary.comparison?.grandTotalDeltaMinor, 0);
 });
 
+
+
+test("DOM-253: all quote provenance fields use stable ordering across strict and mixed legacy revisions", () => {
+  const createFixture = () => {
+    const snapshot = createDom131AuditSnapshot();
+    const rollSnapshot = createRollSnapshot();
+    const rollSource = rollSnapshot.quoteSummary.lineSources.find(source => source.unit === "rulo");
+    const rollLine = rollSnapshot.quoteSummary.costSummary?.lines.find(line => line.id === rollSource?.costLineId);
+    assert.ok(rollSource?.sourcePartIds);
+    assert.ok(rollSource.furnitureIds);
+    assert.ok(rollLine);
+
+    const costSummary = snapshot.quoteSummary.costSummary;
+    assert.ok(costSummary);
+    snapshot.quoteSummary.lineSources.push({
+      ...rollSource,
+      sourcePartIds: [...rollSource.sourcePartIds],
+      furnitureIds: [...rollSource.furnitureIds]
+    });
+    costSummary.lines.push({ ...rollLine });
+    costSummary.categoryTotalsMinor.material += rollLine.lineTotalMinor;
+    costSummary.grandTotalMinor += rollLine.lineTotalMinor;
+    costSummary.lineCount = costSummary.lines.length;
+    snapshot.quoteSummary.requiredLineCount += 1;
+    snapshot.quoteSummary.pricedLineCount += 1;
+
+    const panelSource = snapshot.quoteSummary.lineSources.find(source => source.resourceType === "material");
+    assert.ok(panelSource?.sourcePartIds?.length);
+    appendQuoteLinesToSnapshot(snapshot, [createEdgeQuoteLine({
+      id: "dom-253-edge",
+      edge: "üst",
+      quantity: 1,
+      unit: "m",
+      unitPriceMinor: 1000,
+      sourceReference: "edge-price:v1",
+      sourceId: "dom-253-edge-source-v1",
+      sourcePartIds: [panelSource.sourcePartIds[0]],
+      edgeDirection: "top"
+    })]);
+    return snapshot;
+  };
+
+  const fromSnapshot = createFixture();
+  const toSnapshot = createFixture();
+
+  const fromMaterialSource = fromSnapshot.quoteSummary.lineSources.find(source => source.resourceType === "material");
+  const toMaterialSource = toSnapshot.quoteSummary.lineSources.find(source => source.resourceType === "material");
+  assert.ok(fromMaterialSource?.sourcePartIds?.length);
+  assert.ok(toMaterialSource?.sourcePartIds?.length);
+  const toMaterialLine = toSnapshot.quoteSummary.costSummary?.lines.find(line => line.id === toMaterialSource.costLineId);
+  assert.ok(toMaterialLine);
+  toMaterialSource.sourceId = "dom-253-material-source-v2";
+  toMaterialSource.resourceId = "mdf-18-revision-2";
+  toMaterialSource.sourcePartIds = ["dom-253-panel-part-a", "dom-253-panel-part-b"];
+  toMaterialLine.sourceReference = "material-price:v2";
+
+  const toLaborSource = toSnapshot.quoteSummary.lineSources.find(source => source.sourceType === "labor-operation");
+  assert.ok(toLaborSource);
+  toLaborSource.sourceId = "dom-253-labor-source-v2";
+  toLaborSource.tariffId = "labor-hourly-v2";
+
+  const toEdgeSource = toSnapshot.quoteSummary.lineSources.find(source => source.costLineId === "dom-253-edge");
+  const toEdgeLine = toSnapshot.quoteSummary.costSummary?.lines.find(line => line.id === "dom-253-edge");
+  assert.ok(toEdgeSource);
+  assert.ok(toEdgeLine);
+  toEdgeSource.sourceId = "dom-253-edge-source-v2";
+  toEdgeSource.sourcePartIds = [toMaterialSource.sourcePartIds[0]];
+  toEdgeSource.resourceId = "pvc-directional-v2";
+  toEdgeSource.unit = "mm";
+  toEdgeSource.edgeDirection = "bottom";
+  toEdgeLine.sourceReference = "edge-price:v2";
+  toEdgeLine.edgeDirection = "bottom";
+  toEdgeLine.unit = "mm";
+  toEdgeLine.quantity = 1000;
+  toEdgeLine.unitPriceMinor = 1;
+  toEdgeLine.lineTotalMinor = calculateProjectCostLineTotalMinor(1000, 1);
+  assert.equal(toEdgeLine.lineTotalMinor, 1000);
+
+  const toRollSource = toSnapshot.quoteSummary.lineSources.find(source => source.unit === "rulo");
+  assert.ok(toRollSource?.sourcePartIds);
+  const toRollLine = toSnapshot.quoteSummary.costSummary?.lines.find(line => line.id === toRollSource.costLineId);
+  assert.ok(toRollLine);
+  toRollSource.sourceId = "dom-253-roll-source-v2";
+  toRollSource.resourceId = "pvc-roll-v2";
+  toRollSource.sourcePartIds = ["dom-253-roll-part-a", "dom-253-roll-part-b"];
+  toRollSource.rollCount = 3;
+  toRollSource.rollLengthMm = 90000;
+  toRollSource.purchasedLengthMm = 270000;
+  toRollSource.furnitureIds = ["cabinet-b"];
+  toRollSource.planSourceReference = "roll-spec:v2";
+  toRollSource.priceSourceReference = "roll-prices:v2";
+  toRollLine.sourceReference = "roll-prices:v2";
+  toRollLine.quantity = 3;
+  toRollLine.unitPriceMinor = 10000;
+  toRollLine.lineTotalMinor = calculateProjectCostLineTotalMinor(3, 10000);
+  assert.equal(toRollLine.lineTotalMinor, 30000);
+
+  const toHardwareSource = toSnapshot.quoteSummary.lineSources.find(source => source.hardwareId !== undefined);
+  assert.ok(toHardwareSource);
+  const toHardwareLine = toSnapshot.quoteSummary.costSummary?.lines.find(line => line.id === toHardwareSource.costLineId);
+  assert.ok(toHardwareLine);
+  toHardwareSource.sourceId = "dom-253-hardware-source-v2";
+  toHardwareSource.sourcePartIds = ["dom-253-hardware-part-a", "dom-253-hardware-part-b"];
+  toHardwareSource.hardwareId = "hinge-110-revision-2";
+  toHardwareSource.hardwareUnit = "set";
+  toHardwareSource.hardwareFurnitureIds = ["revision-cabinet-2"];
+  toHardwareSource.hardwareSourceReferences = ["bom-source-c", "bom-source-d"];
+  toHardwareLine.sourceReference = "price-list:hinge-110:v2";
+  toHardwareLine.unit = "set";
+  toHardwareLine.lineTotalMinor = calculateProjectCostLineTotalMinor(toHardwareLine.quantity, toHardwareLine.unitPriceMinor);
+  assert.equal(toHardwareLine.lineTotalMinor, 1000);
+
+  const toProfitSource = toSnapshot.quoteSummary.lineSources.find(source => source.sourceType === "quote-adjustment");
+  assert.ok(toProfitSource);
+  const toProfitLine = toSnapshot.quoteSummary.costSummary?.lines.find(line => line.id === toProfitSource.costLineId);
+  assert.ok(toProfitLine);
+  toProfitLine.sourceReference = "quote-adjustment:profit-v2";
+
+  const firstStrict = createProjectQuoteRevision(createFirstRevision({ pricingSnapshot: fromSnapshot }));
+  assert.equal(firstStrict.status, "ready", firstStrict.diagnostics.join("; "));
+  assert.ok(firstStrict.revision);
+  const secondStrict = createProjectQuoteRevision(createFirstRevision({
+    revisionId: "quote-r2",
+    revisionNumber: 2,
+    createdAt: "2026-11-17T11:00:00Z",
+    previousRevision: {
+      projectId: "project-42",
+      revisionId: "quote-r1",
+      revisionNumber: 1,
+      createdAt: "2026-11-17T10:00:00Z"
+    },
+    pricingSnapshot: toSnapshot
+  }));
+  assert.equal(secondStrict.status, "ready", secondStrict.diagnostics.join("; "));
+  assert.ok(secondStrict.revision);
+
+  const strictHistory = {
+    projectId: "project-42",
+    revisions: [firstStrict.revision, secondStrict.revision]
+  };
+  const originalStrictHistory = JSON.stringify(strictHistory);
+  const strictComparison = compareProjectQuoteRevisionSourceMaps(strictHistory, "quote-r1", "quote-r2");
+  assert.equal(strictComparison.status, "ready", strictComparison.diagnostics.join("; "));
+  assert.ok(strictComparison.comparison);
+
+  const expectedFields = new Map([
+    [toMaterialSource.costLineId, ["sourceId", "sourceReference", "sourcePartIds", "resourceId"]],
+    [toLaborSource.costLineId, ["sourceId", "tariffId"]],
+    ["dom-253-edge", ["sourceId", "sourceReference", "sourcePartIds", "resourceId", "resourceUnit", "edgeDirection"]],
+    [toRollSource.costLineId, ["sourceId", "sourceReference", "sourcePartIds", "resourceId", "rollCount", "rollLengthMm", "purchasedLengthMm", "furnitureIds", "planSourceReference", "priceSourceReference"]],
+    [toHardwareSource.costLineId, ["sourceId", "sourceReference", "sourcePartIds", "hardwareId", "hardwareUnit", "hardwareFurnitureIds", "hardwareSourceReferences"]],
+    [toProfitSource.costLineId, ["sourceReference"]]
+  ]);
+  const supportedFields = [
+    "sourceType", "sourceId", "sourceReference", "tariffId", "sourcePartIds", "resourceType",
+    "resourceId", "resourceUnit", "edgeDirection", "rollCount", "rollLengthMm", "purchasedLengthMm",
+    "furnitureIds", "planSourceReference", "priceSourceReference", "hardwareId", "hardwareUnit",
+    "hardwareFurnitureIds", "hardwareSourceReferences"
+  ];
+  const coveredFields = supportedFields.filter(field =>
+    [...expectedFields.values()].some(fields => fields.includes(field))
+  );
+  assert.deepEqual(coveredFields, supportedFields);
+  assert.deepEqual(
+    strictComparison.comparison.changes.map(change => change.costLineId),
+    [...expectedFields.keys()].sort()
+  );
+  assert.equal(strictComparison.comparison.counts.addedLineCount, 0);
+  assert.equal(strictComparison.comparison.counts.removedLineCount, 0);
+  assert.equal(strictComparison.comparison.counts.changedLineCount, expectedFields.size);
+  assert.equal(
+    strictComparison.comparison.counts.unchangedLineCount,
+    strictComparison.comparison.fromLineCount - expectedFields.size
+  );
+  for (const change of strictComparison.comparison.changes) {
+    assert.deepEqual(change.changedFields, expectedFields.get(change.costLineId));
+    assert.ok(Object.isFrozen(change.changedFields));
+  }
+
+  const monetary = compareProjectQuoteRevisions(strictHistory, "quote-r1", "quote-r2");
+  assert.equal(monetary.status, "ready", monetary.diagnostics.join("; "));
+  assert.ok(monetary.comparison);
+  assert.equal(monetary.comparison.grandTotalDeltaMinor, 0);
+  assert.deepEqual(monetary.comparison.categoryDeltasMinor, {
+    material: 0, hardware: 0, labor: 0, operation: 0, waste: 0, profit: 0
+  });
+  assert.equal(JSON.stringify(strictHistory), originalStrictHistory);
+
+  const legacyTargetSnapshot = structuredClone(fromSnapshot);
+  const legacyTargetMaterial = legacyTargetSnapshot.quoteSummary.lineSources.find(source => source.resourceType === "material");
+  assert.ok(legacyTargetMaterial);
+  legacyTargetMaterial.sourceType = "labor-operation";
+  legacyTargetMaterial.sourceId = "dom-253-legacy-source-transition";
+  legacyTargetMaterial.tariffId = "dom-253-legacy-tariff";
+  delete legacyTargetMaterial.sourcePartIds;
+  delete legacyTargetMaterial.resourceType;
+  delete legacyTargetMaterial.resourceId;
+  delete legacyTargetMaterial.unit;
+  const legacySecond = createHistoryRevision({
+    revisionId: "quote-r2",
+    revisionNumber: 2,
+    createdAt: "2026-11-17T11:00:00Z",
+    previousRevisionId: "quote-r1",
+    pricingSnapshot: legacyTargetSnapshot
+  });
+  const strictToLegacyHistory = {
+    projectId: "project-42",
+    revisions: [firstStrict.revision, legacySecond]
+  };
+  const strictToLegacy = compareProjectQuoteRevisionSourceMaps(strictToLegacyHistory, "quote-r1", "quote-r2");
+  assert.equal(strictToLegacy.status, "ready", strictToLegacy.diagnostics.join("; "));
+  assert.ok(strictToLegacy.comparison);
+  assert.equal(strictToLegacy.comparison.fromSourceIntegrityVersion, 1);
+  assert.equal(strictToLegacy.comparison.toSourceIntegrityVersion, null);
+  const legacyTransition = strictToLegacy.comparison.changes.find(change =>
+    change.costLineId === legacyTargetMaterial.costLineId
+  );
+  assert.ok(legacyTransition);
+  assert.deepEqual(legacyTransition.changedFields, [
+    "sourceType", "sourceId", "tariffId", "sourcePartIds", "resourceType", "resourceId", "resourceUnit"
+  ]);
+
+  const legacyFirst = createHistoryRevision({ pricingSnapshot: fromSnapshot });
+  const legacyToStrictHistory = {
+    projectId: "project-42",
+    revisions: [legacyFirst, secondStrict.revision]
+  };
+  const legacyToStrict = compareProjectQuoteRevisionSourceMaps(legacyToStrictHistory, "quote-r1", "quote-r2");
+  assert.equal(legacyToStrict.status, "ready", legacyToStrict.diagnostics.join("; "));
+  assert.ok(legacyToStrict.comparison);
+  assert.equal(legacyToStrict.comparison.fromSourceIntegrityVersion, null);
+  assert.equal(legacyToStrict.comparison.toSourceIntegrityVersion, 1);
+  const mixedMaterialChange = legacyToStrict.comparison.changes.find(change =>
+    change.costLineId === toMaterialSource.costLineId
+  );
+  assert.ok(mixedMaterialChange);
+  assert.deepEqual(mixedMaterialChange.changedFields, expectedFields.get(toMaterialSource.costLineId));
+});
