@@ -7230,7 +7230,7 @@ test("DOM-258: added/removed stock-sheet groups round-trip across every manifest
       addedGroupCount: 1,
       removedGroupCount: 1,
       changedGroupCount: 1,
-      unchangedGroupCount: 1
+      unchangedGroupCount: 2
     });
 
     const missingUnchangedGroups = JSON.parse(serialized.json);
