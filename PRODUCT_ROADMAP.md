@@ -3923,10 +3923,19 @@ Düzeltilmiş uygulama commit'i [ea80b08b](https://github.com/Taylan789/MobilyaC
 
 **Düzeltme:** Freshness ve export readiness ayrıldı. Freshness mevcut Part snapshot'ını doğrular; `ready + canExport=false` rapor freshness bakımından `fresh` kalabilir. Blocked girişin `canExport=false` ve `result=null` olması zorunludur. Export kapısı ise `ready + canExport=true + diagnostics=[]` koşulunu korur. Hatalı blocked rapor kısmi Part sonucu taşısa bile export `blocked/null` döner ve yapılandırılmış production provenance tanıları korunur.
 
-**Gerçek üretim raporu regresyonları:** JSON v2/v3 tam Part snapshot'ı, kullanıcı levha kaynağı/revizyonu ve gerçek malzeme kimliği çakışması provenance'ı doğrulanır. Nesting fixture'ları artık açık katalog `materialId` taşır; varsayılan/uydurma malzeme kimliği eklenmez.
+**Gerçek üretim raporu regresyonları:** JSON v2/v3 tam Part snapshot'ı, kullanıcı levha kaynağı/revizyonu ve gerçek malzeme kimliği çakışması provenance'ı doğrulanır. Nesting fixture'ları açık katalog `materialId` ve her Part için kullanıcı tarafından sağlanan `grainDirectionsByPartId` taşır; varsayılan/uydurma malzeme veya damar yönü eklenmez.
 
 **Doğrulama:** Düzeltme commit'inin exact-SHA CI/QA, strict TypeScript, lint, production build, audit ve Pages sonuçları bekleniyor.
 
 **10/10 checklist delta:** Snapshot freshness ile export adapter readiness arasındaki semantik ayrım testle korunuyor; blocked partial result sızıntısı ve structured provenance kaybı kapatılıyor. CAD Core/UX ve viewport p95/bellek bu dilimde değişmedi; fiziksel CNC/atölye doğrulaması yapılmadı.
 
 **Sıradaki görev:** DOM-245 — JSON v2/v3 snapshot'ında panelGeometry, per-edge edge-band, grain, material identity, mm dimensions and quantity alanlarının round-trip bütünlüğünü doğrula.
+
+
+## 29 Kasım 2026 06:22 TRT — DOM-244 test-fixture correction (exact-SHA verification pending)
+
+**İkinci QA bulgusu:** [6f6e9bd](https://github.com/Taylan789/MobilyaCAD/commit/6f6e9bd194710bee38a14b637fc383cc73359f2d) için CI [#46219579903](https://github.com/Taylan789/MobilyaCAD/actions/runs/46219579903) başarılı; QA [#46219579871](https://github.com/Taylan789/MobilyaCAD/actions/runs/46219579871) yalnızca iki yeni gerçek-rapor testini başarısız buldu. Üretim Part satırlarında damar yönü varsayılan olarak bulunmadığı için nesting'in açık kullanıcı girdisi istemesi doğru davranıştır. Pages gate [#46219579846](https://github.com/Taylan789/MobilyaCAD/actions/runs/46219579846) başarısız; dağıtım yapılmadı.
+
+**Düzeltme:** Test, her seçili Part için açık `grainDirectionsByPartId` girdisi sağlar; üretim kodu varsayılan damar yönü uydurmaz. Açık `materialId` de korunur. Bu yalnızca test fixture düzeltmesidir; üretim geometri/ölçü/damar davranışı değişmedi.
+
+**Doğrulama:** Düzeltme commit'i için exact-SHA CI/QA ve Pages sonucu bekleniyor.

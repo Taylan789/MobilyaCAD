@@ -235,6 +235,9 @@ function cabinetRequest(id) {
 
 function savedPlanFromProductionReport(report) {
   const partIds = report.result.parts.map((entry) => entry.id);
+  const grainDirectionsByPartId = Object.fromEntries(
+    partIds.map((partId) => [partId, "length"])
+  );
   const batches = createProjectSheetNestingBatches({
     schemaVersion: 1, productionReport: report, partIds,
     stockSheets: [{
@@ -242,7 +245,8 @@ function savedPlanFromProductionReport(report) {
         materialId: "mdf-18", widthMm: 2800, lengthMm: 2070,
         thicknessMm: 18, grainDirection: "length"
       },
-      kerfMm: 3
+      kerfMm: 3,
+      grainDirectionsByPartId
     }]
   });
   assert.equal(batches.status, "ready", batches.diagnostics.join(" "));
@@ -256,7 +260,7 @@ function savedPlanFromProductionReport(report) {
   });
   assert.equal(plan.status, "ready", plan.diagnostics.join(" "));
   assert.ok(plan.json);
-  return { json: plan.json, partIds };
+  return { json: plan.json, partIds, grainDirectionsByPartId };
 }
 
 function projectReportWithCutout({ invalid = false } = {}) {
@@ -304,11 +308,11 @@ test("DOM-244 real project report preserves complete Part identity through JSON 
   assert.equal(report.canExport, true);
   assert.ok(report.result);
 
-  const { json: jsonV2, partIds } = savedPlanFromProductionReport(report);
+  const { json: jsonV2, partIds, grainDirectionsByPartId } = savedPlanFromProductionReport(report);
   const expectedSnapshot = createProjectPartSnapshot(report.result.parts);
   const v2Freshness = validateProjectSheetCutPlanFreshness({
     schemaVersion: 1, savedPlanJson: jsonV2,
-    productionReport: report, currentSelectedPartIds: partIds
+    productionReport: report, currentSelectedPartIds: partIds, grainDirectionsByPartId
   });
   assert.equal(v2Freshness.status, "fresh");
   assert.deepEqual(v2Freshness.result?.projectPartSnapshot, expectedSnapshot);
@@ -317,7 +321,7 @@ test("DOM-244 real project report preserves complete Part identity through JSON 
     schemaVersion: 1,
     freshness: {
       schemaVersion: 1, savedPlanJson: jsonV2,
-      productionReport: report, currentSelectedPartIds: partIds
+      productionReport: report, currentSelectedPartIds: partIds, grainDirectionsByPartId
     }
   });
   assert.equal(v2Export.status, "ready");
@@ -332,7 +336,7 @@ test("DOM-244 real project report preserves complete Part identity through JSON 
   const jsonV3 = JSON.stringify(envelopeV3);
   const v3Freshness = validateProjectSheetCutPlanFreshness({
     schemaVersion: 1, savedPlanJson: jsonV3,
-    productionReport: report, currentSelectedPartIds: partIds
+    productionReport: report, currentSelectedPartIds: partIds, grainDirectionsByPartId
   });
   assert.equal(v3Freshness.status, "fresh");
   assert.equal(v3Freshness.json, jsonV3);
@@ -343,7 +347,7 @@ test("DOM-244 real project report preserves complete Part identity through JSON 
     schemaVersion: 1,
     freshness: {
       schemaVersion: 1, savedPlanJson: jsonV3,
-      productionReport: report, currentSelectedPartIds: partIds
+      productionReport: report, currentSelectedPartIds: partIds, grainDirectionsByPartId
     }
   });
   assert.equal(v3Export.status, "ready");
@@ -384,12 +388,12 @@ test("DOM-244 real material-identity conflict provenance remains blocked at JSON
   });
   assert.equal(readyReport.status, "ready", readyReport.firstError ?? "");
   assert.ok(readyReport.result);
-  const { json: jsonV2, partIds } = savedPlanFromProductionReport(readyReport);
+  const { json: jsonV2, partIds, grainDirectionsByPartId } = savedPlanFromProductionReport(readyReport);
   const blockedV2 = createFreshProjectSheetCutPlanExport({
     schemaVersion: 1,
     freshness: {
       schemaVersion: 1, savedPlanJson: jsonV2,
-      productionReport: blockedReport, currentSelectedPartIds: partIds
+      productionReport: blockedReport, currentSelectedPartIds: partIds, grainDirectionsByPartId
     }
   });
   assertBlocked(blockedV2, "blocked", /mdf-18/);
@@ -406,7 +410,7 @@ test("DOM-244 real material-identity conflict provenance remains blocked at JSON
     schemaVersion: 1,
     freshness: {
       schemaVersion: 1, savedPlanJson: jsonV2,
-      productionReport: malformedBlocked, currentSelectedPartIds: partIds
+      productionReport: malformedBlocked, currentSelectedPartIds: partIds, grainDirectionsByPartId
     }
   });
   assertBlocked(blockedV3, "blocked", /kısmi Part sonucu taşıyamaz/);
