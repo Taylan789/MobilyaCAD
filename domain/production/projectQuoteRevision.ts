@@ -894,7 +894,9 @@ function validateStrictQuotePartOwnership(
       if (line?.category !== "material" || !Array.isArray(source.sourcePartIds)) continue;
       // One physical panel Part can belong to only one panel-material source row.
       // Edge-band rows are excluded because one panel can legitimately own several edge directions.
-      const catalogGroupId = typeof source.resourceId === "string" ? source.resourceId : source.sourceId;
+      const catalogGroupId = typeof source.resourceId === "string"
+        ? source.resourceId
+        : requireIdentifier(source.sourceId, "Panel malzeme kaynak kimliği");
       for (const rawPartId of source.sourcePartIds) {
         const partId = requireIdentifier(rawPartId, "Panel malzeme kaynak Part kimliği");
         const previousGroupId = panelPartOwners.get(partId);
