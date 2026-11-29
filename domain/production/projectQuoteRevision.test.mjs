@@ -6034,3 +6034,79 @@ test("DOM-249 strict directional edge-band source rejects wrong resource type, m
     assert.match(result.diagnostics.join(" "), scenario.diagnostic, scenario.name);
   }
 });
+
+
+function createDom250MaterialQuoteLine({ id, sourceId, resourceId, sourcePartIds }) {
+  return {
+    line: { id, category: "material", description: "DOM-250 ikinci panel malzeme grubu",
+      quantity: 0.25, unit: "m2", unitPriceMinor: 1250, currencyCode: "TRY",
+      sourceReference: "dom-250:user-supplied-price" },
+    source: { costLineId: id, sourceType: "production-consumption", sourceId,
+      sourcePartIds, resourceType: "material", resourceId, unit: "m2" }
+  };
+}
+
+function createDom250SplitMaterialSnapshot({ overlapPart = false, duplicateSourceId = false } = {}) {
+  const snapshot = createSnapshot();
+  const panelSource = snapshot.quoteSummary.lineSources.find(
+    source => source.sourceType === "production-consumption" && source.resourceType === "material"
+  );
+  assert.ok(panelSource);
+  const partIds = [...panelSource.sourcePartIds];
+  assert.ok(partIds.length >= 2);
+  panelSource.sourcePartIds = overlapPart ? partIds : [partIds[0]];
+  const secondaryPartIds = overlapPart ? [partIds[0]] : partIds.slice(1);
+  const secondary = createDom250MaterialQuoteLine({
+    id: "dom-250-secondary-material-line",
+    sourceId: duplicateSourceId ? panelSource.sourceId : "dom-250-secondary-material-source",
+    resourceId: "mdf-birch-18",
+    sourcePartIds: secondaryPartIds
+  });
+  appendQuoteLinesToSnapshot(snapshot, [secondary]);
+  return { snapshot, panelSource, secondary };
+}
+
+test("DOM-250 strict net-consumption quote revisions reject one panel Part assigned to multiple material catalog groups", () => {
+  const validFixture = createDom250SplitMaterialSnapshot();
+  const validInput = createFirstRevision({ pricingSnapshot: validFixture.snapshot });
+  const validInputJson = JSON.stringify(validInput);
+  const valid = createProjectQuoteRevision(validInput);
+  assert.equal(valid.status, "ready", valid.diagnostics.join("; "));
+  assert.ok(valid.revision);
+  assert.equal(JSON.stringify(validInput), validInputJson);
+  const pricedLine = valid.revision.pricingSnapshot.quoteSummary.costSummary.lines.find(
+    line => line.id === "dom-250-secondary-material-line"
+  );
+  assert.ok(pricedLine);
+  assert.equal(pricedLine.quantity, 0.25);
+  assert.equal(pricedLine.unit, "m2");
+  assert.equal(pricedLine.unitPriceMinor, 1250);
+  assert.equal(pricedLine.lineTotalMinor, calculateProjectCostLineTotalMinor(0.25, 1250));
+  assert.equal(pricedLine.currencyCode, "TRY");
+
+  const overlapFixture = createDom250SplitMaterialSnapshot({ overlapPart: true });
+  const overlapJson = JSON.stringify(overlapFixture.snapshot);
+  const blocked = createProjectQuoteRevision(createFirstRevision({ pricingSnapshot: overlapFixture.snapshot }));
+  assert.equal(blocked.status, "blocked");
+  assert.equal(blocked.revision, null);
+  assert.match(blocked.diagnostics.join(" "), /farklı malzeme katalog grupları arasında/);
+  assert.equal(JSON.stringify(overlapFixture.snapshot), overlapJson);
+  const legacyInput = createFirstRevision({ pricingSnapshot: overlapFixture.snapshot });
+  delete legacyInput.sourceIntegrityVersion;
+  const legacy = createProjectQuoteRevision(legacyInput);
+  assert.equal(legacy.status, "ready", legacy.diagnostics.join("; "));
+});
+
+test("DOM-250 strict quote sourceId collisions remain blocked when catalog resource IDs differ", () => {
+  const fixture = createDom250SplitMaterialSnapshot({ duplicateSourceId: true });
+  const original = JSON.stringify(fixture.snapshot);
+  const strict = createProjectQuoteRevision(createFirstRevision({ pricingSnapshot: fixture.snapshot }));
+  assert.equal(strict.status, "blocked");
+  assert.equal(strict.revision, null);
+  assert.match(strict.diagnostics.join(" "), /kaynak kimliği aynı kaynak türü içinde katalog grupları arasında benzersiz olmalıdır/);
+  assert.equal(JSON.stringify(fixture.snapshot), original);
+  const legacyInput = createFirstRevision({ pricingSnapshot: fixture.snapshot });
+  delete legacyInput.sourceIntegrityVersion;
+  const legacy = createProjectQuoteRevision(legacyInput);
+  assert.equal(legacy.status, "ready", legacy.diagnostics.join("; "));
+});

@@ -2066,3 +2066,14 @@ Strict quote revisions (sourceIntegrityVersion: 1) validate directional edge-ban
 The existing catalog contract remains strict: resource type must be edge-banding, catalog resource ID must be present, source unit must equal the cost-line unit (mm or m), and source direction must equal the cost-line direction. Wrong resource type, missing catalog ID, unit mismatch and direction mismatch are rejected. Legacy revisions without the strict source-integrity marker remain readable and are not retroactively assigned Part ownership.
 
 Automated regressions cover valid and foreign Part IDs for both net-consumption and stock-sheet-purchase snapshots, the four catalog metadata mismatch classes, blocked/null behavior, and legacy compatibility. No price, currency, unit conversion, geometry, adapter, CNC output or physical production approval is inferred.
+
+
+## DOM-250 — strict quote source identity and panel Part ownership collisions
+
+For strict quote revisions (sourceIntegrityVersion: 1), a panel Part listed by a net-consumption material source row may appear in only one panel-material cost row. The check is global across the snapshot: assigning the same Part to a second material catalog group, or repeating it in another row of the same group, blocks revision creation with revision: null. Disjoint Part subsets across separate material groups remain valid.
+
+Strict source identity remains scoped to the pair (sourceType, sourceId). Reusing a sourceId for a second row is rejected even when that row supplies a different resourceId; adding the catalog resource ID to the identity key would conceal this collision. Equal textual IDs under different source types remain separate source namespaces.
+
+Directional edge-band rows are deliberately excluded from the panel-material uniqueness set: one physical panel can legitimately be referenced by several edge directions. For stock-sheet-purchase pricing, validated stock-sheet groups remain the authoritative panel Part scope and already reject a Part repeated across groups. No price, currency, quantity, unit conversion or cost total is rewritten. Legacy revisions without the strict source-integrity marker remain readable.
+
+Automated coverage includes disjoint material groups, cross-group Part overlap, repeated source identity with a different catalog resource ID, immutable input behavior, explicit quantity/unit/price/currency retention, and legacy compatibility. This does not verify a supplier catalogue, material composition, CNC program or physical workshop process.

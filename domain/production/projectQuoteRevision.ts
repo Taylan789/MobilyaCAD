@@ -607,9 +607,11 @@ function validateQuoteSummary(value: unknown, strictSourceIntegrity = false, all
       if (!allowedCategories.includes(line.category)) {
         throw new Error("Teklif kaynak türü maliyet kategorisiyle uyuşmuyor.");
       }
+      // sourceId is scoped by sourceType, not by resourceId: reusing it for a different
+      // catalog resource must remain a collision rather than becoming a second identity.
       const sourceIdentity = JSON.stringify([source.sourceType, sourceId]);
       if (sourceIdentities.has(sourceIdentity)) {
-        throw new Error("Teklif snapshot kaynak satırı eşlemesi yinelenemez: " + sourceIdentity + ".");
+        throw new Error("Teklif snapshot kaynak kimliği aynı kaynak türü içinde katalog grupları arasında benzersiz olmalıdır: " + sourceIdentity + ".");
       }
       sourceIdentities.add(sourceIdentity);
       if (source.sourceType === "production-consumption" && line.category === "material" && source.sourcePartIds === undefined) {
@@ -858,21 +860,19 @@ function validateMaterialCostBasisSnapshot(value: unknown, quoteSummary: Record<
   }
 }
 
-function validateStrictDirectionalEdgeBandPartOwnership(
+function validateStrictQuotePartOwnership(
   quoteSummary: Record<string, unknown>,
   materialCostBasis: unknown
 ): void {
   const lineSources = quoteSummary.lineSources as Array<Record<string, unknown>>;
   const costSummary = quoteSummary.costSummary;
   if (!isRecord(costSummary) || !Array.isArray(costSummary.lines)) {
-    throw new Error("Yönlü kenar bandı Part kapsamı doğrulaması için teklif maliyet satırları bulunmalıdır.");
+    throw new Error("Teklif Part kapsamı doğrulaması için teklif maliyet satırları bulunmalıdır.");
   }
-
   const linesById = new Map<string, Record<string, unknown>>();
   for (const line of costSummary.lines) {
     if (isRecord(line) && typeof line.id === "string") linesById.set(line.id, line);
   }
-
   const panelPartIds = new Set<string>();
   if (isRecord(materialCostBasis) && materialCostBasis.basis === "stock-sheet-purchase") {
     if (!Array.isArray(materialCostBasis.stockSheetGroups)) {
@@ -887,20 +887,29 @@ function validateStrictDirectionalEdgeBandPartOwnership(
       }
     }
   } else {
+    const panelPartOwners = new Map<string, string>();
     for (const source of lineSources) {
-      if (
-        source.sourceType !== "production-consumption" ||
-        source.resourceType === "edge-banding" ||
-        !Array.isArray(source.sourcePartIds)
-      ) continue;
+      if (source.sourceType !== "production-consumption" || source.resourceType === "edge-banding") continue;
       const line = linesById.get(source.costLineId as string);
-      if (line?.category !== "material") continue;
+      if (line?.category !== "material" || !Array.isArray(source.sourcePartIds)) continue;
+      // One physical panel Part can belong to only one panel-material source row.
+      // Edge-band rows are excluded because one panel can legitimately own several edge directions.
+      const catalogGroupId = typeof source.resourceId === "string" ? source.resourceId : source.sourceId;
       for (const rawPartId of source.sourcePartIds) {
-        panelPartIds.add(requireIdentifier(rawPartId, "Panel malzeme kaynak Part kimliği"));
+        const partId = requireIdentifier(rawPartId, "Panel malzeme kaynak Part kimliği");
+        const previousGroupId = panelPartOwners.get(partId);
+        if (previousGroupId !== undefined) {
+          const collisionScope = previousGroupId === catalogGroupId
+            ? "aynı malzeme kaynak grubunda"
+            : "farklı malzeme katalog grupları arasında";
+          throw new Error("Panel kaynak Part kimliği " + collisionScope +
+            " birden fazla maliyet satırına atanamaz: " + partId + ".");
+        }
+        panelPartOwners.set(partId, catalogGroupId);
+        panelPartIds.add(partId);
       }
     }
   }
-
   for (const source of lineSources) {
     if (source.resourceType !== "edge-banding") continue;
     const line = linesById.get(source.costLineId as string);
@@ -916,7 +925,6 @@ function validateStrictDirectionalEdgeBandPartOwnership(
     }
   }
 }
-
 function validatePricingSnapshot(value: unknown, strictSourceIntegrity = false): asserts value is ProjectQuotePricingSnapshot {
   if (!isRecord(value)) {
     throw new Error("Teklif fiyat snapshot'ı geçerli bir nesne olmalıdır.");
@@ -951,7 +959,7 @@ function validatePricingSnapshot(value: unknown, strictSourceIntegrity = false):
   }
   if (value.schemaVersion === 2) validateMaterialCostBasisSnapshot(value.materialCostBasis, quoteSummary);
   if (strictSourceIntegrity) {
-    validateStrictDirectionalEdgeBandPartOwnership(
+    validateStrictQuotePartOwnership(
       quoteSummary,
       value.schemaVersion === 2 ? value.materialCostBasis : null
     );

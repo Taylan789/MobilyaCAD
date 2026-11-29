@@ -4080,3 +4080,28 @@ Bilinen sınırlar: Legacy JSON v1/CSV continue to fail closed for unsupported p
 
 
 **DOM-249 teslimat kanıtı:** [Implementation commit e4814693](https://github.com/Taylan789/MobilyaCAD/commit/e481469308d3c1c5b272f3a8de360ce8131db04d) · [CI](https://github.com/Taylan789/MobilyaCAD/actions/runs/46247895828) · [QA](https://github.com/Taylan789/MobilyaCAD/actions/runs/46247895769) · [Pages deployment](https://github.com/Taylan789/MobilyaCAD/actions/runs/46247895899). Deployment log exact SHA'yı doğrular: e481469308d3c1c5b272f3a8de360ce8131db04d.
+
+
+## 29 Kasım 2026 13:16 TRT — DOM-250 IMPLEMENTED (exact-SHA verification pending)
+
+Kullanıcı akışı: Teklif revizyonu hazırlanırken aynı fiziksel panel Part'ın iki ayrı malzeme tüketim satırına veya farklı malzeme katalog gruplarına yazılması, kaynak kimliği aynı kalıp katalog kaynağı değiştirildiğinde ise bu çakışmanın gizlenmesi önlenir.
+
+Kabul kriterleri:
+- Net tüketim panel malzeme satırları arasında Part ID kümeleri ayrık olmalıdır; aynı Part ikinci satırda görünürse revizyon atomik olarak blocked / revision: null döner.
+- sourceType + sourceId kimliği, resourceId değişse bile benzersiz kalır; aynı kaynak kimliğinin ikinci katalog grubunda kullanılması reddedilir.
+- Ayrık Part kapsamına sahip farklı katalog grupları kabul edilir.
+- Kenar bandı satırlarının aynı panel Part'ı farklı yönlerde referanslaması geçerliliğini korur; levha satın alma gruplarının mevcut Part benzersizliği değişmez.
+- Miktar, mm/m/m2 birimi, birim fiyat, para birimi ve toplamlar değiştirilmez; legacy strict marker taşımayan geçmişler okunabilir kalır.
+
+10/10 checklist delta: Üretim/veri güvenilirliği — net tüketim tekliflerinde panel Part sahipliği katalog grupları arasında ayrık, strict kaynak kimliği ise kaynak türü içinde benzersiz olarak doğrulanır. CAD Core/UX/geometri/viewport performansı değişmez; p95/bellek NOT MEASURED. CNC, tedarikçi ve fiziksel atölye uygunluğu iddia edilmez.
+
+Değişen dosyalar: domain/production/projectQuoteRevision.ts, domain/production/projectQuoteRevision.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md.
+
+Exact-SHA doğrulama: implementation commit oluşturulduktan sonra CI, QA ve Pages sonuçlarıyla güncellenecek.
+
+Sıradaki 3–5 görev:
+1. DOM-251 — ardışık teklif revizyonlarında sourceId/resourceId/Part kapsamı değişikliklerini aynı kimlik kurallarıyla karşılaştır; fiyat ve para birimi farklarını ayrı tut.
+2. UI-owned INT-003 — PR #206 startup/new/save/open JSON v2 envelope entegrasyonu ayrı frontend sahipliğinde kalır.
+3. Specialist-owned INT-002 — JSON v2/v3 ve CSV adapter round-trip; specialist branch/job bulunana kadar adapter dosyalarına dokunma.
+4. Specialist-owned PERF-001 — tekrarlanabilir viewport p95/bellek profiling baseline'ı; halen NOT MEASURED.
+5. QA-003 — INT-002 exact-SHA adapter kanıtı gelene kadar BLOCKED.
