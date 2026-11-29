@@ -4186,8 +4186,9 @@ Sıradaki 3–5 görev:
 **Known limits:** No supplier authenticity, physical sheet yield/kerf, CNC postprocessor, machine coordinates or workshop safety validation is claimed. The four moderate full-tree dependency advisories and existing lint/bundle warnings are not addressed by this test-only slice.
 
 
-### DOM-253 QA düzeltmesi — 29 Kasım 2026 16:44 TRT
+### DOM-253 QA düzeltmesi — 29 Kasım 2026 16:44 TRT (VERIFIED)
 
 - İlk exact-SHA CI #46269207567 başarılı; QA #46269207568 yalnızca yeni DOM-253 (#511) coverage assertion'ında başarısız oldu (926/927 domain test geçti). Pages #46269207624 exact-SHA QA kapısında deployment'ı atladı.
 - Düzeltme, legacy v1 snapshot ile resourceType geçişini ve legacy labor satırı ile sourceType/tariffId geçişini ayrı ayrı doğrular; bu alanlar artık 19 anahtarın coverage kontrolüne dahil edilir. Strict source-type/category doğrulaması değiştirilmedi, hiçbir test silinmedi veya gevşetilmedi.
-- Corrected SHA için CI/QA/Pages doğrulaması bekleniyor; test sitesi güncellendiği iddia edilmez.
+- Correction implementation/test SHA 2c2a68ff: CI #46269407494 SUCCESS, QA #46269407499 SUCCESS (541/541 frontend + 927/927 domain), Pages #46269407505 SUCCESS; exact deployed SHA confirmed.
+- Documentation-only follow-up HEAD 3fcb30dc666643cf4a789c56c2ef3c9c7299f303: CI #46269570930 SUCCESS, QA #46269570806 SUCCESS, Pages #46269570858 SUCCESS; pages_build_version exactly matches 3fcb30dc666643cf4a789c56c2ef3c9c7299f303.

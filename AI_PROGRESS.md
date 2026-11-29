@@ -2817,13 +2817,14 @@
 - Next: DOM-254 — versioned standalone JSON serialize/parse for provenance-only comparison, separate from the monetary comparison file contract.
 
 
-## 29 Kasım 2026 16:44 TRT — DOM-253 QA correction (exact-SHA verification pending)
+## 29 Kasım 2026 16:44 TRT — DOM-253 QA correction (VERIFIED)
 
 - First implementation/test SHA f7dc6539: CI [#46269207567](https://github.com/Taylan789/MobilyaCAD/actions/runs/46269207567) SUCCESS; QA [#46269207568](https://github.com/Taylan789/MobilyaCAD/actions/runs/46269207568) FAILED only at DOM-253 test #511 after 926/927 domain tests passed; Pages [#46269207624](https://github.com/Taylan789/MobilyaCAD/actions/runs/46269207624) withheld deployment at the exact-SHA QA gate.
 - Failure: the coverage assertion checked only strict fixture rows and omitted sourceType/resourceType transitions that were intended to be exercised by the mixed legacy/strict pair.
 - Correction: use a legacy pricing-snapshot v1 target without materialCostBasis; change resourceType/resourceId/resourceUnit on its material row and sourceType/sourceId/tariffId on its labor row. The coverage assertion now includes both legacy transition rows. Strict category/source-type rules and all existing tests remain unchanged.
 - Changed files: domain/production/projectQuoteRevision.test.mjs, AI_COORDINATION.md, PRODUCT_ROADMAP.md, AI_PROGRESS.md.
-- New exact-SHA CI/QA/Pages: pending; no successful test or deployment is claimed.
+- Corrected implementation/test SHA 2c2a68ff is verified: CI #46269407494 SUCCESS; QA #46269407499 SUCCESS (541/541 frontend + 927/927 domain, DOM-253 #511, strict TypeScript, production build, lint 36 warnings/0 errors, production audit 0 vulnerabilities); Pages #46269407505 SUCCESS with exact pages_build_version 2c2a68ff4b5729466c23c44f9de886b418bbfb62.
+- Documentation-only follow-up commit 3fcb30dc666643cf4a789c56c2ef3c9c7299f303 also passed CI #46269570930, QA #46269570806 and Pages #46269570858; Pages confirms exact deployed SHA 3fcb30dc666643cf4a789c56c2ef3c9c7299f303.
 
 
 - **10/10 checklist delta:** reliability/data-integrity coverage now exercises all 19 quote provenance fields, stable cost-line ordering, immutable revision input and both mixed legacy/strict directions. CAD Core/UX unchanged; viewport p95/memory NOT MEASURED; adapter round-trip remains specialist-owned; CNC/machine/workshop verification remains human/producer validation.
