@@ -16,11 +16,7 @@ export function MobilyaCadLogo({
     .join(" ");
 
   return (
-    <div
-      className={classes}
-      role="img"
-      aria-label="MobilyaCAD — mobilya tasarım stüdyosu"
-    >
+    <div className={classes} role="img" aria-label="MobilyaCAD Studio">
       <span className="mc-brand__mark" aria-hidden="true">
         <svg
           className="mc-brand__mark-art"
