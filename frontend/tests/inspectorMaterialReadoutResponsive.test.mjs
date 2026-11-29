@@ -21,8 +21,8 @@ test("selected-part material readout stacks provenance and thickness in a narrow
 test("the thickness label is tied to the selected part's real catalog values", () => {
   assert.match(component, /className="cad-part-material-summary"/);
   assert.match(component, /className="cad-part-material-thickness"/);
-  assert.match(component, /assignedMaterial\.thicknessesMm\.join\(" \/ ")/);
-  assert.match(component, /className=\{\x60cad-part-material-source is-\$\{materialSource\}\x60\}/);
+  assert.ok(component.includes('assignedMaterial.thicknessesMm.join(" / ")'));
+  assert.ok(component.includes("className={`cad-part-material-source is-${materialSource}`}"));
   assert.match(responsiveCss, /\.cad-part-material-thickness::before[\s\S]*?content:\s*"KALINLIK"/);
 });
 
