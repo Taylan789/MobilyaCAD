@@ -66,3 +66,23 @@ test("selection readout adapts to the real HUD width left by side docks", () => 
   assert.ok(styles.includes('content: "ÜST ÖĞE"'));
   assert.match(styles, /@media\s*\(forced-colors:\s*active\)/);
 });
+
+
+test("viewport selection kind uses distinct semantic accents for furniture and parts", () => {
+  assert.match(
+    scene,
+    /data-selection-kind=\{selectedPart \? "part" : "furniture"\}/,
+  );
+  assert.match(
+    styles,
+    /\.cad-viewport-selection-readout\[data-selection-kind="furniture"\]\s*\{[^}]*border-left-color:\s*#8db7d2/s,
+  );
+  assert.match(
+    styles,
+    /\.cad-viewport-selection-readout\[data-selection-kind="part"\]\s*\{[^}]*border-left-color:\s*#c39470/s,
+  );
+  assert.match(
+    styles,
+    /@media\s*\(forced-colors:\s*active\)[\s\S]*?data-selection-kind="part"[\s\S]*?border-left-color:\s*Highlight/,
+  );
+});
