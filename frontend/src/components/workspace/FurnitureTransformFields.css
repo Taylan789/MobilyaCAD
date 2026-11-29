@@ -216,3 +216,75 @@
     outline-color: Highlight !important;
   }
 }
+
+
+/* UI-TRANSFORM-AXIS-CONTEXT-001 — separate plan coordinates from elevation. */
+.cad-transform-axis-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+}
+
+.cad-transform-axis-label {
+  justify-content: flex-start;
+  gap: 6px;
+}
+
+.cad-transform-axis-field--y {
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr) minmax(110px, .62fr);
+  align-items: center;
+  gap: 9px;
+  padding-inline: 8px;
+}
+
+.cad-transform-axis-field--y .cad-transform-axis-label {
+  justify-content: flex-start;
+  font-size: 9px !important;
+}
+
+.cad-transform-axis-field--y .cad-transform-axis-value {
+  width: 100%;
+  max-width: 190px;
+  justify-self: end;
+}
+
+@media (max-width: 350px) {
+  .cad-transform-axis-field--y {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cad-transform-axis-field--y .cad-transform-axis-value {
+    max-width: none;
+  }
+}
+
+@container (max-width: 250px) {
+  .cad-transform-axis-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cad-transform-axis-field--y {
+    grid-column: 1;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cad-transform-axis-field--y .cad-transform-axis-value {
+    max-width: none;
+  }
+}
+
+/* UI-TRANSFORM-DRAFT-RETENTION-001 — mark uncommitted values without masking validation. */
+.cad-transform-axis-value input[data-dirty="true"]:not([aria-invalid="true"]),
+.cad-transform-rotation__value input[data-dirty="true"]:not([aria-invalid="true"]) {
+  border-color: rgba(142, 181, 206, .62) !important;
+  background: rgba(33, 52, 64, .86) !important;
+  box-shadow: inset 2px 0 0 #8eb5ce;
+}
+
+@media (forced-colors: active) {
+  .cad-transform-axis-value input[data-dirty="true"],
+  .cad-transform-rotation__value input[data-dirty="true"] {
+    border-color: Highlight !important;
+    box-shadow: none;
+  }
+}
