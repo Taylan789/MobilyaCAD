@@ -3897,7 +3897,7 @@ Düzeltilmiş uygulama commit'i [ea80b08b](https://github.com/Taylan789/MobilyaC
 
 ## 29 Kasım 2026 06:08 TRT — DOM-244 IMPLEMENTED (exact-SHA verification pending)
 
-**Ürün davranışı:** `validateProjectSheetCutPlanFreshness` artık proje üretim raporunun durum sözleşmesini doğrular. `blocked` rapor `canExport=false` ve `result=null` olmalıdır; `ready` rapor `canExport=true` taşımalı ve desteklenmeyen/engellenmiş mobilya, proje hatası veya export blocker tanısı içermemelidir. `empty` rapor export edilebilir olarak işaretlenemez. Çelişkili raporlar freshness aşamasında `blocked` döner; `result` ve JSON `null` kalır.
+**Ürün davranışı:** Freshness katmanı mevcut Part snapshot'ının değişip değişmediğini doğrular; export adapter'ının desteklemediği bir alan nedeniyle `canExport=false` olan `ready` rapor yine de `fresh` olabilir. `blocked` üretim raporu ise `canExport=false` ve `result=null` taşımalıdır; çelişkili blocked giriş `blocked/null` döner. JSON v2/v3 export kapısı bundan ayrıdır ve yalnızca `ready`, `canExport=true` ve boş structured production diagnostics ile JSON üretir. Kısmi sonuç taşıyan hatalı blocked rapor export edilmez; doğrulanmış tanı/provenance korunur.
 
 **Regresyonlar:** Gerçek `calculateCabinetProjectProductionWithDiagnostics` çıktısı üzerinden JSON v2 ve v3 planı oluşturulup freshness/export kapısından geçiriliyor. Tam `ProjectPartSnapshot` karşılaştırılıyor; v3 kullanıcı levha kaynağı/revizyonu korunuyor. Gerçek malzeme kimliği çakışması tanısı ve provenance bilgisi export raporuna taşınıyor; bloklu veya tutarsız rapordan kısmi JSON üretilemiyor.
 
@@ -3915,3 +3915,18 @@ Düzeltilmiş uygulama commit'i [ea80b08b](https://github.com/Taylan789/MobilyaC
 5. QA-003 — remains blocked until INT-002 exact-SHA adapter evidence exists.
 
 **Bilinen sınırlar:** JSON v1/CSV adapter desteği olmayan `panelGeometry`, `edgeBandingByEdge` and explicit hardware fields remain fail-closed. No CNC-ready output or physical production approval is claimed.
+
+
+## 29 Kasım 2026 06:18 TRT — DOM-244 QA correction (exact-SHA verification pending)
+
+**İlk doğrulama:** Implementation [f5b598fc](https://github.com/Taylan789/MobilyaCAD/commit/f5b598fc4cf84b83d1896de877460794e9f7c054) için CI [#46219389481](https://github.com/Taylan789/MobilyaCAD/actions/runs/46219389481) başarılı; QA [#46219389444](https://github.com/Taylan789/MobilyaCAD/actions/runs/46219389444) 27/912 domain testinde başarısız oldu. Testler, export-only blocker bulunan bir `ready` raporun snapshot açısından hâlâ `fresh` olabileceğini gösterdi. Pages gate [#46219389532](https://github.com/Taylan789/MobilyaCAD/actions/runs/46219389532) başarısız olduğundan bu SHA yayınlanmadı.
+
+**Düzeltme:** Freshness ve export readiness ayrıldı. Freshness mevcut Part snapshot'ını doğrular; `ready + canExport=false` rapor freshness bakımından `fresh` kalabilir. Blocked girişin `canExport=false` ve `result=null` olması zorunludur. Export kapısı ise `ready + canExport=true + diagnostics=[]` koşulunu korur. Hatalı blocked rapor kısmi Part sonucu taşısa bile export `blocked/null` döner ve yapılandırılmış production provenance tanıları korunur.
+
+**Gerçek üretim raporu regresyonları:** JSON v2/v3 tam Part snapshot'ı, kullanıcı levha kaynağı/revizyonu ve gerçek malzeme kimliği çakışması provenance'ı doğrulanır. Nesting fixture'ları artık açık katalog `materialId` taşır; varsayılan/uydurma malzeme kimliği eklenmez.
+
+**Doğrulama:** Düzeltme commit'inin exact-SHA CI/QA, strict TypeScript, lint, production build, audit ve Pages sonuçları bekleniyor.
+
+**10/10 checklist delta:** Snapshot freshness ile export adapter readiness arasındaki semantik ayrım testle korunuyor; blocked partial result sızıntısı ve structured provenance kaybı kapatılıyor. CAD Core/UX ve viewport p95/bellek bu dilimde değişmedi; fiziksel CNC/atölye doğrulaması yapılmadı.
+
+**Sıradaki görev:** DOM-245 — JSON v2/v3 snapshot'ında panelGeometry, per-edge edge-band, grain, material identity, mm dimensions and quantity alanlarının round-trip bütünlüğünü doğrula.

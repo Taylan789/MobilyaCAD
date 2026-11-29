@@ -385,7 +385,15 @@ export function createFreshProjectSheetCutPlanExport(value: unknown): ProjectShe
     const productionMessages = formatProductionDiagnostics(productionDiagnostics);
     if (productionReport.status !== "ready" || productionDiagnostics.length > 0) {
       if (productionReport.status === "blocked" && productionReport.result !== null) {
-        throw createSafeValidationError("Blocked proje üretim raporu kısmi Part sonucu taşıyamaz.");
+        const partialResultMessage = "Blocked proje üretim raporu kısmi Part sonucu taşıyamaz.";
+        return blocked(
+          "blocked",
+          productionMessages.includes(partialResultMessage)
+            ? productionMessages
+            : [...productionMessages, partialResultMessage],
+          [],
+          productionDiagnostics
+        );
       }
       const fallback = productionReport.status === "empty"
         ? "Boş proje üretim raporu kesim planı dışa aktarımı sağlayamaz."

@@ -295,8 +295,10 @@ function projectReportWithCutout({ invalid = false } = {}) {
 }
 
 test("DOM-244 real project report preserves complete Part identity through JSON v2/v3 freshness and export", () => {
+  const furniture = cabinetRequest("dom244-ready-cabinet");
+  furniture.furniture.materialId = "mdf-18";
   const report = calculateCabinetProjectProductionWithDiagnostics({
-    schemaVersion: 1, furniture: [cabinetRequest("dom244-ready-cabinet")]
+    schemaVersion: 1, furniture: [furniture]
   });
   assert.equal(report.status, "ready", report.firstError ?? "");
   assert.equal(report.canExport, true);
@@ -375,8 +377,10 @@ test("DOM-244 real material-identity conflict provenance remains blocked at JSON
   );
   assert.ok(conflictDiagnostic?.materialIdentityConflict);
 
+  const readyFurniture = cabinetRequest("dom244-source-cabinet");
+  readyFurniture.furniture.materialId = "mdf-18";
   const readyReport = calculateCabinetProjectProductionWithDiagnostics({
-    schemaVersion: 1, furniture: [cabinetRequest("dom244-source-cabinet")]
+    schemaVersion: 1, furniture: [readyFurniture]
   });
   assert.equal(readyReport.status, "ready", readyReport.firstError ?? "");
   assert.ok(readyReport.result);
@@ -408,6 +412,7 @@ test("DOM-244 real material-identity conflict provenance remains blocked at JSON
   assertBlocked(blockedV3, "blocked", /kısmi Part sonucu taşıyamaz/);
   assert.equal(blockedV3.result, null);
   assert.equal(blockedV3.json, null);
+  assert.deepEqual(blockedV3.productionDiagnostics, blockedV2.productionDiagnostics);
 });
 
 test("unsupported family diagnostics reach the export gate with source context and no partial JSON", () => {

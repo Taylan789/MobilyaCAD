@@ -265,46 +265,51 @@ test("bozuk güncel üretim raporu veya bozuk kayıtlı JSON blocked olur", () =
   assertNotFresh(invalidJson, "blocked");
 });
 
-test("DOM-244 freshness blocks contradictory ready and partial blocked production reports", () => {
+test("DOM-244 snapshot freshness remains distinct from export readiness and blocks partial reports", () => {
   const parts = [part()];
   const json = savedPlanV2(parts, undefined, ["part-1"]);
-  const readyButNotExportable = {
+  const readyWithExportBlocker = {
     ...productionReport(parts),
     canExport: false,
     exportBlockers: ["Donanım BOM alanı mevcut export formatında desteklenmiyor."]
   };
-  const blockedReady = validateProjectSheetCutPlanFreshness({
-    schemaVersion: 1, savedPlanJson: json,
-    productionReport: readyButNotExportable, currentSelectedPartIds: ["part-1"]
-  });
-  assertNotFresh(blockedReady, "blocked");
-  assert.match(blockedReady.diagnostics.join(" "), /canExport=true/);
 
-  const readyWithDiagnostics = {
-    ...productionReport(parts),
-    blockedFurniture: [{
-      furnitureId: "furniture-1", family: "cabinet",
-      code: "invalid-material", message: "Malzeme kimliği çakışıyor."
-    }],
-    firstError: "Malzeme kimliği çakışıyor."
-  };
-  const blockedDiagnostics = validateProjectSheetCutPlanFreshness({
-    schemaVersion: 1, savedPlanJson: json,
-    productionReport: readyWithDiagnostics, currentSelectedPartIds: ["part-1"]
+  const fresh = validateProjectSheetCutPlanFreshness({
+    schemaVersion: 1,
+    savedPlanJson: json,
+    productionReport: readyWithExportBlocker,
+    currentSelectedPartIds: ["part-1"]
   });
-  assertNotFresh(blockedDiagnostics, "blocked");
-  assert.match(blockedDiagnostics.diagnostics.join(" "), /Malzeme kimliği çakışıyor/);
+  assert.equal(fresh.status, "fresh");
+  assert.equal(fresh.json, json);
+
+  const exported = createFreshProjectSheetCutPlanExport({
+    schemaVersion: 1,
+    freshness: {
+      schemaVersion: 1,
+      savedPlanJson: json,
+      productionReport: readyWithExportBlocker,
+      currentSelectedPartIds: ["part-1"]
+    }
+  });
+  assertNotFresh(exported, "blocked");
+  assert.match(exported.diagnostics.join(" "), /Donanım BOM alanı/);
+  assert.equal(exported.json, null);
 
   const partialBlocked = {
-    ...productionReport(parts), status: "blocked", canExport: false,
+    ...productionReport(parts),
+    status: "blocked",
+    canExport: false,
     firstError: "Gövde konstrüksiyonu doğrulanamadı."
   };
-  const blockedPartial = validateProjectSheetCutPlanFreshness({
-    schemaVersion: 1, savedPlanJson: json,
-    productionReport: partialBlocked, currentSelectedPartIds: ["part-1"]
+  const blocked = validateProjectSheetCutPlanFreshness({
+    schemaVersion: 1,
+    savedPlanJson: json,
+    productionReport: partialBlocked,
+    currentSelectedPartIds: ["part-1"]
   });
-  assertNotFresh(blockedPartial, "blocked");
-  assert.match(blockedPartial.diagnostics.join(" "), /result=null/);
+  assertNotFresh(blocked, "blocked");
+  assert.match(blocked.diagnostics.join(" "), /result=null/);
 });
 
 test("boş kayıtlı plan yalnızca boş güncel üretim snapshot'ında fresh kalır", () => {
