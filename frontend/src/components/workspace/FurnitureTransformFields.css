@@ -288,3 +288,16 @@
     box-shadow: none;
   }
 }
+
+
+/* UI-TRANSFORM-DRAFT-RETENTION-001 — keep multiple axis errors readable together. */
+.cad-transform-validation-list {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.cad-transform-validation > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
