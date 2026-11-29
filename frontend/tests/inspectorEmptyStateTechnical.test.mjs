@@ -10,18 +10,18 @@ const workspaceStyles = readFileSync(
 
 test("the inspector keeps its no-selection guidance and offers one real catalog handoff", () => {
   const emptyBranch = appSource.match(
-    /<div className="cad-inspector-empty">([\\s\\S]*?)<\\/div>\\s*\\)\\s*}/
+    /<div className="cad-inspector-empty">([\s\S]*?)<\/div>\s*\)\s*}/
   );
 
   assert.ok(emptyBranch, "the existing no-selection state remains in the inspector");
-  assert.match(emptyBranch[1], /<Box\\s*\\/>/);
-  assert.match(emptyBranch[1], /<strong>Mobilya seçilmedi<\\/strong>/);
-  assert.match(emptyBranch[1], /3D sahneden veya[\\s\\S]*?bir mobilya seç/);
-  assert.equal((emptyBranch[1].match(/<button\\b/gi) ?? []).length, 1);
+  assert.match(emptyBranch[1], /<Box\s*\/>/);
+  assert.match(emptyBranch[1], /<strong>Mobilya seçilmedi<\/strong>/);
+  assert.match(emptyBranch[1], /3D sahneden veya[\s\S]*?bir mobilya seç/);
+  assert.equal((emptyBranch[1].match(/<button\b/gi) ?? []).length, 1);
   assert.match(emptyBranch[1], /className="cad-inspector-empty__action"/);
-  assert.match(emptyBranch[1], /setLeftPanelMode\\("catalog"\\)/);
-  assert.match(emptyBranch[1], /setLeftDockCollapsed\\(false\\)/);
-  assert.match(emptyBranch[1], /setMobilePanel\\(isCompactViewport \\? "catalog" : null\\)/);
+  assert.match(emptyBranch[1], /setLeftPanelMode\("catalog"\)/);
+  assert.match(emptyBranch[1], /setLeftDockCollapsed\(false\)/);
+  assert.match(emptyBranch[1], /setMobilePanel\(isCompactViewport \? "catalog" : null\)/);
 });
 
 test("the no-selection state becomes a compact technical identity rail", () => {
