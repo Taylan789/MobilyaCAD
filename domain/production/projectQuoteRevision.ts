@@ -2784,11 +2784,34 @@ export interface ProjectQuoteRevisionSourceMapProvenance {
   hardwareSourceReferences?: readonly string[];
 }
 
+export type ProjectQuoteRevisionSourceMapProvenanceChangedField =
+  | "sourceType"
+  | "sourceId"
+  | "sourceReference"
+  | "tariffId"
+  | "sourcePartIds"
+  | "resourceType"
+  | "resourceId"
+  | "resourceUnit"
+  | "edgeDirection"
+  | "rollCount"
+  | "rollLengthMm"
+  | "purchasedLengthMm"
+  | "furnitureIds"
+  | "planSourceReference"
+  | "priceSourceReference"
+  | "hardwareId"
+  | "hardwareUnit"
+  | "hardwareFurnitureIds"
+  | "hardwareSourceReferences";
+
 export interface ProjectQuoteRevisionSourceMapProvenanceChange {
   type: "added" | "removed" | "changed";
   costLineId: string;
   from: ProjectQuoteRevisionSourceMapProvenance | null;
   to: ProjectQuoteRevisionSourceMapProvenance | null;
+  /** Present on matched changed rows; monetary values remain in the quote comparison API. */
+  changedFields?: readonly ProjectQuoteRevisionSourceMapProvenanceChangedField[];
 }
 
 export interface ProjectQuoteRevisionSourceMapStockSheetGroupProvenance {
@@ -2873,6 +2896,37 @@ function createSourceMapProvenanceSnapshot(
     ...(line.hardwareFurnitureIds === undefined ? {} : { hardwareFurnitureIds: [...line.hardwareFurnitureIds] }),
     ...(line.hardwareSourceReferences === undefined ? {} : { hardwareSourceReferences: [...line.hardwareSourceReferences] })
   };
+}
+
+const sourceMapProvenanceChangedFieldOrder: readonly ProjectQuoteRevisionSourceMapProvenanceChangedField[] = [
+  "sourceType",
+  "sourceId",
+  "sourceReference",
+  "tariffId",
+  "sourcePartIds",
+  "resourceType",
+  "resourceId",
+  "resourceUnit",
+  "edgeDirection",
+  "rollCount",
+  "rollLengthMm",
+  "purchasedLengthMm",
+  "furnitureIds",
+  "planSourceReference",
+  "priceSourceReference",
+  "hardwareId",
+  "hardwareUnit",
+  "hardwareFurnitureIds",
+  "hardwareSourceReferences"
+];
+
+function compareSourceMapProvenanceChangedFields(
+  from: ProjectQuoteRevisionSourceMapProvenance,
+  to: ProjectQuoteRevisionSourceMapProvenance
+): ProjectQuoteRevisionSourceMapProvenanceChangedField[] {
+  return sourceMapProvenanceChangedFieldOrder.filter(
+    field => JSON.stringify(from[field]) !== JSON.stringify(to[field])
+  );
 }
 
 function createSourceMapStockSheetGroupProvenanceSnapshot(
@@ -3028,11 +3082,14 @@ export function compareProjectQuoteRevisionSourceMaps(
       } else if (to === null) {
         counts.removedLineCount += 1;
         changes.push({ type: "removed", costLineId, from, to: null });
-      } else if (JSON.stringify(from) !== JSON.stringify(to)) {
-        counts.changedLineCount += 1;
-        changes.push({ type: "changed", costLineId, from, to });
       } else {
-        counts.unchangedLineCount += 1;
+        const changedFields = compareSourceMapProvenanceChangedFields(from, to);
+        if (changedFields.length > 0) {
+          counts.changedLineCount += 1;
+          changes.push({ type: "changed", costLineId, from, to, changedFields });
+        } else {
+          counts.unchangedLineCount += 1;
+        }
       }
     }
 

@@ -2077,3 +2077,13 @@ Strict source identity remains scoped to the pair (sourceType, sourceId). Reusin
 Directional edge-band rows are deliberately excluded from the panel-material uniqueness set: one physical panel can legitimately be referenced by several edge directions. For stock-sheet-purchase pricing, validated stock-sheet groups remain the authoritative panel Part scope and already reject a Part repeated across groups. No price, currency, quantity, unit conversion or cost total is rewritten. Legacy revisions without the strict source-integrity marker remain readable.
 
 Automated coverage includes disjoint material groups, cross-group Part overlap, repeated source identity with a different catalog resource ID, immutable input behavior, explicit quantity/unit/price/currency retention, and legacy compatibility. This does not verify a supplier catalogue, material composition, CNC program or physical workshop process.
+
+
+## DOM-251 — field-level quote source-map provenance comparison
+
+`compareProjectQuoteRevisionSourceMaps` continues to pair source rows by their validated `costLineId`. When a row exists in both revisions but its source provenance changes, the result now includes a deterministic `changedFields` list. It identifies changes to `sourceType`, `sourceId`, `resourceId`, `sourcePartIds`, and the other source-map provenance fields without forcing consumers to diff the full snapshots themselves.
+
+- `changedFields` is additive and appears only on a matched row whose provenance changed; added/removed rows retain their existing shape. The persisted quote-history schema and comparison schema version do not change.
+- The source-map comparison remains provenance-only. Quantity, cost-line unit, unit price, line total and currency remain the responsibility of `compareProjectQuoteRevisions`; a source/catalog/Part ownership change does not rewrite any commercial value.
+- DOM-251 regression coverage changes only `sourceId`, `resourceId` and `sourcePartIds` across two consecutive strict revisions, asserts the exact field list, preserves m² quantity/price/TRY values, and verifies zero monetary delta plus immutable input history.
+- This API result does not add supplier verification, adapter round-trip, CNC output or physical workshop approval.

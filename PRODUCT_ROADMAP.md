@@ -4100,7 +4100,7 @@ Değişen dosyalar: domain/production/projectQuoteRevision.ts, domain/production
 Exact-SHA doğrulama: final implementation SHA 3c42033514e2543a08894577988db2482384332b için CI [#46252479218](https://github.com/Taylan789/MobilyaCAD/actions/runs/46252479218), QA [#46252479202](https://github.com/Taylan789/MobilyaCAD/actions/runs/46252479202) ve Pages [#46252479186](https://github.com/Taylan789/MobilyaCAD/actions/runs/46252479186) SUCCESS. QA 537/537 frontend + 924/924 domain test, strict TypeScript, production build, lint 36 warnings / 0 errors, audit 0 vulnerabilities. Pages deployment log exact pages_build_version SHA'yı doğrular: 3c42033514e2543a08894577988db2482384332b.
 
 Sıradaki 3–5 görev:
-1. DOM-251 — ardışık teklif revizyonlarında sourceId/resourceId/Part kapsamı değişikliklerini aynı kimlik kurallarıyla karşılaştır; fiyat ve para birimi farklarını ayrı tut.
+1. DOM-252 — DOM-251 field-level provenance diff çıktısını standalone quote-history JSON ve project JSON v2 restore/append sonrasında yeniden doğrula; schema sürümünü değiştirme.
 2. UI-owned INT-003 — PR #206 startup/new/save/open JSON v2 envelope entegrasyonu ayrı frontend sahipliğinde kalır.
 3. Specialist-owned INT-002 — JSON v2/v3 ve CSV adapter round-trip; specialist branch/job bulunana kadar adapter dosyalarına dokunma.
 4. Specialist-owned PERF-001 — tekrarlanabilir viewport p95/bellek profiling baseline'ı; halen NOT MEASURED.
@@ -4108,3 +4108,27 @@ Sıradaki 3–5 görev:
 
 
 **DOM-250 teslimat kanıtı:** [Initial implementation 6ff7c471](https://github.com/Taylan789/MobilyaCAD/commit/6ff7c471313be95d6ef3edab84ae247ca8fac42d) · [diagnostic compatibility 91a742e9](https://github.com/Taylan789/MobilyaCAD/commit/91a742e95ac259acc7bd9bd46ecb8eeecb451fdc) · [final verified commit 3c420335](https://github.com/Taylan789/MobilyaCAD/commit/3c42033514e2543a08894577988db2482384332b). Exact-SHA CI [#46252479218](https://github.com/Taylan789/MobilyaCAD/actions/runs/46252479218) · QA [#46252479202](https://github.com/Taylan789/MobilyaCAD/actions/runs/46252479202) · Pages [#46252479186](https://github.com/Taylan789/MobilyaCAD/actions/runs/46252479186). Test sitesi: https://taylan789.github.io/MobilyaCAD/.
+
+
+## 29 Kasım 2026 14:19 TRT — DOM-251 IMPLEMENTED (exact-SHA verification pending)
+
+**Kullanıcı akışı:** Atölye iki ardışık teklif revizyonunu karşılaştırırken aynı maliyet satırının kaynak kimliği, katalog kaynağı veya bağlı fiziksel Part kümesi değişmişse farkı tek satırda ve alan bazında görür. Fiyat, miktar, birim ve para birimi değişmeden kalırsa provenance karşılaştırması bu ticari değerleri değiştirmez.
+
+**Kabul kriterleri:**
+- Aynı doğrulanmış `costLineId` iki revizyonda da varsa `compareProjectQuoteRevisionSourceMaps` değişen provenance alanlarını deterministik `changedFields` listesiyle verir.
+- `sourceId`, `resourceId` ve `sourcePartIds` değişiklikleri ayrı ayrı tanımlanır; eklenen/silinen satırların mevcut shape'i korunur.
+- Miktar, maliyet satırı birimi, birim fiyat, satır toplamı ve para birimi yalnızca parasal karşılaştırmada kalır; source-map farkı bunları yeniden hesaplamaz.
+- Karşılaştırma girdisi immutable kalır; legacy revision okuma ve schema v1 davranışı değişmez.
+
+**Değişen dosyalar:** `domain/production/projectQuoteRevision.ts`, `domain/production/projectQuoteRevision.test.mjs`, `docs/production-domain-contract.md`, `AI_COORDINATION.md`, `PRODUCT_ROADMAP.md`.
+
+**10/10 checklist delta:** Güvenilirlik/veri bütünlüğü — kaynak/katalog/Part sahipliği farkları artık deterministik alan listesiyle otomatik doğrulanabilir. CAD Core, UX ve viewport performansı değişmedi; p95/bellek NOT MEASURED. CNC, tedarikçi veya fiziksel atölye doğrulaması iddia edilmez.
+
+**Doğrulama:** exact-SHA CI, QA, strict TypeScript, production build, dependency audit ve Pages deployment bekleniyor; sonuç görülmeden başarılı sayılmayacak.
+
+**Sıradaki 3–5 görev:**
+1. DOM-252 — standalone quote-history JSON ve project JSON v2 restore/append sonrasında DOM-251 provenance diff round-trip doğrulaması.
+2. UI-owned INT-003 — PR #206 startup/new/save/open JSON v2 envelope entegrasyonu; frontend sahipliği korunur.
+3. Specialist-owned INT-002 — JSON v2/v3 ve CSV adapter round-trip; uzman dalı bulunana kadar adapter dosyalarına dokunma.
+4. Specialist-owned PERF-001 — tekrarlanabilir viewport p95/bellek profiling; NOT MEASURED.
+5. QA-003 — INT-002 exact-SHA adapter kanıtı gelene kadar BLOCKED.

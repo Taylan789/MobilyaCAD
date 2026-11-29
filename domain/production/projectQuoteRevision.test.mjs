@@ -6110,3 +6110,92 @@ test("DOM-250 strict quote sourceId collisions remain blocked when catalog resou
   const legacy = createProjectQuoteRevision(legacyInput);
   assert.equal(legacy.status, "ready", legacy.diagnostics.join("; "));
 });
+
+
+test("DOM-251 source-map comparison exposes exact source/catalog/Part changes without altering commercial values", () => {
+  const fromSnapshot = createSnapshot();
+  const toSnapshot = createSnapshot();
+  const fromSource = fromSnapshot.quoteSummary.lineSources.find(
+    source => source.sourceType === "production-consumption" && source.resourceType === "material"
+  );
+  const toSource = toSnapshot.quoteSummary.lineSources.find(
+    source => source.sourceType === "production-consumption" && source.resourceType === "material"
+  );
+  assert.ok(fromSource);
+  assert.ok(toSource);
+  assert.ok(fromSource.sourcePartIds?.length);
+
+  const fromLine = fromSnapshot.quoteSummary.costSummary?.lines.find(line => line.id === fromSource.costLineId);
+  const toLine = toSnapshot.quoteSummary.costSummary?.lines.find(line => line.id === toSource.costLineId);
+  assert.ok(fromLine);
+  assert.ok(toLine);
+
+  toSource.sourceId = "dom-251-panel-material-source-v2";
+  toSource.resourceId = "mdf-18-revision-2";
+  toSource.sourcePartIds = ["dom-251-panel-part-a", "dom-251-panel-part-b"];
+
+  const history = createHistoryWithSnapshots(fromSnapshot, toSnapshot);
+  const originalHistoryJson = JSON.stringify(history);
+  const validation = validateProjectQuoteRevisionHistory(history);
+  assert.equal(validation.status, "ready", validation.diagnostics.join("; "));
+
+  const sourceMap = compareProjectQuoteRevisionSourceMaps(history, "quote-r1", "quote-r2");
+  assert.equal(sourceMap.status, "ready", sourceMap.diagnostics.join("; "));
+  assert.ok(sourceMap.comparison);
+  assert.deepEqual(sourceMap.comparison.counts, {
+    addedLineCount: 0,
+    removedLineCount: 0,
+    changedLineCount: 1,
+    unchangedLineCount: sourceMap.comparison.fromLineCount - 1
+  });
+  assert.equal(sourceMap.comparison.changes.length, 1);
+  const provenanceChange = sourceMap.comparison.changes[0];
+  assert.equal(provenanceChange.type, "changed");
+  assert.equal(provenanceChange.costLineId, fromSource.costLineId);
+  assert.deepEqual(provenanceChange.changedFields, ["sourceId", "sourcePartIds", "resourceId"]);
+  assert.equal(provenanceChange.from?.sourceId, fromSource.sourceId);
+  assert.equal(provenanceChange.to?.sourceId, toSource.sourceId);
+  assert.equal(provenanceChange.from?.resourceId, fromSource.resourceId);
+  assert.equal(provenanceChange.to?.resourceId, toSource.resourceId);
+  assert.deepEqual(provenanceChange.from?.sourcePartIds, fromSource.sourcePartIds);
+  assert.deepEqual(provenanceChange.to?.sourcePartIds, toSource.sourcePartIds);
+  assert.ok(Object.isFrozen(provenanceChange.changedFields));
+
+  const commercialValues = (snapshot, costLineId) => {
+    const line = snapshot.quoteSummary.costSummary?.lines.find(item => item.id === costLineId);
+    assert.ok(line);
+    return {
+      quantity: line.quantity,
+      unit: line.unit,
+      unitPriceMinor: line.unitPriceMinor,
+      lineTotalMinor: line.lineTotalMinor,
+      currencyCode: line.currencyCode
+    };
+  };
+  assert.deepEqual(commercialValues(fromSnapshot, fromSource.costLineId), commercialValues(toSnapshot, toSource.costLineId));
+  assert.equal(fromSnapshot.quoteSummary.currencyCode, "TRY");
+  assert.equal(toSnapshot.quoteSummary.currencyCode, "TRY");
+
+  const monetary = compareProjectQuoteRevisions(history, "quote-r1", "quote-r2");
+  assert.equal(monetary.status, "ready", monetary.diagnostics.join("; "));
+  assert.ok(monetary.comparison);
+  assert.equal(monetary.comparison.grandTotalDeltaMinor, 0);
+  assert.deepEqual(monetary.comparison.categoryDeltasMinor, {
+    material: 0,
+    hardware: 0,
+    labor: 0,
+    operation: 0,
+    waste: 0,
+    profit: 0
+  });
+  const materialLineChanges = monetary.comparison.lineChanges.filter(change =>
+    (change.from?.sourceType === "production-consumption" && change.from?.resourceType === "material") ||
+    (change.to?.sourceType === "production-consumption" && change.to?.resourceType === "material")
+  );
+  assert.equal(materialLineChanges.length, 2);
+  assert.equal(materialLineChanges.filter(change => change.type === "removed").length, 1);
+  assert.equal(materialLineChanges.filter(change => change.type === "added").length, 1);
+
+  assert.equal(JSON.stringify(history), originalHistoryJson);
+  assert.ok(Object.isFrozen(sourceMap.comparison));
+});
