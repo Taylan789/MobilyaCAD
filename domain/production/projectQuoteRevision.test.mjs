@@ -5063,6 +5063,8 @@ test("DOM-188 stock-sheet price-source provenance is audited and compared withou
   const provenance = sourceMap.comparison.stockSheetGroupProvenanceComparison;
   assert.ok(provenance);
   assert.deepEqual(provenance.counts, {
+    fromGroupCount: 1,
+    toGroupCount: 1,
     addedGroupCount: 0,
     removedGroupCount: 0,
     changedGroupCount: 1,
@@ -5172,6 +5174,8 @@ test("DOM-189 stock-sheet price-source provenance survives standalone revision-h
   const provenance = restoredComparison.comparison.stockSheetGroupProvenanceComparison;
   assert.ok(provenance);
   assert.deepEqual(provenance.counts, {
+    fromGroupCount: 1,
+    toGroupCount: 1,
     addedGroupCount: 0,
     removedGroupCount: 0,
     changedGroupCount: 1,
@@ -5278,6 +5282,8 @@ test("DOM-190 legacy stock-sheet v1 history round-trip preserves absent price pr
   const provenance = restoredComparison.comparison.stockSheetGroupProvenanceComparison;
   assert.ok(provenance);
   assert.deepEqual(provenance.counts, {
+    fromGroupCount: 1,
+    toGroupCount: 1,
     addedGroupCount: 0,
     removedGroupCount: 0,
     changedGroupCount: 0,
@@ -5332,7 +5338,7 @@ test("DOM-191 legacy v1 stock-sheet provenance addition is visible without fabri
 
   const provenance = sourceMap.comparison.stockSheetGroupProvenanceComparison;
   assert.deepEqual(provenance.counts, {
-    addedGroupCount: 0, removedGroupCount: 0, changedGroupCount: 1, unchangedGroupCount: 0
+    fromGroupCount: 1, toGroupCount: 1, addedGroupCount: 0, removedGroupCount: 0, changedGroupCount: 1, unchangedGroupCount: 0
   });
   assert.equal(provenance.changes.length, 1);
   assert.deepEqual(provenance.changes[0].changedFields, ["sourceReference"]);
@@ -5483,6 +5489,8 @@ test("DOM-192 immutable append preserves legacy stock-sheet source absence and l
 
   const provenance = sourceMap.comparison.stockSheetGroupProvenanceComparison;
   assert.deepEqual(provenance.counts, {
+    fromGroupCount: 1,
+    toGroupCount: 1,
     addedGroupCount: 0,
     removedGroupCount: 0,
     changedGroupCount: 1,
@@ -5660,6 +5668,8 @@ test("DOM-193 preserves legacy and first explicit stock-sheet provenance across 
     assert.equal(result.comparison.stockSheetManifestComparison.status, "both-unavailable");
     const provenance = result.comparison.stockSheetGroupProvenanceComparison;
     assert.deepEqual(provenance.counts, {
+      fromGroupCount: 1,
+      toGroupCount: 1,
       addedGroupCount: 0,
       removedGroupCount: 0,
       changedGroupCount: 1,
@@ -5861,6 +5871,8 @@ test("DOM-194 project JSON v2 envelope appends preserve legacy → explicit → 
     assert.equal(result.comparison.stockSheetManifestComparison.status, "both-unavailable");
     const provenance = result.comparison.stockSheetGroupProvenanceComparison;
     assert.deepEqual(provenance.counts, {
+      fromGroupCount: 1,
+      toGroupCount: 1,
       addedGroupCount: 0,
       removedGroupCount: 0,
       changedGroupCount: 1,
@@ -6827,6 +6839,8 @@ test("DOM-256: comparable schema-v2 manifest Part deltas round-trip deterministi
   const groupComparison = comparison.comparison.stockSheetGroupProvenanceComparison;
   assert.ok(groupComparison);
   assert.deepEqual(groupComparison.counts, {
+    fromGroupCount: 1,
+    toGroupCount: 1,
     fromGroupCount: 1,
     toGroupCount: 1,
     addedGroupCount: 0,
