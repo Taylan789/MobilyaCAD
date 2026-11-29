@@ -6103,7 +6103,7 @@ test("DOM-250 strict quote sourceId collisions remain blocked when catalog resou
   const strict = createProjectQuoteRevision(createFirstRevision({ pricingSnapshot: fixture.snapshot }));
   assert.equal(strict.status, "blocked");
   assert.equal(strict.revision, null);
-  assert.match(strict.diagnostics.join(" "), /kaynak kimliği aynı kaynak türü içinde katalog grupları arasında benzersiz olmalıdır/);
+  assert.match(strict.diagnostics.join(" "), /kaynak satırı eşlemesi yinelenemez/);
   assert.equal(JSON.stringify(fixture.snapshot), original);
   const legacyInput = createFirstRevision({ pricingSnapshot: fixture.snapshot });
   delete legacyInput.sourceIntegrityVersion;

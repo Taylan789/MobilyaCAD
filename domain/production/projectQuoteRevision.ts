@@ -611,7 +611,7 @@ function validateQuoteSummary(value: unknown, strictSourceIntegrity = false, all
       // catalog resource must remain a collision rather than becoming a second identity.
       const sourceIdentity = JSON.stringify([source.sourceType, sourceId]);
       if (sourceIdentities.has(sourceIdentity)) {
-        throw new Error("Teklif snapshot kaynak kimliği aynı kaynak türü içinde katalog grupları arasında benzersiz olmalıdır: " + sourceIdentity + ".");
+        throw new Error("Teklif snapshot kaynak satırı eşlemesi yinelenemez: " + sourceIdentity + ".");
       }
       sourceIdentities.add(sourceIdentity);
       if (source.sourceType === "production-consumption" && line.category === "material" && source.sourcePartIds === undefined) {
