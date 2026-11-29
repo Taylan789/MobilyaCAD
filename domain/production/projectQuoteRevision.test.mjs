@@ -117,8 +117,7 @@ function createSnapshot() {
 }
 
 
-function createSnapshotWithQuoteLines(entries) {
-  const snapshot = createSnapshot();
+function appendQuoteLinesToSnapshot(snapshot, entries) {
   const quoteSummary = snapshot.quoteSummary;
   const costSummary = quoteSummary.costSummary;
   assert.ok(costSummary);
@@ -137,7 +136,44 @@ function createSnapshotWithQuoteLines(entries) {
   costSummary.grandTotalMinor += additionalTotalMinor;
   quoteSummary.requiredLineCount += entries.length;
   quoteSummary.pricedLineCount += entries.length;
+
+  const materialCostBasis = snapshot.materialCostBasis;
+  if (
+    materialCostBasis?.basis === "stock-sheet-purchase" &&
+    entries.every(entry => entry.line.category === "material" && entry.source.resourceType === "edge-banding")
+  ) {
+    materialCostBasis.edgeBandingCostMinor += additionalTotalMinor;
+    materialCostBasis.materialCategoryTotalMinor += additionalTotalMinor;
+    materialCostBasis.categoryTotalsMinor.material += additionalTotalMinor;
+    materialCostBasis.grandTotalMinor += additionalTotalMinor;
+  }
   return snapshot;
+}
+
+function createSnapshotWithQuoteLines(entries) {
+  return appendQuoteLinesToSnapshot(createSnapshot(), entries);
+}
+
+function createDirectionalEdgeBandSnapshot(sourcePartIds) {
+  const baseSnapshot = createSnapshot();
+  const validPartIds = [...new Set(baseSnapshot.quoteSummary.lineSources
+    .filter(source => source.sourceType === "production-consumption" && source.resourceType === "material")
+    .flatMap(source => source.sourcePartIds ?? []))].sort();
+  assert.ok(validPartIds.length > 0);
+  const snapshot = createSnapshotWithQuoteLines([createEdgeQuoteLine({
+    id: "dom-249-directional-edge",
+    edge: "üst",
+    quantity: 0.42,
+    unit: "m",
+    unitPriceMinor: 25,
+    sourceReference: "edge-band-price:dom-249",
+    sourceId: "dom-249-directional-edge-source",
+    sourcePartIds: sourcePartIds ?? [validPartIds[0]],
+    edgeDirection: "top"
+  })]);
+  const source = snapshot.quoteSummary.lineSources.find(item => item.sourceId === "dom-249-directional-edge-source");
+  assert.ok(source);
+  return { snapshot, source, validPartIds };
 }
 
 
@@ -5914,4 +5950,87 @@ test("strict quote revisions require catalog identity and unit provenance for di
   delete legacyInput.sourceIntegrityVersion;
   const legacy = createProjectQuoteRevision(legacyInput);
   assert.equal(legacy.status, "ready");
+});
+
+
+test("DOM-249 strict directional edge-band Part IDs must belong to the same quote snapshot; legacy records remain readable", () => {
+  const validFixture = createDirectionalEdgeBandSnapshot();
+  const valid = createProjectQuoteRevision(createFirstRevision({ pricingSnapshot: validFixture.snapshot }));
+  assert.equal(valid.status, "ready", valid.diagnostics.join("; "));
+  assert.ok(valid.revision);
+
+  const foreignFixture = createDirectionalEdgeBandSnapshot(["foreign-project-part"]);
+  const blocked = createProjectQuoteRevision(createFirstRevision({ pricingSnapshot: foreignFixture.snapshot }));
+  assert.equal(blocked.status, "blocked");
+  assert.equal(blocked.revision, null);
+  assert.match(blocked.diagnostics.join(" "), /aynı teklif snapshot'ındaki panel Part kapsamına ait olmalıdır/);
+
+  const legacyInput = createFirstRevision({ pricingSnapshot: foreignFixture.snapshot });
+  delete legacyInput.sourceIntegrityVersion;
+  const legacy = createProjectQuoteRevision(legacyInput);
+  assert.equal(legacy.status, "ready", legacy.diagnostics.join("; "));
+});
+
+test("DOM-249 strict directional edge-band Part ownership uses stock-sheet group Parts when panel lines are priced by sheet", () => {
+  const stockSnapshot = createDom143StockSheetAuditSnapshot();
+  const stockPartIds = stockSnapshot.materialCostBasis.stockSheetGroups.flatMap(group => group.sourcePartIds);
+  assert.ok(stockPartIds.length > 0);
+  const validSnapshot = appendQuoteLinesToSnapshot(stockSnapshot, [createEdgeQuoteLine({
+    id: "dom-249-stock-edge",
+    edge: "üst",
+    quantity: 0.42,
+    unit: "m",
+    unitPriceMinor: 25,
+    sourceReference: "edge-band-price:stock",
+    sourceId: "dom-249-stock-edge-source",
+    sourcePartIds: [stockPartIds[0]],
+    edgeDirection: "top"
+  })]);
+  const valid = createProjectQuoteRevision(createFirstRevision({ pricingSnapshot: validSnapshot }));
+  assert.equal(valid.status, "ready", valid.diagnostics.join("; "));
+
+  const foreignSnapshot = structuredClone(validSnapshot);
+  const foreignSource = foreignSnapshot.quoteSummary.lineSources.find(
+    item => item.sourceId === "dom-249-stock-edge-source"
+  );
+  assert.ok(foreignSource);
+  foreignSource.sourcePartIds = ["foreign-stock-part"];
+  const blocked = createProjectQuoteRevision(createFirstRevision({ pricingSnapshot: foreignSnapshot }));
+  assert.equal(blocked.status, "blocked");
+  assert.equal(blocked.revision, null);
+  assert.match(blocked.diagnostics.join(" "), /aynı teklif snapshot'ındaki panel Part kapsamına ait olmalıdır/);
+});
+
+test("DOM-249 strict directional edge-band source rejects wrong resource type, missing catalog ID, unit and direction mismatches", () => {
+  const cases = [
+    {
+      name: "wrong resource type",
+      mutate: source => { source.resourceType = "material"; },
+      diagnostic: /Yönlü kenar bandı satırı katalog kimliği ve birim metadata'sı içermelidir/
+    },
+    {
+      name: "missing catalog ID",
+      mutate: source => { delete source.resourceId; },
+      diagnostic: /Teklif kaynak malzeme kimliği/
+    },
+    {
+      name: "unit mismatch",
+      mutate: source => { source.unit = "mm"; },
+      diagnostic: /maliyet satırı birimiyle uyuşmuyor/
+    },
+    {
+      name: "direction mismatch",
+      mutate: source => { source.edgeDirection = "left"; },
+      diagnostic: /kaynak kimliği, birim veya yön alanları tutarsız/
+    }
+  ];
+
+  for (const scenario of cases) {
+    const fixture = createDirectionalEdgeBandSnapshot();
+    scenario.mutate(fixture.source);
+    const result = createProjectQuoteRevision(createFirstRevision({ pricingSnapshot: fixture.snapshot }));
+    assert.equal(result.status, "blocked", scenario.name);
+    assert.equal(result.revision, null, scenario.name);
+    assert.match(result.diagnostics.join(" "), scenario.diagnostic, scenario.name);
+  }
 });

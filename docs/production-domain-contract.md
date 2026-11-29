@@ -2057,3 +2057,12 @@ For strict quote revisions (sourceIntegrityVersion: 1), a cost line carrying edg
 Quote revision comparisons match directional edge-band lines by exact source identity, catalog ID, unit, direction and Part provenance. A price-list sourceReference or price change with that identity unchanged is a value change; a catalog-ID or mm/m unit change is represented as a removed/added pair. Comparison remains within one explicit currency. No price, currency conversion, or unit conversion is inferred.
 
 Regression coverage uses real production reports and explicit fixture price rows. It does not change edge-length calculations, manufacturing rules, adapters, CNC output, or physical production approval.
+
+
+## DOM-249 — strict directional edge-band Part ownership
+
+Strict quote revisions (sourceIntegrityVersion: 1) validate directional edge-band source Part IDs against the same pricing snapshot's panel Part scope. For net-consumption pricing, that scope is the union of Part IDs on production-consumption material lines. For stock-sheet-purchase pricing, it is the Part IDs in the validated stock-sheet groups. A directional edge-band source may reference a subset of that scope, but cannot claim a Part from another project or an unknown Part. Missing/foreign IDs block revision creation with no partial revision.
+
+The existing catalog contract remains strict: resource type must be edge-banding, catalog resource ID must be present, source unit must equal the cost-line unit (mm or m), and source direction must equal the cost-line direction. Wrong resource type, missing catalog ID, unit mismatch and direction mismatch are rejected. Legacy revisions without the strict source-integrity marker remain readable and are not retroactively assigned Part ownership.
+
+Automated regressions cover valid and foreign Part IDs for both net-consumption and stock-sheet-purchase snapshots, the four catalog metadata mismatch classes, blocked/null behavior, and legacy compatibility. No price, currency, unit conversion, geometry, adapter, CNC output or physical production approval is inferred.

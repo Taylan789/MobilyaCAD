@@ -858,6 +858,65 @@ function validateMaterialCostBasisSnapshot(value: unknown, quoteSummary: Record<
   }
 }
 
+function validateStrictDirectionalEdgeBandPartOwnership(
+  quoteSummary: Record<string, unknown>,
+  materialCostBasis: unknown
+): void {
+  const lineSources = quoteSummary.lineSources as Array<Record<string, unknown>>;
+  const costSummary = quoteSummary.costSummary;
+  if (!isRecord(costSummary) || !Array.isArray(costSummary.lines)) {
+    throw new Error("Yönlü kenar bandı Part kapsamı doğrulaması için teklif maliyet satırları bulunmalıdır.");
+  }
+
+  const linesById = new Map<string, Record<string, unknown>>();
+  for (const line of costSummary.lines) {
+    if (isRecord(line) && typeof line.id === "string") linesById.set(line.id, line);
+  }
+
+  const panelPartIds = new Set<string>();
+  if (isRecord(materialCostBasis) && materialCostBasis.basis === "stock-sheet-purchase") {
+    if (!Array.isArray(materialCostBasis.stockSheetGroups)) {
+      throw new Error("Levha satın alma Part kapsamı doğrulama listesi geçersiz.");
+    }
+    for (const group of materialCostBasis.stockSheetGroups) {
+      if (!isRecord(group) || !Array.isArray(group.sourcePartIds)) {
+        throw new Error("Levha satın alma grubu kaynak Part kapsamı geçersiz.");
+      }
+      for (const rawPartId of group.sourcePartIds) {
+        panelPartIds.add(requireIdentifier(rawPartId, "Levha satın alma kaynak Part kimliği"));
+      }
+    }
+  } else {
+    for (const source of lineSources) {
+      if (
+        source.sourceType !== "production-consumption" ||
+        source.resourceType === "edge-banding" ||
+        !Array.isArray(source.sourcePartIds)
+      ) continue;
+      const line = linesById.get(source.costLineId as string);
+      if (line?.category !== "material") continue;
+      for (const rawPartId of source.sourcePartIds) {
+        panelPartIds.add(requireIdentifier(rawPartId, "Panel malzeme kaynak Part kimliği"));
+      }
+    }
+  }
+
+  for (const source of lineSources) {
+    if (source.resourceType !== "edge-banding") continue;
+    const line = linesById.get(source.costLineId as string);
+    if (line?.edgeDirection === undefined) continue;
+    if (!Array.isArray(source.sourcePartIds) || source.sourcePartIds.length === 0) {
+      throw new Error("Yönlü kenar bandı kaynak Part kimlikleri aynı teklif snapshot'ındaki panel Part kapsamıyla eşleşmelidir.");
+    }
+    for (const rawPartId of source.sourcePartIds) {
+      const partId = requireIdentifier(rawPartId, "Yönlü kenar bandı kaynak Part kimliği");
+      if (!panelPartIds.has(partId)) {
+        throw new Error("Yönlü kenar bandı kaynak Part kimliği aynı teklif snapshot'ındaki panel Part kapsamına ait olmalıdır: " + partId + ".");
+      }
+    }
+  }
+}
+
 function validatePricingSnapshot(value: unknown, strictSourceIntegrity = false): asserts value is ProjectQuotePricingSnapshot {
   if (!isRecord(value)) {
     throw new Error("Teklif fiyat snapshot'ı geçerli bir nesne olmalıdır.");
@@ -891,6 +950,12 @@ function validatePricingSnapshot(value: unknown, strictSourceIntegrity = false):
     validateCatalogVersion(value.laborOperationTariffList, "Tarife listesi", quotedOn);
   }
   if (value.schemaVersion === 2) validateMaterialCostBasisSnapshot(value.materialCostBasis, quoteSummary);
+  if (strictSourceIntegrity) {
+    validateStrictDirectionalEdgeBandPartOwnership(
+      quoteSummary,
+      value.schemaVersion === 2 ? value.materialCostBasis : null
+    );
+  }
 }
 
 function cloneJsonValue(value: unknown, seen = new Set<object>()): unknown {

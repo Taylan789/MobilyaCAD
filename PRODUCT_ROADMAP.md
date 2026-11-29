@@ -8,7 +8,7 @@ MobilyaCAD'i tarayıcıda çalışan bir 3D mobilya yerleşim aracından; parame
 
 Temel ilke: ekrandaki model, hesaplama motoru, kesim listesi ve dışa aktarılan veriler aynı kaynak parametreleri kullanmalı. Fiziksel üretime giden ölçüler, bağlantılar ve CNC işlemleri ancak gerçek üretici/atölye standardı doğrulandığında onaylı kabul edilebilir.
 
-## Doğrulanmış mevcut temel — 26 Kasım 2026
+## Doğrulanmış mevcut temel — 29 Kasım 2026
 
 | Alan | Mevcut durum | Sınır |
 |---|---|---|
@@ -4055,3 +4055,25 @@ Bilinen sınırlar: Legacy JSON v1/CSV continue to fail closed for unsupported p
 5. QA-003 — remains blocked until INT-002 exact-SHA adapter evidence exists.
 
 **Bilinen sınırlar:** Legacy JSON v1/CSV continue to fail closed for unsupported panelGeometry, edgeBandingByEdge and explicit hardware. No CNC-ready output, machine-specific postprocessor or physical production approval is claimed.
+
+
+## 29 Kasım 2026 12:28 TRT — DOM-249 implementation slice
+
+**Kullanıcı akışı:** Atölye, yönlü kenar bandı için fiyatlandırılmış teklif revizyonu oluşturduğunda her satırın kaynak Part kimlikleri aynı proje fiyat snapshot'ındaki gerçek panel Part kapsamına bağlanır. Net tüketim temelinde kaynak, malzeme tüketim satırlarından; levha satın alma temelinde doğrulanmış levha gruplarından alınır.
+
+**Kabul kriterleri:** geçerli Part alt kümesi kabul edilir; başka projeye/olmayan Part'e ait kimlik strict revizyonu bloklar ve kısmi revizyon üretmez; yanlış kaynak türü, eksik katalog kimliği, mm/m birim uyuşmazlığı ve kenar yönü uyuşmazlığı reddedilir; strict işareti taşımayan legacy revizyonlar okunabilir kalır.
+
+**Değişen dosyalar:** domain/production/projectQuoteRevision.ts, domain/production/projectQuoteRevision.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md.
+
+**10/10 checklist delta:** Güvenilirlik/veri bütünlüğü — yönlü kenar bandı fiyat satırlarının Part sahipliği artık net tüketim ve levha satın alma snapshot'ları için otomatik doğrulanıyor. CI/QA henüz bu SHA için tamamlanmadı; ölçü/geometri, CAD etkileşimleri ve viewport performansı bu dilimde değişmedi. CNC/makine ve fiziksel atölye doğrulaması iddia edilmez.
+
+**Doğrulama durumu:** exact-SHA CI, QA, production build, dependency audit ve Pages bekleniyor; canlı test sitesi bu commit için henüz doğrulanmadı.
+
+**Sıradaki 3–5 görev:**
+1. DOM-250 — strict teklif revizyonlarında katalog grupları arasında yinelenen/çakışan kaynak Part kimliklerini ve kaynak kimliği çakışmalarını denetle.
+2. UI-owned INT-003 — PR #206 startup/new/save/open JSON v2 envelope wiring; frontend sahipliği korunur.
+3. Specialist-owned INT-002 — JSON v2/v3 ve CSV adapter round-trip için eksik geometri/adet sadakati kanıtı; uzman dalı bulunana kadar adapter dosyalarına dokunma.
+4. Specialist-owned PERF-001 — tekrarlanabilir 2D/3D viewport profiling; p95/memory NOT MEASURED.
+5. QA-003 — INT-002 exact-SHA adapter kanıtı gelene kadar BLOCKED.
+
+**Bilinen sınırlar:** Legacy JSON v1/CSV desteklenmeyen panelGeometry, edgeBandingByEdge ve explicit hardware alanlarında fail-closed kalır. CNC/postprocessor, makine koordinatları, fiziksel üretim ve kurulum güvenliği operatör/üretici doğrulaması gerektirir.
