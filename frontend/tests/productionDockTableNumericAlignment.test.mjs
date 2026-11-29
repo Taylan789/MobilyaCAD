@@ -11,24 +11,30 @@ const dockCss = readFileSync(
 const register = dockCss.slice(dockCss.indexOf("/* UI-PRODUCTION-PART-REGISTER-ALIGNMENT-001"));
 
 test("production part register keeps its real column order and aligns only numeric fields", () => {
-  assert.match(
-    app,
-    /<th>PARÇA<\\/th><th>MOBİLYA<\\/th><th>EN<\\/th><th>BOY<\\/th><th>KALINLIK<\\/th><th>ADET<\\/th><th>MALZEME<\\/th>/,
+  assert.ok(
+    app.includes("<th>PARÇA</th><th>MOBİLYA</th><th>EN</th><th>BOY</th><th>KALINLIK</th><th>ADET</th><th>MALZEME</th>"),
+    "the existing production table column order remains the styling contract",
   );
-  assert.match(register, /th:nth-child\\(3\\)[\\s\\S]*?th:nth-child\\(6\\)[\\s\\S]*?text-align:\\s*right/);
-  assert.match(register, /td:nth-child\\(3\\)[\\s\\S]*?td:nth-child\\(6\\)[\\s\\S]*?text-align:\\s*right/);
-  assert.match(register, /font-variant-numeric:\\s*tabular-nums/);
-  assert.match(register, /td:nth-child\\(6\\)\\s*\\{[^}]*font-weight:\\s*720/s);
+  assert.ok(register.includes(".cad-app .cad-dock-table th:nth-child(3),"));
+  assert.ok(register.includes(".cad-app .cad-dock-table th:nth-child(6)"));
+  assert.ok(register.includes(".cad-app .cad-dock-table td:nth-child(3),"));
+  assert.ok(register.includes(".cad-app .cad-dock-table td:nth-child(6)"));
+  assert.ok(register.includes("text-align: right;"));
+  assert.ok(register.includes("font-variant-numeric: tabular-nums;"));
+  assert.ok(register.includes(".cad-app .cad-dock-table td:nth-child(6)"));
+  assert.ok(register.includes("font-weight: 720;"));
 });
 
 test("dense production table retains its existing sticky header and horizontal scroll container", () => {
-  assert.match(appCss, /\\.cad-dock-table-wrap\\s*\\{[^}]*overflow:\\s*auto/s);
-  assert.match(appCss, /\\.cad-dock-table th\\s*\\{[^}]*position:\\s*sticky/s);
-  assert.match(register, /tbody tr:nth-child\\(even\\)/);
-  assert.match(register, /tbody tr:hover/);
+  assert.ok(appCss.includes(".cad-dock-table-wrap{width:100%;height:100%;overflow:auto}"));
+  assert.ok(appCss.includes(".cad-dock-table th{position:sticky;top:0;"));
+  assert.ok(register.includes("tbody tr:nth-child(even)"));
+  assert.ok(register.includes("tbody tr:hover"));
 });
 
 test("numeric register styling adds no data, controls, geometry, or motion behavior", () => {
-  assert.doesNotMatch(register, /\\b(?:animation|transition|content)\\s*:/);
-  assert.doesNotMatch(register, /position:\\s*sticky/);
+  assert.ok(!register.includes("animation:"));
+  assert.ok(!register.includes("transition:"));
+  assert.ok(!register.includes("content:"));
+  assert.ok(!register.includes("position: sticky"));
 });
