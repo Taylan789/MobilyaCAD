@@ -567,3 +567,88 @@
     background: Highlight !important;
   }
 }
+
+
+/* UI-VIEWPORT-FOOTER-STATUS-REGISTER-001 — align the existing live scene readouts as a compact technical register. */
+@media (min-width: 821px) {
+  .cad-app .studio-canvas-footer {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 0;
+    padding-inline: 12px !important;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cad-app .studio-canvas-footer > span {
+    display: inline-flex;
+    min-width: 0;
+    align-items: center;
+    gap: 7px;
+    white-space: nowrap;
+  }
+
+  .cad-app .studio-canvas-footer > span:first-child {
+    justify-self: start;
+    overflow: hidden;
+    color: #a9c4d3 !important;
+    font-weight: 700;
+    text-overflow: ellipsis;
+  }
+
+  .cad-app .studio-canvas-footer > span:nth-child(2) {
+    justify-self: center;
+    padding-left: 12px;
+    color: #8ea4b0 !important;
+    border-left: 1px solid rgba(116, 151, 173, .26);
+  }
+
+  .cad-app .studio-canvas-footer > span:last-child {
+    justify-self: end;
+    min-width: 0;
+    overflow: hidden;
+    padding-left: 12px;
+    color: #a7b8c2 !important;
+    border-left: 1px solid rgba(116, 151, 173, .26);
+    text-overflow: ellipsis;
+  }
+}
+
+@media (min-width: 821px) and (max-width: 900px) {
+  .cad-app .studio-canvas-footer {
+    padding-inline: 8px !important;
+    font-size: 7px !important;
+    letter-spacing: .04em !important;
+  }
+
+  .cad-app .studio-canvas-footer > span {
+    gap: 5px;
+  }
+
+  .cad-app .studio-canvas-footer > span:nth-child(2),
+  .cad-app .studio-canvas-footer > span:last-child {
+    padding-left: 7px;
+  }
+}
+
+@media (forced-colors: active) {
+  .cad-app .studio-canvas-footer {
+    color: CanvasText !important;
+    background: Canvas !important;
+    border-top-color: CanvasText !important;
+    backdrop-filter: none !important;
+  }
+
+  .cad-app .studio-canvas-footer > span {
+    color: CanvasText !important;
+  }
+
+  .cad-app .studio-canvas-footer > span:not(:first-child) {
+    border-left-color: CanvasText !important;
+  }
+
+  .cad-app .studio-canvas-footer > span:first-child i {
+    background: Highlight !important;
+    box-shadow: none !important;
+  }
+}
