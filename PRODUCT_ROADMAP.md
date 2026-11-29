@@ -4082,7 +4082,7 @@ Bilinen sınırlar: Legacy JSON v1/CSV continue to fail closed for unsupported p
 **DOM-249 teslimat kanıtı:** [Implementation commit e4814693](https://github.com/Taylan789/MobilyaCAD/commit/e481469308d3c1c5b272f3a8de360ce8131db04d) · [CI](https://github.com/Taylan789/MobilyaCAD/actions/runs/46247895828) · [QA](https://github.com/Taylan789/MobilyaCAD/actions/runs/46247895769) · [Pages deployment](https://github.com/Taylan789/MobilyaCAD/actions/runs/46247895899). Deployment log exact SHA'yı doğrular: e481469308d3c1c5b272f3a8de360ce8131db04d.
 
 
-## 29 Kasım 2026 13:16 TRT — DOM-250 IMPLEMENTED (exact-SHA verification pending)
+## 29 Kasım 2026 13:16 TRT — DOM-250 VERIFIED
 
 Kullanıcı akışı: Teklif revizyonu hazırlanırken aynı fiziksel panel Part'ın iki ayrı malzeme tüketim satırına veya farklı malzeme katalog gruplarına yazılması, kaynak kimliği aynı kalıp katalog kaynağı değiştirildiğinde ise bu çakışmanın gizlenmesi önlenir.
 
@@ -4097,7 +4097,7 @@ Kabul kriterleri:
 
 Değişen dosyalar: domain/production/projectQuoteRevision.ts, domain/production/projectQuoteRevision.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md.
 
-Exact-SHA doğrulama: implementation commit oluşturulduktan sonra CI, QA ve Pages sonuçlarıyla güncellenecek.
+Exact-SHA doğrulama: final implementation SHA 3c42033514e2543a08894577988db2482384332b için CI [#46252479218](https://github.com/Taylan789/MobilyaCAD/actions/runs/46252479218), QA [#46252479202](https://github.com/Taylan789/MobilyaCAD/actions/runs/46252479202) ve Pages [#46252479186](https://github.com/Taylan789/MobilyaCAD/actions/runs/46252479186) SUCCESS. QA 537/537 frontend + 924/924 domain test, strict TypeScript, production build, lint 36 warnings / 0 errors, audit 0 vulnerabilities. Pages deployment log exact pages_build_version SHA'yı doğrular: 3c42033514e2543a08894577988db2482384332b.
 
 Sıradaki 3–5 görev:
 1. DOM-251 — ardışık teklif revizyonlarında sourceId/resourceId/Part kapsamı değişikliklerini aynı kimlik kurallarıyla karşılaştır; fiyat ve para birimi farklarını ayrı tut.
@@ -4105,3 +4105,6 @@ Sıradaki 3–5 görev:
 3. Specialist-owned INT-002 — JSON v2/v3 ve CSV adapter round-trip; specialist branch/job bulunana kadar adapter dosyalarına dokunma.
 4. Specialist-owned PERF-001 — tekrarlanabilir viewport p95/bellek profiling baseline'ı; halen NOT MEASURED.
 5. QA-003 — INT-002 exact-SHA adapter kanıtı gelene kadar BLOCKED.
+
+
+**DOM-250 teslimat kanıtı:** [Initial implementation 6ff7c471](https://github.com/Taylan789/MobilyaCAD/commit/6ff7c471313be95d6ef3edab84ae247ca8fac42d) · [diagnostic compatibility 91a742e9](https://github.com/Taylan789/MobilyaCAD/commit/91a742e95ac259acc7bd9bd46ecb8eeecb451fdc) · [final verified commit 3c420335](https://github.com/Taylan789/MobilyaCAD/commit/3c42033514e2543a08894577988db2482384332b). Exact-SHA CI [#46252479218](https://github.com/Taylan789/MobilyaCAD/actions/runs/46252479218) · QA [#46252479202](https://github.com/Taylan789/MobilyaCAD/actions/runs/46252479202) · Pages [#46252479186](https://github.com/Taylan789/MobilyaCAD/actions/runs/46252479186). Test sitesi: https://taylan789.github.io/MobilyaCAD/.

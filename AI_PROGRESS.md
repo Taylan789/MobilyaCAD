@@ -2753,3 +2753,17 @@
 - **AI Developer:** [#46228346765](https://github.com/Taylan789/MobilyaCAD/actions/runs/46228346765) remains failed on OpenRouter free-tier HTTP 429 (limit 50 / 0 remaining; reset 30 November 2026 03:00 TRT). No rerun, paid fallback, secret or setting change.
 - **Parallel roles:** no agent/integration-performance-* branch was found; INT-002/PERF-001 remain specialist-owned and QA-003 remains blocked on adapter evidence.
 - **Next:** DOM-250 — audit strict quote source identity collisions across catalog groups without changing explicit user prices, currencies or unit semantics.
+
+
+## 29 Kasım 2026 13:30 TRT — DOM-250 VERIFIED
+
+- **Final verified commit / branch HEAD:** 3c42033514e2543a08894577988db2482384332b on dev/github-work — https://github.com/Taylan789/MobilyaCAD/commit/3c42033514e2543a08894577988db2482384332b.
+- **Commit trail:** 6ff7c471313be95d6ef3edab84ae247ca8fac42d added strict panel Part ownership across net-consumption material rows, sourceType/sourceId collision coverage, contract docs, roadmap and coordination. CI passed, but QA caught three existing tests relying on the stable duplicate-source diagnostic (DOM-060/092/132). 91a742e95ac259acc7bd9bd46ecb8eeecb451fdc restored the diagnostic unchanged; all 924 domain tests passed, but strict TypeScript caught sourceId typed unknown. 3c42033514e2543a08894577988db2482384332b narrowed the fallback through requireIdentifier and passed the full exact-SHA gate.
+- **Changed files:** domain/production/projectQuoteRevision.ts; domain/production/projectQuoteRevision.test.mjs; docs/production-domain-contract.md; AI_COORDINATION.md; PRODUCT_ROADMAP.md. This progress entry is the post-verification record.
+- **CI:** #46252479218 SUCCESS — frontend build and lint.
+- **QA:** #46252479202 SUCCESS — 537/537 frontend + 924/924 domain tests; DOM-250 regressions #507/#508 passed; strict shared-domain TypeScript and production build passed; lint 36 warnings / 0 errors; production dependency audit 0 vulnerabilities.
+- **Pages:** #46252479186 SUCCESS — deploy log confirms exact pages_build_version 3c42033514e2543a08894577988db2482384332b at https://taylan789.github.io/MobilyaCAD/.
+- **Behavior:** Strict net-consumption quote revisions now reject a panel Part repeated across material cost rows/catalog groups; duplicate (sourceType, sourceId) remains blocked even if resourceId differs. Disjoint groups remain valid. Directional edge-band references remain allowed; stock-sheet group uniqueness is unchanged. Legacy revisions remain readable. Explicit quantity, m2 unit, unit price, TRY currency and input immutability are covered.
+- **Known limits:** This does not validate supplier catalogue truth, actual material composition, CNC/postprocessor output or physical workshop safety. Viewport p95/memory remain NOT MEASURED. JSON/CSV adapter work remains specialist-owned; no integration-performance specialist branch/job was found.
+- **Parallel work:** UI PR #289 and INT-003 PR #206 remain untouched. INT-002/PERF-001 remain specialist-owned; QA-003 remains blocked pending adapter evidence. No main, frontend, secret/setting or workflow changes.
+- **Next task:** DOM-251 — reconcile sourceId/resourceId/Part ownership changes across consecutive quote revisions while keeping user-supplied prices, currency and units value-only.
