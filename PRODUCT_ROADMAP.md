@@ -4229,7 +4229,7 @@ Sıradaki 3–5 görev:
 
 **DOM-254 son durum:** VERIFIED. Implementation commit 897a4cf61c1408a50d3689472557ac66947a5737; correction commit 20efcffdce500dcd19461198780f70dd597cb58f. 10/10 checklist reliability/data integrity alanında provenance-only comparison için ayrı strict JSON v1 round-trip kanıtı eklendi. CAD geometry, UX, viewport performance ve CNC doğrulaması değişmedi; p95/memory NOT MEASURED.
 
-## 29 Kasım 2026 18:39 TRT — DOM-255 (IMPLEMENTED; exact-SHA verification pending)
+## 29 Kasım 2026 18:39 TRT — DOM-255 (CORRECTION IN PROGRESS; first QA run exposed parser mismatch)
 
 **Kullanıcı akışı:** Teklif revizyonlarından biri legacy kaynak bütünlüğü işaretçisi veya eski levha manifesti taşırken diğeri strict kaynak bütünlüğü ve schema-v2 Part manifesti taşıyabilir. Atölye yalnızca provenance karşılaştırmasını JSON v1 olarak dışa aktarır ve yeniden açar.
 
@@ -4249,3 +4249,12 @@ Sıradaki 3–5 görev:
 5. QA-003 — INT-001/INT-002 exact-SHA adapter kanıtı gelene kadar BLOCKED.
 
 **10/10 checklist delta:** Reliability/data integrity — mixed legacy/strict marker ve unavailable manifest round-trip kanıtı eklendi. CAD geometry, UI/UX, viewport performance ve CNC output değişmedi; p95/memory NOT MEASURED. Gerçek CNC/makine/atölye doğrulaması insan/üretici girdisi gerektirir.
+
+
+### DOM-255 QA finding — 29 Kasım 2026 18:40 TRT
+
+- CI #46280088609 passed. QA #46280088606 failed only in the new DOM-255 test #514; 929 other domain tests passed (930 total).
+- The source-map group identity is intentionally a canonical JSON tuple of materialId and normalized 0.1 mm thickness ticks. The standalone parser incorrectly treated this structured groupId as a simple catalog identifier, so valid stock-sheet group provenance was rejected.
+- Correction preserves the domain identity contract: bounded material ID text, 0.1 mm thickness precision, canonical tuple equality, and bounded comparison-row group IDs matched to validated snapshots. A tampered tuple is explicitly blocked.
+- Pages #46280088529 built successfully but has not passed its exact-SHA CI/QA gate; no deployment is claimed.
+- Next: exact-SHA CI/QA/Pages for the correction commit. Do not weaken validation or remove the failing regression.

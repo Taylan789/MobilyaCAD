@@ -169,7 +169,13 @@ function validateManifest(value: unknown): ProjectQuoteRevisionStockSheetManifes
 function validateGroupSnapshot(value: unknown): ProjectQuoteRevisionSourceMapStockSheetGroupProvenance {
   const v=record(value,"Levha grubu snapshot");
   keys(v,["groupId","materialId","thicknessMm","sourcePartIds","sourceReference"],["groupId","materialId","thicknessMm","sourcePartIds"],"Levha grubu snapshot");
-  const r:ProjectQuoteRevisionSourceMapStockSheetGroupProvenance={groupId:id(v.groupId,"Grup kimliği"),materialId:id(v.materialId,"Malzeme kimliği"),thicknessMm:positive(v.thicknessMm,"Kalınlık"),sourcePartIds:strings(v.sourcePartIds,"Grup Part kimliği")};
+  const materialId=text(v.materialId,"Malzeme kimliği",240);
+  const thicknessMm=positive(v.thicknessMm,"Kalınlık");
+  const thicknessTicks=Math.round(thicknessMm*10);
+  if(!Number.isSafeInteger(thicknessTicks)||Math.abs(thicknessTicks/10-thicknessMm)>1e-8)throw new Error("Levha grubu kalınlığı en fazla 0.1 mm hassasiyetinde olmalıdır.");
+  const groupId=text(v.groupId,"Grup kimliği",512);
+  if(groupId!==JSON.stringify([materialId,thicknessTicks]))throw new Error("Levha grubu kimliği malzeme ve normalize mm kalınlığıyla uyuşmuyor.");
+  const r:ProjectQuoteRevisionSourceMapStockSheetGroupProvenance={groupId,materialId,thicknessMm,sourcePartIds:strings(v.sourcePartIds,"Grup Part kimliği")};
   if(v.sourceReference!==undefined)r.sourceReference=text(v.sourceReference,"Levha fiyat referansı");
   return r;
 }
@@ -184,7 +190,7 @@ function validateGroupComparison(value: unknown) {
     const x=record(entry,"Levha grubu farkı "+(i+1));
     keys(x,["type","groupId","from","to","changedFields"],["type","groupId","from","to","changedFields"],"Levha grubu farkı");
     if(x.type!=="added"&&x.type!=="removed"&&x.type!=="changed")throw new Error("Levha grubu fark türü geçersiz.");
-    const groupId=id(x.groupId,"Grup kimliği"),from=x.from===null?null:validateGroupSnapshot(x.from),to=x.to===null?null:validateGroupSnapshot(x.to);
+    const groupId=text(x.groupId,"Grup kimliği",512),from=x.from===null?null:validateGroupSnapshot(x.from),to=x.to===null?null:validateGroupSnapshot(x.to);
     if((from&&from.groupId!==groupId)||(to&&to.groupId!==groupId)||!Array.isArray(x.changedFields))throw new Error("Levha grubu snapshot kimliği/fark alanı geçersiz.");
     const changedFields=x.changedFields.map(f=>{if(f!=="sourcePartIds"&&f!=="sourceReference")throw new Error("Grup changedFields anahtarı geçersiz.");return f as ProjectQuoteRevisionSourceMapStockSheetGroupChangedField;});
     if(new Set(changedFields).size!==changedFields.length)throw new Error("Grup changedFields yinelenemez.");

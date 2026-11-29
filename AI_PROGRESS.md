@@ -2870,3 +2870,12 @@
 - AI Developer: run [#46271920418](https://github.com/Taylan789/MobilyaCAD/actions/runs/46271920418) log confirms OpenRouter free-model daily HTTP 429, limit 50 / remaining 0 / reset 30 November 2026 03:00 TRT. Not rerun before reset; no paid fallback or secrets/settings change.
 - Parallel ownership: UI-owned PR #325 and INT-003 PR #206 untouched; no Integration/Performance specialist branch/job available (workflow job disabled); INT-002/PERF-001 remain specialist-owned.
 - Next: DOM-256 — comparable schema-v2 manifest JSON v1 round-trip with added/removed Part IDs and count reconciliation.
+
+### DOM-255 QA correction — 29 Kasım 2026 18:40 TRT
+
+- First implementation commit: 9e024a2f50ae424cadb2a3e237171daf11d121be.
+- CI #46280088609 SUCCESS. QA #46280088606 FAILED at DOM-255 test #514; the other 929 domain tests passed (930 total).
+- Failure evidence: parseProjectQuoteRevisionSourceMapComparisonFile rejected a valid stock-sheet group ID with “Grup kimliği geçersiz kimlik.” Root cause was using the simple ID regex for a canonical JSON tuple group ID.
+- Correction commit being prepared: accept only bounded material ID text, positive thickness at existing 0.1 mm precision, and exact JSON.stringify([materialId, normalizedThicknessTicks]) group identity; comparison-row group ID is bounded text and must equal its validated from/to snapshot IDs. Added a tampered-group-ID blocked assertion.
+- Pages #46280088529 build job SUCCESS; exact-SHA QA gate pending, so no deployment is claimed.
+- Next: commit the parser correction and rerun exact-SHA CI/QA/Pages.

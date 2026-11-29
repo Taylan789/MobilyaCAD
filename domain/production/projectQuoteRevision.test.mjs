@@ -6687,6 +6687,9 @@ test("DOM-255: mixed legacy/strict markers and manifest availability survive pro
     assert.ok(groupComparison);
     assert.equal(groupComparison.counts.changedGroupCount, 1);
     assert.deepEqual(groupComparison.changes[0].changedFields, ["sourceReference"]);
+    const tamperedGroupId = JSON.parse(serialized.json);
+    tamperedGroupId.comparison.stockSheetGroupProvenanceComparison.changes[0].from.groupId = "not-the-canonical-group-id";
+    assert.equal(parseProjectQuoteRevisionSourceMapComparisonFile(JSON.stringify(tamperedGroupId)).status, "blocked");
     return parsed.comparison;
   };
 
