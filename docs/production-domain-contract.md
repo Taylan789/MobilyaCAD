@@ -77,6 +77,8 @@ Aynı Part listesinden gelen katalog/ölçü özeti ile calculateProjectEdgeBand
 
 Kenar bandı tüketim satırındaki totalLengthMm fiziksel uzunluğu daima mm olarak verir. totalQuantity, yalnızca satırın açık unit alanına göre mm veya m cinsindedir; m dönüşümü açıkça totalLengthMm / 1000 olarak yapılır. Birim otomatik tahmin edilmez. Aynı Part snapshot'ından hesaplandığında tüm kenar bandı satırlarının totalLengthMm ve edgeCount toplamları, malzeme özetindeki edgeBanding.totalLengthMm ve edgeBanding.edgeCount ile eşleşmelidir. Snapshot, her yönün katalog kimliğini ve açık birimini de korur; bu atamalardan birinin değişmesi snapshot freshness karşılaştırmasında değişiklik sayılır. Bu çapraz kontrol JSON v2/CSV adapter desteği veya CNC üretim onayı anlamına gelmez.
 
+JSON v2/v3 kesim planı freshness doğrulaması, canonical Part snapshot'ındaki her `edgeBandingByEdge` yönünün katalog kimliğini ve açık `mm` / `m` birimini de karşılaştırır. Kaydedilmiş plandan sonra bu kimlik veya birim değişirse plan `stale` olur; `createFreshProjectSheetCutPlanExport` `result: null` ve `json: null` döndürerek dışa aktarımı atomik biçimde engeller. JSON v3 levha kaynağı/revizyon metadatası kayıtlı JSON'da değişmeden kalır. Bu davranış legacy JSON v1/CSV adapter desteği veya CNC üretim onayı sağlamaz.
+
 
 ### 2.4 Çekmece kutusu konstrüksiyon domain motoru
 

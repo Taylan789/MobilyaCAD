@@ -870,3 +870,81 @@ test("DOM-233 internally-created validation errors retain their safe diagnostics
   assert.equal(freshnessResult.status, "blocked");
   assert.match(freshnessResult.diagnostics.join(" "), /Desteklenmeyen proje kesim planı güncellik şema sürümü/);
 });
+
+test("DOM-247 restored JSON v2/v3 freshness invalidates directional edge-band catalog identity or unit changes and blocks export atomically", () => {
+  const originalPart = part("part-edge-band", {
+    edgeBanding: { top: true, bottom: false, left: false, right: false },
+    edgeBandingByEdge: {
+      top: { edgeBandingId: "pvc-top", unit: "m" }
+    }
+  });
+  const parts = [originalPart];
+  const selectedPartIds = ["part-edge-band"];
+  const jsonV2 = savedPlan(parts, selectedPartIds);
+  assert.equal(JSON.parse(jsonV2).formatVersion, 2);
+
+  const stockSheetSource = {
+    sourceId: "atelier-stock-sheet-edge-band",
+    revision: "revision-dom247-01"
+  };
+  const envelopeV3 = JSON.parse(jsonV2);
+  envelopeV3.formatVersion = 3;
+  envelopeV3.result.groups[0].stockSheetSource = stockSheetSource;
+  const jsonV3 = JSON.stringify(envelopeV3);
+  const plans = [["JSON v2", jsonV2], ["JSON v3", jsonV3]];
+  const edits = [
+    ["catalog identity", (assignment) => ({ ...assignment, edgeBandingId: "pvc-top-revised" })],
+    ["explicit unit", (assignment) => ({ ...assignment, unit: "mm" })]
+  ];
+
+  for (const [format, savedPlanJson] of plans) {
+    const unchanged = createFreshProjectSheetCutPlanExport(
+      request(savedPlanJson, parts, selectedPartIds)
+    );
+    assert.equal(unchanged.status, "ready", format + " unchanged plan must remain exportable");
+    assert.equal(unchanged.freshnessStatus, "fresh", format + " unchanged plan must remain fresh");
+    assert.equal(unchanged.json, savedPlanJson);
+
+    for (const [label, updateAssignment] of edits) {
+      const changedPart = {
+        ...originalPart,
+        edgeBandingByEdge: {
+          ...originalPart.edgeBandingByEdge,
+          top: updateAssignment(originalPart.edgeBandingByEdge.top)
+        }
+      };
+      const changedParts = [changedPart];
+      const freshness = validateProjectSheetCutPlanFreshness({
+        schemaVersion: 1,
+        savedPlanJson,
+        productionReport: productionReport(changedParts),
+        currentSelectedPartIds: selectedPartIds
+      });
+
+      assert.equal(freshness.status, "stale", format + " " + label);
+      assert.equal(freshness.result, null, format + " " + label + " must not return a partial plan");
+      assert.equal(freshness.json, null, format + " " + label + " must not return export JSON");
+      assert.match(
+        freshness.diagnostics.join(" "),
+        /part-edge-band üretim Part snapshot'ı değişmiş/,
+        format + " " + label + " must identify the changed canonical Part snapshot"
+      );
+
+      const exported = createFreshProjectSheetCutPlanExport(
+        request(savedPlanJson, changedParts, selectedPartIds)
+      );
+      assertBlocked(
+        exported,
+        "stale",
+        /part-edge-band üretim Part snapshot'ı değişmiş/
+      );
+      assert.deepEqual(exported.sourcePartIds, selectedPartIds);
+    }
+  }
+
+  assert.deepEqual(
+    JSON.parse(jsonV3).result.groups[0].stockSheetSource,
+    stockSheetSource,
+    "stale checks must not mutate saved JSON v3 stock-sheet provenance"
+  );
+});

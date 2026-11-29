@@ -4010,3 +4010,24 @@ Sıradaki 3-5 görev:
 5. QA-003 — remains blocked until INT-002 exact-SHA adapter evidence exists.
 
 Bilinen sınırlar: Legacy JSON v1/CSV continue to fail closed for unsupported panelGeometry, edgeBandingByEdge and explicit hardware fields. No CNC-ready output, machine-specific postprocessor or physical production approval is claimed.
+
+## 29 Kasım 2026 09:35 TRT — DOM-247 IMPLEMENTED (exact-SHA verification pending)
+
+**Teslimat:** JSON v2 and v3 saved cut plans now have a regression matrix for directional edge-band catalog identity and explicit unit edits. The unchanged restored plan remains fresh/exportable; changing either field makes the complete Part snapshot stale and the export gate returns blocked with `result: null` and `json: null`. JSON v3 stock-sheet source/revision metadata remains untouched.
+
+**Kabul kriterleri:** v2 and v3 are both covered; catalog-ID and mm/m unit changes are tested independently; freshness never returns partial plan data; export is atomically blocked; no adapter, frontend or runtime calculation behavior is changed.
+
+**Değişen dosyalar:** `domain/production/projectSheetCutPlanExport.test.mjs`, `docs/production-domain-contract.md`, `AI_COORDINATION.md`, `PRODUCT_ROADMAP.md`, `AI_PROGRESS.md`.
+
+**Exact-SHA doğrulama:** This implementation commit's CI, QA, strict shared-domain TypeScript, lint, production build, production-only audit and Pages deployment are pending. The base HEAD `51afea8c448395b0babd4736008c0fdf744c3de0` has successful CI [#46230150055](https://github.com/Taylan789/MobilyaCAD/actions/runs/46230150055), QA [#46230150087](https://github.com/Taylan789/MobilyaCAD/actions/runs/46230150087) and Pages [#46230150051](https://github.com/Taylan789/MobilyaCAD/actions/runs/46230150051).
+
+**10/10 checklist delta:** Reliability/data integrity gains explicit v2/v3 freshness/export regression coverage for directional edge-band catalog identity and units. Geometry calculations, CAD interactions, UX and viewport performance are unchanged; p95/memory remain NOT MEASURED. CNC/postprocessor and physical workshop validation are not claimed.
+
+**Sıradaki 3-5 görev:**
+1. DOM-248 — audit quote-revision snapshots and priced edge-band lines for the same directional catalog identity/unit provenance, without inventing prices or currencies.
+2. UI-owned INT-003 — PR #206 remains separate; startup/new/save/open envelope integration stays frontend-owned.
+3. Specialist-owned INT-002 — JSON v2/v3 and CSV adapter round-trip for geometry/quantity fidelity; no specialist branch was found and its workflow job remains disabled.
+4. Specialist-owned PERF-001 — reproducible 2D/3D viewport profiling baseline; p95/memory remain NOT MEASURED.
+5. QA-003 — remains blocked until INT-002 exact-SHA adapter evidence is available.
+
+**Bilinen sınırlar:** Legacy JSON v1/CSV still fail closed for unsupported `panelGeometry`, `edgeBandingByEdge` and explicit hardware fields. No CNC-ready output, machine-specific postprocessor or physical production approval is claimed.

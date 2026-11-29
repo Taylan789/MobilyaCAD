@@ -1,3 +1,15 @@
+## 29 Kasım 2026 09:35 TRT — DOM-247 IMPLEMENTED (exact-SHA verification pending)
+
+- **Base HEAD:** `51afea8c448395b0babd4736008c0fdf744c3de0` on `dev/github-work`; target blob SHAs and branch HEAD were re-read immediately before the write.
+- **Delivery:** Added a JSON v2/v3 freshness/export regression matrix for directional `edgeBandingByEdge` catalog identity and explicit `mm` / `m` unit changes. The unchanged plan remains fresh; either edit makes the complete Part snapshot stale and the export gate returns blocked with null result/JSON. v3 stock-sheet source/revision metadata remains unchanged.
+- **Changed files:** `domain/production/projectSheetCutPlanExport.test.mjs`, `docs/production-domain-contract.md`, `AI_COORDINATION.md`, `PRODUCT_ROADMAP.md`, `AI_PROGRESS.md`.
+- **Automated checks:** Exact-SHA CI, QA, strict shared-domain TypeScript, lint, production build, production-only dependency audit and Pages deployment are pending; no success is claimed for this implementation SHA.
+- **Base SHA checks:** CI [#46230150055](https://github.com/Taylan789/MobilyaCAD/actions/runs/46230150055), QA [#46230150087](https://github.com/Taylan789/MobilyaCAD/actions/runs/46230150087) and Pages [#46230150051](https://github.com/Taylan789/MobilyaCAD/actions/runs/46230150051) succeeded for the base SHA.
+- **Ownership:** Domain regression and documentation only; no `frontend/**`, adapter/benchmark-owned files, workflows, secrets/settings, helper-agent branches or `main` changes. INT-002/PERF-001 remain specialist-owned; no integration/performance branch or PR was found. UI-owned INT-003 PR #206 remains separate.
+- **Known limits:** Legacy JSON v1/CSV unsupported geometry/per-edge fields remain fail-closed; no CNC/machine or physical workshop validation is claimed; viewport p95/memory remain NOT MEASURED.
+- **AI Developer:** run [#46228346765](https://github.com/Taylan789/MobilyaCAD/actions/runs/46228346765) failed before product work on OpenRouter free daily HTTP 429 (50/50, remaining 0; reset 30 November 2026 03:00 TRT). It was not rerun and no paid fallback or credential/settings change was made.
+- **Next:** DOM-248 — audit quote-revision snapshots and priced edge-band lines for directional catalog identity/unit provenance while keeping price/currency inputs explicit.
+
 ## 29 Kasım 2026 08:39 TRT — DOM-246 VERIFIED
 
 - **Base HEAD:** ff2d18afcf0af9db19d1ff759c670e193766af07. **Implementation/test commit:** [1cf2607b272387d1addf70391d4a3633582cb12d](https://github.com/Taylan789/MobilyaCAD/commit/1cf2607b272387d1addf70391d4a3633582cb12d).
