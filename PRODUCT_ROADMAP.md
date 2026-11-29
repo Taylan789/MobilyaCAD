@@ -4336,7 +4336,7 @@ Unchanged group rows remain compact (not duplicated in the detail list); the ful
 
 ### Sıradaki 3–5 küçük görev
 
-1. **DOM-260:** Reconcile full group-level Part membership coverage against from/to group cardinalities, including unchanged groups, while preserving aggregate manifest movement semantics.
+1. **DOM-261:** Exercise empty/zero-Part stock-sheet groups and empty schema-v2 manifests under nested v3; preserve fail-closed coverage without inventing Part deltas.
 2. **INT-003 (UI-owned):** Complete JSON v2 editor startup/new/save/open integration only on the frontend-owned branch/PR.
 3. **INT-002 (specialist-owned):** Prove JSON v2/v3 and CSV adapter geometry/quantity round-trip; do not edit specialist-owned adapter/test files.
 4. **PERF-001 (specialist-owned):** Establish reproducible 2D/3D viewport p95, scene-update and memory baselines; currently NOT MEASURED.
@@ -4350,3 +4350,12 @@ The nested schema-v2 group provenance contract now reconciles both full group ca
 Exact-SHA CI [#46302538873](https://github.com/Taylan789/MobilyaCAD/actions/runs/46302538873), QA [#46302538851](https://github.com/Taylan789/MobilyaCAD/actions/runs/46302538851) and Pages [#46302538833](https://github.com/Taylan789/MobilyaCAD/actions/runs/46302538833) all succeeded for correction HEAD c1b3e1e4234b4a4b6e751bf4d7a73b8fca700b83. The Pages deploy log confirms the exact SHA at https://taylan789.github.io/MobilyaCAD/.
 
 The first QA attempt found seven stale expected-count assertions in DOM-188–194; they were updated, not deleted or weakened. The 10/10 reliability/data-integrity checklist now has explicit group cardinality equations and legacy nested-v1 compatibility evidence. CAD geometry, visible UI, adapter round-trip, viewport p95/memory and physical CNC validation remain outside this slice.
+
+
+## DOM-260 — Complete stock-sheet group membership coverage (IMPLEMENTED; exact-SHA verification pending)
+
+Nested stock-sheet group provenance v3 adds a deterministic `unchangedGroups` snapshot list while retaining the existing added/removed/changed detail list. The strict standalone JSON parser reconciles every changed and unchanged group, rejects duplicate Part ownership, and checks that complete from/to group membership totals equal comparable stock-sheet manifest Part counts. Aggregate deltas are still computed from the full Part-ID sets, so movement between material/thickness groups is not misreported as add/remove.
+
+The regression matrix covers two sorted unchanged groups, all four manifest-availability states, nested v1/v2 compatibility, missing/unsorted/overlapping unchanged snapshots, incomplete Part coverage and the existing moved-Part semantics. The outer standalone comparison envelope remains v1; the 1 MiB file limit remains in force.
+
+**10/10 checklist delta:** Reliability/data integrity gains complete unchanged-group membership evidence and exact per-side manifest Part-count reconciliation. CAD geometry, frontend UX, adapter integration, viewport p95/memory and CNC/machine output are unchanged; p95/memory remain NOT MEASURED and physical workshop validation is not claimed. Exact-SHA Actions and Pages results are pending for the new commit.

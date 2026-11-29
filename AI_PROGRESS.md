@@ -2963,3 +2963,16 @@
 - **Correction evidence:** the first QA run found seven stale DOM-188–194 count expectations; all were corrected. No tests were removed or weakened.
 - **Known limits:** npm install still reports four moderate full-tree advisories; production-only audit is clean. Lint warnings remain 36. Viewport p95/memory NOT MEASURED; CNC and physical workshop validation are not claimed.
 - **Next:** DOM-260 — reconcile full group-level Part membership coverage, including unchanged groups, while preserving aggregate manifest movement semantics.
+
+
+## 29 Kasım 2026 23:47 TRT — DOM-260 IMPLEMENTED (exact-SHA verification pending)
+
+- **Base HEAD:** `4b70f65aae5424fa507658c246860c56892321f8` on `dev/github-work`.
+- **Implementation commit:** this atomic commit; its generated SHA and exact-SHA Actions results will be recorded in the verification follow-up.
+- **Delivery:** New nested stock-sheet group provenance schema v3 emits deterministic snapshots for unchanged groups while retaining the existing added/removed/changed rows. The parser reconciles the complete per-side Part membership sets against comparable stock-sheet manifest Part counts and derives aggregate add/remove deltas from those complete sets.
+- **Regression acceptance:** two sorted unchanged groups; all four manifest availability states; nested v1 and v2 compatibility; missing, unsorted and overlapping unchanged snapshots; incomplete Part coverage; full from/to group cardinality; and Part movement between groups without false aggregate add/remove.
+- **Changed files:** `domain/production/projectQuoteRevision.ts`, `domain/production/projectQuoteRevisionSourceMapComparisonFile.ts`, `domain/production/projectQuoteRevision.test.mjs`, `docs/production-domain-contract.md`, `AI_COORDINATION.md`, `PRODUCT_ROADMAP.md`, `AI_PROGRESS.md`.
+- **Automated checks:** the new SHA has not yet been checked by Actions. Base HEAD CI [#46302747959](https://github.com/Taylan789/MobilyaCAD/actions/runs/46302747959), QA [#46302747951](https://github.com/Taylan789/MobilyaCAD/actions/runs/46302747951) and Pages [#46302747955](https://github.com/Taylan789/MobilyaCAD/actions/runs/46302747955) were SUCCESS before this change; these are not evidence for the new SHA.
+- **Known limits:** standalone comparison JSON remains capped at 1 MiB; very large provenance exports continue to fail closed. No frontend, adapter/performance-owned file, CNC postprocessor, price assumption, workflow, secret, setting, helper-agent branch or `main` change is included. Viewport p95/memory remain NOT MEASURED; physical CNC/workshop validation is not claimed.
+- **Parallel roles:** UI-owned INT-003/PRs remain separate; no Integration/Performance specialist branch was found and its job remains skipped. INT-002/PERF-001 remain specialist-owned; QA-003 remains blocked on adapter evidence.
+- **Next:** DOM-261 — cover empty/zero-Part groups and empty stock-sheet manifests under nested v3; keep INT-003, INT-002 and PERF-001 ownership boundaries intact.

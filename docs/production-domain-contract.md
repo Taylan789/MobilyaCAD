@@ -2188,3 +2188,16 @@ The standalone provenance-only comparison file keeps its outer JSON envelope at 
 - Unknown nested versions, partial v2 cardinality fields, unsafe counts, and inconsistent from/to totals are rejected. Monetary values, quote currency, source Part membership, and the outer file envelope are unchanged.
 
 This is a provenance serialization contract only. It does not add supplier prices, nesting/yield assumptions, CNC coordinates, or machine-ready output; physical machine/workshop validation remains an operator and manufacturer responsibility.
+
+
+## DOM-260 — Complete stock-sheet group membership coverage (nested v3)
+
+The outer standalone provenance comparison file remains schema v1. New stock-sheet group comparisons use nested schema v3:
+
+- The existing `changes` array continues to contain only added, removed and changed groups. A separate, canonically ordered `unchangedGroups` array carries one snapshot for each group whose identity, Part membership and source reference are unchanged.
+- The v3 parser requires `unchangedGroups.length === unchangedGroupCount`, unique sorted group IDs, no overlap with changed group IDs, and the existing from/to group-cardinality equations. Part ownership is unique across changed and unchanged snapshots on each revision side.
+- When both schema-v2 manifests are comparable and use the stock-sheet-purchase basis, the union of complete group snapshots must reconcile exactly with `fromPartCount` and `toPartCount`. Aggregate added/removed Part changes are derived from complete membership maps; a Part moved between material/thickness groups remains present on both sides and is not reported as an aggregate add/remove.
+- Nested v1 and v2 comparison files remain readable. They do not contain unchanged-group snapshots, so the new full-coverage count check applies only to nested v3; legacy manifest and net-consumption behavior remains unchanged.
+- Missing snapshots, duplicate Part ownership, incomplete Part coverage, unsorted/overlapping group rows and inconsistent cardinalities fail closed. The existing 1 MiB standalone JSON file limit still applies.
+
+This is a provenance and export-validation contract only. It does not change material consumption, pricing, nesting geometry, CNC coordinates, machine-specific output or physical workshop validation.

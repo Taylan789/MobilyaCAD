@@ -2858,9 +2858,25 @@ export interface ProjectQuoteRevisionSourceMapStockSheetGroupProvenanceCompariso
   changes: readonly ProjectQuoteRevisionSourceMapStockSheetGroupProvenanceChange[];
 }
 
+export interface ProjectQuoteRevisionSourceMapStockSheetGroupProvenanceComparisonV3 {
+  schemaVersion: 3;
+  counts: {
+    fromGroupCount: number;
+    toGroupCount: number;
+    addedGroupCount: number;
+    removedGroupCount: number;
+    changedGroupCount: number;
+    unchangedGroupCount: number;
+  };
+  changes: readonly ProjectQuoteRevisionSourceMapStockSheetGroupProvenanceChange[];
+  /** Full snapshots for groups whose identity, Part membership and source reference are unchanged. */
+  unchangedGroups: readonly ProjectQuoteRevisionSourceMapStockSheetGroupProvenance[];
+}
+
 export type ProjectQuoteRevisionSourceMapStockSheetGroupProvenanceComparison =
   | ProjectQuoteRevisionSourceMapStockSheetGroupProvenanceComparisonV1
-  | ProjectQuoteRevisionSourceMapStockSheetGroupProvenanceComparisonV2;
+  | ProjectQuoteRevisionSourceMapStockSheetGroupProvenanceComparisonV2
+  | ProjectQuoteRevisionSourceMapStockSheetGroupProvenanceComparisonV3;
 
 export interface ProjectQuoteRevisionSourceMapProvenanceComparison {
   schemaVersion: 1;
@@ -2962,7 +2978,7 @@ function createSourceMapStockSheetGroupProvenanceSnapshot(
 function compareSourceMapStockSheetGroupProvenance(
   fromGroups: readonly ProjectQuoteRevisionSourceMapAuditStockSheetGroup[],
   toGroups: readonly ProjectQuoteRevisionSourceMapAuditStockSheetGroup[]
-): ProjectQuoteRevisionSourceMapStockSheetGroupProvenanceComparisonV2 {
+): ProjectQuoteRevisionSourceMapStockSheetGroupProvenanceComparisonV3 {
   const fromById = new Map(fromGroups.map(group => [group.groupId, group]));
   const toById = new Map(toGroups.map(group => [group.groupId, group]));
   const groupIds = [...new Set([...fromById.keys(), ...toById.keys()])].sort();
@@ -2975,6 +2991,7 @@ function compareSourceMapStockSheetGroupProvenance(
     unchangedGroupCount: 0
   };
   const changes: ProjectQuoteRevisionSourceMapStockSheetGroupProvenanceChange[] = [];
+  const unchangedGroups: ProjectQuoteRevisionSourceMapStockSheetGroupProvenance[] = [];
 
   for (const groupId of groupIds) {
     const fromGroup = fromById.get(groupId) ?? null;
@@ -3013,6 +3030,7 @@ function compareSourceMapStockSheetGroupProvenance(
     }
     if (changedFields.length === 0) {
       counts.unchangedGroupCount += 1;
+      unchangedGroups.push(createSourceMapStockSheetGroupProvenanceSnapshot(fromGroup));
       continue;
     }
     counts.changedGroupCount += 1;
@@ -3025,7 +3043,7 @@ function compareSourceMapStockSheetGroupProvenance(
     });
   }
 
-  return { schemaVersion: 2, counts, changes };
+  return { schemaVersion: 3, counts, changes, unchangedGroups };
 }
 
 function blockedSourceMapProvenanceComparison(

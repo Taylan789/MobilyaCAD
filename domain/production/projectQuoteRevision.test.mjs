@@ -6981,7 +6981,9 @@ test("DOM-257: multi-group Part movement remains unchanged in the aggregate mani
 
   const missingDestinationGroup = JSON.parse(serialized.json);
   const missingGroupComparison = missingDestinationGroup.comparison.stockSheetGroupProvenanceComparison;
+  const omittedDestinationSnapshot = missingGroupComparison.changes[1].to;
   missingGroupComparison.changes.splice(1, 1);
+  missingGroupComparison.unchangedGroups.push(omittedDestinationSnapshot);
   missingGroupComparison.counts.changedGroupCount = 1;
   missingGroupComparison.counts.unchangedGroupCount = 1;
   assert.equal(
@@ -7030,6 +7032,14 @@ test("DOM-258: added/removed stock-sheet groups round-trip across every manifest
       sheetCount: 1,
       pricePerSheetMinor: 90,
       sourceReference: "price:walnut"
+    },
+    {
+      materialId: "birch",
+      thicknessMm: 12,
+      sourcePartIds: ["part-unchanged-2"],
+      sheetCount: 1,
+      pricePerSheetMinor: 70,
+      sourceReference: "price:birch"
     }
   ];
   const toGroupSpecs = [
@@ -7056,6 +7066,14 @@ test("DOM-258: added/removed stock-sheet groups round-trip across every manifest
       sheetCount: 1,
       pricePerSheetMinor: 90,
       sourceReference: "price:walnut"
+    },
+    {
+      materialId: "birch",
+      thicknessMm: 12,
+      sourcePartIds: ["part-unchanged-2"],
+      sheetCount: 1,
+      pricePerSheetMinor: 70,
+      sourceReference: "price:birch"
     }
   ];
 
@@ -7111,11 +7129,11 @@ test("DOM-258: added/removed stock-sheet groups round-trip across every manifest
     assert.equal(manifest.to.manifestVersion, entry.toManifestV2 ? 2 : null);
     if (entry.expectedStatus === "comparable") {
       assert.deepEqual(manifest.counts, {
-        fromPartCount: 4,
-        toPartCount: 4,
+        fromPartCount: 5,
+        toPartCount: 5,
         addedPartCount: 1,
         removedPartCount: 1,
-        unchangedPartCount: 3
+        unchangedPartCount: 4
       });
       assert.deepEqual(manifest.changes, [
         { type: "added", partId: "part-add" },
@@ -7128,15 +7146,31 @@ test("DOM-258: added/removed stock-sheet groups round-trip across every manifest
 
     const groups = comparison.comparison.stockSheetGroupProvenanceComparison;
     assert.ok(groups);
-    assert.equal(groups.schemaVersion, 2);
+    assert.equal(groups.schemaVersion, 3);
     assert.deepEqual(groups.counts, {
-      fromGroupCount: 3,
-      toGroupCount: 3,
+      fromGroupCount: 4,
+      toGroupCount: 4,
       addedGroupCount: 1,
       removedGroupCount: 1,
       changedGroupCount: 1,
-      unchangedGroupCount: 1
+      unchangedGroupCount: 2
     });
+    assert.deepEqual(groups.unchangedGroups.map(group => ({
+      groupId: group.groupId,
+      sourcePartIds: group.sourcePartIds,
+      sourceReference: group.sourceReference
+    })), [
+      {
+        groupId: JSON.stringify(["birch", 120]),
+        sourcePartIds: ["part-unchanged-2"],
+        sourceReference: "price:birch"
+      },
+      {
+        groupId: JSON.stringify(["walnut", 160]),
+        sourcePartIds: ["part-unchanged"],
+        sourceReference: "price:walnut"
+      }
+    ]);
     assert.deepEqual(groups.changes.map(change => ({
       type: change.type,
       groupId: change.groupId,
@@ -7175,8 +7209,17 @@ test("DOM-258: added/removed stock-sheet groups round-trip across every manifest
     assert.ok(parsed.comparison);
     assert.deepEqual(parsed.comparison, comparison.comparison);
 
+    const version2GroupFile = JSON.parse(serialized.json);
+    const version2Group = version2GroupFile.comparison.stockSheetGroupProvenanceComparison;
+    version2Group.schemaVersion = 2;
+    delete version2Group.unchangedGroups;
+    const version2GroupParsed = parseProjectQuoteRevisionSourceMapComparisonFile(JSON.stringify(version2GroupFile));
+    assert.equal(version2GroupParsed.status, "ready", version2GroupParsed.diagnostics.join("; "));
+    assert.equal(version2GroupParsed.comparison.stockSheetGroupProvenanceComparison.schemaVersion, 2);
+
     const legacyGroupFile = JSON.parse(serialized.json);
     const legacyGroup = legacyGroupFile.comparison.stockSheetGroupProvenanceComparison;
+    delete legacyGroup.unchangedGroups;
     delete legacyGroup.schemaVersion;
     delete legacyGroup.counts.fromGroupCount;
     delete legacyGroup.counts.toGroupCount;
@@ -7189,6 +7232,16 @@ test("DOM-258: added/removed stock-sheet groups round-trip across every manifest
       changedGroupCount: 1,
       unchangedGroupCount: 1
     });
+
+    const missingUnchangedGroups = JSON.parse(serialized.json);
+    delete missingUnchangedGroups.comparison.stockSheetGroupProvenanceComparison.unchangedGroups;
+    assert.equal(parseProjectQuoteRevisionSourceMapComparisonFile(JSON.stringify(missingUnchangedGroups)).status, "blocked");
+    const unsortedUnchangedGroups = JSON.parse(serialized.json);
+    unsortedUnchangedGroups.comparison.stockSheetGroupProvenanceComparison.unchangedGroups.reverse();
+    assert.equal(parseProjectQuoteRevisionSourceMapComparisonFile(JSON.stringify(unsortedUnchangedGroups)).status, "blocked");
+    const duplicateUnchangedMembership = JSON.parse(serialized.json);
+    duplicateUnchangedMembership.comparison.stockSheetGroupProvenanceComparison.unchangedGroups[0].sourcePartIds = ["part-stay"];
+    assert.equal(parseProjectQuoteRevisionSourceMapComparisonFile(JSON.stringify(duplicateUnchangedMembership)).status, "blocked");
 
     const forgedFromGroupCount = JSON.parse(serialized.json);
     forgedFromGroupCount.comparison.stockSheetGroupProvenanceComparison.counts.fromGroupCount += 1;
@@ -7209,7 +7262,7 @@ test("DOM-258: added/removed stock-sheet groups round-trip across every manifest
       "blocked"
     );
     const unsupportedGroupVersion = JSON.parse(serialized.json);
-    unsupportedGroupVersion.comparison.stockSheetGroupProvenanceComparison.schemaVersion = 3;
+    unsupportedGroupVersion.comparison.stockSheetGroupProvenanceComparison.schemaVersion = 4;
     assert.equal(
       parseProjectQuoteRevisionSourceMapComparisonFile(JSON.stringify(unsupportedGroupVersion)).status,
       "blocked"
@@ -7236,6 +7289,13 @@ test("DOM-258: added/removed stock-sheet groups round-trip across every manifest
     );
 
     if (entry.expectedStatus === "comparable") {
+      const missingUnchangedPart = JSON.parse(serialized.json);
+      missingUnchangedPart.comparison.stockSheetGroupProvenanceComparison.unchangedGroups[0].sourcePartIds = [];
+      assert.equal(
+        parseProjectQuoteRevisionSourceMapComparisonFile(JSON.stringify(missingUnchangedPart)).status,
+        "blocked"
+      );
+
       const forgedManifestDelta = JSON.parse(serialized.json);
       forgedManifestDelta.comparison.stockSheetManifestComparison.changes[0].partId = "part-bogus";
       assert.equal(

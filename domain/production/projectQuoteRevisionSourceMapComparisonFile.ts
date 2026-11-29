@@ -183,9 +183,10 @@ function validateGroupSnapshot(value: unknown): ProjectQuoteRevisionSourceMapSto
 function validateGroupComparison(value: unknown): ProjectQuoteRevisionSourceMapStockSheetGroupProvenanceComparison {
   const v=record(value,"Levha grubu provenance karşılaştırması");
   const version=v.schemaVersion;
-  if(version!==undefined&&version!==1&&version!==2)throw new Error("Levha grubu provenance sürümü desteklenmiyor.");
-  const version2=version===2;
-  const comparisonKeys=version===undefined?["counts","changes"]:["schemaVersion","counts","changes"];
+  if(version!==undefined&&version!==1&&version!==2&&version!==3)throw new Error("Levha grubu provenance sürümü desteklenmiyor.");
+  const version2=version===2||version===3;
+  const version3=version===3;
+  const comparisonKeys=version===undefined?["counts","changes"]:version3?["schemaVersion","counts","changes","unchangedGroups"]:["schemaVersion","counts","changes"];
   keys(v,comparisonKeys,comparisonKeys,"Levha grubu provenance karşılaştırması");
   const c=record(v.counts,"Levha grubu sayaçları");
   const baseCountKeys=["addedGroupCount","removedGroupCount","changedGroupCount","unchangedGroupCount"];
@@ -218,6 +219,17 @@ function validateGroupComparison(value: unknown): ProjectQuoteRevisionSourceMapS
     return {type:x.type as "added"|"removed"|"changed",groupId,from,to,changedFields};
   });
   if(changes.some((x,i)=>i>0&&changes[i-1].groupId>=x.groupId)||changes.filter(x=>x.type==="added").length!==baseCounts.addedGroupCount||changes.filter(x=>x.type==="removed").length!==baseCounts.removedGroupCount||changes.filter(x=>x.type==="changed").length!==baseCounts.changedGroupCount||changes.length!==baseCounts.addedGroupCount+baseCounts.removedGroupCount+baseCounts.changedGroupCount)throw new Error("Levha grubu farkları sıralı ve sayaçlarla tutarlı olmalıdır.");
+
+  let unchangedGroups: ProjectQuoteRevisionSourceMapStockSheetGroupProvenance[] | undefined;
+  if(version3){
+    if(!Array.isArray(v.unchangedGroups)||v.unchangedGroups.length>10_000)throw new Error("Değişmeyen levha grubu snapshot listesi geçersiz.");
+    unchangedGroups=v.unchangedGroups.map(validateGroupSnapshot);
+    if(unchangedGroups.some((group,index)=>index>0&&unchangedGroups![index-1].groupId>=group.groupId))throw new Error("Değişmeyen levha grupları benzersiz ve sıralı olmalıdır.");
+    const changedGroupIds=new Set(changes.map(change=>change.groupId));
+    if(unchangedGroups.some(group=>changedGroupIds.has(group.groupId)))throw new Error("Bir levha grubu hem değişen hem değişmeyen olarak bildirilemez.");
+    if(unchangedGroups.length!==baseCounts.unchangedGroupCount)throw new Error("Değişmeyen levha grubu snapshot adedi sayaçla uyuşmuyor.");
+  }
+
   if(version2){
     const counts={
       fromGroupCount:integer(c.fromGroupCount,"Başlangıç grup adedi"),
@@ -225,6 +237,7 @@ function validateGroupComparison(value: unknown): ProjectQuoteRevisionSourceMapS
       ...baseCounts
     };
     if(counts.fromGroupCount!==counts.removedGroupCount+counts.changedGroupCount+counts.unchangedGroupCount||counts.toGroupCount!==counts.addedGroupCount+counts.changedGroupCount+counts.unchangedGroupCount)throw new Error("Levha grubu toplam sayıları ile grup fark sayaçları uzlaşmıyor.");
+    if(version3)return {schemaVersion:3,counts,changes,unchangedGroups:unchangedGroups??[]};
     return {schemaVersion:2,counts,changes};
   }
   return {counts:baseCounts,changes};
@@ -237,15 +250,21 @@ function validateGroupManifestConsistency(
 
   const collectMembership = (side: "from" | "to"): Map<string, string> => {
     const membership = new Map<string, string>();
-    for (const change of groupComparison.changes) {
-      const snapshot = side === "from" ? change.from : change.to;
-      if (snapshot === null) continue;
+    const addSnapshot = (groupId: string, snapshot: ProjectQuoteRevisionSourceMapStockSheetGroupProvenance | null): void => {
+      if (snapshot === null) return;
       for (const partId of snapshot.sourcePartIds) {
         if (membership.has(partId)) {
           throw new Error("Aynı Part kimliği bir revizyonda birden fazla stok levha grubuna atanamaz.");
         }
-        membership.set(partId, change.groupId);
+        membership.set(partId, groupId);
       }
+    };
+    for (const change of groupComparison.changes) {
+      addSnapshot(change.groupId, side === "from" ? change.from : change.to);
+    }
+    // Nested v3 includes unchanged groups, so membership is complete on both sides.
+    if ("unchangedGroups" in groupComparison) {
+      for (const group of groupComparison.unchangedGroups) addSnapshot(group.groupId, group);
     }
     return membership;
   };
@@ -259,6 +278,13 @@ function validateGroupManifestConsistency(
     manifest.from.basis !== "stock-sheet-purchase" ||
     manifest.to.basis !== "stock-sheet-purchase"
   ) return;
+
+  const manifestCounts = manifest.counts;
+  if (manifestCounts === null) throw new Error("Karşılaştırılabilir manifest Part sayaçları eksik.");
+  if ("unchangedGroups" in groupComparison &&
+      (fromMembership.size !== manifestCounts.fromPartCount || toMembership.size !== manifestCounts.toPartCount)) {
+    throw new Error("Tam stok levha grubu Part kapsamı manifest Part adetleriyle uzlaşmıyor.");
+  }
 
   const expectedChanges: { type: "added" | "removed"; partId: string }[] = [];
   const partIds = [...new Set([...fromMembership.keys(), ...toMembership.keys()])].sort();
@@ -278,7 +304,6 @@ function validateGroupManifestConsistency(
     throw new Error("Stok levha grubu Part üyeliği ile aggregate manifest ekleme/kaldırma farkları uzlaşmıyor.");
   }
 }
-
 function validateComparison(value: unknown): ProjectQuoteRevisionSourceMapProvenanceComparison {
   const v=record(value,"Kaynak eşleme karşılaştırması");
   const required=["schemaVersion","projectId","fromRevisionId","fromRevisionNumber","toRevisionId","toRevisionNumber","fromSourceIntegrityVersion","toSourceIntegrityVersion","stockSheetManifestComparison","fromLineCount","toLineCount","counts","changes"];
