@@ -119,3 +119,51 @@
     outline-offset: 2px;
   }
 }
+
+
+/* UI-CATALOG-ACTION-CONTAINER-FIT-001 — size the real add cue from the card, not the browser window. */
+.cad-catalog-card.mc-catalog-card {
+  container-name: mc-catalog-card;
+  container-type: inline-size;
+}
+
+@container mc-catalog-card (max-width: 247px) {
+  .cad-catalog-card.mc-catalog-card .mc-catalog-card__add {
+    width: 36px;
+    min-width: 36px;
+    height: 36px;
+    min-height: 36px;
+    gap: 0;
+    padding: 0;
+    border-radius: 5px;
+  }
+
+  .cad-catalog-card.mc-catalog-card .mc-catalog-card__add svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .cad-catalog-card.mc-catalog-card .mc-catalog-card__add-label {
+    display: none;
+  }
+}
+
+@container mc-catalog-card (min-width: 248px) {
+  .cad-catalog-card.mc-catalog-card .mc-catalog-card__add {
+    width: auto;
+    min-width: 48px;
+    min-height: 34px;
+    gap: 5px;
+    padding-inline: 9px;
+    border-radius: 7px;
+  }
+
+  .cad-catalog-card.mc-catalog-card .mc-catalog-card__add svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .cad-catalog-card.mc-catalog-card .mc-catalog-card__add-label {
+    display: inline;
+  }
+}
