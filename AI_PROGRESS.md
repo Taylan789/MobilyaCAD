@@ -2736,3 +2736,20 @@
 - **Automatic checks:** CI #46238782646 SUCCESS; QA #46238782663 SUCCESS — 529 frontend + 919 domain tests passed, DOM-248 tests #151/#152 passed, strict shared-domain TypeScript and production build passed, lint 36 warnings / 0 errors, production-only audit 0 vulnerabilities. Pages #46238782674 SUCCESS and deployed exact pages_build_version f2e4cf29535dc8e6fa0937813778179b13803b79 to https://taylan789.github.io/MobilyaCAD/.
 - **Known limits:** no adapter, frontend, CNC/postprocessor or physical workshop validation was added. Legacy records are readable but do not gain retroactive catalog provenance. Frontend bundle size warnings remain UI-agent owned.
 - **Next:** DOM-249 — expand strict directional provenance validation for malformed/missing/mismatched resource metadata and Part ownership; INT-002/PERF-001 remain specialist-owned and unassigned.
+
+
+## 29 Kasım 2026 12:28 TRT — DOM-249 VERIFIED
+
+- **Base HEAD:** 1b980cbff99dbd3c1e830cec0faf6cccef3d646f on dev/github-work.
+- **Implementation commit:** [e481469308d3c1c5b272f3a8de360ce8131db04d](https://github.com/Taylan789/MobilyaCAD/commit/e481469308d3c1c5b272f3a8de360ce8131db04d) — feat(domain): validate directional edge-band Part ownership.
+- **Changed implementation files:** domain/production/projectQuoteRevision.ts; domain/production/projectQuoteRevision.test.mjs; docs/production-domain-contract.md; AI_COORDINATION.md; PRODUCT_ROADMAP.md.
+- **Delivery:** Strict quote revisions now check that every directional edge-band source Part belongs to the same pricing snapshot's panel scope. Net-consumption uses the Part IDs from material consumption lines; stock-sheet-purchase uses validated stock-sheet group Part IDs. Valid subsets remain accepted; unknown/foreign Parts block with revision null. Legacy unmarked revisions remain readable.
+- **Regression coverage:** DOM-249 tests #504–506 passed: net-consumption ownership + legacy compatibility; stock-sheet group ownership; wrong resource type, missing catalog ID, unit mismatch and direction mismatch.
+- **Exact-SHA CI:** [#46247895828](https://github.com/Taylan789/MobilyaCAD/actions/runs/46247895828) SUCCESS.
+- **Exact-SHA QA:** [#46247895769](https://github.com/Taylan789/MobilyaCAD/actions/runs/46247895769) SUCCESS — 532/532 frontend + 922/922 domain tests; DOM-249 regressions #504–506 passed; strict shared-domain TypeScript and production build passed; lint 36 warnings / 0 errors; production-only dependency audit 0 vulnerabilities.
+- **Exact-SHA Pages:** [#46247895899](https://github.com/Taylan789/MobilyaCAD/actions/runs/46247895899) SUCCESS; deploy log confirms pages_build_version=e481469308d3c1c5b272f3a8de360ce8131db04d at https://taylan789.github.io/MobilyaCAD/.
+- **Ownership:** domain validation/tests and docs only. No frontend/**, JSON/CSV adapter, specialist-owned benchmark/profiling files, workflow, secret/setting, helper-agent branch or main changes. UI PR #320 and INT-003 PR #206 remain separate and untouched.
+- **Known limits:** viewport p95/memory NOT MEASURED; legacy JSON v1/CSV adapter gaps remain fail-closed; no CNC/postprocessor or physical workshop validation is claimed.
+- **AI Developer:** [#46228346765](https://github.com/Taylan789/MobilyaCAD/actions/runs/46228346765) remains failed on OpenRouter free-tier HTTP 429 (limit 50 / 0 remaining; reset 30 November 2026 03:00 TRT). No rerun, paid fallback, secret or setting change.
+- **Parallel roles:** no agent/integration-performance-* branch was found; INT-002/PERF-001 remain specialist-owned and QA-003 remains blocked on adapter evidence.
+- **Next:** DOM-250 — audit strict quote source identity collisions across catalog groups without changing explicit user prices, currencies or unit semantics.

@@ -4057,7 +4057,7 @@ Bilinen sınırlar: Legacy JSON v1/CSV continue to fail closed for unsupported p
 **Bilinen sınırlar:** Legacy JSON v1/CSV continue to fail closed for unsupported panelGeometry, edgeBandingByEdge and explicit hardware. No CNC-ready output, machine-specific postprocessor or physical production approval is claimed.
 
 
-## 29 Kasım 2026 12:28 TRT — DOM-249 implementation slice
+## 29 Kasım 2026 12:28 TRT — DOM-249 VERIFIED
 
 **Kullanıcı akışı:** Atölye, yönlü kenar bandı için fiyatlandırılmış teklif revizyonu oluşturduğunda her satırın kaynak Part kimlikleri aynı proje fiyat snapshot'ındaki gerçek panel Part kapsamına bağlanır. Net tüketim temelinde kaynak, malzeme tüketim satırlarından; levha satın alma temelinde doğrulanmış levha gruplarından alınır.
 
@@ -4065,9 +4065,9 @@ Bilinen sınırlar: Legacy JSON v1/CSV continue to fail closed for unsupported p
 
 **Değişen dosyalar:** domain/production/projectQuoteRevision.ts, domain/production/projectQuoteRevision.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md.
 
-**10/10 checklist delta:** Güvenilirlik/veri bütünlüğü — yönlü kenar bandı fiyat satırlarının Part sahipliği artık net tüketim ve levha satın alma snapshot'ları için otomatik doğrulanıyor. CI/QA henüz bu SHA için tamamlanmadı; ölçü/geometri, CAD etkileşimleri ve viewport performansı bu dilimde değişmedi. CNC/makine ve fiziksel atölye doğrulaması iddia edilmez.
+**10/10 checklist delta:** Güvenilirlik/veri bütünlüğü — yönlü kenar bandı fiyat satırlarının Part sahipliği artık net tüketim ve levha satın alma snapshot'ları için otomatik doğrulanıyor. Exact-SHA CI [#46247895828](https://github.com/Taylan789/MobilyaCAD/actions/runs/46247895828) ve QA [#46247895769](https://github.com/Taylan789/MobilyaCAD/actions/runs/46247895769) başarılı: 532/532 frontend + 922/922 domain test, DOM-249 #504–506, strict TypeScript, production build, lint 36 warnings/0 errors ve production audit 0 vulnerabilities. Pages [#46247895899](https://github.com/Taylan789/MobilyaCAD/actions/runs/46247895899) başarılı ve exact pages_build_version e481469308d3c1c5b272f3a8de360ce8131db04d olarak doğrulandı. Ölçü/geometri, CAD etkileşimleri ve viewport performansı bu dilimde değişmedi. CNC/makine ve fiziksel atölye doğrulaması iddia edilmez.
 
-**Doğrulama durumu:** exact-SHA CI, QA, production build, dependency audit ve Pages bekleniyor; canlı test sitesi bu commit için henüz doğrulanmadı.
+**Doğrulama durumu:** exact-SHA CI, QA, production build, dependency audit ve Pages başarılı; canlı test sitesi aynı SHA'ya dağıtıldı.
 
 **Sıradaki 3–5 görev:**
 1. DOM-250 — strict teklif revizyonlarında katalog grupları arasında yinelenen/çakışan kaynak Part kimliklerini ve kaynak kimliği çakışmalarını denetle.
@@ -4077,3 +4077,6 @@ Bilinen sınırlar: Legacy JSON v1/CSV continue to fail closed for unsupported p
 5. QA-003 — INT-002 exact-SHA adapter kanıtı gelene kadar BLOCKED.
 
 **Bilinen sınırlar:** Legacy JSON v1/CSV desteklenmeyen panelGeometry, edgeBandingByEdge ve explicit hardware alanlarında fail-closed kalır. CNC/postprocessor, makine koordinatları, fiziksel üretim ve kurulum güvenliği operatör/üretici doğrulaması gerektirir.
+
+
+**DOM-249 teslimat kanıtı:** [Implementation commit e4814693](https://github.com/Taylan789/MobilyaCAD/commit/e481469308d3c1c5b272f3a8de360ce8131db04d) · [CI](https://github.com/Taylan789/MobilyaCAD/actions/runs/46247895828) · [QA](https://github.com/Taylan789/MobilyaCAD/actions/runs/46247895769) · [Pages deployment](https://github.com/Taylan789/MobilyaCAD/actions/runs/46247895899). Deployment log exact SHA'yı doğrular: e481469308d3c1c5b272f3a8de360ce8131db04d.
