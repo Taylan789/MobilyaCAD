@@ -1,3 +1,18 @@
+## 29 Kasım 2026 05:53 TRT — DOM-243 VERIFIED
+
+- **Base HEAD:** `cdda06663923d31c97d342931bec6a7a7630c308`; implementation/test commit: [39097668d0f2c40c4f00a5f0343aaa71c08c426d](https://github.com/Taylan789/MobilyaCAD/commit/39097668d0f2c40c4f00a5f0343aaa71c08c426d).
+- **Delivery:** `calculateCabinetProjectProductionWithDiagnostics` now wraps the complete project validation, construction, reconciliation and report-assembly pipeline. Unexpected root-envelope, collection-iteration or late-stage failures return a stable opaque-safe `blocked` report; partial supported/blocked/unsupported rows and Part results are discarded. Registered internal validation messages remain specific through the shared WeakMap registry.
+- **Regressions:** DOM-243 test #357 covers a hostile root request getter; test #358 forces `drawerBoxes.entries` to throw after a valid furniture calculation and proves no accumulated rows/Parts escape. The same test preserves a registered validation diagnostic. The thrown Proxy's reflection traps remain at zero.
+- **Changed files:** `domain/production/projectProduction.ts`, `domain/production/projectProduction.test.mjs`, `docs/production-domain-contract.md`, `AI_COORDINATION.md`.
+- **Exact-SHA CI:** [#46218016307](https://github.com/Taylan789/MobilyaCAD/actions/runs/46218016307) SUCCESS.
+- **Exact-SHA QA:** [#46218016234](https://github.com/Taylan789/MobilyaCAD/actions/runs/46218016234) SUCCESS — 521/521 frontend unit tests + 910/910 domain tests; both DOM-243 regressions passed; strict shared-domain TypeScript passed; lint 36 warnings / 0 errors; production build passed; production-only dependency audit found 0 vulnerabilities.
+- **Exact-SHA Pages:** [#46218016288](https://github.com/Taylan789/MobilyaCAD/actions/runs/46218016288) SUCCESS; deployment log confirms `pages_build_version=39097668d0f2c40c4f00a5f0343aaa71c08c426d` at https://taylan789.github.io/MobilyaCAD/.
+- **Invariants:** geometry, 0.1 mm normalization, quantity, Part IDs, material/edge-banding provenance, JSON v1/v2 and CSV contracts are unchanged. No `frontend/**`, adapter/benchmark-owned files, workflow, secrets/settings, CNC/postprocessor or `main` files changed.
+- **Known limits:** 36 existing lint warnings and the bundle-size advisory remain; viewport p95/memory are NOT MEASURED. JSON v1/CSV adapter blockers for `panelGeometry`, `edgeBandingByEdge` and explicit hardware remain; CNC/machine and physical workshop validation require manufacturer/operator evidence.
+- **Parallel ownership:** UI-owned INT-003 PR [#206](https://github.com/Taylan789/MobilyaCAD/pull/206) remains draft/unmerged. No `agent/integration-performance-*` branch was found; the specialist job was skipped, so INT-002/PERF-001 remain specialist-owned and QA-003 remains blocked.
+- **AI Developer:** run [#46204057797](https://github.com/Taylan789/MobilyaCAD/actions/runs/46204057797) failed on OpenRouter free-tier HTTP 429 (50/50, remaining 0); the exact reset is 30 November 2026 03:00 TRT. It was not rerun before reset; no paid fallback or secret/settings change.
+- **Next:** DOM-244 — connect project-production diagnostic/provenance state to the existing JSON v2/v3 cut-plan freshness/export boundary; blocked reports must remain blocked/null and ready snapshots must retain complete Part provenance without touching frontend adapters.
+
 ## 28 Kasım 2026 14:10 TRT — DOM-235 VERIFIED
 
 - Base HEAD: `84ae36953a0c40def173f5a62733b3c78f3afa80`; implementation/test commit: [df40ebecd8183254d1ba8adbf60d8023e5b8630e](https://github.com/Taylan789/MobilyaCAD/commit/df40ebecd8183254d1ba8adbf60d8023e5b8630e).

@@ -3870,3 +3870,26 @@ Düzeltilmiş uygulama commit'i [ea80b08b](https://github.com/Taylan789/MobilyaC
 **10/10 checklist delta:** Güvenilirlik/veri güvenliği için 7/7 aile anahtarı tipli map ile kapsanıyor; corrected source-contract testi geçti. Üretim geometri/ölçü/adet/malzeme/kenar bandı/export sözleşmeleri değişmedi. CAD Core/UX ve perform ölçümleri bu dilimde değişmedi; viewport p95/bellek hâlâ NOT MEASURED. Fiziksel CNC/atölye doğrulaması bu testlerden çıkarılamaz.
 
 **Sıradaki görev:** DOM-243 — kalan proje reconciliation/export catch sınırlarını opaque-safe olarak denetle; kısmi sonuç üretmeden blocked/null davranışını doğrula.
+
+
+## 29 Kasım 2026 05:53 TRT — DOM-243 VERIFIED: project production report fail-closed boundary
+
+**Teslimat:** Public `calculateCabinetProjectProductionWithDiagnostics` entry point now contains an outer opaque-safe catch boundary around root request validation, furniture/drawer iteration, project-wide reconciliation and final report assembly. A late unexpected failure discards every locally accumulated row/Part and returns one deterministic project-level diagnostic with `status: blocked`, `canExport: false` and `result: null`. Registered internal validation errors retain their Turkish diagnostic; arbitrary thrown objects are never inspected or stringified.
+
+**Exact-SHA kanıtı:** Commit [39097668d0f2c40c4f00a5f0343aaa71c08c426d](https://github.com/Taylan789/MobilyaCAD/commit/39097668d0f2c40c4f00a5f0343aaa71c08c426d). CI [#46218016307](https://github.com/Taylan789/MobilyaCAD/actions/runs/46218016307), QA [#46218016234](https://github.com/Taylan789/MobilyaCAD/actions/runs/46218016234) and Pages [#46218016288](https://github.com/Taylan789/MobilyaCAD/actions/runs/46218016288) all SUCCESS. QA: 521/521 frontend unit tests + 910/910 domain tests; both DOM-243 regressions passed; strict shared-domain TypeScript, production build and production-only audit (0 vulnerabilities) passed; lint 36 warnings / 0 errors. Pages log confirms exact `pages_build_version` and https://taylan789.github.io/MobilyaCAD/.
+
+**10/10 checklist delta:**
+- Güvenilirlik/veri güvenliği: root getter and late collection-iteration exceptions fail closed; no partial diagnostic rows/Parts; registered diagnostics retained.
+- Üretim doğruluğu: mm, 0.1 mm normalization, quantity, Part identity, material and edge-banding calculations unchanged.
+- CAD Core / UX: this domain-only slice did not change UI or CAD interaction.
+- Performance: viewport p95/memory NOT MEASURED; bundle-size advisory and 36 lint warnings remain.
+- Human validation: CNC/postprocessor standard, machine coordinates, hardware installation and physical workshop validation are not established by these tests.
+
+**Sıradaki 3-5 görev:**
+1. DOM-244 — connect project-production diagnostic/provenance state to JSON v2/v3 cut-plan freshness/export; blocked reports must stay blocked/null and ready snapshots must preserve full Part identity.
+2. UI-owned INT-003 — PR #206 remains draft; startup/new/save/open envelope wiring is exclusively frontend-owned.
+3. Specialist-owned INT-002 — JSON/CSV adapter round-trip and geometry/quantity fidelity evidence on the isolated specialist branch.
+4. Specialist-owned PERF-001 — reproducible 2D/3D viewport profiling baseline and measured bottleneck work.
+5. QA-003 — remain blocked until INT-001/INT-002 integration evidence is available.
+
+**Risk:** JSON v1/CSV adapters still fail closed for unsupported `panelGeometry`, `edgeBandingByEdge` and explicit hardware fields. No CNC-ready output or physical-production approval is claimed.
