@@ -1,0 +1,215 @@
+/* UI-PRODUCTION-MATERIAL-REGISTER-001 — compact live material consumption register. */
+.mc-production__materials {
+  container-name: production-materials;
+  container-type: inline-size;
+  display: grid;
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid #3a4f5b;
+  border-radius: 5px;
+  background: #17242d;
+}
+
+.mc-production__materials .mc-production__material {
+  display: grid;
+  min-width: 0;
+  grid-template-areas: "identity stats" "code foot";
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.85fr);
+  align-items: center;
+  gap: 7px 14px;
+  padding: 9px 11px;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid rgba(116, 151, 173, .2);
+  border-radius: 0;
+  transition: background-color 120ms ease;
+}
+
+.mc-production__materials .mc-production__material:last-child {
+  border-bottom: 0;
+}
+
+.mc-production__materials .mc-production__material:hover {
+  background: rgba(95, 132, 153, .09);
+}
+
+.mc-production__materials .mc-production__material-heading {
+  grid-area: identity;
+  min-width: 0;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+}
+
+.mc-production__materials .mc-production__material-swatch {
+  width: 23px;
+  height: 23px;
+  border-radius: 4px;
+}
+
+.mc-production__materials .mc-production__material-heading > div:nth-child(2) {
+  min-width: 0;
+  gap: 2px;
+}
+
+.mc-production__materials .mc-production__material-heading > div:nth-child(2) strong {
+  color: #e3edf2;
+  font-size: 10px;
+  font-weight: 720;
+}
+
+.mc-production__materials .mc-production__material-heading > div:nth-child(2) span {
+  color: #93a8b4;
+  font-size: 8px;
+  letter-spacing: .035em;
+}
+
+.mc-production__materials .mc-production__material-heading > b {
+  padding: 4px 6px;
+  border: 1px solid rgba(145, 180, 202, .25);
+  border-radius: 4px;
+  color: #d9e8ef;
+  background: rgba(95, 132, 153, .12);
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.mc-production__materials .mc-production__material-heading > b small {
+  color: #91a7b3;
+  font-size: 8px;
+}
+
+.mc-production__materials .mc-production__material-stats {
+  grid-area: stats;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.mc-production__materials .mc-production__material-stats > div {
+  min-width: 0;
+  gap: 3px;
+  padding-inline-start: 9px;
+  border-inline-start: 1px solid rgba(116, 151, 173, .25);
+}
+
+.mc-production__materials .mc-production__material-stats > div:first-child {
+  padding-inline-start: 0;
+  border-inline-start: 0;
+}
+
+.mc-production__materials .mc-production__material-stats span {
+  color: #8ea4b0;
+  font-size: 8px;
+  letter-spacing: .035em;
+}
+
+.mc-production__materials .mc-production__material-stats strong {
+  color: #dce8ee;
+  font-size: 10px;
+  font-weight: 720;
+  font-variant-numeric: tabular-nums;
+}
+
+.mc-production__materials .mc-production__material code {
+  grid-area: code;
+  min-width: 0;
+  margin: 0 0 0 31px;
+  overflow: hidden;
+  color: #8299a6;
+  font-size: 8px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mc-production__materials .mc-production__material-foot {
+  grid-area: foot;
+  justify-self: end;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  overflow: hidden;
+  color: #91a6b1;
+  font-size: 8px;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@container production-materials (max-width: 640px) {
+  .mc-production__materials .mc-production__material {
+    grid-template-areas: "identity" "stats" "code" "foot";
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding: 9px 10px;
+  }
+
+  .mc-production__materials .mc-production__material-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .mc-production__materials .mc-production__material-foot {
+    justify-self: start;
+    text-align: left;
+  }
+
+  .mc-production__materials .mc-production__material code {
+    margin-inline-start: 31px;
+  }
+}
+
+@container production-materials (max-width: 360px) {
+  .mc-production__materials .mc-production__material-stats {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .mc-production__materials .mc-production__material-stats > div,
+  .mc-production__materials .mc-production__material-stats > div:first-child {
+    padding: 6px 0 0;
+    border: 0;
+    border-top: 1px solid rgba(116, 151, 173, .2);
+  }
+
+  .mc-production__materials .mc-production__material-stats > div:first-child {
+    padding-top: 0;
+    border-top: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mc-production__materials .mc-production__material,
+  .mc-production__materials .mc-production__material:hover {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .mc-production__materials,
+  .mc-production__materials .mc-production__material,
+  .mc-production__materials .mc-production__material-heading > b,
+  .mc-production__materials .mc-production__material-stats > div {
+    border-color: CanvasText;
+  }
+
+  .mc-production__materials .mc-production__material-heading > div:nth-child(2) strong,
+  .mc-production__materials .mc-production__material-heading > div:nth-child(2) span,
+  .mc-production__materials .mc-production__material-heading > b,
+  .mc-production__materials .mc-production__material-heading > b small,
+  .mc-production__materials .mc-production__material-stats span,
+  .mc-production__materials .mc-production__material-stats strong,
+  .mc-production__materials .mc-production__material code,
+  .mc-production__materials .mc-production__material-foot {
+    color: CanvasText;
+  }
+
+  .mc-production__materials,
+  .mc-production__materials .mc-production__material-heading > b {
+    background: Canvas;
+  }
+}
