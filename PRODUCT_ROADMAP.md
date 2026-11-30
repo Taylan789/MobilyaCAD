@@ -4842,7 +4842,9 @@ The first implementation passed CI but QA found the new test assumed a material 
 
 ## DOM-280 — Project-level append/restore for yield-priced quote history
 
-**Status:** IMPLEMENTED — exact-SHA CI/QA/Pages verification pending.
+**Status:** VERIFIED AND DEPLOYED — implementation [7f0fc91](https://github.com/Taylan789/MobilyaCAD/commit/7f0fc91b6801b70a175ab5de96f88c24363510aa).
+
+**Exact-SHA evidence:** CI [#46452160310](https://github.com/Taylan789/MobilyaCAD/actions/runs/46452160310) SUCCESS; QA [#46452160019](https://github.com/Taylan789/MobilyaCAD/actions/runs/46452160019) SUCCESS — 594/594 frontend + 962/962 domain tests, strict TypeScript, lint 36 warnings/0 errors, production build and production-only dependency audit (0 vulnerabilities); Pages [#46452159729](https://github.com/Taylan789/MobilyaCAD/actions/runs/46452159729) SUCCESS with exact pages_build_version=7f0fc91b6801b70a175ab5de96f88c24363510aa at https://taylan789.github.io/MobilyaCAD/.
 
 **User flow:** The operator opens a project-v2 file containing legacy, stock-sheet and yield-priced quote revisions; saves/reopens it; appends a new yield-priced revision; saves/reopens again; then appends another revision without losing earlier assumptions or history.
 
