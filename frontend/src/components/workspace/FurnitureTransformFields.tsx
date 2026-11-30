@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AlertCircle, Move3D, RotateCw } from "lucide-react";
 
 import { Input } from "../ui/input";
@@ -8,6 +8,8 @@ import "./FurnitureTransformFields.css";
 
 type Axis = "x" | "y" | "z";
 type PositionDraft = Record<Axis, string>;
+type PositionErrors = Partial<Record<Axis, string>>;
+type PositionDirty = Record<Axis, boolean>;
 
 interface FurnitureTransformFieldsProps {
   furniture: PlacedFurniture;
@@ -15,10 +17,10 @@ interface FurnitureTransformFieldsProps {
   onRotationCommit: (rotation: number) => void;
 }
 
-const axes: { key: Axis; label: string; index: number; color: string }[] = [
-  { key: "x", label: "X", index: 0, color: "text-rose-400" },
-  { key: "y", label: "Y", index: 1, color: "text-emerald-400" },
-  { key: "z", label: "Z", index: 2, color: "text-sky-400" },
+const axes: { key: Axis; label: string; index: number; color: string; title: string }[] = [
+  { key: "x", label: "X", index: 0, color: "text-rose-400", title: "Plan konumu" },
+  { key: "z", label: "Z", index: 2, color: "text-sky-400", title: "Plan konumu" },
+  { key: "y", label: "Y", index: 1, color: "text-emerald-400", title: "Yükseklik" },
 ];
 
 function formatMillimeters(meters: number) {
@@ -42,20 +44,59 @@ export function FurnitureTransformFields({
     createPositionDraft(furniture.position)
   );
   const [rotationDraft, setRotationDraft] = useState(String(furniture.rotation));
-  const [positionError, setPositionError] = useState<string | null>(null);
+  const [positionErrors, setPositionErrors] = useState<PositionErrors>({});
   const [rotationError, setRotationError] = useState<string | null>(null);
+  const [positionDirtyAxes, setPositionDirtyAxes] = useState<PositionDirty>({
+    x: false,
+    y: false,
+    z: false,
+  });
+  const [rotationDirty, setRotationDirty] = useState(false);
+  const previousFurnitureIdRef = useRef(furniture.id);
 
   useEffect(() => {
-    setPositionDraft(createPositionDraft(furniture.position));
-    setRotationDraft(String(furniture.rotation));
-    setPositionError(null);
-    setRotationError(null);
+    if (previousFurnitureIdRef.current !== furniture.id) {
+      previousFurnitureIdRef.current = furniture.id;
+      setPositionDraft(createPositionDraft(furniture.position));
+      setRotationDraft(String(furniture.rotation));
+      setPositionErrors({});
+      setRotationError(null);
+      setPositionDirtyAxes({ x: false, y: false, z: false });
+      setRotationDirty(false);
+      return;
+    }
+
+    setPositionDraft((previous) => {
+      const next = { ...previous };
+      axes.forEach((axis) => {
+        if (!positionDirtyAxes[axis.key]) {
+          next[axis.key] = formatMillimeters(furniture.position[axis.index]);
+        }
+      });
+      return next;
+    });
+    setPositionErrors((previous) => {
+      const next = { ...previous };
+      axes.forEach((axis) => {
+        if (!positionDirtyAxes[axis.key]) {
+          delete next[axis.key];
+        }
+      });
+      return next;
+    });
+
+    if (!rotationDirty) {
+      setRotationDraft(String(furniture.rotation));
+      setRotationError(null);
+    }
   }, [
     furniture.id,
     furniture.position[0],
     furniture.position[1],
     furniture.position[2],
     furniture.rotation,
+    positionDirtyAxes,
+    rotationDirty,
   ]);
 
   function commitAxis(axis: Axis, index: number) {
@@ -63,12 +104,20 @@ export function FurnitureTransformFields({
     const parsedValue = Number(rawValue);
 
     if (rawValue.trim() === "" || !Number.isFinite(parsedValue)) {
-      setPositionError(`${axis.toUpperCase()} konumu geçerli bir sayı değil; önceki değer korundu.`);
-      setPositionDraft(createPositionDraft(furniture.position));
+      setPositionErrors((previous) => ({
+        ...previous,
+        [axis]: `${axis.toUpperCase()} konumu geçerli bir sayı değil; geçerli değer girilene kadar önceki konum uygulanır.`,
+      }));
       return;
     }
 
-    setPositionError(null);
+    setPositionErrors((previous) => {
+      const next = { ...previous };
+      delete next[axis];
+      return next;
+    });
+    setPositionDirtyAxes((previous) => ({ ...previous, [axis]: false }));
+
     const nextPosition: [number, number, number] = [...furniture.position];
     nextPosition[index] = parsedValue / 1000;
     onPositionCommit(nextPosition);
@@ -83,12 +132,12 @@ export function FurnitureTransformFields({
       parsedValue < 0 ||
       parsedValue > 359
     ) {
-      setRotationError("Dönüş açısı 0–359° aralığında olmalı; önceki değer korundu.");
-      setRotationDraft(String(furniture.rotation));
+      setRotationError("Dönüş açısı 0–359° aralığında olmalı; geçerli değer girilene kadar önceki açı uygulanır.");
       return;
     }
 
     setRotationError(null);
+    setRotationDirty(false);
     onRotationCommit(parsedValue);
   }
 
@@ -113,7 +162,7 @@ export function FurnitureTransformFields({
                 className="cad-transform-axis-label mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground"
               >
                 <span className="cad-transform-axis-label__letter">{axis.label}</span>
-                Konum
+                {axis.title}
               </Label>
               <div className="cad-input-with-unit cad-transform-axis-value">
                 <Input
@@ -123,12 +172,18 @@ export function FurnitureTransformFields({
                   step="0.1"
                   value={positionDraft[axis.key]}
                   aria-describedby="furniture-position-help"
-                  aria-invalid={positionError?.startsWith(`${axis.key.toUpperCase()} `) ?? false}
-                  aria-errormessage={positionError?.startsWith(`${axis.key.toUpperCase()} `) ? "furniture-position-error" : undefined}
+                  aria-invalid={Boolean(positionErrors[axis.key])}
+                  aria-errormessage={positionErrors[axis.key] ? `furniture-position-${axis.key}-error` : undefined}
                   aria-label={`${axis.label} ekseni konumu, milimetre`}
+                  data-dirty={positionDirtyAxes[axis.key] ? "true" : undefined}
                   className="cad-transform-axis-input min-w-0 font-mono tabular-nums"
                   onChange={(event) => {
-                    setPositionError(null);
+                    setPositionDirtyAxes((previous) => ({ ...previous, [axis.key]: true }));
+                    setPositionErrors((previous) => {
+                      const next = { ...previous };
+                      delete next[axis.key];
+                      return next;
+                    });
                     setPositionDraft((previous) => ({
                       ...previous,
                       [axis.key]: event.target.value,
@@ -145,11 +200,26 @@ export function FurnitureTransformFields({
           );
         })}
       </div>
-      {positionError && (
-        <p className="cad-transform-validation" id="furniture-position-error" role="status" aria-live="polite">
-          <AlertCircle aria-hidden="true" />
-          <span>{positionError}</span>
-        </p>
+      {Object.keys(positionErrors).length > 0 && (
+        <div className="cad-transform-validation-list">
+          {axes.map((axis) => {
+            const error = positionErrors[axis.key];
+            if (!error) return null;
+
+            return (
+              <p
+                className="cad-transform-validation"
+                id={`furniture-position-${axis.key}-error`}
+                role="status"
+                aria-live="polite"
+                key={axis.key}
+              >
+                <AlertCircle aria-hidden="true" />
+                <span>{error}</span>
+              </p>
+            );
+          })}
+        </div>
       )}
 
       <div className="cad-field cad-transform-rotation">
@@ -173,8 +243,10 @@ export function FurnitureTransformFields({
             aria-describedby="furniture-rotation-help"
             aria-invalid={Boolean(rotationError)}
             aria-errormessage={rotationError ? "furniture-rotation-error" : undefined}
+            data-dirty={rotationDirty ? "true" : undefined}
             className="cad-transform-rotation__input font-mono tabular-nums"
             onChange={(event) => {
+              setRotationDirty(true);
               setRotationError(null);
               setRotationDraft(event.target.value);
             }}
