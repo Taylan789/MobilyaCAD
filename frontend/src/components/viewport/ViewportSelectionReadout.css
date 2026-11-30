@@ -244,3 +244,50 @@
     color: CanvasText;
   }
 }
+
+
+/* UI-VIEWPORT-SELECTION-PARENT-MID-DOCK-001 — keep selected-part hierarchy readable in a medium-width viewport HUD. */
+@container viewport-hud (min-width: 271px) and (max-width: 360px) {
+  .cad-viewport-selection-readout {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    align-items: center;
+    gap: 4px 8px;
+    padding: 6px 7px;
+  }
+
+  .cad-viewport-selection-readout__kind {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .cad-viewport-selection-readout__name {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+  }
+
+  .cad-viewport-selection-readout__parent {
+    display: block;
+    min-width: 0;
+    max-width: 100%;
+    grid-column: 2;
+    grid-row: 2;
+    margin: 0;
+    padding-top: 3px;
+    border-top: 1px solid rgba(116, 151, 173, .18);
+    font-size: 7px;
+    line-height: 1.2;
+  }
+
+  .cad-viewport-selection-readout__parent::before {
+    display: inline-block;
+    margin-right: 5px;
+    content: "ÜST ÖĞE";
+    color: #748b99;
+    font-size: 6px;
+    font-weight: 760;
+    letter-spacing: .09em;
+  }
+}
