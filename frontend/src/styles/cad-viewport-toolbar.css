@@ -574,7 +574,7 @@
 
 /* UI-VIEWPORT-TOOLBAR-CONTAINER-FIT-001 — adapt the command rail to the real width left by the open CAD docks. */
 .cad-viewport-toolbar {
-  container-name: cad-toolbar;
+  container-name: cad-toolbar cad-viewport-toolbar;
   container-type: inline-size;
 }
 
