@@ -4467,3 +4467,20 @@ The second exact-SHA QA run (f74ac4a9cc8deee2bc1978b56456356255afda9d) confirmed
 ## 30 Kasım 2026 03:44 TRT — DOM-264 type-safety follow-up
 
 Exact-SHA CI passed, and unit/shared-domain tests passed, including the corrected DOM-264 zero-Part append/JSON-v4 scenario. QA type-check caught one static typing issue in the new manifest parser: the validated added/removed discriminator widened to string. The follow-up explicitly narrows that discriminator without changing runtime validation. Pages remains gated until the next exact-SHA QA pass.
+
+
+## 30 Kasım 2026 03:46 TRT — DOM-264 VERIFIED; TEST SITE UPDATED
+
+**Durum:** DOM-264 tamamlandı ve exact-SHA doğrulaması geçti. Commit f267812cf564471ada2765bbd4c6b78fb91d358d; CI run 46330685291, QA run 46330685276 ve Pages deployment run 46330685372 başarılı. Test sitesi https://taylan789.github.io/MobilyaCAD/ bu SHA üzerinden güncellendi.
+
+**Kabul kriterleri karşılandı:** append kaynak history'yi değiştirmez; revision zinciri korunur; sıfır-Part levha grubu adet/birim fiyat/maliyet bilgisi kayıpsız taşınır; both/from/to manifest-unavailable durumları korunur; Part sayaçları ve farkları sıfır/boş kalır; JSON v4 round-trip aynı nested karşılaştırmayı döndürür; tutarsız maliyet import'ta reddedilir; JSON v1-v3 okumaları korunur.
+
+**10/10 checklist kanıtı:** Bu dilimde quote/data-integrity ve standalone export validation otomatik olarak geçti. CAD Core, CSV adapter round-trip, viewport p95/memory ve fiziksel CNC/makine doğrulaması bu teslimatın kapsamı dışındadır; p95/memory NOT MEASURED, makine/atölye uygunluğu insan/üretici doğrulaması gerektirir.
+
+### Sıradaki 3–5 küçük görev
+
+1. **DOM-265:** Sıfır-Part levha grubu teklif revizyonlarını proje JSON v2 append/save/reopen/restore boyunca kayıpsız koru ve otomatik round-trip testleri ekle.
+2. **INT-003 (UI-owned):** JSON v2 envelope startup/new/save/open entegrasyonunu yalnızca frontend sahibinin dalında tamamla.
+3. **INT-002 (specialist-owned):** JSON v2/v3 ve CSV adapter geometry/quantity round-trip kanıtı; adapter/test dosyalarına dokunma.
+4. **PERF-001 (specialist-owned):** 2D/3D viewport p95, scene-update ve memory için tekrarlanabilir baseline; mevcut ölçüm NOT MEASURED.
+5. **QA-003:** INT-001/INT-002 exact-SHA adapter ve uçtan uca export kanıtı gelene kadar BLOCKED.

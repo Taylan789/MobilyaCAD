@@ -3077,3 +3077,17 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Fix in this follow-up:** explicitly type the parsed manifest changes array and bind the validated discriminator to a local const narrowed to added/removed before constructing each item. No runtime acceptance rule is relaxed.
 - **Pages:** artifact build is ready but deployment is gated on QA; last confirmed live test-site SHA remains 81ba800bd76e0e3babee4995a9b6dc6ed4f5a7a8.
 - **Next:** rerun CI/QA including type-check, lint, production build and audit; then verify the exact-SHA Pages deployment.
+
+
+## 30 Kasım 2026 03:46 TRT — DOM-264 VERIFIED AND DEPLOYED
+
+- **Final implementation SHA:** f267812cf564471ada2765bbd4c6b78fb91d358d on dev/github-work ([commit](https://github.com/Taylan789/MobilyaCAD/commit/f267812cf564471ada2765bbd4c6b78fb91d358d)).
+- **Delivery:** zero-Part stock-sheet purchase group changes survive quote-history append and standalone monetary comparison JSON v4. The nested comparison retains sheet quantity, per-sheet price, derived group cost, currency/source reference, manifest availability and zero Part counts/changes. JSON v1-v3 compatibility remains; v4 rejects inconsistent group arithmetic and tampered costs.
+- **Changed files across the DOM-264 implementation/fix slice:** domain/production/projectQuoteRevisionComparisonFile.ts, domain/production/projectQuoteRevision.test.mjs, domain/production/projectQuoteRevisionComparisonFile.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, AI_PROGRESS.md, PRODUCT_ROADMAP.md. No frontend/** or adapter/performance-owned files changed.
+- **Exact-SHA CI:** success — [run 46330685291](https://github.com/Taylan789/MobilyaCAD/actions/runs/46330685291); frontend production build and lint passed.
+- **Exact-SHA QA:** success — [run 46330685276](https://github.com/Taylan789/MobilyaCAD/actions/runs/46330685276); project structure, unit tests, shared domain tests (including DOM-263/DOM-264), shared domain type-check, lint, TypeScript/production build and production dependency audit all passed.
+- **Test-site deployment:** success — [Pages run 46330685372](https://github.com/Taylan789/MobilyaCAD/actions/runs/46330685372). The test site https://taylan789.github.io/MobilyaCAD/ is deployed from this exact SHA. UI-owned responsive viewport-toolbar/material-thickness changes are included in the deployed baseline.
+- **Known limits:** no CSV adapter geometry/quantity proof, nesting/CNC postprocessor, machine-specific output or physical workshop validation. Viewport p95 and memory remain NOT MEASURED. Do not treat the domain slice as CNC-ready.
+- **Parallel roles:** UI-owned PR work stays separate; Integration/Performance specialist branch/job is not active or assigned in the repository. No PR from another agent was merged by this role.
+- **AI Developer:** previous run 46314083005 failed only because OpenRouter free-model daily quota returned HTTP 429; reset time has passed. Rerun will be attempted after this documentation update and its deployment gate.
+- **Next:** DOM-265 — preserve zero-Part stock-sheet group quote revisions through project JSON v2 append/save/reopen/restore, then add round-trip tests for the nested comparison and manifest availability.
