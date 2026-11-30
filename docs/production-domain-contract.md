@@ -2473,3 +2473,16 @@ The corrected regression passed exact-SHA CI [#46444617662](https://github.com/T
 ### DOM-280 exact-SHA verification
 
 Implementation [7f0fc91](https://github.com/Taylan789/MobilyaCAD/commit/7f0fc91b6801b70a175ab5de96f88c24363510aa) passed CI [#46452160310](https://github.com/Taylan789/MobilyaCAD/actions/runs/46452160310), QA [#46452160019](https://github.com/Taylan789/MobilyaCAD/actions/runs/46452160019) and Pages [#46452159729](https://github.com/Taylan789/MobilyaCAD/actions/runs/46452159729) on the exact same SHA. QA passed 594/594 frontend and 962/962 domain tests, strict shared-domain TypeScript, lint (36 existing warnings / 0 errors), production build and production-only dependency audit (0 vulnerabilities). The Pages deployment log confirms `pages_build_version=7f0fc91b6801b70a175ab5de96f88c24363510aa` at https://taylan789.github.io/MobilyaCAD/.
+
+
+## Teklif revizyonlarında açık malzeme verim varsayımı — DOM-281
+
+compareProjectQuoteRevisions sonucu, seçilen iki uç revizyondan en az birinde doğrulanmış materialCostBasis.materialYield bulunduğunda opsiyonel materialYieldComparison alanını taşır. Her uç nokta basis, materialCostBasisSchemaVersion ve materialYield içerir. materialYield nesnesi; kullanıcı tarafından girilmiş malzeme/kalınlık/verim yüzdelerini ve aynı revizyonda fiyatlanan net, brüt ve fire alanı özetini korur.
+
+- from veya to değeri null ise o revizyonda kayıtlı bir malzeme maliyet temeli yoktur.
+- basis: net-consumption ve sürüm 1 ise materialYield: null legacy net tüketim anlamına gelir; %100 verim varsayılmaz.
+- basis: stock-sheet-purchase ve sürüm 2 ise materialYield: null levha satın alma modelinin açık verim yüzdesi taşımadığını belirtir.
+- basis: net-consumption ve sürüm 3 ise materialYield zorunludur. Yüzde, kalınlık, Part kapsamı ve net/brüt/fire alanları aynı snapshot içinde doğrulanır.
+- Eksik geçmiş verisinden tedarikçi verimi, fire oranı veya varsayılan yüzde türetilmez. null/legacy durumları karşılaştırma çıktısında açıkça korunur.
+- Standalone teklif karşılaştırma JSON v5 bu alanı katı şema doğrulamasıyla saklar. Önceki v1–v4 dosyaları değişmeden okunmaya devam eder; v5 içinde verim girdisi veya alan toplamı değiştirilmişse parse işlemi blocked döner.
+- Bu alan fiyat farkını yeniden hesaplamaz; mevcut endpoint maliyet ve satır farklarıyla birlikte yalnızca her revizyonun kayıtlı verim varsayımını gösterir. Alan bir tedarikçi garantisi, nesting sonucu veya CNC üretim onayı değildir.

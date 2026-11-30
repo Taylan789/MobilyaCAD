@@ -4,6 +4,8 @@ import type {
   ProjectQuoteRevisionComparison,
   ProjectQuoteRevisionCostLineSnapshot,
   ProjectQuoteRevisionLineChange,
+  ProjectQuoteRevisionMaterialYieldBasisSnapshot,
+  ProjectQuoteRevisionMaterialYieldComparison,
   ProjectQuoteRevisionStockSheetGroupChange,
   ProjectQuoteRevisionStockSheetGroupChangedField,
   ProjectQuoteRevisionStockSheetGroupComparison,
@@ -22,7 +24,7 @@ export const PROJECT_QUOTE_REVISION_COMPARISON_MAX_LINE_CHANGES = 2_000;
 
 export interface ProjectQuoteRevisionComparisonFile {
   fileType: typeof PROJECT_QUOTE_REVISION_COMPARISON_FILE_TYPE;
-  schemaVersion: 1 | 2 | 3 | 4;
+  schemaVersion: 1 | 2 | 3 | 4 | 5;
   comparison: ProjectQuoteRevisionComparison;
 }
 
@@ -800,15 +802,237 @@ function validateStockSheetGroupComparison(value: unknown, expected: ExpectedQuo
   };
 }
 
+
+const materialYieldComparisonKeys = new Set(["from", "to"]);
+const materialYieldBasisSnapshotKeys = new Set(["basis", "materialCostBasisSchemaVersion", "materialYield"]);
+const materialYieldSnapshotKeys = new Set(["schemaVersion", "inputs", "summary"]);
+const materialYieldInputKeys = new Set(["materialId", "thicknessMm", "yieldPercent"]);
+const materialYieldSummaryKeys = new Set([
+  "status", "lineCount", "configuredLineCount", "unconfiguredLineCount", "lines",
+  "totalNetAreaM2", "totalGrossAreaM2", "totalWasteAreaM2", "diagnostics"
+]);
+const materialYieldLineKeys = new Set([
+  "material", "materialId", "thicknessMm", "partIds", "netAreaM2", "status",
+  "yieldPercent", "grossAreaM2", "wasteAreaM2"
+]);
+
+function materialYieldAreaMicros(value: unknown, label: string, allowZero = false): bigint {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || (!allowZero && value === 0)) {
+    throw new Error(label + " geçerli bir m² alanı olmalıdır.");
+  }
+  const scaled = value * 1_000_000;
+  const rounded = Math.round(scaled);
+  if (!Number.isSafeInteger(rounded) || rounded < 0 || (!allowZero && rounded === 0) ||
+      Math.abs(scaled - rounded) > 1e-4) {
+    throw new Error(label + " 0.000001 m² hassasiyetinde olmalıdır.");
+  }
+  return BigInt(rounded);
+}
+
+function materialYieldThickness(value: unknown, label: string): number {
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0 ||
+      !Number.isSafeInteger(Math.round(value * 10)) ||
+      Math.abs(Math.round(value * 10) / 10 - value) > 1e-9) {
+    throw new Error(label + " pozitif ve 0.1 mm hassasiyetinde olmalıdır.");
+  }
+  return value;
+}
+
+function materialYieldPercent(value: unknown, label: string): number {
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0 || value > 100) {
+    throw new Error(label + " 0'dan büyük ve 100'e eşit veya küçük bir yüzde olmalıdır.");
+  }
+  const basisPoints = Math.round(value * 100);
+  if (!Number.isSafeInteger(basisPoints) || basisPoints < 1 || basisPoints > 10_000 ||
+      Math.abs(value - basisPoints / 100) > 1e-8) {
+    throw new Error(label + " 0.01 yüzde puanı hassasiyetinde olmalıdır.");
+  }
+  return basisPoints / 100;
+}
+
+function validateMaterialYieldSnapshot(
+  value: unknown
+): NonNullable<ProjectQuoteRevisionMaterialYieldBasisSnapshot["materialYield"]> {
+  if (!isRecord(value)) throw new Error("Malzeme verim snapshot nesnesi olmalıdır.");
+  requireExactKeys(value, materialYieldSnapshotKeys, "Malzeme verim snapshot'ı");
+  if (value.schemaVersion !== 1 || !Array.isArray(value.inputs) ||
+      value.inputs.length === 0 || value.inputs.length > 10_000) {
+    throw new Error("Malzeme verim snapshot sürümü veya girdi sayısı geçersiz.");
+  }
+
+  const inputsByKey = new Map<string, number>();
+  const inputs = Array.from(value.inputs, (raw, index) => {
+    if (!isRecord(raw)) throw new Error("Malzeme verim girdisi " + (index + 1) + " geçersiz.");
+    requireExactKeys(raw, materialYieldInputKeys, "Malzeme verim girdisi");
+    const materialId = requireText(raw.materialId, "Verim malzeme kimliği", 64);
+    if (!/^[a-z0-9][a-z0-9._-]{0,63}$/.test(materialId)) {
+      throw new Error("Verim malzeme kimliği katalog biçiminde olmalıdır.");
+    }
+    const thicknessMm = materialYieldThickness(raw.thicknessMm, "Verim kalınlığı");
+    const yieldPercent = materialYieldPercent(raw.yieldPercent, "Verim yüzdesi");
+    const key = JSON.stringify([materialId, Math.round(thicknessMm * 10)]);
+    if (inputsByKey.has(key)) throw new Error("Verim girdileri yinelenen malzeme/kalınlık içeriyor.");
+    inputsByKey.set(key, yieldPercent);
+    return { materialId, thicknessMm, yieldPercent };
+  });
+
+  if (!isRecord(value.summary)) throw new Error("Malzeme verim özeti bulunmalıdır.");
+  const summary = value.summary;
+  requireExactKeys(summary, materialYieldSummaryKeys, "Malzeme verim özeti");
+  if (summary.status !== "ready") throw new Error("Karşılaştırma yalnızca hazır malzeme verim snapshot'ı taşıyabilir.");
+  const lineCount = requireSafeInteger(summary.lineCount, "Verim satır sayısı", 1);
+  if (lineCount !== inputs.length ||
+      requireSafeInteger(summary.configuredLineCount, "Yapılandırılmış verim satırı", 0) !== lineCount ||
+      requireSafeInteger(summary.unconfiguredLineCount, "Eksik verim satırı", 0) !== 0 ||
+      !Array.isArray(summary.lines) || summary.lines.length !== lineCount ||
+      !Array.isArray(summary.diagnostics) || summary.diagnostics.length !== 0) {
+    throw new Error("Verim özeti tüm malzeme gruplarını eksiksiz kapsamalıdır.");
+  }
+
+  const usedInputs = new Set<string>();
+  const seenPartIds = new Set<string>();
+  const lines = Array.from(summary.lines, (rawLine, index) => {
+    if (!isRecord(rawLine)) throw new Error("Verim özeti satırı " + (index + 1) + " geçersiz.");
+    requireExactKeys(rawLine, materialYieldLineKeys, "Verim özeti satırı");
+    if (rawLine.status !== "ready") throw new Error("Verim özeti yalnızca hazır satırlar içerebilir.");
+    const material = requireText(rawLine.material, "Verim malzeme adı", 240);
+    const materialId = requireText(rawLine.materialId, "Verim malzeme kimliği", 64);
+    if (!/^[a-z0-9][a-z0-9._-]{0,63}$/.test(materialId)) {
+      throw new Error("Verim satır malzeme kimliği katalog biçiminde olmalıdır.");
+    }
+    const thicknessMm = materialYieldThickness(rawLine.thicknessMm, "Verim satır kalınlığı");
+    const key = JSON.stringify([materialId, Math.round(thicknessMm * 10)]);
+    const yieldPercent = inputsByKey.get(key);
+    if (yieldPercent === undefined || rawLine.yieldPercent !== yieldPercent || usedInputs.has(key)) {
+      throw new Error("Verim satırı açık kullanıcı girdisiyle eşleşmelidir.");
+    }
+    usedInputs.add(key);
+
+    const net = materialYieldAreaMicros(rawLine.netAreaM2, "Net verim alanı");
+    const gross = materialYieldAreaMicros(rawLine.grossAreaM2, "Brüt verim alanı");
+    const waste = materialYieldAreaMicros(rawLine.wasteAreaM2, "Fire verim alanı", true);
+    const basisPoints = Math.round(yieldPercent * 100);
+    const expectedGross = (net * 10_000n + BigInt(basisPoints) / 2n) / BigInt(basisPoints);
+    if (gross !== expectedGross || waste !== gross - net) {
+      throw new Error("Brüt/fire alanı açık verim yüzdesiyle uyuşmuyor.");
+    }
+
+    if (!Array.isArray(rawLine.partIds) || rawLine.partIds.length === 0 || rawLine.partIds.length > 10_000) {
+      throw new Error("Verim Part kapsamı geçersiz.");
+    }
+    const partIds = Array.from(rawLine.partIds, (partId, partIndex) =>
+      requireIdentifier(partId, "Verim Part kimliği " + (partIndex + 1))
+    );
+    if (new Set(partIds).size !== partIds.length || partIds.some(partId => seenPartIds.has(partId))) {
+      throw new Error("Verim Part kimlikleri yinelenemez veya birden fazla malzeme grubuna atanamaz.");
+    }
+    for (const partId of partIds) seenPartIds.add(partId);
+    return {
+      material, materialId, thicknessMm, partIds,
+      netAreaM2: Number(net) / 1_000_000,
+      status: "ready" as const,
+      yieldPercent,
+      grossAreaM2: Number(gross) / 1_000_000,
+      wasteAreaM2: Number(waste) / 1_000_000
+    };
+  });
+
+  const totalNet = lines.reduce((sum, line) => sum + materialYieldAreaMicros(line.netAreaM2, "Toplam net alan"), 0n);
+  const totalGross = lines.reduce((sum, line) => sum + materialYieldAreaMicros(line.grossAreaM2, "Toplam brüt alan"), 0n);
+  const totalWaste = lines.reduce((sum, line) => sum + materialYieldAreaMicros(line.wasteAreaM2, "Toplam fire alanı", true), 0n);
+  if (usedInputs.size !== inputsByKey.size ||
+      materialYieldAreaMicros(summary.totalNetAreaM2, "Toplam net alan") !== totalNet ||
+      materialYieldAreaMicros(summary.totalGrossAreaM2, "Toplam brüt alan") !== totalGross ||
+      materialYieldAreaMicros(summary.totalWasteAreaM2, "Toplam fire alanı", true) !== totalWaste ||
+      totalGross - totalNet !== totalWaste) {
+    throw new Error("Verim snapshot toplamları satır toplamlarıyla uyuşmuyor.");
+  }
+
+  return {
+    schemaVersion: 1,
+    inputs,
+    summary: {
+      status: "ready",
+      lineCount,
+      configuredLineCount: lineCount,
+      unconfiguredLineCount: 0,
+      lines,
+      totalNetAreaM2: Number(totalNet) / 1_000_000,
+      totalGrossAreaM2: Number(totalGross) / 1_000_000,
+      totalWasteAreaM2: Number(totalWaste) / 1_000_000,
+      diagnostics: []
+    }
+  };
+}
+
+function validateMaterialYieldBasisSnapshot(
+  value: unknown,
+  label: string
+): ProjectQuoteRevisionMaterialYieldBasisSnapshot | null {
+  if (value === null) return null;
+  if (!isRecord(value)) throw new Error(label + " geçerli bir nesne olmalıdır.");
+  requireExactKeys(value, materialYieldBasisSnapshotKeys, label);
+  const basis = value.basis;
+  const rawSchemaVersion = requireSafeInteger(
+    value.materialCostBasisSchemaVersion, label + " maliyet temeli sürümü", 1
+  );
+  if (rawSchemaVersion !== 1 && rawSchemaVersion !== 2 && rawSchemaVersion !== 3) {
+    throw new Error(label + " maliyet temeli sürümü desteklenmiyor.");
+  }
+  const materialCostBasisSchemaVersion = rawSchemaVersion as 1 | 2 | 3;
+  const materialYield = value.materialYield === null
+    ? null
+    : validateMaterialYieldSnapshot(value.materialYield);
+
+  if (basis === "net-consumption") {
+    if ((materialCostBasisSchemaVersion !== 1 && materialCostBasisSchemaVersion !== 3) ||
+        (materialCostBasisSchemaVersion === 1 && materialYield !== null) ||
+        (materialCostBasisSchemaVersion === 3 && materialYield === null)) {
+      throw new Error(label + " net tüketim maliyet temeli/verim sürümü tutarsız.");
+    }
+  } else if (basis === "stock-sheet-purchase") {
+    if (materialCostBasisSchemaVersion !== 2 || materialYield !== null) {
+      throw new Error(label + " levha satın alma maliyet temeli/verim sürümü tutarsız.");
+    }
+  } else {
+    throw new Error(label + " maliyet temeli desteklenmiyor.");
+  }
+
+  return { basis, materialCostBasisSchemaVersion, materialYield };
+}
+
+function validateMaterialYieldComparison(value: unknown): ProjectQuoteRevisionMaterialYieldComparison {
+  if (!isRecord(value)) throw new Error("Teklif malzeme verim karşılaştırması geçerli bir nesne olmalıdır.");
+  requireExactKeys(value, materialYieldComparisonKeys, "Teklif malzeme verim karşılaştırması");
+  const from = validateMaterialYieldBasisSnapshot(value.from, "Başlangıç malzeme verim temeli");
+  const to = validateMaterialYieldBasisSnapshot(value.to, "Hedef malzeme verim temeli");
+  const hasExplicitYield =
+    (from !== null && from.materialYield !== null) ||
+    (to !== null && to.materialYield !== null);
+  if (!hasExplicitYield) {
+    throw new Error("Verim karşılaştırması en az bir açık kullanıcı verim varsayımı içermelidir.");
+  }
+  return { from, to };
+}
+
 function validateComparison(
   value: unknown,
   allowResourceIdentity: boolean,
   allowHardwareBom: boolean,
-  allowStockSheetGroupComparison: boolean
+  allowStockSheetGroupComparison: boolean,
+  allowMaterialYieldComparison = false
 ): ProjectQuoteRevisionComparison {
   if (!isRecord(value)) throw new Error("Teklif revizyon karşılaştırması geçerli bir nesne olmalıdır.");
-  const allowedComparisonKeys = allowStockSheetGroupComparison ? new Set([...comparisonKeys, "stockSheetGroupComparison"]) : comparisonKeys;
-  const requiredComparisonKeys = allowStockSheetGroupComparison ? new Set([...comparisonKeys, "stockSheetGroupComparison"]) : comparisonKeys;
+  const allowedComparisonKeys = new Set([
+    ...comparisonKeys,
+    ...(allowStockSheetGroupComparison ? ["stockSheetGroupComparison"] : []),
+    ...(allowMaterialYieldComparison ? ["materialYieldComparison"] : [])
+  ]);
+  const requiredComparisonKeys = new Set([
+    ...comparisonKeys,
+    ...(allowStockSheetGroupComparison ? ["stockSheetGroupComparison"] : []),
+    ...(allowMaterialYieldComparison ? ["materialYieldComparison"] : [])
+  ]);
   requireAllowedKeys(value, allowedComparisonKeys, "Teklif revizyon karşılaştırması");
   requireRequiredKeys(value, requiredComparisonKeys, "Teklif revizyon karşılaştırması");
   if (value.schemaVersion !== 1) throw new Error("Desteklenmeyen teklif karşılaştırma sürümü.");
@@ -886,6 +1110,14 @@ function validateComparison(
         currencyCode, fromGrandTotalMinor, toGrandTotalMinor, grandTotalDeltaMinor, categoryDeltasMinor
       })
     : undefined;
+  const materialYieldComparison = allowMaterialYieldComparison
+    ? validateMaterialYieldComparison(value.materialYieldComparison)
+    : undefined;
+  if (materialYieldComparison !== undefined &&
+      [materialYieldComparison.from, materialYieldComparison.to].some(endpoint => endpoint?.basis === "stock-sheet-purchase") &&
+      stockSheetGroupComparison === undefined) {
+    throw new Error("Levha satın alma verim uç noktası doğrulanmış grup karşılaştırması gerektirir.");
+  }
 
   for (const category of categories) {
     const stockSheetCostDelta = category === "material" && stockSheetGroupComparison !== undefined
@@ -903,6 +1135,7 @@ function validateComparison(
     schemaVersion: 1, projectId, fromRevisionId, fromRevisionNumber, toRevisionId, toRevisionNumber,
     currencyCode, fromGrandTotalMinor, toGrandTotalMinor, grandTotalDeltaMinor, categoryDeltasMinor,
     ...(stockSheetGroupComparison === undefined ? {} : { stockSheetGroupComparison }),
+    ...(materialYieldComparison === undefined ? {} : { materialYieldComparison }),
     lineChanges
   };
 }
@@ -928,13 +1161,17 @@ export function serializeProjectQuoteRevisionComparisonFile(
     }
     const hasStockSheetGroupComparison = isRecord(resultValue.comparison) &&
       Object.prototype.hasOwnProperty.call(resultValue.comparison, "stockSheetGroupComparison");
-    const comparison = validateComparison(resultValue.comparison, true, true, hasStockSheetGroupComparison);
+    const hasMaterialYieldComparison = isRecord(resultValue.comparison) &&
+      Object.prototype.hasOwnProperty.call(resultValue.comparison, "materialYieldComparison");
+    const comparison = validateComparison(
+      resultValue.comparison, true, true, hasStockSheetGroupComparison, hasMaterialYieldComparison
+    );
     const hasHardwareBomMetadata = comparison.lineChanges.some(change =>
       [change.from, change.to].some(line => line !== null && [...hardwareMetadataKeys].some(key => Object.prototype.hasOwnProperty.call(line, key)))
     );
     const file: ProjectQuoteRevisionComparisonFile = {
       fileType: PROJECT_QUOTE_REVISION_COMPARISON_FILE_TYPE,
-      schemaVersion: hasStockSheetGroupComparison ? 4 : hasHardwareBomMetadata ? 3 : 2,
+      schemaVersion: hasMaterialYieldComparison ? 5 : hasStockSheetGroupComparison ? 4 : hasHardwareBomMetadata ? 3 : 2,
       comparison
     };
     const json = JSON.stringify(file);
@@ -949,7 +1186,7 @@ export function serializeProjectQuoteRevisionComparisonFile(
   }
 }
 
-/** Parses strict legacy JSON v1, resource-aware JSON v2, hardware-BOM JSON v3, and stock-sheet JSON v4 envelopes with nested group schema v1 or v2. */
+/** Parses strict legacy JSON v1, resource-aware JSON v2, hardware-BOM JSON v3, stock-sheet JSON v4, and explicit material-yield provenance JSON v5. */
 export function parseProjectQuoteRevisionComparisonFile(
   jsonValue: unknown
 ): ProjectQuoteRevisionComparisonFileParseResult {
@@ -970,12 +1207,20 @@ export function parseProjectQuoteRevisionComparisonFile(
     if (parsed.fileType !== PROJECT_QUOTE_REVISION_COMPARISON_FILE_TYPE) {
       throw new Error("Dosya türü MobilyaCAD teklif karşılaştırması değildir.");
     }
-    if (parsed.schemaVersion !== 1 && parsed.schemaVersion !== 2 && parsed.schemaVersion !== 3 && parsed.schemaVersion !== 4) {
+    if (parsed.schemaVersion !== 1 && parsed.schemaVersion !== 2 && parsed.schemaVersion !== 3 &&
+        parsed.schemaVersion !== 4 && parsed.schemaVersion !== 5) {
       throw new Error("Desteklenmeyen teklif karşılaştırma JSON sürümü.");
     }
-    const schemaVersion = parsed.schemaVersion as 1 | 2 | 3 | 4;
+    const schemaVersion = parsed.schemaVersion as 1 | 2 | 3 | 4 | 5;
+    const comparisonRecord = isRecord(parsed.comparison) ? parsed.comparison : null;
+    const hasStockSheetGroupComparison = comparisonRecord !== null &&
+      Object.prototype.hasOwnProperty.call(comparisonRecord, "stockSheetGroupComparison");
     const comparison = deepFreeze(validateComparison(
-      parsed.comparison, schemaVersion >= 2, schemaVersion >= 3, schemaVersion === 4
+      parsed.comparison,
+      schemaVersion >= 2,
+      schemaVersion >= 3,
+      schemaVersion === 4 || (schemaVersion === 5 && hasStockSheetGroupComparison),
+      schemaVersion === 5
     ));
     const file = deepFreeze({
       fileType: PROJECT_QUOTE_REVISION_COMPARISON_FILE_TYPE,

@@ -4868,3 +4868,33 @@ The first implementation passed CI but QA found the new test assumed a material 
 3. **Specialist-owned INT-002 / PERF-001:** JSON/CSV adapter round-trip plus reproducible viewport p95/memory baseline; no specialist branch/job is currently available.
 4. **QA-003:** remain BLOCKED until specialist adapter exact-SHA and end-to-end export evidence exists.
 5. **Production quality checklist:** keep CAD geometry/transform, visible UX, adapter fidelity, viewport p95/memory and physical CNC acceptance marked NOT MEASURED until the owning lanes provide evidence.
+
+
+## DOM-281 — Project-restored yield assumption provenance in quote comparisons
+
+**Status:** IMPLEMENTED — exact-SHA CI/QA/Pages verification pending.
+
+**User flow:** Open a project JSON v2 file with a validated quote history, restore it, append a new explicit-yield quote revision, save/reopen the project, then compare either a legacy-to-yield pair or two yield-priced revisions.
+
+**Delivered contract:**
+- compareProjectQuoteRevisions adds materialYieldComparison only when at least one selected endpoint has an explicit nested material-cost-basis schema-v3 yield snapshot.
+- Both endpoints remain visible. A missing cost basis is null; legacy net-consumption v1 and stock-sheet v2 retain their basis/schema identity with materialYield: null; v3 preserves the exact user-entered percentages and validated per-material net/gross/waste summary.
+- No 100% default, supplier yield, fire allowance, nesting result or machine assumption is inferred.
+- Standalone quote-comparison JSON schema v5 validates the endpoint basis, material identity, thickness, percentage precision, Part IDs, area precision, gross-area formula and aggregate net/gross/waste totals. Existing comparison JSON v1–v4 remain readable.
+- Existing quote monetary deltas and line identity semantics remain unchanged; the new field is provenance only.
+
+**Acceptance criteria:**
+- Project JSON v2 import → stringify/save → parse/reopen → append → save/reopen → compare retains both endpoint yield snapshots.
+- Legacy v1 endpoint explicitly reports materialYield: null; v3 endpoint retains the exact saved user percentage and summary.
+- Two v3 endpoints preserve their independent input percentages and summaries.
+- Comparison JSON v5 round-trips exactly; a tampered gross-area snapshot is rejected atomically.
+- Legacy comparison JSON v1–v4 remain compatible.
+
+**10/10 checklist delta:** quote revision provenance and comparison serialization now have explicit, versioned yield-assumption evidence. CAD geometry/transform, browser file persistence, CSV adapter fidelity, viewport p95/memory and physical CNC acceptance remain unchanged or not measured.
+
+**Next 3–5 small tasks:**
+1. **DOM-282:** verify deterministic multi-material/multi-thickness yield comparison ordering and added/removed material groups without inventing assumptions.
+2. **UI-owned INT-003:** editor startup/new/save/open and visible yield-summary presentation remain in the separate frontend lane.
+3. **Specialist-owned INT-002 / PERF-001:** JSON/CSV adapter round-trip plus reproducible viewport p95/memory baseline; no specialist branch/job is currently available.
+4. **QA-003:** remain BLOCKED until specialist adapter exact-SHA and end-to-end export evidence exists.
+5. **Production quality checklist:** keep geometry, browser persistence, adapter fidelity, viewport performance and physical CNC acceptance NOT MEASURED until evidence arrives.

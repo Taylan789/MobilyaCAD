@@ -2,6 +2,7 @@ import { calculateProjectCostLineTotalMinor } from "./projectCostSummary.ts";
 import type { ProjectCostLine, ProjectCostLineEdgeDirection } from "./projectCostSummary.ts";
 import type { ProjectQuoteLineSource } from "./projectQuoteSummary.ts";
 import type {
+  ProjectQuoteMaterialYieldSnapshot,
   ProjectQuotePricingSnapshot,
   ProjectQuoteStockSheetGroupSnapshot
 } from "./projectQuotePricingSnapshot.ts";
@@ -1507,6 +1508,19 @@ export interface ProjectQuoteRevisionLineChange {
   to: ProjectQuoteRevisionCostLineSnapshot | null;
 }
 
+export interface ProjectQuoteRevisionMaterialYieldBasisSnapshot {
+  basis: "net-consumption" | "stock-sheet-purchase";
+  materialCostBasisSchemaVersion: 1 | 2 | 3;
+  /** null explicitly means this revision contains no validated yield assumptions. */
+  materialYield: DeepReadonly<ProjectQuoteMaterialYieldSnapshot> | null;
+}
+
+export interface ProjectQuoteRevisionMaterialYieldComparison {
+  /** null means the revision has no material cost-basis snapshot. */
+  from: DeepReadonly<ProjectQuoteRevisionMaterialYieldBasisSnapshot> | null;
+  to: DeepReadonly<ProjectQuoteRevisionMaterialYieldBasisSnapshot> | null;
+}
+
 export interface ProjectQuoteRevisionComparison {
   schemaVersion: 1;
   projectId: string;
@@ -1525,6 +1539,8 @@ export interface ProjectQuoteRevisionComparison {
   lineChanges: readonly ProjectQuoteRevisionLineChange[];
   /** Present only when either revision uses stock-sheet purchase; carries the validated group comparison. */
   stockSheetGroupComparison?: DeepReadonly<ProjectQuoteRevisionStockSheetGroupComparison>;
+  /** Present when either endpoint has explicit yield; legacy/unavailable endpoint assumptions remain null. */
+  materialYieldComparison?: DeepReadonly<ProjectQuoteRevisionMaterialYieldComparison>;
 }
 
 export interface ProjectQuoteRevisionComparisonResult {
@@ -1693,6 +1709,18 @@ function compareRevisionCostLines(
   return changes;
 }
 
+function revisionMaterialYieldBasisSnapshot(
+  revision: ProjectQuoteRevision
+): ProjectQuoteRevisionMaterialYieldBasisSnapshot | null {
+  const basis = revision.pricingSnapshot.materialCostBasis;
+  if (basis === undefined) return null;
+  return {
+    basis: basis.basis,
+    materialCostBasisSchemaVersion: basis.schemaVersion,
+    materialYield: basis.materialYield ?? null
+  };
+}
+
 function blockedComparison(message: string): ProjectQuoteRevisionComparisonResult {
   return deepFreeze({
     status: "blocked" as const,
@@ -1738,6 +1766,14 @@ export function compareProjectQuoteRevisions(
     const hasStockSheetBasis =
       fromRevision.pricingSnapshot.materialCostBasis?.basis === "stock-sheet-purchase" ||
       toRevision.pricingSnapshot.materialCostBasis?.basis === "stock-sheet-purchase";
+    const fromMaterialYieldBasis = revisionMaterialYieldBasisSnapshot(fromRevision);
+    const toMaterialYieldBasis = revisionMaterialYieldBasisSnapshot(toRevision);
+    const hasMaterialYieldAssumption =
+      (fromMaterialYieldBasis !== null && fromMaterialYieldBasis.materialYield !== null) ||
+      (toMaterialYieldBasis !== null && toMaterialYieldBasis.materialYield !== null);
+    const materialYieldComparison = hasMaterialYieldAssumption
+      ? { from: fromMaterialYieldBasis, to: toMaterialYieldBasis }
+      : undefined;
 
     let currencyCode: string;
     let fromGrandTotalMinor: number;
@@ -1830,6 +1866,7 @@ export function compareProjectQuoteRevisions(
         grandTotalDeltaMinor,
         categoryDeltasMinor,
         ...(stockSheetGroupComparison === undefined ? {} : { stockSheetGroupComparison }),
+        ...(materialYieldComparison === undefined ? {} : { materialYieldComparison }),
         lineChanges: compareRevisionCostLines(fromRevision, toRevision)
       },
       diagnostics: []

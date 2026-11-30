@@ -21,6 +21,10 @@ import {
   PROJECT_QUOTE_REVISION_FILE_TYPE,
   serializeProjectQuoteRevisionHistoryFile
 } from "./projectQuoteRevisionFile.ts";
+import {
+  parseProjectQuoteRevisionComparisonFile,
+  serializeProjectQuoteRevisionComparisonFile
+} from "./projectQuoteRevisionComparisonFile.ts";
 
 const noBanding = { top: false, bottom: false, left: false, right: false };
 const edgeBandingByGroup = Object.fromEntries(
@@ -549,4 +553,99 @@ test("DOM-280: project-level append, save/restore and a subsequent append preser
   }
   assert.ok(Object.isFrozen(finalHistory));
   assert.ok(Object.isFrozen(finalHistory.revisions));
+});
+
+
+test("DOM-281: project-restored quote comparisons preserve explicit yield assumptions and legacy unavailable states", () => {
+  const projectId = "dom-281-project";
+  const legacySnapshot = createNetConsumptionSnapshot();
+  const yieldSnapshot80 = createNetConsumptionSnapshot(80);
+  const yieldSnapshot60 = createNetConsumptionSnapshot(60);
+
+  const first = appendRevision({
+    schemaVersion: 1,
+    projectId,
+    revisions: []
+  }, "dom-281-r1", "2026-11-30T10:00:00Z", legacySnapshot);
+  const history = appendRevision(
+    first,
+    "dom-281-r2",
+    "2026-11-30T11:00:00Z",
+    yieldSnapshot80
+  );
+
+  const historyFile = serializeProjectQuoteRevisionHistoryFile(history);
+  assert.equal(historyFile.status, "ready", historyFile.diagnostics.join("; "));
+  assert.ok(historyFile.json);
+  const imported = importProjectQuoteRevisionHistoryFileIntoProject(
+    createEmptyProjectV2(projectId),
+    historyFile.json
+  );
+  assert.equal(imported.status, "ready", imported.diagnostics.join("; "));
+  assert.ok(imported.project);
+
+  const reopenedProject = JSON.parse(JSON.stringify(imported.project));
+  const restored = readProjectQuoteRevisionHistoryFromProjectFile(reopenedProject);
+  assert.equal(restored.status, "ready", restored.diagnostics.join("; "));
+  assert.deepEqual(restored.history, history);
+
+  const appended = appendProjectQuoteRevisionToProjectFile(reopenedProject, {
+    revisionId: "dom-281-r3",
+    createdAt: "2026-11-30T12:00:00Z",
+    pricingSnapshot: yieldSnapshot60
+  });
+  assert.equal(appended.status, "ready", appended.diagnostics.join("; "));
+  assert.ok(appended.project);
+  assert.ok(appended.history);
+
+  const finalProject = JSON.parse(JSON.stringify(appended.project));
+  const finalRestored = readProjectQuoteRevisionHistoryFromProjectFile(finalProject);
+  assert.equal(finalRestored.status, "ready", finalRestored.diagnostics.join("; "));
+  assert.deepEqual(finalRestored.history, appended.history);
+  assert.deepEqual(
+    finalRestored.history.revisions.map(revision => revision.pricingSnapshot.materialCostBasis?.schemaVersion),
+    [1, 3, 3]
+  );
+
+  const legacyToYield = compareProjectQuoteRevisions(finalRestored.history, "dom-281-r1", "dom-281-r2");
+  assert.equal(legacyToYield.status, "ready", legacyToYield.diagnostics.join("; "));
+  assert.ok(legacyToYield.comparison?.materialYieldComparison);
+  assert.deepEqual(legacyToYield.comparison.materialYieldComparison.from, {
+    basis: "net-consumption",
+    materialCostBasisSchemaVersion: 1,
+    materialYield: null
+  });
+  assert.equal(legacyToYield.comparison.materialYieldComparison.to?.materialCostBasisSchemaVersion, 3);
+  assert.equal(legacyToYield.comparison.materialYieldComparison.to?.materialYield?.inputs[0].yieldPercent, 80);
+  assert.deepEqual(
+    legacyToYield.comparison.materialYieldComparison.to?.materialYield,
+    finalRestored.history.revisions[1].pricingSnapshot.materialCostBasis?.materialYield
+  );
+
+  const yieldToYield = compareProjectQuoteRevisions(finalRestored.history, "dom-281-r2", "dom-281-r3");
+  assert.equal(yieldToYield.status, "ready", yieldToYield.diagnostics.join("; "));
+  assert.ok(yieldToYield.comparison?.materialYieldComparison);
+  assert.equal(yieldToYield.comparison.materialYieldComparison.from?.materialYield?.inputs[0].yieldPercent, 80);
+  assert.equal(yieldToYield.comparison.materialYieldComparison.to?.materialYield?.inputs[0].yieldPercent, 60);
+  assert.equal(
+    yieldToYield.comparison.materialYieldComparison.to?.materialYield?.summary.totalGrossAreaM2,
+    finalRestored.history.revisions[2].pricingSnapshot.materialCostBasis?.materialYield?.summary.totalGrossAreaM2
+  );
+  assert.ok(Object.isFrozen(yieldToYield.comparison.materialYieldComparison));
+  assert.ok(Object.isFrozen(yieldToYield.comparison.materialYieldComparison.to?.materialYield?.summary.lines));
+
+  const serialized = serializeProjectQuoteRevisionComparisonFile(yieldToYield);
+  assert.equal(serialized.status, "ready", serialized.diagnostics.join("; "));
+  assert.ok(serialized.json);
+  const envelope = JSON.parse(serialized.json);
+  assert.equal(envelope.schemaVersion, 5);
+  const parsed = parseProjectQuoteRevisionComparisonFile(serialized.json);
+  assert.equal(parsed.status, "ready", parsed.diagnostics.join("; "));
+  assert.deepEqual(parsed.comparison, yieldToYield.comparison);
+
+  const tamperedEnvelope = JSON.parse(serialized.json);
+  tamperedEnvelope.comparison.materialYieldComparison.to.materialYield.summary.lines[0].grossAreaM2 += 0.1;
+  const rejected = parseProjectQuoteRevisionComparisonFile(JSON.stringify(tamperedEnvelope));
+  assert.equal(rejected.status, "blocked");
+  assert.equal(rejected.comparison, null);
 });
