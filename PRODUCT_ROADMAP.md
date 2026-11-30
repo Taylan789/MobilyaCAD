@@ -4462,3 +4462,8 @@ The first implementation commit (9e3cf4159cc0fb324eb4adf31528ef05941289c6) passe
 ## 30 Kasım 2026 03:42 TRT — DOM-264 fixture-isolation follow-up
 
 The second exact-SHA QA run (f74ac4a9cc8deee2bc1978b56456356255afda9d) confirmed the new DOM-264 append/JSON-v4 scenario passes, but four assertions intended for DOM-264 had been placed in the pre-existing DOM-263 compare-only test. They are now scoped only to DOM-264; DOM-263 retains its original empty-base fixture. CI passed; QA and Pages must be rerun before deployment.
+
+
+## 30 Kasım 2026 03:44 TRT — DOM-264 type-safety follow-up
+
+Exact-SHA CI passed, and unit/shared-domain tests passed, including the corrected DOM-264 zero-Part append/JSON-v4 scenario. QA type-check caught one static typing issue in the new manifest parser: the validated added/removed discriminator widened to string. The follow-up explicitly narrows that discriminator without changing runtime validation. Pages remains gated until the next exact-SHA QA pass.

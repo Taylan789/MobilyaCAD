@@ -3068,3 +3068,12 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Fix in this follow-up:** remove those four assertions from DOM-263 and place them only in DOM-264. DOM-263's original empty-base fixture remains unchanged; DOM-264 retains valid non-panel quote lines and explicitly proves the stock-sheet Part list is empty. No tests are removed or weakened.
 - **Pages:** build artifact succeeded, but deployment remains gated on QA; the last confirmed live test-site SHA remains 81ba800bd76e0e3babee4995a9b6dc6ed4f5a7a8.
 - **Next:** rerun exact-SHA CI/QA, then confirm Pages deployment before reporting the domain slice live.
+
+
+## 30 Kasım 2026 03:44 TRT — DOM-264 TYPE-CHECK FIX; RERUN PENDING
+
+- **Correction commit under review:** cd30ee8eaddb44d8bbde4ac1ba8c8450d835744b.
+- **Exact-SHA checks:** CI passed (run 46330557040); QA unit tests and shared domain tests passed, including DOM-263 and DOM-264. QA then failed at strict domain type-check (run 46330556984): TypeScript widened the manifest change entry discriminator to string when constructing the returned array.
+- **Fix in this follow-up:** explicitly type the parsed manifest changes array and bind the validated discriminator to a local const narrowed to added/removed before constructing each item. No runtime acceptance rule is relaxed.
+- **Pages:** artifact build is ready but deployment is gated on QA; last confirmed live test-site SHA remains 81ba800bd76e0e3babee4995a9b6dc6ed4f5a7a8.
+- **Next:** rerun CI/QA including type-check, lint, production build and audit; then verify the exact-SHA Pages deployment.

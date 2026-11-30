@@ -481,11 +481,12 @@ function validateStockSheetManifestComparison(value: unknown): ProjectQuoteRevis
       counts.fromPartCount !== counts.removedPartCount + counts.unchangedPartCount ||
       counts.toPartCount !== counts.addedPartCount + counts.unchangedPartCount) throw new Error("Levha manifest Part sayaçları kapsamla uzlaşmıyor.");
   if (!Array.isArray(value.changes) || value.changes.length > 10_000) throw new Error("Levha manifest Part fark listesi geçersiz.");
-  const changes = value.changes.map((entry, index) => {
+  const changes: NonNullable<ProjectQuoteRevisionStockSheetManifestComparison["changes"]> = value.changes.map((entry, index) => {
     if (!isRecord(entry)) throw new Error("Levha manifest farkı " + (index + 1) + " nesne olmalıdır.");
     requireExactKeys(entry, new Set(["type", "partId"]), "Levha manifest farkı");
-    if (entry.type !== "added" && entry.type !== "removed") throw new Error("Levha manifest fark türü geçersiz.");
-    return { type: entry.type, partId: requireIdentifier(entry.partId, "Levha manifest Part kimliği") };
+    const type = entry.type;
+    if (type !== "added" && type !== "removed") throw new Error("Levha manifest fark türü geçersiz.");
+    return { type, partId: requireIdentifier(entry.partId, "Levha manifest Part kimliği") };
   });
   if (changes.some((change, index) => index > 0 && changes[index - 1].partId >= change.partId) ||
       changes.filter(change => change.type === "added").length !== counts.addedPartCount ||

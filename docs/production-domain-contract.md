@@ -2249,3 +2249,8 @@ The initial exact-SHA QA run exposed a fixture issue: an empty quote summary int
 ### DOM-264 fixture-isolation correction
 
 DOM-263 remains the original compare-only regression with an intentionally empty quote base. DOM-264 is the separate append/standalone JSON v4 regression: it retains valid non-panel quote cost lines while its stock-sheet group has an empty Part-ID list. The non-empty quote assertions belong only to DOM-264, so the two regression fixtures remain independent.
+
+
+### DOM-264 parser type-safety correction
+
+The strict manifest parser keeps the allowed change discriminators as the literal union added/removed. The implementation binds the validated discriminator to a narrowed local variable before building the typed manifest change array; this is a compile-time correction only and does not loosen runtime validation.
