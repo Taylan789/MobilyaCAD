@@ -2393,3 +2393,17 @@ Outer JSON v4 içindeki legacy nested group schema v1 dosyaları okunabilir ve a
 - Repeated unchanged groups, including a zero-Part group, appear once in the complete from/to ownership manifest. Group IDs and Part IDs remain deterministically ordered; identical endpoint membership produces zero group/Part changes and the full unchanged cardinality.
 - The outer comparison JSON remains v4 and the nested stock-sheet group comparison remains schema v2; parse/reserialize must preserve deep equality and byte-identical JSON.
 - This is a domain regression/serialization contract only. It does not add waste/yield rates, alter material prices or production calculations, or prove browser file download, CSV adapter, CNC, machine or physical workshop behavior.
+
+
+## DOM-276 — Explicit material-yield estimator
+
+`calculateProjectMaterialYieldSummary(productionResult, yieldInputs)` consumes a validated v1 project production result and the existing quantity-weighted net material summary. Each yield input is an exact `{ materialId, thicknessMm, yieldPercent }` record.
+
+- `yieldPercent` means net usable panel face area divided by gross purchased material area. It is not a markup percentage.
+- Accepted percentages are 0.01–100.00 with at most 0.01 percentage-point precision. Inputs match exact catalogue material ID and normalized 0.1 mm thickness; no material-name, legacy-price or thickness fallback is applied.
+- For a configured group, `grossAreaM2 = round6(netAreaM2 / (yieldPercent / 100))` and `wasteAreaM2 = grossAreaM2 - netAreaM2`. Integer micro-m² arithmetic uses half-up rounding.
+- A missing yield or missing catalogue material ID produces a `not-configured` line with null yield/gross/waste values. If any line is unconfigured, the project-wide gross and waste totals remain null; no partial project total is exposed.
+- Duplicate or unknown material/thickness inputs, invalid percentage/thickness precision, malformed or accessor-backed records, and unsafe area values block the complete result. Empty production remains `empty`.
+- The source `calculateProjectMaterialConsumptionSummary` remains net-only and immutable. This first slice does not change existing priced-consumption lines, quote snapshots, project JSON, nesting, kerf, edge-band waste, CSV adapters or CNC output.
+
+**Frontend/quote handoff:** a future UI may collect yield per material catalogue ID and panel thickness and display net/gross/waste plus the incomplete reason. The quote-pricing integration must be opt-in and preserve the current net-area cost behavior when no yield input is supplied. Persist the selected assumption in the immutable quote snapshot before presenting it as a saved quote calculation. Supplier yield values remain user-entered; physical board utilization still requires workshop validation.

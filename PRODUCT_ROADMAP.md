@@ -20,7 +20,7 @@ Temel ilke: ekrandaki model, hesaplama motoru, kesim listesi ve dışa aktarıla
 | Hesap motoru | `cabinetConstruction`, `drawerBoxConstruction`, `bookshelfConstruction`, `tableConstruction`, `wardrobeConstruction`, `tvUnitConstruction` (floor-standing gövde, açık ölçülü raf ve dikey bölücü) ve `bathroom-vanity` (cabinet gövdesi + zorunlu açık ölçülü üst panel açıklığı) aile ayrımlı sürüm 1 proje agregatörü; ortak Part listesi quantity, malzeme, damar yönü ve kenar bantlamayı korur | Frontend adapter henüz domain agregatörünü çağırmıyor; duvar montajlı TV ünitesi/ayak-baza modelleri ve diğer aileler, üreticiye özel konstrüksiyonlar eksik |
 | Kesim listesi | Desteklenen mutfak gövdeleri/çekmece parçaları için Türkçe CSV; proje satırlarında mobilya ID + parça ID; desteklenen alanlar için strict project CSV parser round-trip | Kesitli panel geometrisi, katalog kenar bandı ataması ve CNC operasyonları kayıpsız CSV'ye çevrilemediğinde export fail-closed bloklanır; diğer aileler ve uzman adapter/benchmark doğrulaması eksik |
 | Levha yerleşimi / kesim planı | Deterministik shelf yerleşimi, tek ve çoklu grup makine bağımsız kesim planı, batch→layout→atomik proje planı, kerf/çakışma doğrulaması, opsiyonel trim, JSON v1/v2/v3 round-trip, tam Part snapshot freshness, DOM-032 freshness-gated v2/v3 export API'si, kullanıcı girdili levha kaynak/revizyon provenance, DOM-034 grup bazlı provenance özeti ve DOM-035 kaynak bağlamını koruyan export tanıları | Fire/yield yüzdesi, kesim sırası/yolu ve CNC çıktısı yok |
-| Kenar bantlama / malzeme tüketimi | Domain summary shared Part list calculates quantity-weighted net area/volume, directional edge-banding and catalog/Part/furniture provenance; DOM-067 JSON v1, DOM-076 strict CSV v1, DOM-071 explicit roll-input JSON v2 persistence and DOM-160 descriptor-safe, deep-immutable v2 envelope writes | JSON/CSV round-trip automatically verified; frontend download adapter, waste/yield, kerf, edge-band thickness and CNC output remain missing |
+| Kenar bantlama / malzeme tüketimi | Domain summary shared Part list calculates quantity-weighted net area/volume, directional edge-banding and catalog/Part/furniture provenance; DOM-276 adds a domain-only explicit yield estimate per materialId + thicknessMm with gross/waste m² outputs | Quote price-line/snapshot integration and UI inputs remain pending; no default yield, nesting/kerf optimization, edge-band waste or CNC output is inferred |
 | Malzeme kataloğu | UI CRUD; mobilya varsayılan materialId ve çekmece grubunda varsayılan + dört panel grubu override; domain gövde/kitaplık motorları altı gövde panel grubu için malzeme override'ını doğrular | Gövde panel override'ları henüz frontend JSON v1/CSV ve UI akışına bağlanmadı; fiyat, tedarikçi ve fire henüz yok |
 | Proje dosyası | Yerel JSON v1 indirme/yükleme; saf serializer/parser; round-trip ve eski v1 uyumluluk; JSON v2 envelope domain quoteRevisionHistory read/append/import, bilinmeyen metadata korunumu ve legacy history append/restore regresyonları (DOM-194 verified) | Editör startup/new/save/open entegrasyonu UI-owned INT-003; şema migrasyonu, otomatik kayıt ve kurtarma yok |
 | Teklif/maliyet | Kullanıcı fiyat tablosu malzeme tüketimini materialId + m2, donanımı hardwareId + özgün BOM birimi, kenar bandını edgeBandingId + açık mm/m birimi ile fiyatlandırır; hardware BOM üretici/katalog referansı `hardwareSourceReferences` alanında, donanım fiyat satırının isteğe bağlı `sourceReference` değeri ise exact hardware cost line ve revision cost-line snapshot'ta ayrı izlenir; kullanıcı girdili işçilik/operasyon tarifesi, tek para birimli birleşik teklif ve tarihli fiyat/tarife katalog snapshot'ı vardır | Eksik donanım fiyatı teklif snapshot'ını bloklar; fiyat, para birimi veya kaynak referansı varsayılmaz. Frontend/UI ve JSON v1/CSV kalıcı revizyon geçmişi entegrasyonu ayrı sahibindedir; vergi, kur, iskonto, otomatik fire/kâr yüzdesi ve üretim onayı yok |
@@ -4720,7 +4720,31 @@ Initial CI [#46334343160](https://github.com/Taylan789/MobilyaCAD/actions/runs/4
 **Known limits:** this is domain JSON serialization/provenance regression coverage, not browser download/upload or filesystem persistence. No waste/yield percentage, nesting optimization, CNC postprocessor or machine compatibility is implied.
 
 **Next tasks:**
-1. DOM-276 — introduce an explicit user-configured material waste/yield input for production and quote estimates; default unset, no inferred percentage, deterministic rounding and fail-closed validation.
+1. DOM-277 — connect the explicit material-yield estimate to opt-in quote material pricing and immutable quote snapshots; preserve legacy net-area pricing when no yield input is supplied.
 2. UI-owned INT-003 — JSON v2 editor startup/new/save/open only within PR #206; App integration remains UI-owned.
 3. Specialist-owned INT-002 / PERF-001 — JSON/CSV adapter round-trip and viewport p95/memory baseline; no specialist branch/job is currently available.
 4. QA-003 — remain BLOCKED until adapter exact-SHA and end-to-end export evidence exists.
+
+
+## DOM-276 — Explicit material-yield estimator
+
+**Status:** IMPLEMENTED — exact-SHA CI/QA/Pages verification pending.
+
+**User flow:** The caller supplies one yield percentage for each exact material catalogue ID and panel thickness in the production result. The domain returns net area, estimated gross purchased area and waste area for each group. A group without a catalogue ID or explicit yield remains unconfigured.
+
+**Calculation contract:**
+- `yieldPercent` is the net usable panel area divided by gross purchased panel area; it is not a markup percentage.
+- Accepted values are 0.01–100.00 in 0.01 percentage-point increments. The input is keyed by exact `materialId + thicknessMm`; there is no material-name or thickness fallback.
+- `grossAreaM2 = netAreaM2 / (yieldPercent / 100)`; `wasteAreaM2 = grossAreaM2 - netAreaM2`.
+- Areas are rounded to 0.000001 m² using integer half-up arithmetic. The source material summary remains net-only and is not mutated.
+- If any material group is unconfigured, per-group configured estimates remain visible but project-wide gross/waste totals are null. Invalid, duplicate or unknown inputs block the complete result.
+
+**Acceptance:** mixed thickness groups require separate inputs; no default percentage is invented; free-text material rows without a catalogue ID remain unconfigured; 100% yield produces zero waste; malformed/accessor inputs fail closed; empty production remains empty.
+
+**Changed files:** `domain/production/projectMaterialYield.ts`, `domain/production/projectMaterialYield.test.mjs`, `.github/workflows/qa-test.yml`, `docs/production-domain-contract.md`, `AI_COORDINATION.md`, `PRODUCT_ROADMAP.md`, `AI_PROGRESS.md`.
+
+**10/10 checklist delta:** material-consumption accuracy gains explicit per-material/per-thickness yield semantics, deterministic rounding and incomplete-state safety. CAD geometry/transform, UI integration, quote persistence, CSV adapters, viewport p95/memory and CNC/machine acceptance are unchanged or not measured.
+
+**Known limits:** this slice calculates an estimate only. It does not modify existing priced-consumption lines, quote snapshots, project JSON, nesting placement, kerf, edge-band roll waste or machine output. Supplier/board yield values remain user inputs; physical production acceptance remains operator/manufacturer validation.
+
+**Next:** DOM-277 — add an opt-in quote-pricing path that consumes these explicit yield inputs and persists the assumption in the immutable quote snapshot without changing legacy net-area pricing.
