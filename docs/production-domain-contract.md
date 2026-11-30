@@ -2278,3 +2278,16 @@ The first exact-SHA QA run correctly reported `sourceReference` in `changedField
 ### DOM-265 final verification
 
 Corrected implementation commit `56f4a5a00bc0bf02b9c3a20a8e322fd597cc6165` passed CI [#46334512370](https://github.com/Taylan789/MobilyaCAD/actions/runs/46334512370) and QA [#46334512274](https://github.com/Taylan789/MobilyaCAD/actions/runs/46334512274): 563/563 unit + 938/938 domain tests, DOM-265 subtest #618, strict shared-domain TypeScript, lint 36 warnings/0 errors, production build and production-only audit 0 vulnerabilities. Pages [#46334512334](https://github.com/Taylan789/MobilyaCAD/actions/runs/46334512334) deployed this exact SHA to https://taylan789.github.io/MobilyaCAD/. The first fixture correctly failed because it changed sourceReference as well as the commercial fields; the corrected fixture holds the source reference constant. This validates project-file persistence only, not CSV adapter fidelity, CNC output or physical workshop safety.
+
+
+### DOM-266 — zero-Part standalone quote-history JSON import/export
+
+The existing standalone file contract remains `fileType: "mobilyacad-quote-revision-history"`, `schemaVersion: 1`; this delivery does not introduce a schema bump. The regression path now covers two strict quote revisions whose schema-v2 stock-sheet purchase basis contains a group with `sourcePartIds: []`.
+
+- The history is serialized and parsed through `serializeProjectQuoteRevisionHistoryFile` / `parseProjectQuoteRevisionHistoryFile`, then imported by `importProjectQuoteRevisionHistoryFileIntoProject` into an empty project-v2 envelope with the matching `projectId`.
+- JSON stringify/parse of the restored project preserves the full history. A subsequent revision append continues the revision number and `previousRevisionId` chain.
+- Group identity, zero Part membership, sheet count, per-sheet price, derived `stockSheetCostMinor`, currency and source reference survive. Comparison keeps Part counts and Part changes at zero while exposing the group-level commercial delta.
+- A tampered group cost is rejected at standalone parse/import boundaries, and the target project remains unchanged.
+- This is an import/export contract regression, not a new price engine, nesting algorithm, CNC postprocessor or machine-ready output. Supplier prices remain user-supplied; physical workshop and machine acceptance still require operator/manufacturer validation.
+
+Exact-SHA CI [#46342594203](https://github.com/Taylan789/MobilyaCAD/actions/runs/46342594203), QA [#46342594064](https://github.com/Taylan789/MobilyaCAD/actions/runs/46342594064) and Pages [#46342594130](https://github.com/Taylan789/MobilyaCAD/actions/runs/46342594130) succeeded for implementation commit `584cd0426577e6e6390c172c8d20f85ed191e45c`; the exact SHA is deployed at https://taylan789.github.io/MobilyaCAD/.

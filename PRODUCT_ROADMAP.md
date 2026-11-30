@@ -4512,3 +4512,31 @@ Exact-SHA CI passed, and unit/shared-domain tests passed, including the correcte
 ### DOM-265 QA correction — exact-SHA rerun pending
 
 Initial CI [#46334343160](https://github.com/Taylan789/MobilyaCAD/actions/runs/46334343160) passed. QA [#46334343140](https://github.com/Taylan789/MobilyaCAD/actions/runs/46334343140) passed 937/938 domain tests; the single new assertion correctly exposed the changed `sourceReference` in `changedFields`. The fixture was corrected to keep the operator reference constant. Corrected exact-SHA CI [#46334512370](https://github.com/Taylan789/MobilyaCAD/actions/runs/46334512370), QA [#46334512274](https://github.com/Taylan789/MobilyaCAD/actions/runs/46334512274) and Pages [#46334512334](https://github.com/Taylan789/MobilyaCAD/actions/runs/46334512334) all passed; the test site now serves correction SHA `56f4a5a00bc0bf02b9c3a20a8e322fd597cc6165`.
+
+
+## Güncel ürün durumu — 30 Kasım 2026 05:45 TRT
+
+### DOM-266 — standalone teklif geçmişi içe/dışa aktarma ve proje geri yükleme
+
+- Sıfır-Part stok levha grubu içeren iki teklif revizyonu, mevcut standalone `mobilyacad-quote-revision-history` JSON v1 zarfına aktarılır ve aynı v1 sözleşmesiyle yeniden okunur.
+- Geçmiş, aynı `projectId` değerine sahip boş proje JSON v2 zarfına içe alınır; proje JSON.stringify/parse ile kaydedilip açılır ve revizyon zinciri korunur.
+- Restore edilen projeye yeni revizyon eklenebilir; `sourcePartIds: []`, grup kimliği, levha adedi, birim fiyatı, türetilmiş grup maliyeti, para birimi ve kaynak referansı korunur. Part adetleri/farkları sıfır kalır.
+- Bozulmuş `stockSheetCostMinor` değeri standalone parser ve project import sınırında fail-closed reddedilir. Mevcut JSON v1 sürümü değiştirilmedi; v1-v3 quote-history okuma uyumluluğu korunur.
+- Exact-SHA CI [#46342594203](https://github.com/Taylan789/MobilyaCAD/actions/runs/46342594203), QA [#46342594064](https://github.com/Taylan789/MobilyaCAD/actions/runs/46342594064) ve Pages [#46342594130](https://github.com/Taylan789/MobilyaCAD/actions/runs/46342594130) başarılıdır. Test sitesi https://taylan789.github.io/MobilyaCAD/ exact SHA `584cd0426577e6e6390c172c8d20f85ed191e45c` üzerinden güncellendi.
+- Bu dilim runtime fiyat hesabı veya görünür UI eklemez; mevcut import/export API'sinin zero-Part veriyi kayıpsız taşıdığını otomatik regresyonla kanıtlar.
+
+### 10/10 checklist delta
+
+- **Güvenilirlik / veri bütünlüğü:** standalone history v1 serialize/parse → empty project-v2 import → JSON save/reopen → append zinciri, zero-Part group provenance ve tamper rejection otomatik olarak kapsanıyor.
+- **Proje saklama / import-export:** import'un hedef projeyi mutate etmediği ve aynı proje kimliği gerektirdiği test ediliyor.
+- **CAD Core / UX:** bu dilimde geometri, viewport, arayüz ve CAD etkileşimleri değişmedi.
+- **Performans:** viewport p95, scene-update ve bellek hâlâ NOT MEASURED.
+- **Üretim güvenliği:** CNC postprocessor, makine koordinatları ve fiziksel atölye uygunluğu doğrulanmış değildir; operatör/üretici doğrulaması gerektirir.
+
+### Sıradaki 3–5 küçük görev
+
+1. **DOM-267:** birden fazla zero-Part stok levha grubunu standalone export/import ve project-v2 restore boyunca deterministik sırada koru; grup maliyetleri ve aggregate material total reconciliation doğrula.
+2. **INT-003 (UI-owned):** JSON v2 envelope startup/new/save/open entegrasyonunu yalnızca frontend sahibinin PR/branch'inde tamamla; PR [#206](https://github.com/Taylan789/MobilyaCAD/pull/206) draft ve ayrı kalır.
+3. **INT-002 (specialist-owned):** JSON v2/v3 ve CSV adapter geometry/quantity round-trip kanıtı; adapter/test dosyalarına dokunma.
+4. **PERF-001 (specialist-owned):** 2D/3D viewport p95, scene-update ve memory için tekrarlanabilir baseline; mevcut ölçüm NOT MEASURED.
+5. **QA-003:** INT-001/INT-002 exact-SHA adapter ve uçtan uca export kanıtı gelene kadar BLOCKED.
