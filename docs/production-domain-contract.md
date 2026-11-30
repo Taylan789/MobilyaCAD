@@ -2524,3 +2524,14 @@ compareProjectQuoteRevisions sonucu, seçilen iki uç revizyondan en az birinde 
 - Summary satırları ve yield girdileri aynı deterministik malzeme/kalınlık sırasını korur. Her uçtaki yüzde, net/brüt/fire özeti ve Part sahipliği birbirinden bağımsızdır; eksik gruba varsayılan verim veya tedarikçi oranı atanmaz.
 - Strict comparison JSON v5, restore edilmiş uç snapshot'larını kayıpsız round-trip eder; girdi/satır sırası bozulmuş geçmiş veya JSON blocked döner ve kısmi karşılaştırma üretmez.
 - Bu dilim mevcut domain API ve JSON v5 sözleşmesini değiştirmez; project-v2 geçmiş geri yükleme, karşılaştırma ve export doğrulamasını genişletir. Browser dosya aktarımı, CSV adapter, nesting/kerf, CNC/makine standardı ve fiziksel atölye kabulü bu testin kapsamı değildir.
+
+
+## DOM-286 — Project JSON v2 restore sonrası yeni çoklu malzeme verim revizyonu
+
+- Başlangıç geçmişi, açık kullanıcı verimi taşıyan net-tüketim schema v3 revizyonu ve arada stock-sheet schema v2 revizyonu içerir. History JSON v1, boş project JSON v2 zarfına aktarılır; proje JSON stringify/parse ile yeniden açılır.
+- Restore edilmiş v2 proje zarfına appendProjectQuoteRevisionToProjectFile üzerinden yeni, çoklu malzeme/kalınlık schema-v3 revizyonu eklenir. Revision number ve previousRevisionId doğrulanmış geçmişten türetilir.
+- Kabul: eski iki revizyonun snapshot JSON'u, proje girdisi ve önceden hesaplanan source-map/source-integrity audit satırları değişmez; yeni revizyon katı source-integrity marker 1 taşır; proje v2 zarfı ve history tekrar JSON save/reopen/export/parse işleminden geçer.
+- Yeni revizyonda aynı Part'ın mdf@18 → birch@15 geçişi aynı Part kimliğini korur; sabit birch@15 Part'ları kalır, walnut@12 grubu kaldırılır ve oak@10 grubu eklenir. Yüzdeler açık kullanıcı girdisidir; eksik malzeme için verim varsayılmaz.
+- Non-adjacent r1 → r3 comparison ve source-map comparison yalnızca seçilen uç snapshot'ları kullanır; aradaki stock-sheet v2 grubu yield karşılaştırmasına sızmaz. Comparison JSON v5 round-trip doğrulanır.
+- Bu dilim mevcut domain API ve JSON stringify/parse davranışını test eder; browser dosya aktarımı, CSV adapter fidelity, supplier yield, nesting/kerf, CNC ve fiziksel atölye kabulü iddia etmez. Makine/atölye doğrulaması üretici/operatör kanıtı gerektirir.
+

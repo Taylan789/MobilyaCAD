@@ -3486,3 +3486,16 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Known limits:** This validates domain and JSON string round-trips, not browser download/upload, filesystem persistence, CSV adapter fidelity, nesting/kerf, viewport p95/memory, CNC compatibility or physical workshop safety. CNC/machine acceptance remains manufacturer/operator validation.
 - **Parallel ownership:** UI-owned frontend PRs remain separate and untouched. No integration/performance specialist branch was available; its job remains skipped/disabled, so INT-002/PERF-001 and QA-003 remain specialist-blocked. AI Developer run [#46423646327](https://github.com/Taylan789/MobilyaCAD/actions/runs/46423646327) failed before product work on OpenRouter free-tier HTTP 429 (50/50 requests; reset 1 December 2026 03:00 TRT); no rerun, paid fallback or credential/setting change.
 - **Next:** DOM-286 — append a new multi-material yield revision after project-v2 restore and verify immutable prior snapshots, audits and non-adjacent comparison continuity.
+
+
+## 1 Aralık 2026 02:39 TRT — DOM-286 IMPLEMENTED (exact-SHA validation pending)
+
+- **Base HEAD:** 1aa0f395907cb9f963e10bb4290318c2f4ec2edb. Implementation/test commit SHA will be recorded after GitHub creates the commit and its exact-SHA checks are inspected.
+- **Delivery:** Added a project-v2 restore → new multi-material yield revision append regression. It proves continuous revision IDs/numbers/previous links, explicit material/thickness yield groups, same-Part reassignment, added/removed groups, immutable prior snapshots and additive source-map/source-integrity audits.
+- **Round-trip:** Standalone history JSON v1 import → project JSON v2 stringify/parse restore → append → project save/reopen → history export/parse → non-adjacent r1→r3 comparison and comparison JSON v5 round-trip. The intervening stock-sheet v2 revision does not leak into the selected yield endpoints.
+- **Changed files:** domain/production/projectQuoteRevisionMaterialYieldComparison.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, AI_PROGRESS.md, PRODUCT_ROADMAP.md.
+- **Exact-SHA CI/QA/Pages:** pending commit creation and Actions results; no test is claimed successful in this entry.
+- **Known limits:** Browser file transfer/persistence, CSV adapter fidelity, supplier yield correctness, nesting/kerf, viewport p95/memory, CNC/machine compatibility and physical workshop safety remain unverified. Yield percentages remain explicit operator input.
+- **Ownership:** No frontend/**, adapter/benchmark-owned files, workflow, secrets/settings, helper-agent branch or main files changed. No Integration/Performance branch exists; its job is disabled/skipped, so INT-002/PERF-001 and QA-003 remain specialist-blocked. UI-owned INT-003 remains separate.
+- **AI Developer:** run [#46423646327](https://github.com/Taylan789/MobilyaCAD/actions/runs/46423646327) failed before product work on OpenRouter free daily HTTP 429 (50/50 requests; reset 1 December 2026 03:00 TRT). It is not rerun before reset; no paid fallback or credential/setting change.
+- **Next:** DOM-287 — verify duplicate revision ID and malformed yield append fail-closed after project-v2 restore, with null outputs and no mutation of the original project/history.

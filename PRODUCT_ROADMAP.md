@@ -4996,3 +4996,21 @@ The first implementation passed CI but QA found the new test assumed a material 
 **Exact-SHA doğrulama:** CI [#46532458881](https://github.com/Taylan789/MobilyaCAD/actions/runs/46532458881) SUCCESS; QA [#46532458997](https://github.com/Taylan789/MobilyaCAD/actions/runs/46532458997) SUCCESS — 611/611 frontend + 967/967 domain, strict TypeScript, lint 36 warnings/0 errors, production build, production-only audit 0 vulnerabilities; Pages [#46532458985](https://github.com/Taylan789/MobilyaCAD/actions/runs/46532458985) SUCCESS with exact pages_build_version=3b9144f4dc1d3d241566d46d678599a4ecb63dfc at https://taylan789.github.io/MobilyaCAD/.
 
 **Sonraki küçük işler:** DOM-286 project-v2 restore sonrası yeni çoklu-grup revizyon append ve immutable history/audit; UI-owned INT-003 ayrı frontend hattında; specialist-owned INT-002/PERF-001 ve QA-003 adapter kanıtı bekliyor.
+
+## DOM-286 — Project JSON v2 restore sonrası yeni çoklu malzeme verim revizyonu
+
+**Durum:** IMPLEMENTED — exact-SHA CI/QA/Pages doğrulaması bekleniyor.
+
+**Kullanıcı akışı:** Kullanıcı teklif geçmişini ayrı JSON history dosyasından boş project JSON v2 dosyasına aktarır, projeyi kaydedip yeniden açar ve yeni malzeme/kalınlık verim revizyonu ekler. Önceki revizyonlar immutable kalır; karşılaştırma seçilen iki uç revizyonla sınırlıdır.
+
+**Kabul kriterleri:**
+- Restore edilmiş project v2 zarfına appendProjectQuoteRevisionToProjectFile ile yeni schema-v3 çoklu-grup snapshot'ı eklenir; revision number ve previous link kesintisizdir.
+- Eski revizyon snapshot'ları, restore edilen proje/history ve append öncesi source-map/source-integrity audit kayıtları değişmez.
+- mdf@18 → birch@15 aynı Part ID hareketi olarak korunur; sabit birch@15, kaldırılan walnut@12 ve eklenen oak@10 grupları deterministik kalır.
+- Yeni proje JSON stringify/parse restore ve history JSON export/parse round-trip'i geçer; non-adjacent r1→r3 comparison ve comparison JSON v5 aynı uç snapshot'ları korur.
+- Aradaki stock-sheet schema-v2 revizyonu seçili yield endpoint comparison'ına sızmaz.
+
+**10/10 checklist delta:** Proje kaydet/aç ve teklif geçmişi zincirinde restore sonrasında yeni revision append, immutable snapshot, audit continuity ve comparison/export round-trip otomatik teste bağlandı. Browser download/upload, filesystem persistence, CSV adapter fidelity, viewport p95/bellek ve fiziksel CNC kabulü ölçülmedi.
+
+**Sonraki adım:** DOM-287 — restored project v2 üzerinde duplicate revision ID ve malformed yield append'in fail-closed/null davranışını ve kaynak proje/history immutability'sini doğrula. UI-owned INT-003, specialist-owned INT-002/PERF-001 ve QA-003 sahiplik/kanıt sınırları korunur.
+

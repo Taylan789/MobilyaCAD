@@ -17,6 +17,7 @@ import {
 } from "./projectQuoteRevisionComparisonFile.ts";
 import { serializeProjectQuoteRevisionHistoryFile } from "./projectQuoteRevisionFile.ts";
 import {
+  appendProjectQuoteRevisionToProjectFile,
   importProjectQuoteRevisionHistoryFileIntoProject,
   readProjectQuoteRevisionHistoryFromProjectFile
 } from "./projectQuoteRevisionProjectFile.ts";
@@ -876,4 +877,249 @@ test("DOM-285: project JSON v2 restore preserves multi-material yield group tran
   const blockedFile = parseProjectQuoteRevisionComparisonFile(JSON.stringify(tamperedFile));
   assert.equal(blockedFile.status, "blocked");
   assert.equal(blockedFile.comparison, null);
+});
+
+
+test("DOM-286: project JSON v2 restored history accepts a new multi-material yield revision without mutating prior snapshots", () => {
+  const movedBefore = {
+    furnitureId: "dom-286-moved-cabinet",
+    materialId: "mdf",
+    material: "MDF Lam",
+    thicknessMm: 18
+  };
+  const stableBirch = {
+    furnitureId: "dom-286-stable-birch",
+    materialId: "birch",
+    material: "Birch Panel",
+    thicknessMm: 15
+  };
+  const removedWalnut = {
+    furnitureId: "dom-286-removed-walnut",
+    materialId: "walnut",
+    material: "Walnut Panel",
+    thicknessMm: 12
+  };
+  const movedAfter = {
+    ...movedBefore,
+    materialId: "birch",
+    material: "Birch Panel",
+    thicknessMm: 15
+  };
+  const addedOak = {
+    furnitureId: "dom-286-added-oak",
+    materialId: "oak",
+    material: "Oak Panel",
+    thicknessMm: 10
+  };
+  const beforeGroups = [movedBefore, stableBirch, removedWalnut];
+  const afterGroups = [movedAfter, stableBirch, addedOak];
+  const beforeSnapshot = createYieldQuoteSnapshot(beforeGroups, [
+    { materialId: "mdf", thicknessMm: 18, yieldPercent: 80 },
+    { materialId: "birch", thicknessMm: 15, yieldPercent: 75 },
+    { materialId: "walnut", thicknessMm: 12, yieldPercent: 65 }
+  ], "dom-286");
+  const middleSnapshot = createStockSheetV2Snapshot();
+  const afterSnapshot = createYieldQuoteSnapshot(afterGroups, [
+    { materialId: "oak", thicknessMm: 10, yieldPercent: 68 },
+    { materialId: "birch", thicknessMm: 15, yieldPercent: 72 }
+  ], "dom-286");
+  const beforeYield = beforeSnapshot.materialCostBasis?.materialYield;
+  const afterYield = afterSnapshot.materialCostBasis?.materialYield;
+  assert.ok(beforeYield);
+  assert.ok(afterYield);
+  assert.deepEqual(groupKeys(beforeYield), ["birch@15", "mdf@18", "walnut@12"]);
+  assert.deepEqual(groupKeys(afterYield), ["birch@15", "oak@10"]);
+
+  const projectId = "dom-286-project-v2";
+  const first = appendProjectQuoteRevision({
+    schemaVersion: 1,
+    projectId,
+    revisions: []
+  }, {
+    revisionId: "dom-286-r1",
+    createdAt: "2026-12-01T00:00:00Z",
+    pricingSnapshot: beforeSnapshot
+  });
+  assert.equal(first.status, "ready", first.diagnostics.join("; "));
+  assert.ok(first.history);
+  const second = appendProjectQuoteRevision(first.history, {
+    revisionId: "dom-286-r2",
+    createdAt: "2026-12-01T01:00:00Z",
+    pricingSnapshot: middleSnapshot
+  });
+  assert.equal(second.status, "ready", second.diagnostics.join("; "));
+  assert.ok(second.history);
+  assert.deepEqual(
+    second.history.revisions.map(revision => revision.pricingSnapshot.materialCostBasis?.schemaVersion),
+    [3, 2]
+  );
+
+  const historyFile = serializeProjectQuoteRevisionHistoryFile(second.history);
+  assert.equal(historyFile.status, "ready", historyFile.diagnostics.join("; "));
+  assert.ok(historyFile.json);
+  const emptyProjectV2 = {
+    format: "MobilyaCAD",
+    formatVersion: 2,
+    projectId,
+    room: { width: 4000, length: 5000, height: 2800, unit: "mm" },
+    furniture: [],
+    materials: [
+      { id: "mdf", name: "MDF Lam", category: "panel", thicknessesMm: [18], unit: "mm" },
+      { id: "birch", name: "Birch Panel", category: "panel", thicknessesMm: [15], unit: "mm" },
+      { id: "walnut", name: "Walnut Panel", category: "panel", thicknessesMm: [12], unit: "mm" },
+      { id: "oak", name: "Oak Panel", category: "panel", thicknessesMm: [10], unit: "mm" }
+    ]
+  };
+  const imported = importProjectQuoteRevisionHistoryFileIntoProject(emptyProjectV2, historyFile.json);
+  assert.equal(imported.status, "ready", imported.diagnostics.join("; "));
+  assert.ok(imported.project);
+  const restoredProject = JSON.parse(JSON.stringify(imported.project));
+  const restored = readProjectQuoteRevisionHistoryFromProjectFile(restoredProject);
+  assert.equal(restored.status, "ready", restored.diagnostics.join("; "));
+  assert.ok(restored.history);
+  assert.deepEqual(restored.history, second.history);
+  assert.ok(Object.isFrozen(restored.history.revisions[0].pricingSnapshot.materialCostBasis?.materialYield?.inputs));
+
+  const sourceMapBefore = calculateProjectQuoteRevisionSourceMapAudit(restored.history);
+  const sourceIntegrityBefore = calculateProjectQuoteRevisionSourceIntegrityAudit(restored.history);
+  assert.equal(sourceMapBefore.status, "ready", sourceMapBefore.diagnostics.join("; "));
+  assert.equal(sourceIntegrityBefore.status, "ready", sourceIntegrityBefore.diagnostics.join("; "));
+  assert.ok(sourceMapBefore.audit);
+  assert.ok(sourceIntegrityBefore.audit);
+  assert.equal(sourceMapBefore.audit.revisionCount, 2);
+  assert.equal(sourceIntegrityBefore.audit.strictRevisionCount, 2);
+  const priorProjectJson = JSON.stringify(restoredProject);
+  const priorHistoryJson = JSON.stringify(restored.history);
+  const priorSnapshotJson = JSON.stringify(restored.history.revisions.map(revision => revision.pricingSnapshot));
+  const priorSourceMapJson = JSON.stringify(sourceMapBefore.audit);
+  const priorSourceIntegrityJson = JSON.stringify(sourceIntegrityBefore.audit);
+  const appendedSnapshotJson = JSON.stringify(afterSnapshot);
+
+  const appended = appendProjectQuoteRevisionToProjectFile(restoredProject, {
+    revisionId: "dom-286-r3",
+    createdAt: "2026-12-01T02:00:00Z",
+    pricingSnapshot: afterSnapshot
+  });
+  assert.equal(appended.status, "ready", appended.diagnostics.join("; "));
+  assert.ok(appended.project);
+  assert.ok(appended.history);
+  assert.equal(appended.project.formatVersion, 2);
+  assert.equal(appended.project.projectId, projectId);
+  assert.equal(appended.project.quoteRevisionHistory, appended.history);
+  assert.deepEqual(
+    appended.history.revisions.map(revision => [
+      revision.revisionId,
+      revision.revisionNumber,
+      revision.previousRevisionId,
+      revision.pricingSnapshot.materialCostBasis?.schemaVersion
+    ]),
+    [
+      ["dom-286-r1", 1, null, 3],
+      ["dom-286-r2", 2, "dom-286-r1", 2],
+      ["dom-286-r3", 3, "dom-286-r2", 3]
+    ]
+  );
+  assert.deepEqual(
+    appended.history.revisions.map(revision => revision.sourceIntegrityVersion),
+    [1, 1, 1]
+  );
+  assert.deepEqual(appended.history.revisions.slice(0, 2), restored.history.revisions);
+  assert.equal(JSON.stringify(restoredProject), priorProjectJson);
+  assert.equal(JSON.stringify(restored.history), priorHistoryJson);
+  assert.equal(
+    JSON.stringify(appended.history.revisions.slice(0, 2).map(revision => revision.pricingSnapshot)),
+    priorSnapshotJson
+  );
+  assert.equal(JSON.stringify(afterSnapshot), appendedSnapshotJson);
+  assert.equal(JSON.stringify(sourceMapBefore.audit), priorSourceMapJson);
+  assert.equal(JSON.stringify(sourceIntegrityBefore.audit), priorSourceIntegrityJson);
+  assert.ok(Object.isFrozen(appended.project));
+  assert.ok(Object.isFrozen(appended.history.revisions[0].pricingSnapshot.materialCostBasis?.materialYield?.inputs));
+
+  const reopenedProject = JSON.parse(JSON.stringify(appended.project));
+  const reopened = readProjectQuoteRevisionHistoryFromProjectFile(reopenedProject);
+  assert.equal(reopened.status, "ready", reopened.diagnostics.join("; "));
+  assert.ok(reopened.history);
+  assert.deepEqual(reopened.history, appended.history);
+  const reexported = serializeProjectQuoteRevisionHistoryFile(reopened.history);
+  assert.equal(reexported.status, "ready", reexported.diagnostics.join("; "));
+  assert.ok(reexported.json);
+  const reexportedParsed = parseProjectQuoteRevisionHistoryFile(reexported.json);
+  assert.equal(reexportedParsed.status, "ready", reexportedParsed.diagnostics.join("; "));
+  assert.deepEqual(reexportedParsed.history, appended.history);
+
+  const sourceMapAfter = calculateProjectQuoteRevisionSourceMapAudit(reopened.history);
+  const sourceIntegrityAfter = calculateProjectQuoteRevisionSourceIntegrityAudit(reopened.history);
+  assert.equal(sourceMapAfter.status, "ready", sourceMapAfter.diagnostics.join("; "));
+  assert.equal(sourceIntegrityAfter.status, "ready", sourceIntegrityAfter.diagnostics.join("; "));
+  assert.ok(sourceMapAfter.audit);
+  assert.ok(sourceIntegrityAfter.audit);
+  assert.equal(sourceMapAfter.audit.revisionCount, 3);
+  assert.equal(sourceIntegrityAfter.audit.revisionCount, 3);
+  assert.equal(sourceIntegrityAfter.audit.strictRevisionCount, 3);
+  assert.equal(sourceIntegrityAfter.audit.legacyRevisionCount, 0);
+  assert.deepEqual(sourceMapAfter.audit.revisions.slice(0, 2), sourceMapBefore.audit.revisions);
+  assert.deepEqual(sourceIntegrityAfter.audit.revisions.slice(0, 2), sourceIntegrityBefore.audit.revisions);
+  assert.deepEqual(
+    sourceMapAfter.audit.revisions.map(revision => revision.materialCostBasisSchemaVersion),
+    [3, 2, 3]
+  );
+  const allPartIds = new Set([
+    ...beforeYield.summary.lines.flatMap(line => line.partIds),
+    ...afterYield.summary.lines.flatMap(line => line.partIds)
+  ]);
+  assert.equal(sourceMapAfter.audit.totals.uniquePartIdCount, allPartIds.size);
+  assert.equal(sourceMapAfter.audit.totals.stockSheetPurchaseRevisionCount, 1);
+
+  const lineFor = (yieldSnapshot, materialId, thicknessMm) => {
+    const line = yieldSnapshot.summary.lines.find(candidate =>
+      candidate.materialId === materialId && candidate.thicknessMm === thicknessMm
+    );
+    assert.ok(line, "expected yield group " + materialId + "@" + thicknessMm);
+    return line;
+  };
+  const movedPartIds = lineFor(beforeYield, "mdf", 18).partIds;
+  const stableBirchPartIds = lineFor(beforeYield, "birch", 15).partIds;
+  const movedAfterPartIds = lineFor(afterYield, "birch", 15).partIds;
+  const removedPartIds = lineFor(beforeYield, "walnut", 12).partIds;
+  const addedPartIds = lineFor(afterYield, "oak", 10).partIds;
+  assert.ok(movedPartIds.every(partId => movedAfterPartIds.includes(partId)));
+  assert.ok(stableBirchPartIds.every(partId => movedAfterPartIds.includes(partId)));
+  const beforePartIds = new Set(beforeYield.summary.lines.flatMap(line => line.partIds));
+  const afterPartIds = new Set(afterYield.summary.lines.flatMap(line => line.partIds));
+  assert.ok(removedPartIds.every(partId => !afterPartIds.has(partId)));
+  assert.ok(addedPartIds.every(partId => !beforePartIds.has(partId)));
+
+  const comparisonResult = compareProjectQuoteRevisions(reopened.history, "dom-286-r1", "dom-286-r3");
+  assert.equal(comparisonResult.status, "ready", comparisonResult.diagnostics.join("; "));
+  assert.ok(comparisonResult.comparison?.materialYieldComparison);
+  const comparison = comparisonResult.comparison;
+  assert.equal(comparison.fromRevisionNumber, 1);
+  assert.equal(comparison.toRevisionNumber, 3);
+  assert.equal(comparison.stockSheetGroupComparison, undefined);
+  assert.deepEqual(comparison.materialYieldComparison.from?.materialYield, beforeYield);
+  assert.deepEqual(comparison.materialYieldComparison.to?.materialYield, afterYield);
+  assert.deepEqual(
+    groupKeys(comparison.materialYieldComparison.from.materialYield),
+    ["birch@15", "mdf@18", "walnut@12"]
+  );
+  assert.deepEqual(
+    groupKeys(comparison.materialYieldComparison.to.materialYield),
+    ["birch@15", "oak@10"]
+  );
+
+  const sourceMapComparison = compareProjectQuoteRevisionSourceMaps(reopened.history, "dom-286-r1", "dom-286-r3");
+  assert.equal(sourceMapComparison.status, "ready", sourceMapComparison.diagnostics.join("; "));
+  assert.ok(sourceMapComparison.comparison);
+  assert.equal(sourceMapComparison.comparison.fromRevisionNumber, 1);
+  assert.equal(sourceMapComparison.comparison.toRevisionNumber, 3);
+  assert.equal(sourceMapComparison.comparison.fromLineCount, sourceMapAfter.audit.revisions[0].lines.length);
+  assert.equal(sourceMapComparison.comparison.toLineCount, sourceMapAfter.audit.revisions[2].lines.length);
+
+  const serializedComparison = serializeProjectQuoteRevisionComparisonFile(comparisonResult);
+  assert.equal(serializedComparison.status, "ready", serializedComparison.diagnostics.join("; "));
+  assert.ok(serializedComparison.json);
+  const parsedComparison = parseProjectQuoteRevisionComparisonFile(serializedComparison.json);
+  assert.equal(parsedComparison.status, "ready", parsedComparison.diagnostics.join("; "));
+  assert.deepEqual(parsedComparison.comparison, comparison);
 });
