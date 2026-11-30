@@ -2314,3 +2314,15 @@ The fixture uses explicit synthetic material IDs, prices, quantities and operato
 
 
 DOM-268 exact-SHA verification: implementation commit [2959e6736d0bdd674d0193548a2e9e2c39bc9712](https://github.com/Taylan789/MobilyaCAD/commit/2959e6736d0bdd674d0193548a2e9e2c39bc9712) passed CI [#46353792938](https://github.com/Taylan789/MobilyaCAD/actions/runs/46353792938) and QA [#46353793046](https://github.com/Taylan789/MobilyaCAD/actions/runs/46353793046): 569/569 unit + 941/941 domain tests, DOM-268 test #635, strict shared-domain TypeScript, lint 36 warnings/0 errors, production build and production-only audit 0 vulnerabilities. Pages [#46353792919](https://github.com/Taylan789/MobilyaCAD/actions/runs/46353792919) deployed this exact SHA to https://taylan789.github.io/MobilyaCAD/.
+
+## DOM-269 — Non-empty stock-sheet Part ownership transitions
+
+Schema-v2 stock-sheet purchase snapshots keep both per-group sourcePartIds and one aggregate Part manifest. Revision comparison must distinguish ownership changes from aggregate membership changes: a Part present in both revisions but assigned to a different material/thickness group is **moved**, not added or removed. A Part present only in the target is added; a Part present only in the source is removed; a Part retained in the same group is unchanged.
+
+The regression appends two revisions to a project-v2 envelope, saves/reopens the JSON, and compares multiple non-empty stock-sheet groups. It covers added, removed, moved and unchanged Part ownership, verifies stable group and Part ordering, and reconciles the per-group ownership counts:
+- source count = removed + moved + unchanged;
+- target count = added + moved + unchanged.
+
+The aggregate schema-v2 manifest is checked independently. A moved Part remains present in both aggregate manifests and therefore contributes to the unchanged manifest count; only genuinely added/removed IDs appear in manifest changes. Group costs and sheet counts remain reconciled with the material and quote totals.
+
+A Part ID may belong to only one stock-sheet group within a revision. Cross-group duplicate ownership is rejected by quote snapshot/history validation; comparison fails closed and returns no partial result. These tests validate stored provenance only and do not infer Part geometry, nesting yield, machine coordinates or physical production readiness.

@@ -4535,7 +4535,7 @@ Initial CI [#46334343160](https://github.com/Taylan789/MobilyaCAD/actions/runs/4
 
 ### Sıradaki 3–5 küçük görev
 
-1. **DOM-269:** çoklu stok levha gruplarında Part kimliklerinin added/removed/moved/unchanged sahiplik geçişlerini, aggregate manifest sayaçlarını ve aynı Part'ın iki gruba atanmasının reddini doğrula.
+1. **DOM-270:** non-empty Part ownership comparison'ını standalone comparison JSON v4 serialize/parse boyunca kayıpsız taşı; moved Part'ı aggregate added/removed gibi göstermeme ve tampered ownership/manifest değişikliklerini fail-closed reddet.
 
 2. **INT-003 (UI-owned):** JSON v2 envelope startup/new/save/open entegrasyonunu yalnızca frontend sahibinin PR/branch'inde tamamla; PR [#206](https://github.com/Taylan789/MobilyaCAD/pull/206) draft ve ayrı kalır.
 3. **INT-002 (specialist-owned):** JSON v2/v3 ve CSV adapter geometry/quantity round-trip kanıtı; adapter/test dosyalarına dokunma.
@@ -4581,3 +4581,26 @@ Initial CI [#46334343160](https://github.com/Taylan789/MobilyaCAD/actions/runs/4
 **Bilinen kısıtlar:** full dependency install 4 moderate advisory raporlar; production-only audit 0 vulnerability. Lint 36 mevcut warning; frontend bundle 500 kB uyarı eşiğinin üzerinde. p95/memory ölçümü yapılmadı; fiziksel CNC/atölye uygunluğu operatör/üretici doğrulaması gerektirir.
 
 **Sıradaki görev:** DOM-269 — non-empty Part ownership added/removed/moved/unchanged geçişleri ve duplicate ownership fail-closed doğrulaması.
+
+
+## 30 Kasım 2026 08:32 TRT — DOM-269 IMPLEMENTED (exact-SHA verification pending)
+
+**Kullanıcı akışı:** Teklif revizyonları arasında bir parça aynı malzeme/kalınlık levha grubunda kalabilir, başka bir gruba taşınabilir, projeye eklenebilir veya projeden çıkarılabilir. Kullanıcı bu değişimleri grup sahipliği ve toplam Part manifesti arasında karıştırmadan karşılaştırabilmelidir.
+
+**Bu dilim:** Proje JSON v2 içine non-empty Part sahipliği taşıyan iki stok levha revizyonu append edildi, JSON stringify/parse ile yeniden açıldı ve teklif revizyonu karşılaştırıldı. Fixture bir moved, bir added, bir removed ve üç unchanged Part içerir; aynı zamanda iki changed, bir added ve bir unchanged levha grubunu kapsar. Moved Part'ın aggregate manifestte iki tarafta da kalması, manifest değişim listesine eklenmemesi doğrulanır.
+
+**Kabul kriterleri:** from/to Part sahipliği sayaçları sırasıyla removed + moved + unchanged ve added + moved + unchanged ile uzlaşır; Part değişiklikleri kimliğe göre deterministiktir; grup sourcePartIds alan farkları doğru sınıflandırılır; schema-v2 aggregate manifest sayaçları ve added/removed listesi bağımsız olarak doğrulanır; grup satın alma maliyetleri ve teklif toplam farkı uzlaşır; aynı Part'ın iki gruba atanması history validation ve comparison sınırında fail-closed engellenir.
+
+**Değişen dosyalar:** domain/production/projectQuoteRevisionStandaloneRoundTrip.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md, AI_PROGRESS.md.
+
+**Doğrulama:** implementation commit SHA ve exact-SHA CI/QA/Pages sonucu commit sonrası verification follow-up'ta kaydedilecek; bu kayıt anında yeni SHA için Actions henüz doğrulanmadı. Önceki base HEAD 08e27e1bfcab428ab8ef9e81775342c147d018e2 için CI [#46359562129](https://github.com/Taylan789/MobilyaCAD/actions/runs/46359562129), QA [#46359562199](https://github.com/Taylan789/MobilyaCAD/actions/runs/46359562199) ve Pages [#46359562159](https://github.com/Taylan789/MobilyaCAD/actions/runs/46359562159) başarılıdır.
+
+**10/10 checklist delta:** reliability/data integrity ve quote revision comparison alanında non-empty Part ownership added/removed/moved/unchanged geçişleri ile aggregate manifest reconciliation otomatik regresyona alındı. CAD geometri/transform, görünür UI, CSV adapter geometry/quantity round-trip ve viewport performansı bu dilimde değişmedi; p95/memory NOT MEASURED. CNC/makine/atölye uygunluğu insan/üretici doğrulaması gerektirir.
+
+**Bilinen sınırlar:** bu dilim stored Part provenance karşılaştırmasını doğrular; yeni nesting algoritması, fiyat kataloğu, CSV adapter, CNC/postprocessor veya fiziksel üretim uygunluğu eklemez. UI-owned INT-003, specialist-owned INT-002/PERF-001 ve QA-003 blokajı ayrı kalır.
+
+**Sıradaki görevler:**
+1. DOM-270 — non-empty Part ownership comparison'ını standalone comparison JSON v4 round-trip ve tamper rejection ile doğrula
+2. INT-003 — JSON v2 editor startup/new/save/open entegrasyonu yalnızca UI-owned PR #206 içinde; hâlâ draft
+3. INT-002 / PERF-001 — specialist-owned adapter round-trip ve viewport baseline; fiili specialist branch/job yok
+4. QA-003 — adapter evidence gelene kadar BLOCKED

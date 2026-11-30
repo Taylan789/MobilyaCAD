@@ -1003,3 +1003,245 @@ test("DOM-268: multi-group stock-sheet comparisons classify unchanged, changed, 
     );
   }
 });
+
+
+test("DOM-269: non-empty stock-sheet Part ownership compares added, removed, moved and unchanged Parts across groups", () => {
+  const emptyProductionReport = calculateCabinetProjectProductionWithDiagnostics({
+    schemaVersion: 1,
+    furniture: []
+  });
+  const emptySnapshotResult = createProjectQuotePricingSnapshot({
+    quotedOn: "2026-11-30",
+    productionReport: emptyProductionReport,
+    consumptionPriceTable: [],
+    workItems: [],
+    tariffTable: [],
+    consumptionPriceList: null,
+    laborOperationTariffList: null,
+    quoteAdjustments: [{
+      id: "dom-269-adjustment",
+      category: "waste",
+      description: "DOM-269 test fixture",
+      quantity: 1,
+      unit: "adet",
+      unitPriceMinor: 1000,
+      currencyCode: "TRY",
+      sourceReference: "dom-269:test"
+    }]
+  });
+  assert.equal(emptySnapshotResult.status, "ready", emptySnapshotResult.diagnostics.join(" | "));
+  assert.ok(emptySnapshotResult.snapshot);
+
+  const createPartSnapshot = ({ quotedOn, groups }) => {
+    const snapshot = structuredClone(emptySnapshotResult.snapshot);
+    const baseCost = snapshot.quoteSummary.costSummary;
+    assert.ok(baseCost);
+
+    const stockSheetGroups = groups.map((group) => {
+      const sourcePartIds = [...group.sourcePartIds].sort();
+      assert.equal(new Set(sourcePartIds).size, sourcePartIds.length);
+      return {
+        groupId: JSON.stringify([group.materialId, Math.round(group.thicknessMm * 10)]),
+        materialId: group.materialId,
+        thicknessMm: group.thicknessMm,
+        sourcePartIds,
+        sheetCount: 1,
+        pricePerSheetMinor: 1000,
+        stockSheetCostMinor: 1000,
+        currencyCode: "TRY",
+        sourceReference: "operator:dom-269"
+      };
+    }).sort((left, right) => left.groupId < right.groupId ? -1 : left.groupId > right.groupId ? 1 : 0);
+
+    const flattenedPartIds = stockSheetGroups.flatMap(group => group.sourcePartIds);
+    const sourcePartIds = [...new Set(flattenedPartIds)].sort();
+    assert.equal(sourcePartIds.length, flattenedPartIds.length, "a Part may belong to only one stock-sheet group per revision");
+
+    const panelMaterialCostMinor = stockSheetGroups.reduce(
+      (total, group) => total + group.stockSheetCostMinor,
+      0
+    );
+    const edgeBandingCostMinor = baseCost.categoryTotalsMinor.material;
+    const materialCategoryTotalMinor = panelMaterialCostMinor + edgeBandingCostMinor;
+
+    snapshot.quotedOn = quotedOn;
+    snapshot.schemaVersion = 2;
+    snapshot.materialCostBasis = {
+      schemaVersion: 2,
+      basis: "stock-sheet-purchase",
+      currencyCode: "TRY",
+      panelMaterialCostMinor,
+      edgeBandingCostMinor,
+      materialCategoryTotalMinor,
+      categoryTotalsMinor: {
+        ...baseCost.categoryTotalsMinor,
+        material: materialCategoryTotalMinor
+      },
+      grandTotalMinor: baseCost.grandTotalMinor + panelMaterialCostMinor,
+      materialSourceCount: stockSheetGroups.length,
+      sourcePartIds,
+      stockSheetGroups
+    };
+    return snapshot;
+  };
+
+  const projectId = "dom-269-project";
+  const emptyProject = {
+    format: "MobilyaCAD",
+    formatVersion: 2,
+    projectId,
+    room: { width: 4000, length: 5000, height: 2800, unit: "mm" },
+    furniture: [],
+    materials: []
+  };
+  const groupIds = {
+    birch: JSON.stringify(["birch-15", 150]),
+    mdf: JSON.stringify(["mdf-18", 180]),
+    oak: JSON.stringify(["oak-16", 160]),
+    plywood: JSON.stringify(["plywood-12", 120])
+  };
+
+  const firstAppend = appendProjectQuoteRevisionToProjectFile(emptyProject, {
+    revisionId: "quote-r1",
+    createdAt: "2026-11-30T08:00:00+03:00",
+    pricingSnapshot: createPartSnapshot({
+      quotedOn: "2026-11-28",
+      groups: [
+        { materialId: "mdf-18", thicknessMm: 18, sourcePartIds: ["part-a", "part-b"] },
+        { materialId: "oak-16", thicknessMm: 16, sourcePartIds: ["part-c", "part-e"] },
+        { materialId: "plywood-12", thicknessMm: 12, sourcePartIds: ["part-f"] }
+      ]
+    })
+  });
+  assert.equal(firstAppend.status, "ready", firstAppend.diagnostics.join(" | "));
+  assert.ok(firstAppend.project);
+
+  const secondAppend = appendProjectQuoteRevisionToProjectFile(firstAppend.project, {
+    revisionId: "quote-r2",
+    createdAt: "2026-11-30T08:10:00+03:00",
+    pricingSnapshot: createPartSnapshot({
+      quotedOn: "2026-11-29",
+      groups: [
+        { materialId: "birch-15", thicknessMm: 15, sourcePartIds: ["part-b", "part-d"] },
+        { materialId: "mdf-18", thicknessMm: 18, sourcePartIds: ["part-a"] },
+        { materialId: "oak-16", thicknessMm: 16, sourcePartIds: ["part-c"] },
+        { materialId: "plywood-12", thicknessMm: 12, sourcePartIds: ["part-f"] }
+      ]
+    })
+  });
+  assert.equal(secondAppend.status, "ready", secondAppend.diagnostics.join(" | "));
+  assert.ok(secondAppend.project);
+
+  const reopenedProject = JSON.parse(JSON.stringify(secondAppend.project));
+  const reopened = readProjectQuoteRevisionHistoryFromProjectFile(reopenedProject);
+  assert.equal(reopened.status, "ready", reopened.diagnostics.join(" | "));
+  assert.ok(reopened.history);
+  assert.equal(reopened.history.revisions.length, 2);
+
+  const fromBasis = reopened.history.revisions[0].pricingSnapshot.materialCostBasis;
+  const toBasis = reopened.history.revisions[1].pricingSnapshot.materialCostBasis;
+  assert.deepEqual(fromBasis.sourcePartIds, ["part-a", "part-b", "part-c", "part-e", "part-f"]);
+  assert.deepEqual(toBasis.sourcePartIds, ["part-a", "part-b", "part-c", "part-d", "part-f"]);
+  assert.deepEqual(fromBasis.stockSheetGroups.map(group => group.groupId), [groupIds.mdf, groupIds.oak, groupIds.plywood]);
+  assert.deepEqual(toBasis.stockSheetGroups.map(group => group.groupId), [groupIds.birch, groupIds.mdf, groupIds.oak, groupIds.plywood]);
+
+  const comparisonResult = compareProjectQuoteRevisions(reopened.history, "quote-r1", "quote-r2");
+  assert.equal(comparisonResult.status, "ready", comparisonResult.diagnostics.join(" | "));
+  assert.ok(comparisonResult.comparison);
+  const groupComparison = comparisonResult.comparison.stockSheetGroupComparison;
+  assert.ok(groupComparison);
+
+  assert.deepEqual(groupComparison.groupCounts, {
+    addedGroupCount: 1,
+    removedGroupCount: 0,
+    changedGroupCount: 2,
+    unchangedGroupCount: 1
+  });
+  assert.deepEqual(
+    groupComparison.groupChanges.map(({ type, groupId }) => ({ type, groupId })),
+    [
+      { type: "added", groupId: groupIds.birch },
+      { type: "changed", groupId: groupIds.mdf },
+      { type: "changed", groupId: groupIds.oak }
+    ]
+  );
+  assert.deepEqual(groupComparison.groupChanges[0].to.sourcePartIds, ["part-b", "part-d"]);
+  assert.deepEqual(groupComparison.groupChanges[1].changedFields, ["sourcePartIds"]);
+  assert.deepEqual(groupComparison.groupChanges[1].from.sourcePartIds, ["part-a", "part-b"]);
+  assert.deepEqual(groupComparison.groupChanges[1].to.sourcePartIds, ["part-a"]);
+  assert.deepEqual(groupComparison.groupChanges[2].changedFields, ["sourcePartIds"]);
+  assert.deepEqual(groupComparison.groupChanges[2].from.sourcePartIds, ["part-c", "part-e"]);
+  assert.deepEqual(groupComparison.groupChanges[2].to.sourcePartIds, ["part-c"]);
+
+  assert.deepEqual(groupComparison.stockSheetPartCounts, {
+    fromPartCount: 5,
+    toPartCount: 5,
+    addedPartCount: 1,
+    removedPartCount: 1,
+    movedPartCount: 1,
+    unchangedPartCount: 3
+  });
+  assert.deepEqual(groupComparison.stockSheetPartChanges, [
+    { type: "moved", partId: "part-b", fromGroupId: groupIds.mdf, toGroupId: groupIds.birch },
+    { type: "added", partId: "part-d", fromGroupId: null, toGroupId: groupIds.birch },
+    { type: "removed", partId: "part-e", fromGroupId: groupIds.oak, toGroupId: null }
+  ]);
+
+  assert.equal(groupComparison.stockSheetManifestComparison.status, "comparable");
+  assert.deepEqual(groupComparison.stockSheetManifestComparison.counts, {
+    fromPartCount: 5,
+    toPartCount: 5,
+    addedPartCount: 1,
+    removedPartCount: 1,
+    unchangedPartCount: 3
+  });
+  assert.deepEqual(groupComparison.stockSheetManifestComparison.changes, [
+    { type: "added", partId: "part-d" },
+    { type: "removed", partId: "part-e" }
+  ]);
+  assert.equal(
+    groupComparison.stockSheetManifestComparison.changes.some(change => change.partId === "part-b"),
+    false,
+    "a moved Part remains in the aggregate manifest and is not reported as added or removed"
+  );
+
+  assert.equal(groupComparison.fromStockSheetCostMinor, 3000);
+  assert.equal(groupComparison.toStockSheetCostMinor, 4000);
+  assert.equal(groupComparison.stockSheetCostDeltaMinor, 1000);
+  assert.equal(groupComparison.fromSheetCount, 3);
+  assert.equal(groupComparison.toSheetCount, 4);
+  assert.equal(groupComparison.sheetCountDelta, 1);
+  assert.equal(groupComparison.materialCategoryDeltaMinor, 1000);
+  assert.equal(groupComparison.grandTotalDeltaMinor, 1000);
+  assert.equal(
+    groupComparison.groupChanges.reduce(
+      (total, change) => total + (change.to?.stockSheetCostMinor ?? 0) - (change.from?.stockSheetCostMinor ?? 0),
+      0
+    ),
+    groupComparison.stockSheetCostDeltaMinor
+  );
+
+  for (const revision of reopened.history.revisions) {
+    const basis = revision.pricingSnapshot.materialCostBasis;
+    const groupPartIds = basis.stockSheetGroups.flatMap(group => group.sourcePartIds).sort();
+    assert.deepEqual(basis.sourcePartIds, groupPartIds);
+    assert.equal(new Set(groupPartIds).size, groupPartIds.length);
+    assert.equal(basis.stockSheetGroups.reduce((total, group) => total + group.stockSheetCostMinor, 0), basis.panelMaterialCostMinor);
+    for (const group of basis.stockSheetGroups) {
+      assert.ok(group.sourcePartIds.length > 0);
+      assert.equal(group.sheetCount * group.pricePerSheetMinor, group.stockSheetCostMinor);
+    }
+  }
+
+  const duplicateHistory = structuredClone(reopened.history);
+  const duplicateBasis = duplicateHistory.revisions[0].pricingSnapshot.materialCostBasis;
+  const duplicateGroup = duplicateBasis.stockSheetGroups.find(group => group.groupId === groupIds.oak);
+  assert.ok(duplicateGroup);
+  duplicateGroup.sourcePartIds = [...duplicateGroup.sourcePartIds, "part-a"].sort();
+  const duplicateValidation = validateProjectQuoteRevisionHistory(duplicateHistory);
+  assert.equal(duplicateValidation.status, "blocked");
+  assert.match(duplicateValidation.diagnostics.join(" "), /gruplar arasında yineleniyor/);
+  const duplicateComparison = compareProjectQuoteRevisions(duplicateHistory, "quote-r1", "quote-r2");
+  assert.equal(duplicateComparison.status, "blocked");
+  assert.equal(duplicateComparison.comparison, null);
+});
