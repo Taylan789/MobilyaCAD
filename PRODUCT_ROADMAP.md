@@ -4956,7 +4956,7 @@ The first implementation passed CI but QA found the new test assumed a material 
 
 ## DOM-284 — Project JSON v2 restore sonrası uzak teklif revizyonu ve Part kaynak izi
 
-**Durum:** IMPLEMENTED — exact-SHA CI/QA/Pages doğrulaması bekleniyor.
+**Durum:** VERIFIED AND DEPLOYED — implementation/test commit [68e272f0aa7061cb293699f9de8dec992a9d6db3](https://github.com/Taylan789/MobilyaCAD/commit/68e272f0aa7061cb293699f9de8dec992a9d6db3).
 
 **Kullanıcı akışı:** Operatör üç teklif revizyonunu saklar; aynı Part ilk revizyonda MDF 18 mm, son revizyonda huş 15 mm olarak yeniden atanır. Aradaki legacy revizyon korunur. Teklif geçmişi project JSON v2 içine aktarılır, proje kaydedilip yeniden açılır ve operatör birinci ile üçüncü revizyonu karşılaştırır.
 
@@ -4968,7 +4968,7 @@ The first implementation passed CI but QA found the new test assumed a material 
 
 **10/10 checklist delta:** quote history project-v2 restore, legacy marker geriye uyumluluğu, non-adjacent endpoint seçimi, source-map/source-integrity audit ve comparison JSON v5 endpoint fidelity otomatik kanıta bağlandı. Browser file transfer, CSV adapter fidelity, viewport p95/bellek, nesting/kerf ve fiziksel CNC kabulü ölçülmedi.
 
-**Exact-SHA doğrulama:** beklemede; CI, QA ve Pages başarılı olmadan yeni test sitesi deployment'ı iddia edilmez.
+**Exact-SHA doğrulama:** CI [#46505818352](https://github.com/Taylan789/MobilyaCAD/actions/runs/46505818352) SUCCESS; QA [#46505818333](https://github.com/Taylan789/MobilyaCAD/actions/runs/46505818333) SUCCESS — 604/604 frontend + 966/966 domain, strict TypeScript, lint 36 warnings/0 errors, production build, production-only audit 0 vulnerabilities; Pages [#46505818230](https://github.com/Taylan789/MobilyaCAD/actions/runs/46505818230) SUCCESS with exact pages_build_version=68e272f0aa7061cb293699f9de8dec992a9d6db3 at https://taylan789.github.io/MobilyaCAD/. Full dependency install still reports 4 moderate vulnerabilities; no dependency update was made.
 
 ### Sonraki 3–5 küçük görev
 
