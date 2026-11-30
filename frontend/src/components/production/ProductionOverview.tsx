@@ -4,9 +4,7 @@ import {
   CheckCircle2,
   ClipboardList,
   Crosshair,
-  Layers3,
   Package,
-  Ruler,
 } from "lucide-react";
 
 import { Button } from "../ui/button";
@@ -14,6 +12,7 @@ import type { EdgeBandingSummary } from "../../engine/edgeBanding";
 import type { MaterialConsumptionSummary } from "../../engine/materialConsumption";
 import type { ProjectProductionResult } from "../../engine/projectProduction";
 import "./ProductionOverview.css";
+import "./ProductionOverviewRegister.css";
 
 interface ProductionOverviewProps {
   furnitureCount: number;
@@ -88,31 +87,29 @@ export function ProductionOverview({
         </div>
       </section>
 
-      <section className="mc-production__metrics" aria-label="Üretim ölçütleri">
-        <article className="mc-production__metric">
-          <span className="mc-production__metric-icon"><Layers3 /></span>
-          <span className="mc-production__metric-label">Parça satırı</span>
-          <strong>{formatNumber(production.parts.length, 0)}</strong>
-          <small>farklı parça kaydı</small>
-        </article>
-        <article className="mc-production__metric">
-          <span className="mc-production__metric-icon"><Package /></span>
-          <span className="mc-production__metric-label">Toplam adet</span>
-          <strong>{formatNumber(totalPieceCount, 0)}</strong>
-          <small>kesilecek parça</small>
-        </article>
-        <article className="mc-production__metric">
-          <span className="mc-production__metric-icon"><Ruler /></span>
-          <span className="mc-production__metric-label">Kenar bantlama</span>
-          <strong>{formatNumber(edgeBanding.totalLength, 1)}</strong>
-          <small>toplam mm</small>
-        </article>
-        <article className="mc-production__metric">
-          <span className="mc-production__metric-icon"><ClipboardList /></span>
-          <span className="mc-production__metric-label">Malzeme grubu</span>
-          <strong>{formatNumber(materialConsumption.length, 0)}</strong>
-          <small>malzeme / kalınlık</small>
-        </article>
+      <section className="mc-production__register" aria-label="Üretim özeti">
+        <dl className="mc-production__register-grid">
+          <div className="mc-production__register-item">
+            <dt>Parça satırı</dt>
+            <dd>{formatNumber(production.parts.length, 0)}</dd>
+            <small>farklı parça kaydı</small>
+          </div>
+          <div className="mc-production__register-item">
+            <dt>Toplam adet</dt>
+            <dd>{formatNumber(totalPieceCount, 0)}</dd>
+            <small>kesilecek parça</small>
+          </div>
+          <div className="mc-production__register-item">
+            <dt>Kenar bantlama</dt>
+            <dd>{formatNumber(edgeBanding.totalLength, 1)}</dd>
+            <small>toplam mm</small>
+          </div>
+          <div className="mc-production__register-item">
+            <dt>Malzeme grubu</dt>
+            <dd>{formatNumber(materialConsumption.length, 0)}</dd>
+            <small>malzeme / kalınlık</small>
+          </div>
+        </dl>
       </section>
 
       {!production.canExport && (
