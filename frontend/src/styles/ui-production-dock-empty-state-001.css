@@ -361,6 +361,7 @@
   .cad-app .cad-dock-empty--waiting,
   .cad-app .cad-dock-empty--clear {
     min-height: 62px;
+    grid-template-columns: minmax(100px, 132px) minmax(0, 1fr);
     gap: 3px 12px;
     padding: 8px 14px;
   }
