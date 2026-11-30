@@ -342,3 +342,27 @@
     background: Canvas;
   }
 }
+
+
+/* UI-CATALOG-DOCK-SINGLE-COLUMN-001 — use the real left dock width to keep furniture specimens readable at standard desktop sizes. */
+.cad-sidebar {
+  container-name: cad-library-dock;
+  container-type: inline-size;
+}
+
+@container cad-library-dock (max-width: 300px) {
+  .cad-catalog-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 7px !important;
+  }
+
+  .cad-catalog-grid .cad-catalog-card.mc-catalog-card {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  .cad-catalog-grid .mc-catalog-card__content {
+    min-width: 0;
+    padding-inline: 9px;
+  }
+}
