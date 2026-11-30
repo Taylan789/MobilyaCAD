@@ -4535,7 +4535,7 @@ Initial CI [#46334343160](https://github.com/Taylan789/MobilyaCAD/actions/runs/4
 
 ### Sıradaki 3–5 küçük görev
 
-1. **DOM-268:** çoklu zero-Part stok levha gruplarında unchanged/changed/added/removed geçişlerini deterministic group ID sırası, sıfır Part kapsamı ve toplam maliyet uzlaşımıyla doğrula.
+1. **DOM-269:** çoklu stok levha gruplarında Part kimliklerinin added/removed/moved/unchanged sahiplik geçişlerini, aggregate manifest sayaçlarını ve aynı Part'ın iki gruba atanmasının reddini doğrula.
 
 2. **INT-003 (UI-owned):** JSON v2 envelope startup/new/save/open entegrasyonunu yalnızca frontend sahibinin PR/branch'inde tamamla; PR [#206](https://github.com/Taylan789/MobilyaCAD/pull/206) draft ve ayrı kalır.
 3. **INT-002 (specialist-owned):** JSON v2/v3 ve CSV adapter geometry/quantity round-trip kanıtı; adapter/test dosyalarına dokunma.
@@ -4562,3 +4562,20 @@ Initial CI [#46334343160](https://github.com/Taylan789/MobilyaCAD/actions/runs/4
 **AI Developer:** run [#46344157162](https://github.com/Taylan789/MobilyaCAD/actions/runs/46344157162) failed at OpenRouter free-model daily quota HTTP 429 (50/50 requests; reset 1 December 2026 03:00 TRT). Failed-job rerun is not safe before that reset; no paid fallback or credential/settings change was made.
 
 **Next:** DOM-268 — multi-group unchanged/changed/added/removed transitions with deterministic ordering, zero-Part manifest reconciliation and no inferred Part movement.
+
+
+## 30 Kasım 2026 07:27 TRT — DOM-268 IMPLEMENTED (exact-SHA verification pending)
+
+**Kullanıcı akışı:** Bir teklif revizyonunda bazı malzeme/kalınlık levha grupları aynı kalabilir, ticari girdileri değişebilir, yeni grup eklenebilir veya eski grup kaldırılabilir. Karşılaştırma bu dört durumu kanonik grup kimliğine göre ayırmalı; grup seviyesindeki ticari değişiklikleri Part sahipliği değişikliği gibi göstermemelidir.
+
+**Bu dilim:** Proje JSON v2 içine iki sıfır-Part levha grubu revizyonu append edildi, JSON stringify/parse ile yeniden açıldı ve compareProjectQuoteRevisions sonucu doğrulandı. Fixture bir değişmeyen, bir değişen, bir eklenen ve bir kaldırılan grubu aynı karşılaştırmada kapsar. groupChanges kanonik groupId sırasındadır; unchanged grup sayaçta kalır fakat change listesine eklenmez. Değişen grubun alan farkları sabit sıradadır.
+
+**Kabul kriterleri:** added/removed/changed/unchanged sayaçları tam olarak 1'er; added/removed gruplarda field diff boş; changed grupta yalnızca sheetCount, pricePerSheetMinor ve türetilmiş stockSheetCostMinor değişir; unchanged grup snapshot'ı aynıdır; iki revizyonda da aggregate ve grup Part listeleri boştur; schema-v2 manifest comparable ve Part delta sıfırdır; grup maliyet farklarının toplamı panel/material/grand-total farkına eşittir.
+
+**Değişen dosyalar:** domain/production/projectQuoteRevisionStandaloneRoundTrip.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md; exact-SHA CI/QA/Pages kanıtı alındıktan sonra AI_PROGRESS.md doğrulama kaydı güncellenecektir.
+
+**Exact-SHA verification:** pending. Bu kayıt henüz başarılı test veya test-site deployment iddiası değildir.
+
+**10/10 checklist delta:** güvenilirlik/veri bütünlüğü ve teklif revizyonu karşılaştırma kapsamına dört grup geçişi ile deterministik sıra eklendi. CAD Core/viewport/visible UI, CSV adapter geometry/quantity, viewport p95/bellek ve CNC/makine doğrulaması bu dilimde değişmedi; p95/bellek NOT MEASURED, fiziksel makine/atölye uygunluğu operatör/üretici doğrulaması gerektirir.
+
+**Sıradaki görev:** DOM-269 — non-empty Part ownership added/removed/moved/unchanged geçişleri ve duplicate ownership fail-closed doğrulaması.
