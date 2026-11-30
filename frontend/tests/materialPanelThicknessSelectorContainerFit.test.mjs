@@ -32,8 +32,8 @@ test("existing reduced-motion and forced-colors support remains present", () => 
 test("thickness choices use two and one columns at the actual narrow preview widths", () => {
   const twoColumnRule = stylesheet.slice(stylesheet.indexOf("@container material-preview (max-width: 220px)"));
   const oneColumnRule = stylesheet.slice(stylesheet.indexOf("@container material-preview (max-width: 180px)"));
-  assert.match(twoColumnRule, /grid-template-columns:\\s*repeat\\(2,\\s*minmax\\(0,\\s*1fr\\)\\)/);
-  assert.match(twoColumnRule, /min-height:\\s*38px/);
-  assert.match(oneColumnRule, /grid-template-columns:\\s*minmax\\(0,\\s*1fr\\)/);
-  assert.match(oneColumnRule, /justify-content:\\s*space-between/);
+  assert.match(twoColumnRule, /grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
+  assert.match(twoColumnRule, /min-height:\s*38px/);
+  assert.match(oneColumnRule, /grid-template-columns:\s*minmax\(0,\s*1fr\)/);
+  assert.match(oneColumnRule, /justify-content:\s*space-between/);
 });
