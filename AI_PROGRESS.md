@@ -3237,6 +3237,7 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 ## 30 Kasım 2026 11:14 TRT — DOM-272 VERIFIED AND DEPLOYED
 
 - **Base HEAD:** a3ef7455aa227ded72a1525b83b34ed90f9e2601 on dev/github-work.
+- **Implementation commit:** [1536cc52ed4397620527919bdd0edaef69ac181b](https://github.com/Taylan789/MobilyaCAD/commit/1536cc52ed4397620527919bdd0edaef69ac181b).
 - **Delivery:** added a focused DOM-272 regression for the nested v2 Part-ownership manifest. It exercises exactly 10,000 sorted Part IDs as a valid round-trip, rejects duplicate/unsorted/non-canonical group and Part identities, duplicate Part ownership, missing/extra keys, unsupported schema versions, more than 10,000 groups/Part IDs, and a manifest-expanded file above the 1 MiB UTF-8 limit.
 - **Backward compatibility:** outer JSON v4 with legacy nested schema v1 remains readable and serializable without adding or inferring a full ownership manifest; nested v2 without its required manifest is rejected.
 - **Changed files:** domain/production/projectQuoteRevisionComparisonFile.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md, AI_PROGRESS.md. No runtime calculation/source, frontend, adapter/benchmark, workflow, secret/setting, helper-agent branch or main file changed.
