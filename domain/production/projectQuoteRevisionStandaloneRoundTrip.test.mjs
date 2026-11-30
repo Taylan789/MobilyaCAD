@@ -4,13 +4,14 @@ import test from "node:test";
 import { BODY_PANEL_GROUPS } from "./bodyPanelMaterials.ts";
 import { calculateCabinetProjectProductionWithDiagnostics } from "./projectProduction.ts";
 import { createProjectQuotePricingSnapshot } from "./projectQuotePricingSnapshot.ts";
-import { validateProjectQuoteRevisionHistory } from "./projectQuoteRevision.ts";
+import { compareProjectQuoteRevisions, validateProjectQuoteRevisionHistory } from "./projectQuoteRevision.ts";
 import {
   parseProjectQuoteRevisionHistoryFile,
   serializeProjectQuoteRevisionHistoryFile
 } from "./projectQuoteRevisionFile.ts";
 import {
   appendProjectQuoteRevisionToProjectFile,
+  importProjectQuoteRevisionHistoryFileIntoProject,
   readProjectQuoteRevisionHistoryFromProjectFile
 } from "./projectQuoteRevisionProjectFile.ts";
 
@@ -249,3 +250,197 @@ test("DOM-083 project-v2 embedded history and standalone export preserve the sam
   assert.deepEqual(embeddedImport.history, standaloneImport.history);
 });
 
+
+
+test("DOM-266: zero-Part quote history survives standalone JSON import into an empty project v2 and a later append", () => {
+  const emptyProductionReport = calculateCabinetProjectProductionWithDiagnostics({
+    schemaVersion: 1,
+    furniture: []
+  });
+  const emptySnapshotResult = createProjectQuotePricingSnapshot({
+    quotedOn: "2026-11-30",
+    productionReport: emptyProductionReport,
+    consumptionPriceTable: [],
+    workItems: [],
+    tariffTable: [],
+    consumptionPriceList: null,
+    laborOperationTariffList: null,
+    quoteAdjustments: [{
+      id: "dom-266-adjustment",
+      category: "waste",
+      description: "DOM-266 test fixture",
+      quantity: 1,
+      unit: "adet",
+      unitPriceMinor: 1000,
+      currencyCode: "TRY",
+      sourceReference: "dom-266:test"
+    }]
+  });
+  assert.equal(emptySnapshotResult.status, "ready", emptySnapshotResult.diagnostics.join(" | "));
+  assert.ok(emptySnapshotResult.snapshot);
+
+  const createZeroPartSnapshot = ({ quotedOn, sheetCount, pricePerSheetMinor }) => {
+    const snapshot = structuredClone(emptySnapshotResult.snapshot);
+    const baseCost = snapshot.quoteSummary.costSummary;
+    assert.ok(baseCost);
+    const stockSheetCostMinor = sheetCount * pricePerSheetMinor;
+    const edgeBandingCostMinor = baseCost.categoryTotalsMinor.material;
+    const materialCategoryTotalMinor = edgeBandingCostMinor + stockSheetCostMinor;
+
+    snapshot.quotedOn = quotedOn;
+    snapshot.schemaVersion = 2;
+    snapshot.materialCostBasis = {
+      schemaVersion: 2,
+      basis: "stock-sheet-purchase",
+      currencyCode: "TRY",
+      panelMaterialCostMinor: stockSheetCostMinor,
+      edgeBandingCostMinor,
+      materialCategoryTotalMinor,
+      categoryTotalsMinor: {
+        ...baseCost.categoryTotalsMinor,
+        material: materialCategoryTotalMinor
+      },
+      grandTotalMinor: baseCost.grandTotalMinor + stockSheetCostMinor,
+      materialSourceCount: 1,
+      sourcePartIds: [],
+      stockSheetGroups: [{
+        groupId: JSON.stringify(["mdf-18", 180]),
+        materialId: "mdf-18",
+        thicknessMm: 18,
+        sourcePartIds: [],
+        sheetCount,
+        pricePerSheetMinor,
+        stockSheetCostMinor,
+        currencyCode: "TRY",
+        sourceReference: "operator:dom-266-zero-part"
+      }]
+    };
+    return snapshot;
+  };
+
+  const projectId = "dom-266-project";
+  const emptyProject = {
+    format: "MobilyaCAD",
+    formatVersion: 2,
+    projectId,
+    room: { width: 4000, length: 5000, height: 2800, unit: "mm" },
+    furniture: [],
+    materials: []
+  };
+  const originalProjectJson = JSON.stringify(emptyProject);
+
+  const first = appendProjectQuoteRevisionToProjectFile(emptyProject, {
+    revisionId: "quote-r1",
+    createdAt: "2026-11-30T05:00:00+03:00",
+    pricingSnapshot: createZeroPartSnapshot({
+      quotedOn: "2026-11-28",
+      sheetCount: 2,
+      pricePerSheetMinor: 6200
+    })
+  });
+  assert.equal(first.status, "ready", first.diagnostics.join(" | "));
+  assert.ok(first.project);
+
+  const second = appendProjectQuoteRevisionToProjectFile(first.project, {
+    revisionId: "quote-r2",
+    createdAt: "2026-11-30T05:10:00+03:00",
+    pricingSnapshot: createZeroPartSnapshot({
+      quotedOn: "2026-11-29",
+      sheetCount: 3,
+      pricePerSheetMinor: 6400
+    })
+  });
+  assert.equal(second.status, "ready", second.diagnostics.join(" | "));
+  assert.ok(second.project);
+
+  const embedded = readProjectQuoteRevisionHistoryFromProjectFile(second.project);
+  assert.equal(embedded.status, "ready", embedded.diagnostics.join(" | "));
+  assert.ok(embedded.history);
+  assert.deepEqual(emptyProject, JSON.parse(originalProjectJson));
+
+  const exported = serializeProjectQuoteRevisionHistoryFile(embedded.history);
+  assert.equal(exported.status, "ready", exported.diagnostics.join(" | "));
+  assert.ok(exported.json);
+  assert.equal(JSON.parse(exported.json).schemaVersion, 1);
+
+  const parsed = parseProjectQuoteRevisionHistoryFile(exported.json);
+  assert.equal(parsed.status, "ready", parsed.diagnostics.join(" | "));
+  assert.ok(parsed.history);
+  assert.deepEqual(parsed.history, embedded.history);
+
+  const restoredProject = {
+    format: "MobilyaCAD",
+    formatVersion: 2,
+    projectId,
+    room: { width: 4000, length: 5000, height: 2800, unit: "mm" },
+    furniture: [],
+    materials: []
+  };
+  const restoredProjectBeforeImport = JSON.stringify(restoredProject);
+  const imported = importProjectQuoteRevisionHistoryFileIntoProject(restoredProject, exported.json);
+  assert.equal(imported.status, "ready", imported.diagnostics.join(" | "));
+  assert.ok(imported.project);
+  assert.ok(imported.history);
+  assert.deepEqual(imported.history, parsed.history);
+  assert.equal(JSON.stringify(restoredProject), restoredProjectBeforeImport, "standalone import must not mutate the target project");
+
+  const savedRestoredProject = JSON.parse(JSON.stringify(imported.project));
+  const reopened = readProjectQuoteRevisionHistoryFromProjectFile(savedRestoredProject);
+  assert.equal(reopened.status, "ready", reopened.diagnostics.join(" | "));
+  assert.deepEqual(reopened.history, imported.history);
+
+  const comparison = compareProjectQuoteRevisions(reopened.history, "quote-r1", "quote-r2");
+  assert.equal(comparison.status, "ready", comparison.diagnostics.join(" | "));
+  assert.ok(comparison.comparison);
+  const groupComparison = comparison.comparison.stockSheetGroupComparison;
+  assert.ok(groupComparison);
+  assert.deepEqual(groupComparison.stockSheetPartCounts, {
+    fromPartCount: 0,
+    toPartCount: 0,
+    addedPartCount: 0,
+    removedPartCount: 0,
+    movedPartCount: 0,
+    unchangedPartCount: 0
+  });
+  assert.deepEqual(groupComparison.stockSheetPartChanges, []);
+  assert.equal(groupComparison.stockSheetCostDeltaMinor, 6400 * 3 - 6200 * 2);
+  assert.equal(groupComparison.groupChanges.length, 1);
+  assert.deepEqual(groupComparison.groupChanges[0].from.sourcePartIds, []);
+  assert.deepEqual(groupComparison.groupChanges[0].to.sourcePartIds, []);
+
+  const third = appendProjectQuoteRevisionToProjectFile(savedRestoredProject, {
+    revisionId: "quote-r3",
+    createdAt: "2026-11-30T05:20:00+03:00",
+    pricingSnapshot: createZeroPartSnapshot({
+      quotedOn: "2026-11-30",
+      sheetCount: 1,
+      pricePerSheetMinor: 7000
+    })
+  });
+  assert.equal(third.status, "ready", third.diagnostics.join(" | "));
+  assert.ok(third.project);
+  const reloadedProject = JSON.parse(JSON.stringify(third.project));
+  const reloaded = readProjectQuoteRevisionHistoryFromProjectFile(reloadedProject);
+  assert.equal(reloaded.status, "ready", reloaded.diagnostics.join(" | "));
+  assert.deepEqual(reloaded.history, third.history);
+  assert.equal(reloaded.history?.revisions.length, 3);
+  assert.deepEqual(
+    reloaded.history?.revisions.map(revision => revision.previousRevisionId),
+    [null, "quote-r1", "quote-r2"]
+  );
+  assert.equal(
+    reloaded.history?.revisions[2].pricingSnapshot.materialCostBasis.stockSheetGroups[0].stockSheetCostMinor,
+    7000
+  );
+
+  const tamperedEnvelope = JSON.parse(exported.json);
+  tamperedEnvelope.history.revisions[1].pricingSnapshot.materialCostBasis.stockSheetGroups[0].stockSheetCostMinor += 1;
+  const tamperedJson = JSON.stringify(tamperedEnvelope);
+  const tamperedParse = parseProjectQuoteRevisionHistoryFile(tamperedJson);
+  assert.equal(tamperedParse.status, "blocked");
+  assert.equal(tamperedParse.history, null);
+  const tamperedImport = importProjectQuoteRevisionHistoryFileIntoProject(restoredProject, tamperedJson);
+  assert.equal(tamperedImport.status, "blocked");
+  assert.equal(tamperedImport.project, null);
+  assert.equal(JSON.stringify(restoredProject), restoredProjectBeforeImport);
+});
