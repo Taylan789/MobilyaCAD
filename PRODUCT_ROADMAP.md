@@ -4901,3 +4901,30 @@ The first implementation passed CI but QA found the new test assumed a material 
 3. **Specialist-owned INT-002 / PERF-001:** JSON/CSV adapter round-trip plus reproducible viewport p95/memory baseline; no specialist branch/job is currently available.
 4. **QA-003:** remain BLOCKED until specialist adapter exact-SHA and end-to-end export evidence exists.
 5. **Production quality checklist:** keep geometry, browser persistence, adapter fidelity, viewport performance and physical CNC acceptance NOT MEASURED until evidence arrives.
+
+
+## DOM-282 — Çoklu malzeme/kalınlık verim karşılaştırması
+
+**Durum:** VERIFIED AND DEPLOYED — [implementation commit 49b74ac](https://github.com/Taylan789/MobilyaCAD/commit/49b74ac759bd28df1641162516c7ad7a9a2bc3fc).
+
+**Exact-SHA evidence:** CI [#46490240578](https://github.com/Taylan789/MobilyaCAD/actions/runs/46490240578) SUCCESS; QA [#46490240580](https://github.com/Taylan789/MobilyaCAD/actions/runs/46490240580) SUCCESS — 604/604 frontend + 964/964 domain tests, strict shared-domain TypeScript, lint 36 warnings/0 errors, production build and production-only dependency audit (0 vulnerabilities); Pages [#46490240590](https://github.com/Taylan789/MobilyaCAD/actions/runs/46490240590) SUCCESS with exact pages_build_version=49b74ac759bd28df1641162516c7ad7a9a2bc3fc at https://taylan789.github.io/MobilyaCAD/.
+
+**User flow:** Operator prices a project with multiple material IDs and multiple thickness groups, records an explicit yield percentage per group, appends quote revisions, compares the endpoints, and exports/imports the strict comparison JSON.
+
+**Delivered contract:**
+- Newly created schema-v3 yield snapshots order groups by ASCII `materialId`, then normalized 0.1 mm `thicknessMm`; display labels and input arrival order do not change the persisted order.
+- `materialYield.inputs[i]` and `materialYield.summary.lines[i]` must identify the same group. Revision-history validation and comparison JSON parsing reject positional mismatches.
+- `from` and `to` retain complete independent endpoint snapshots. Set differences identify removed `z-mdf@8` and added `birch@15`; absent groups receive no default yield, supplier assumption or inferred waste.
+- Read paths do not reorder previously stored v3 snapshots; valid historical input/summary ordering is preserved.
+- Regression test also confirms exact explicit percentages and strict comparison JSON v5 round-trip.
+
+**Acceptance criteria met:** multi-material/multi-thickness snapshots are deterministic under different input ordering; same material ID at different thicknesses remains separate; added/removed groups are preserved exactly; history and standalone comparison imports fail closed when input/summary ordering is tampered with.
+
+**10/10 checklist delta:** multi-material yield comparison ordering and group additions/removals are now automated. CSV adapter round-trip, browser download/upload, viewport p95/memory and physical CNC acceptance remain unmeasured; CNC/machine safety still requires manufacturer/operator validation.
+
+**Next 3–5 small tasks:**
+1. **DOM-283:** verify quote comparison source provenance when material-group identity changes and preserve legacy v1/v2 endpoint semantics.
+2. **UI-owned INT-003:** project editor startup/new/save/open and visible yield-summary presentation remain in the separate frontend lane.
+3. **Specialist-owned INT-002 / PERF-001:** JSON/CSV adapter round-trip plus reproducible viewport p95/memory baseline; no specialist branch/job is currently available.
+4. **QA-003:** remain BLOCKED until specialist adapter exact-SHA and end-to-end export evidence exists.
+5. **Production quality:** keep CNC/machine and workshop safety marked for manufacturer/operator validation.
