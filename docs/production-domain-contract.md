@@ -2323,6 +2323,6 @@ The regression appends two revisions to a project-v2 envelope, saves/reopens the
 - source count = removed + moved + unchanged;
 - target count = added + moved + unchanged.
 
-The aggregate schema-v2 manifest is checked independently. A moved Part remains present in both aggregate manifests and therefore contributes to the unchanged manifest count; only genuinely added/removed IDs appear in manifest changes. Group costs and sheet counts remain reconciled with the material and quote totals.
+The aggregate schema-v2 manifest is checked independently. A moved Part remains present in both aggregate manifests and therefore contributes to the unchanged manifest count; only genuinely added/removed IDs appear in manifest changes. In this fixture, three Parts retain the same group ownership and one additional Part is moved, so the group-ownership unchanged count is 3 while the aggregate-manifest unchanged count is 4. Group costs and sheet counts remain reconciled with the material and quote totals.
 
 A Part ID may belong to only one stock-sheet group within a revision. Cross-group duplicate ownership is rejected by quote snapshot/history validation; comparison fails closed and returns no partial result. These tests validate stored provenance only and do not infer Part geometry, nesting yield, machine coordinates or physical production readiness.

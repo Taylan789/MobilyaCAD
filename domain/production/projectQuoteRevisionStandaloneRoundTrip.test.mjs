@@ -1193,7 +1193,7 @@ test("DOM-269: non-empty stock-sheet Part ownership compares added, removed, mov
     toPartCount: 5,
     addedPartCount: 1,
     removedPartCount: 1,
-    unchangedPartCount: 3
+    unchangedPartCount: 4
   });
   assert.deepEqual(groupComparison.stockSheetManifestComparison.changes, [
     { type: "added", partId: "part-d" },
