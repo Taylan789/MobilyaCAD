@@ -2383,3 +2383,13 @@ Outer JSON v4 içindeki legacy nested group schema v1 dosyaları okunabilir ve a
 - A stock-sheet purchase material-cost basis schema v1 retains exact per-group `sourcePartIds` but has no aggregate schema-v2 `sourcePartIds` manifest. Comparing v1 with v2 therefore marks aggregate coverage as `from-unavailable` or `to-unavailable` and keeps aggregate `counts` / `changes` null.
 - Group-level Part movement/addition/removal may still be derived from the exact from/to group snapshots; it must not be presented as an aggregate manifest delta. The nested comparison schema v2 and outer comparison JSON v4 preserve this distinction through parse/reserialize.
 - This contract does not infer geometry, material pricing, nesting yield, CNC coordinates or machine readiness.
+
+## DOM-275 — Longer reopened history and deterministic unchanged groups
+
+- A four-revision append-only history is serialized to standalone history JSON v1 and reopened before any comparison is calculated.
+- The revision sequence is strict manifest v2 → legacy material-cost basis v1 → strict manifest v2 → strict manifest v2. The final two revisions contain the same Part ownership but provide their stock-sheet groups and Part IDs in reversed input order.
+- Non-adjacent r1→r4 and legacy-endpoint r2→r4 comparisons use only their requested endpoint snapshots. Intermediate revisions do not contribute cumulative Part deltas.
+- Strict-to-strict endpoint comparisons reconcile aggregate counts and deterministic added-Part IDs. A legacy endpoint keeps aggregate manifest coverage unavailable with null aggregate counts/changes while exact group-level Part ownership remains independently comparable.
+- Repeated unchanged groups, including a zero-Part group, appear once in the complete from/to ownership manifest. Group IDs and Part IDs remain deterministically ordered; identical endpoint membership produces zero group/Part changes and the full unchanged cardinality.
+- The outer comparison JSON remains v4 and the nested stock-sheet group comparison remains schema v2; parse/reserialize must preserve deep equality and byte-identical JSON.
+- This is a domain regression/serialization contract only. It does not add waste/yield rates, alter material prices or production calculations, or prove browser file download, CSV adapter, CNC, machine or physical workshop behavior.

@@ -1340,3 +1340,192 @@ test("DOM-274: reopened non-adjacent revisions preserve mixed legacy/v2 manifest
     { type: "moved", partId: "part-d", fromGroupId: JSON.stringify(["oak-16", 160]), toGroupId: JSON.stringify(["plywood-12", 120]) }
   ]);
 });
+
+test("DOM-275: longer reopened history keeps endpoint-only manifests and deterministic unchanged groups", () => {
+  const projectId = "dom-275-project";
+  const baselineGroups = [
+    { materialId: "oak-16", thicknessMm: 16, sourcePartIds: ["part-c"] },
+    { materialId: "empty-18", thicknessMm: 18, sourcePartIds: [] },
+    { materialId: "mdf-18", thicknessMm: 18, sourcePartIds: ["part-b", "part-a"] }
+  ];
+  const expandedGroups = [
+    { materialId: "plywood-12", thicknessMm: 12, sourcePartIds: ["part-e"] },
+    { materialId: "oak-16", thicknessMm: 16, sourcePartIds: ["part-c"] },
+    { materialId: "mdf-18", thicknessMm: 18, sourcePartIds: ["part-b", "part-a"] },
+    { materialId: "empty-18", thicknessMm: 18, sourcePartIds: [] },
+    { materialId: "birch-15", thicknessMm: 15, sourcePartIds: ["part-d"] }
+  ];
+  const expandedGroupsReversed = [...expandedGroups].reverse().map(group => ({
+    ...group,
+    sourcePartIds: [...group.sourcePartIds].reverse()
+  }));
+
+  const first = createProjectQuoteRevision({
+    projectId,
+    revisionId: "dom-275-r1",
+    revisionNumber: 1,
+    createdAt: "2026-11-30T13:00:00Z",
+    previousRevision: null,
+    sourceIntegrityVersion: 1,
+    pricingSnapshot: createPartOwnershipPricingSnapshot("2026-11-27", baselineGroups)
+  });
+  assert.equal(first.status, "ready", first.diagnostics.join(" | "));
+
+  const second = appendProjectQuoteRevision({
+    schemaVersion: 1,
+    projectId,
+    revisions: [first.revision]
+  }, {
+    revisionId: "dom-275-r2",
+    createdAt: "2026-11-30T13:10:00Z",
+    pricingSnapshot: createLegacyPartOwnershipPricingSnapshot("2026-11-28", [
+      { materialId: "mdf-18", thicknessMm: 18, sourcePartIds: ["part-a", "part-b"] },
+      { materialId: "oak-16", thicknessMm: 16, sourcePartIds: ["part-c"] },
+      { materialId: "empty-18", thicknessMm: 18, sourcePartIds: [] }
+    ])
+  });
+  assert.equal(second.status, "ready", second.diagnostics.join(" | "));
+  assert.equal(second.history.revisions[1].pricingSnapshot.materialCostBasis.schemaVersion, 1);
+  assert.equal(second.history.revisions[1].pricingSnapshot.materialCostBasis.sourcePartIds, undefined);
+
+  const third = appendProjectQuoteRevision(second.history, {
+    revisionId: "dom-275-r3",
+    createdAt: "2026-11-30T13:20:00Z",
+    pricingSnapshot: createPartOwnershipPricingSnapshot("2026-11-29", expandedGroups)
+  });
+  assert.equal(third.status, "ready", third.diagnostics.join(" | "));
+
+  const fourth = appendProjectQuoteRevision(third.history, {
+    revisionId: "dom-275-r4",
+    createdAt: "2026-11-30T13:30:00Z",
+    pricingSnapshot: createPartOwnershipPricingSnapshot("2026-11-30", expandedGroupsReversed)
+  });
+  assert.equal(fourth.status, "ready", fourth.diagnostics.join(" | "));
+
+  const historyFile = serializeProjectQuoteRevisionHistoryFile(fourth.history);
+  assert.equal(historyFile.status, "ready", historyFile.diagnostics.join(" | "));
+  assert.ok(historyFile.json);
+  const reopenedHistory = parseProjectQuoteRevisionHistoryFile(historyFile.json);
+  assert.equal(reopenedHistory.status, "ready", reopenedHistory.diagnostics.join(" | "));
+  assert.deepEqual(reopenedHistory.history, fourth.history);
+  assert.deepEqual(reopenedHistory.history.revisions.map(revision => revision.revisionId), [
+    "dom-275-r1", "dom-275-r2", "dom-275-r3", "dom-275-r4"
+  ]);
+
+  const compareAndRoundTrip = (fromRevisionId, toRevisionId) => {
+    const result = compareProjectQuoteRevisions(reopenedHistory.history, fromRevisionId, toRevisionId);
+    assert.equal(result.status, "ready", result.diagnostics.join(" | "));
+    assert.ok(result.comparison?.stockSheetGroupComparison);
+    const serialized = serializeProjectQuoteRevisionComparisonFile(result);
+    assert.equal(serialized.status, "ready", serialized.diagnostics.join(" | "));
+    assert.ok(serialized.json);
+    const envelope = JSON.parse(serialized.json);
+    assert.equal(envelope.schemaVersion, 4);
+    assert.equal(envelope.comparison.stockSheetGroupComparison.schemaVersion, 2);
+    const parsed = parseProjectQuoteRevisionComparisonFile(serialized.json);
+    assert.equal(parsed.status, "ready", parsed.diagnostics.join(" | "));
+    assert.deepEqual(parsed.comparison, result.comparison);
+    const resaved = serializeProjectQuoteRevisionComparisonFile({
+      status: "ready",
+      comparison: parsed.comparison,
+      diagnostics: []
+    });
+    assert.equal(resaved.status, "ready", resaved.diagnostics.join(" | "));
+    assert.equal(resaved.json, serialized.json);
+    return parsed.comparison.stockSheetGroupComparison;
+  };
+
+  const nonAdjacent = compareAndRoundTrip("dom-275-r1", "dom-275-r4");
+  assert.equal(nonAdjacent.fromRevisionNumber, 1);
+  assert.equal(nonAdjacent.toRevisionNumber, 4);
+  assert.equal(nonAdjacent.stockSheetManifestComparison.status, "comparable");
+  assert.deepEqual(nonAdjacent.stockSheetManifestComparison.counts, {
+    fromPartCount: 3,
+    toPartCount: 5,
+    addedPartCount: 2,
+    removedPartCount: 0,
+    unchangedPartCount: 3
+  });
+  assert.deepEqual(nonAdjacent.stockSheetManifestComparison.changes, [
+    { type: "added", partId: "part-d" },
+    { type: "added", partId: "part-e" }
+  ]);
+  assert.deepEqual(nonAdjacent.stockSheetPartCounts, {
+    fromPartCount: 3,
+    toPartCount: 5,
+    addedPartCount: 2,
+    removedPartCount: 0,
+    movedPartCount: 0,
+    unchangedPartCount: 3
+  });
+  assert.deepEqual(nonAdjacent.groupCounts, {
+    addedGroupCount: 2,
+    removedGroupCount: 0,
+    changedGroupCount: 0,
+    unchangedGroupCount: 3
+  });
+  assert.deepEqual(nonAdjacent.stockSheetPartChanges, [
+    {
+      type: "added",
+      partId: "part-d",
+      fromGroupId: null,
+      toGroupId: JSON.stringify(["birch-15", 150])
+    },
+    {
+      type: "added",
+      partId: "part-e",
+      fromGroupId: null,
+      toGroupId: JSON.stringify(["plywood-12", 120])
+    }
+  ]);
+  assert.deepEqual(nonAdjacent.partOwnershipManifest, {
+    schemaVersion: 1,
+    from: [
+      { groupId: JSON.stringify(["empty-18", 180]), sourcePartIds: [] },
+      { groupId: JSON.stringify(["mdf-18", 180]), sourcePartIds: ["part-a", "part-b"] },
+      { groupId: JSON.stringify(["oak-16", 160]), sourcePartIds: ["part-c"] }
+    ],
+    to: [
+      { groupId: JSON.stringify(["birch-15", 150]), sourcePartIds: ["part-d"] },
+      { groupId: JSON.stringify(["empty-18", 180]), sourcePartIds: [] },
+      { groupId: JSON.stringify(["mdf-18", 180]), sourcePartIds: ["part-a", "part-b"] },
+      { groupId: JSON.stringify(["oak-16", 160]), sourcePartIds: ["part-c"] },
+      { groupId: JSON.stringify(["plywood-12", 120]), sourcePartIds: ["part-e"] }
+    ]
+  });
+
+  const legacyEndpoint = compareAndRoundTrip("dom-275-r2", "dom-275-r4");
+  assert.equal(legacyEndpoint.stockSheetManifestComparison.status, "from-unavailable");
+  assert.equal(legacyEndpoint.stockSheetManifestComparison.counts, null);
+  assert.equal(legacyEndpoint.stockSheetManifestComparison.changes, null);
+  assert.deepEqual(legacyEndpoint.stockSheetPartChanges, nonAdjacent.stockSheetPartChanges);
+  assert.deepEqual(legacyEndpoint.stockSheetPartCounts, nonAdjacent.stockSheetPartCounts);
+  assert.deepEqual(legacyEndpoint.partOwnershipManifest, nonAdjacent.partOwnershipManifest);
+
+  const unchangedEndpoint = compareAndRoundTrip("dom-275-r3", "dom-275-r4");
+  assert.equal(unchangedEndpoint.stockSheetManifestComparison.status, "comparable");
+  assert.deepEqual(unchangedEndpoint.stockSheetManifestComparison.counts, {
+    fromPartCount: 5,
+    toPartCount: 5,
+    addedPartCount: 0,
+    removedPartCount: 0,
+    unchangedPartCount: 5
+  });
+  assert.deepEqual(unchangedEndpoint.stockSheetPartCounts, {
+    fromPartCount: 5,
+    toPartCount: 5,
+    addedPartCount: 0,
+    removedPartCount: 0,
+    movedPartCount: 0,
+    unchangedPartCount: 5
+  });
+  assert.deepEqual(unchangedEndpoint.groupCounts, {
+    addedGroupCount: 0,
+    removedGroupCount: 0,
+    changedGroupCount: 0,
+    unchangedGroupCount: 5
+  });
+  assert.deepEqual(unchangedEndpoint.stockSheetPartChanges, []);
+  assert.deepEqual(unchangedEndpoint.groupChanges, []);
+  assert.deepEqual(unchangedEndpoint.partOwnershipManifest.from, unchangedEndpoint.partOwnershipManifest.to);
+});
