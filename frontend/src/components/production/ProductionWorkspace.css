@@ -734,7 +734,11 @@
   }
 
   .mc-production-studio__brand-copy small {
-    display: none;
+    display: block;
+    max-height: 0;
+    overflow: hidden;
+    font-size: 0;
+    line-height: 0;
   }
 
   .mc-production-studio__brand-copy strong {
