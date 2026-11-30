@@ -2495,3 +2495,12 @@ compareProjectQuoteRevisions sonucu, seçilen iki uç revizyondan en az birinde 
 - Karşılaştırma `from` ve `to` alanlarında her uç revizyonun tam grup snapshot'ı korunur. Tüketici, grup kimliği küme farkından eklenen/kaldırılan grupları çıkarabilir; eksik gruba varsayılan yüzde, tedarikçi verimi veya fire oranı atanmaz.
 - Bu sıralama yalnızca yeni snapshot yazımını normalize eder. Önceden kaydedilmiş v3 snapshot'ların kendi içindeki girdi/satır sırası korunur; geçerli eski kayıtlar okunurken yeniden sıralanmaz.
 - Bu sözleşme maliyet farkını veya nesting sonucunu yeniden hesaplamaz; fiyat ve alan değerleri her uç snapshot'tan okunur.
+
+## DOM-283 — Teklif karşılaştırmasında malzeme grubu değişirken Part kaynak izini koruma
+
+- `materialYieldComparison.from` ve `to`, iki seçili revizyonun bağımsız ve tam uç nokta snapshot'larıdır; türetilmiş bir malzeme-grubu delta listesi değildir.
+- Aynı stabil Part ID bir revizyonda `mdf-18@18`, sonraki revizyonda `birch-15@15` grubuna atanmışsa iki uç snapshot da kendi malzeme kimliği, kalınlığı, verim girdisi ve Part ID listesini aynen taşır. Bu durum Part ekleme/silme değil, aynı Part'ın malzeme grubu yeniden atamasıdır.
+- Maliyet temeli bulunmayan eski fiyat snapshot'ı uç noktada `null` kalır. Net tüketim maliyet temeli schema v1, `materialYield: null` olarak korunur; stok levha satın alma schema v2 de `materialYield: null` taşır ve ayrı doğrulanmış `stockSheetGroupComparison` alanını gerektirir. Açık verim yalnızca net tüketim schema v3'te bulunur.
+- Eski revision'daki `sourceIntegrityVersion` alanının yokluğu geriye dönük uyumluluk için yok olarak kalır; append/import işlemi bu işareti geçmişe dönük eklemez.
+- Standalone teklif karşılaştırma JSON v5, no-basis / net-consumption v1 / stock-sheet v2 / explicit-yield v3 uç nokta durumlarını ve Part ID listelerini kayıpsız round-trip eder. Eksik verim, tedarikçi yüzdesi veya fire oranı türetilmez.
+- Bu doğrulama domain karşılaştırma API'si ve strict JSON parser/serializer kapsamındadır; browser download/upload, CSV adapter, nesting/kerf, CNC/makine uyumluluğu veya fiziksel atölye kabulü değildir.

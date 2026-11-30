@@ -4928,3 +4928,27 @@ The first implementation passed CI but QA found the new test assumed a material 
 3. **Specialist-owned INT-002 / PERF-001:** JSON/CSV adapter round-trip plus reproducible viewport p95/memory baseline; no specialist branch/job is currently available.
 4. **QA-003:** remain BLOCKED until specialist adapter exact-SHA and end-to-end export evidence exists.
 5. **Production quality:** keep CNC/machine and workshop safety marked for manufacturer/operator validation.
+
+## DOM-283 — Quote comparison provenance across material-group reassignment
+
+**Status:** IMPLEMENTED — exact-SHA CI/QA/Pages verification pending.
+
+**User flow:** An operator keeps a furniture/Part identity while changing its catalogue material ID and panel thickness between quote revisions, then compares the revisions or exports the comparison JSON.
+
+**Delivered regression contract:**
+- The same stable Part IDs remain present on both endpoint yield snapshots even when their material/thickness group identity changes; each endpoint retains its own explicit yield input and net/gross/waste summary.
+- A legacy pricing snapshot with no material-cost-basis data remains a `null` endpoint. Nested net-consumption v1 remains `materialYield: null`; stock-sheet v2 remains `materialYield: null` and retains its separate stock-sheet group comparison; explicit net-consumption v3 retains its full yield snapshot.
+- A marker-free legacy revision stays marker-free after later strict revisions are appended.
+- Standalone comparison JSON v5 round-trips the endpoint snapshots and their Part provenance without inferring added/removed Parts, default yield, supplier assumptions or waste rates.
+
+**10/10 checklist delta:** Reliability / export fidelity / backward compatibility gain automated coverage for same-Part material-group reassignment and the no-basis, net-consumption v1, stock-sheet v2 and yield v3 endpoint matrix. CAD geometry/transform, visible UI, browser file transfer, CSV adapter fidelity, viewport p95/memory and physical CNC acceptance are unchanged or NOT MEASURED.
+
+**Known limits:** domain comparison API and strict JSON v5 only; browser download/upload, CSV adapter round-trip, nesting/kerf, CNC/postprocessor, machine format and physical workshop acceptance are not established. CNC and workshop suitability remain operator/manufacturer validation.
+
+### Next 3–5 small tasks
+
+1. **DOM-284:** verify reassigned Part provenance after project JSON v2 restore and non-adjacent quote revision selection; preserve legacy markers and exact JSON v5 endpoint snapshots.
+2. **UI-owned INT-003:** editor startup/new/save/open and visible yield-summary presentation remain in the separate frontend lane; do not edit or merge frontend-owned files.
+3. **Specialist-owned INT-002 / PERF-001:** JSON/CSV adapter round-trip plus reproducible viewport p95/memory baseline; the specialist job is currently disabled and no specialist branch is available.
+4. **QA-003:** remain BLOCKED until specialist adapter exact-SHA and end-to-end export evidence exists.
+5. **10/10 quality checklist:** keep CAD geometry/transform, visible UX, adapter fidelity, viewport p95/memory and physical CNC acceptance marked NOT MEASURED until their owning lanes provide evidence.
