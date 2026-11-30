@@ -1748,6 +1748,17 @@ export interface ProjectQuoteRevisionStockSheetPartChange {
   toGroupId: string | null;
 }
 
+export interface ProjectQuoteRevisionStockSheetPartOwnershipGroup {
+  groupId: string;
+  sourcePartIds: readonly string[];
+}
+
+export interface ProjectQuoteRevisionStockSheetPartOwnershipManifest {
+  schemaVersion: 1;
+  from: readonly ProjectQuoteRevisionStockSheetPartOwnershipGroup[];
+  to: readonly ProjectQuoteRevisionStockSheetPartOwnershipGroup[];
+}
+
 export interface ProjectQuoteRevisionStockSheetManifestCoverage {
   basis: "net-consumption" | "stock-sheet-purchase" | null;
   materialCostBasisSchemaVersion: 1 | 2 | null;
@@ -1779,7 +1790,7 @@ export interface ProjectQuoteRevisionStockSheetManifestComparison {
 }
 
 export interface ProjectQuoteRevisionStockSheetGroupComparison {
-  schemaVersion: 1;
+  schemaVersion: 1 | 2;
   projectId: string;
   fromRevisionId: string;
   fromRevisionNumber: number;
@@ -1805,6 +1816,8 @@ export interface ProjectQuoteRevisionStockSheetGroupComparison {
   stockSheetPartCounts: ProjectQuoteRevisionStockSheetPartChangeCounts;
   /** Added, removed or moved Part IDs; unchanged IDs are represented only in counts. */
   stockSheetPartChanges: readonly ProjectQuoteRevisionStockSheetPartChange[];
+  /** Complete, deterministic from/to Part ownership across every stock-sheet group. */
+  partOwnershipManifest?: DeepReadonly<ProjectQuoteRevisionStockSheetPartOwnershipManifest>;
   /** Aggregate schema-v2 manifest coverage is compared separately from legacy group-level Part IDs. */
   stockSheetManifestComparison: DeepReadonly<ProjectQuoteRevisionStockSheetManifestComparison>;
   /** Stable group IDs match in place; material/thickness identity changes are add/remove pairs. */
@@ -2034,6 +2047,23 @@ function cloneRevisionStockSheetGroup(
   };
 }
 
+function createStockSheetPartOwnershipManifest(
+  fromGroups: readonly DeepReadonly<ProjectQuoteStockSheetGroupSnapshot>[],
+  toGroups: readonly DeepReadonly<ProjectQuoteStockSheetGroupSnapshot>[]
+): ProjectQuoteRevisionStockSheetPartOwnershipManifest {
+  const createGroups = (groups: readonly DeepReadonly<ProjectQuoteStockSheetGroupSnapshot>[]) =>
+    groups.map(group => ({
+      groupId: group.groupId,
+      sourcePartIds: [...group.sourcePartIds].sort()
+    })).sort((left, right) => left.groupId < right.groupId ? -1 : left.groupId > right.groupId ? 1 : 0);
+
+  return {
+    schemaVersion: 1,
+    from: createGroups(fromGroups),
+    to: createGroups(toGroups)
+  };
+}
+
 function safeRevisionComparisonDelta(toValue: number, fromValue: number, label: string): number {
   const delta = BigInt(toValue) - BigInt(fromValue);
   const maximum = BigInt(Number.MAX_SAFE_INTEGER);
@@ -2119,8 +2149,12 @@ export function compareProjectQuoteRevisionStockSheetGroups(
       });
     }
 
+    const partOwnershipManifest = createStockSheetPartOwnershipManifest(
+      fromTotals.stockSheetGroups,
+      toTotals.stockSheetGroups
+    );
     const collectPartGroupIds = (
-      groups: readonly DeepReadonly<ProjectQuoteStockSheetGroupSnapshot>[],
+      groups: readonly ProjectQuoteRevisionStockSheetPartOwnershipGroup[],
       label: string
     ): Map<string, string> => {
       const partGroupIds = new Map<string, string>();
@@ -2134,8 +2168,8 @@ export function compareProjectQuoteRevisionStockSheetGroups(
       }
       return partGroupIds;
     };
-    const fromPartGroupIds = collectPartGroupIds(fromTotals.stockSheetGroups, "Başlangıç revizyonu");
-    const toPartGroupIds = collectPartGroupIds(toTotals.stockSheetGroups, "Hedef revizyonu");
+    const fromPartGroupIds = collectPartGroupIds(partOwnershipManifest.from, "Başlangıç revizyonu");
+    const toPartGroupIds = collectPartGroupIds(partOwnershipManifest.to, "Hedef revizyonu");
     const stockSheetPartCounts: ProjectQuoteRevisionStockSheetPartChangeCounts = {
       fromPartCount: fromPartGroupIds.size,
       toPartCount: toPartGroupIds.size,
@@ -2213,7 +2247,7 @@ export function compareProjectQuoteRevisionStockSheetGroups(
     return deepFreeze({
       status: "ready" as const,
       comparison: {
-        schemaVersion: 1 as const,
+        schemaVersion: 2 as const,
         projectId: validatedHistory.history.projectId,
         fromRevisionId,
         fromRevisionNumber: fromRevision.revisionNumber,
@@ -2235,6 +2269,7 @@ export function compareProjectQuoteRevisionStockSheetGroups(
         categoryDeltasMinor,
         stockSheetPartCounts,
         stockSheetPartChanges,
+        partOwnershipManifest,
         stockSheetManifestComparison: compareStockSheetManifestCoverage(fromRevision, toRevision),
         groupCounts,
         groupChanges

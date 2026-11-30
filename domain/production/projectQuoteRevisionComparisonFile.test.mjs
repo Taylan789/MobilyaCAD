@@ -791,7 +791,8 @@ test("DOM-270: standalone comparison JSON v4 round-trips non-empty Part ownershi
     pricingSnapshot: createPartOwnershipPricingSnapshot("2026-11-28", [
       { materialId: "mdf-18", thicknessMm: 18, sourcePartIds: ["part-a", "part-b"] },
       { materialId: "oak-16", thicknessMm: 16, sourcePartIds: ["part-c", "part-e"] },
-      { materialId: "plywood-12", thicknessMm: 12, sourcePartIds: ["part-f"] }
+      { materialId: "plywood-12", thicknessMm: 12, sourcePartIds: ["part-f"] },
+      { materialId: "empty-18", thicknessMm: 18, sourcePartIds: [] }
     ])
   });
   assert.equal(first.status, "ready", first.diagnostics.join(" | "));
@@ -806,7 +807,8 @@ test("DOM-270: standalone comparison JSON v4 round-trips non-empty Part ownershi
       { materialId: "birch-15", thicknessMm: 15, sourcePartIds: ["part-b", "part-d"] },
       { materialId: "mdf-18", thicknessMm: 18, sourcePartIds: ["part-a"] },
       { materialId: "oak-16", thicknessMm: 16, sourcePartIds: ["part-c"] },
-      { materialId: "plywood-12", thicknessMm: 12, sourcePartIds: ["part-f"] }
+      { materialId: "plywood-12", thicknessMm: 12, sourcePartIds: ["part-f"] },
+      { materialId: "empty-18", thicknessMm: 18, sourcePartIds: [] }
     ])
   });
   assert.equal(appended.status, "ready", appended.diagnostics.join(" | "));
@@ -815,16 +817,38 @@ test("DOM-270: standalone comparison JSON v4 round-trips non-empty Part ownershi
   assert.equal(comparisonResult.status, "ready", comparisonResult.diagnostics.join(" | "));
   assert.ok(comparisonResult.comparison?.stockSheetGroupComparison);
   const originalGroupComparison = comparisonResult.comparison.stockSheetGroupComparison;
+  assert.equal(originalGroupComparison.schemaVersion, 2);
   const groupIds = {
     birch: JSON.stringify(["birch-15", 150]),
     mdf: JSON.stringify(["mdf-18", 180]),
-    oak: JSON.stringify(["oak-16", 160])
+    oak: JSON.stringify(["oak-16", 160]),
+    plywood: JSON.stringify(["plywood-12", 120]),
+    empty: JSON.stringify(["empty-18", 180])
   };
   assert.deepEqual(originalGroupComparison.stockSheetPartChanges, [
     { type: "moved", partId: "part-b", fromGroupId: groupIds.mdf, toGroupId: groupIds.birch },
     { type: "added", partId: "part-d", fromGroupId: null, toGroupId: groupIds.birch },
     { type: "removed", partId: "part-e", fromGroupId: groupIds.oak, toGroupId: null }
   ]);
+  assert.deepEqual(originalGroupComparison.partOwnershipManifest, {
+    schemaVersion: 1,
+    from: [
+      { groupId: groupIds.empty, sourcePartIds: [] },
+      { groupId: groupIds.mdf, sourcePartIds: ["part-a", "part-b"] },
+      { groupId: groupIds.oak, sourcePartIds: ["part-c", "part-e"] },
+      { groupId: groupIds.plywood, sourcePartIds: ["part-f"] }
+    ],
+    to: [
+      { groupId: groupIds.birch, sourcePartIds: ["part-b", "part-d"] },
+      { groupId: groupIds.empty, sourcePartIds: [] },
+      { groupId: groupIds.mdf, sourcePartIds: ["part-a"] },
+      { groupId: groupIds.oak, sourcePartIds: ["part-c"] },
+      { groupId: groupIds.plywood, sourcePartIds: ["part-f"] }
+    ]
+  });
+  assert.ok(Object.isFrozen(originalGroupComparison.partOwnershipManifest));
+  assert.ok(Object.isFrozen(originalGroupComparison.partOwnershipManifest.from));
+  assert.ok(Object.isFrozen(originalGroupComparison.partOwnershipManifest.from[0].sourcePartIds));
 
   const serialized = serializeProjectQuoteRevisionComparisonFile(comparisonResult);
   assert.equal(serialized.status, "ready", serialized.diagnostics.join(" | "));
@@ -836,12 +860,48 @@ test("DOM-270: standalone comparison JSON v4 round-trips non-empty Part ownershi
   assert.equal(parsed.file.schemaVersion, 4);
   assert.deepEqual(parsed.comparison, comparisonResult.comparison);
   assert.deepEqual(parsed.comparison.stockSheetGroupComparison.stockSheetPartChanges, originalGroupComparison.stockSheetPartChanges);
+  assert.deepEqual(parsed.comparison.stockSheetGroupComparison.partOwnershipManifest, originalGroupComparison.partOwnershipManifest);
   assert.deepEqual(parsed.comparison.stockSheetGroupComparison.stockSheetManifestComparison.changes, [
     { type: "added", partId: "part-d" },
     { type: "removed", partId: "part-e" }
   ]);
 
+  const legacyV4 = JSON.parse(serialized.json);
+  legacyV4.comparison.stockSheetGroupComparison.schemaVersion = 1;
+  delete legacyV4.comparison.stockSheetGroupComparison.partOwnershipManifest;
+  const legacyParsed = parseProjectQuoteRevisionComparisonFile(JSON.stringify(legacyV4));
+  assert.equal(legacyParsed.status, "ready", legacyParsed.diagnostics.join(" | "));
+  assert.equal(legacyParsed.file.schemaVersion, 4);
+  assert.equal(legacyParsed.comparison.stockSheetGroupComparison.schemaVersion, 1);
+  const legacyReserialized = serializeProjectQuoteRevisionComparisonFile({
+    status: "ready",
+    comparison: legacyParsed.comparison,
+    diagnostics: []
+  });
+  assert.equal(legacyReserialized.status, "ready", legacyReserialized.diagnostics.join(" | "));
+  assert.equal(JSON.parse(legacyReserialized.json).schemaVersion, 4);
+  assert.equal(JSON.parse(legacyReserialized.json).comparison.stockSheetGroupComparison.schemaVersion, 1);
+
   const tamperCases = [
+    ["omitted unchanged group from full manifest", candidate => {
+      candidate.comparison.stockSheetGroupComparison.partOwnershipManifest.from =
+        candidate.comparison.stockSheetGroupComparison.partOwnershipManifest.from.filter(group => group.groupId !== groupIds.empty);
+    }],
+    ["forged unchanged-group Part membership", candidate => {
+      const group = candidate.comparison.stockSheetGroupComparison.partOwnershipManifest.to.find(group => group.groupId === groupIds.empty);
+      assert.ok(group);
+      group.sourcePartIds = ["part-z"];
+    }],
+    ["duplicate Part owner across full manifest groups", candidate => {
+      const group = candidate.comparison.stockSheetGroupComparison.partOwnershipManifest.from.find(group => group.groupId === groupIds.empty);
+      assert.ok(group);
+      group.sourcePartIds = ["part-a"];
+    }],
+    ["changed-group manifest membership mismatch", candidate => {
+      const group = candidate.comparison.stockSheetGroupComparison.partOwnershipManifest.to.find(group => group.groupId === groupIds.mdf);
+      assert.ok(group);
+      group.sourcePartIds = ["part-z"];
+    }],
     ["Part owner group ID", candidate => {
       candidate.comparison.stockSheetGroupComparison.stockSheetPartChanges[0].toGroupId = groupIds.oak;
     }],

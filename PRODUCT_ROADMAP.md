@@ -4622,4 +4622,27 @@ Initial CI [#46334343160](https://github.com/Taylan789/MobilyaCAD/actions/runs/4
 
 **Bilinen sınırlar:** v4 comparison yalnızca mevcut changed-group snapshot ve Part-change provenance alanlarını taşır; bu dilim tam proje Part kataloğu veya değişmeyen grupların tam listesi için yeni bir veri alanı eklemez. CNC/makine/atölye uygunluğu insan/üretici doğrulaması gerektirir.
 
-**Sıradaki adım:** DOM-271 — tam ownership manifesti ve değişmeyen grup üyeliği için geriye uyumlu nested comparison schema v2 tasarımı/testi. UI-owned INT-003, specialist-owned INT-002/PERF-001 ve QA-003 sınırları korunur.
+**Sıradaki adım:** DOM-272 — full Part-ownership manifestinin malformed, duplicate, oversized ve legacy nested-v1 sınırlarını genişlet; UI-owned INT-003, specialist-owned INT-002/PERF-001 ve QA-003 sınırlarını koru.
+
+## DOM-271 — Quote comparison JSON v4: complete Part ownership manifest
+
+**Durum:** Kod ve regresyon testi eklendi; exact-SHA CI/QA/Pages sonucu bu commit için bekleniyor. Dış JSON zarfı v4 olarak kaldı; yeni nested stock-sheet group comparison sürümü v2.
+
+**Kullanıcı akışı:** İki teklif revizyonu karşılaştırıldığında kullanıcı yalnızca değişen levha gruplarını değil, değişmeyen ve sıfır-Part grupları da dahil her grubun from/to Part sahipliğini standalone JSON dosyasından yeniden açabilmelidir.
+
+**Teslimat ve kabul kriterleri:**
+- `partOwnershipManifest.schemaVersion: 1`, canonical group-ID sırasıyla tüm from/to gruplarını ve sorted unique `sourcePartIds` listelerini taşır; boş liste geçerlidir.
+- Nested v2 group counts ile manifest grup cardinality değerleri uzlaşır; changed group snapshot üyeliği manifestle birebir eşleşir; `groupChanges` içinde bulunmayan gruplar iki tarafta da yer alır ve aynı Part üyeliğini korur.
+- Duplicate Part ownership, eksik grup, forged unchanged membership, değişen snapshot/manifest uyuşmazlığı ve sayaç farkı fail-closed engellenir.
+- Parser ve serializer outer JSON v4 içindeki legacy nested v1 dosyalarını okumaya devam eder; yeni comparison sonuçları nested v2 üretir.
+- Fiyat, para birimi, mm, levha adedi ve teklif delta hesapları değişmez. UI mevcut Part count/change sözleşmesini kullanmaya devam edebilir; yeni manifest yalnızca ek veridir.
+
+**10/10 checklist delta:** güvenilirlik / export kayıpsızlığı / geriye uyumluluk için tam grup-üyelik round-trip ve unchanged/zero-Part sahipliği otomatik kapsama eklendi. CAD geometri/transform, görünür UI, CSV adapter round-trip, viewport p95/bellek ve CNC/makine doğrulaması bu dilimde değişmedi; p95/bellek ölçülmedi, fiziksel üretim uygunluğu insan/üretici doğrulaması gerektirir.
+
+**Bilinen sınırlar:** standalone comparison dosyası 1 MiB sınırını korur; manifest bu sınıra tabidir. Bu veri bir fiyat kaynağı, nesting yerleşimi veya makine çıktısı değildir.
+
+**Sıradaki 3–5 görev:**
+1. DOM-272 — manifest malformed/duplicate/size-boundary matrisi ve legacy nested-v1 compatibility matrix
+2. UI-owned INT-003 — JSON v2 editor startup/new/save/open yalnızca PR #206 içinde
+3. Specialist-owned INT-002 / PERF-001 — JSON/CSV adapter round-trip ve viewport p95/memory baseline; fiili specialist branch/job yok
+4. QA-003 — adapter exact-SHA ve uçtan uca export kanıtına kadar BLOCKED
