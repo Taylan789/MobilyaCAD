@@ -2259,3 +2259,13 @@ The strict manifest parser keeps the allowed change discriminators as the litera
 ### DOM-264 final verification
 
 Final implementation commit f267812cf564471ada2765bbd4c6b78fb91d358d passed MobilyaCAD CI (46330685291) and QA & Test (46330685276), including unit/shared-domain tests, shared-domain TypeScript check, lint, production build and dependency audit. GitHub Pages deployment run 46330685372 completed successfully from that exact SHA. The live test site is https://taylan789.github.io/MobilyaCAD/. These checks establish software-level quote/export integrity only; they do not certify CNC postprocessors, machine coordinates, material supplier data or physical production safety.
+
+
+## DOM-265 — Zero-Part stock-sheet revisions in project JSON v2 round-trip
+
+- A project JSON v2 quote-history append must retain a stock-sheet purchase snapshot whose aggregate manifest and stock-sheet group's `sourcePartIds` are both empty.
+- Saving with JSON.stringify and reopening with JSON.parse must preserve the schema-v2 material-cost basis, canonical material/thickness group identity, sheet count, per-sheet price, derived group cost, currency and user-supplied source reference.
+- The restored history remains appendable. Revision numbers and `previousRevisionId` links must remain continuous, and a subsequent save/reopen must retain every zero-Part group snapshot.
+- When both revisions contain schema-v2 empty manifests, comparison remains `comparable` with zero Part counts and an empty Part-change list. The independent group comparison still preserves the actual sheet-count, unit-price and stock-sheet-cost changes.
+- The project envelope remains formatVersion 2; this is a compatibility regression slice, not a schema bump. JSON v1 legacy behavior and the existing envelope size/depth limits remain unchanged.
+- No Part identity, price, quantity, material supplier, nesting geometry, CNC coordinate, machine standard or physical workshop safety is inferred. Frontend wiring and adapter round-trip evidence remain separately owned.

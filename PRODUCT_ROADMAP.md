@@ -4484,3 +4484,26 @@ Exact-SHA CI passed, and unit/shared-domain tests passed, including the correcte
 3. **INT-002 (specialist-owned):** JSON v2/v3 ve CSV adapter geometry/quantity round-trip kanıtı; adapter/test dosyalarına dokunma.
 4. **PERF-001 (specialist-owned):** 2D/3D viewport p95, scene-update ve memory için tekrarlanabilir baseline; mevcut ölçüm NOT MEASURED.
 5. **QA-003:** INT-001/INT-002 exact-SHA adapter ve uçtan uca export kanıtı gelene kadar BLOCKED.
+
+
+## 30 Kasım 2026 04:18 TRT — DOM-265 IMPLEMENTED; EXACT-SHA VERIFICATION PENDING
+
+**Kullanıcı akışı:** Part içermeyen bir levha satın alma grubu yine de operatörün girdiği levha adedi ve birim fiyatını taşıyabilir. Proje JSON v2 kaydedilip yeniden açıldığında bu ticari kayıt kaybolmamalı; restore edilmiş geçmiş yeni revizyon almaya devam edebilmelidir.
+
+**Bu dilim:** DOM-264'te doğrulanan sıfır-Part grup verisi proje JSON v2 quote-history uzantısına taşındı. İki revizyon append ediliyor, proje JSON.stringify/parse ile kaydedilip açılıyor ve history tekrar okunuyor. Boş schema-v2 aggregate manifest karşılaştırmada comparable kalıyor; Part sayıları sıfır ve Part değişiklik listesi boşken grup seviyesindeki adet/fiyat/maliyet farkı korunuyor. Restore edilmiş projeye üçüncü revizyon eklenip yeniden kaydediliyor.
+
+**Kabul kriterleri:** `sourcePartIds: []` hem aggregate manifestte hem grupta korunur; `stockSheetCostMinor = sheetCount × pricePerSheetMinor`; currency/source reference ve canonical groupId korunur; revisionNumber/previousRevisionId zinciri bozulmaz; history girişleri değiştirilmez; hiçbir Part ID/delta uydurulmaz.
+
+**10/10 checklist delta:** Reliability/data integrity ve project save/load — zero-Part stok levha snapshot'ı project JSON v2 append/save/reopen/restore ve sonraki append boyunca otomatik regresyonla kapsanır. CAD Core geometrisi, frontend görünümü, CSV adapter geometry/quantity round-trip, viewport p95/memory ve CNC/makine doğrulaması bu dilimde değişmedi; p95/memory NOT MEASURED, fiziksel atölye/makine uygunluğu insan/üretici doğrulaması gerektirir.
+
+**Değişen dosyalar:** `domain/production/projectQuoteRevisionProjectFileJsonRoundTrip.test.mjs`, `docs/production-domain-contract.md`, `AI_COORDINATION.md`, `PRODUCT_ROADMAP.md`; commit SHA ve exact Actions kanıtı `AI_PROGRESS.md` kaydında tutulur.
+
+**Exact-SHA CI/QA/Pages:** bu dilim için henüz sonuç görülmedi; doğrulama bekliyor. Test sitesi yalnızca başarılı exact-SHA CI + QA + production build sonrasında güncellenebilir.
+
+### Sıradaki 3–5 küçük görev
+
+1. **DOM-266:** Sıfır-Part levha grubu teklif geçmişini standalone history JSON export/import → boş proje v2 restore → yeni append akışında kayıpsız round-trip et; mevcut dosya sürümü ve tamper bloklarını koru.
+2. **INT-003 (UI-owned):** JSON v2 envelope startup/new/save/open entegrasyonunu yalnızca frontend sahibinin PR/branch'inde tamamla.
+3. **INT-002 (specialist-owned):** JSON v2/v3 ve CSV adapter geometry/quantity round-trip kanıtı; adapter/test dosyalarına dokunma.
+4. **PERF-001 (specialist-owned):** 2D/3D viewport p95, scene-update ve memory için tekrarlanabilir baseline; mevcut ölçüm NOT MEASURED.
+5. **QA-003:** INT-001/INT-002 exact-SHA adapter ve uçtan uca export kanıtı gelene kadar BLOCKED.
