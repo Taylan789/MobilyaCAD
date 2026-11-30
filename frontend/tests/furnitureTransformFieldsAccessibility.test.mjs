@@ -8,16 +8,10 @@ const source = readFileSync(
 );
 
 test("mobilya konum eksenleri erişilebilir bir milimetre grubu olarak tanımlanır", () => {
-  assert.match(
-    source,
-    /role="group" aria-label="Mobilya konumu, milimetre"/
-  );
+  assert.match(source, /role="group" aria-label="Mobilya konumu, milimetre"/);
   assert.match(source, /aria-describedby="furniture-position-help"/);
   assert.match(source, /id="furniture-position-help"/);
-  assert.match(
-    source,
-    /aria-label=\{\x60\$\{axis\.label\} ekseni konumu, milimetre\x60\}/
-  );
+  assert.match(source, /aria-label=\{\x60\$\{axis\.label\} ekseni konumu, milimetre\x60\}/);
 });
 
 test("dönüş alanı mevcut 0–359 derece sınırını ve açıklamasını erişilebilir sunar", () => {
@@ -28,7 +22,7 @@ test("dönüş alanı mevcut 0–359 derece sınırını ve açıklamasını eri
   assert.match(source, /Dönüş açısı 0–359° aralığında derece olarak uygulanır\./);
 });
 
-test("erişilebilirlik düzenlemesi mm dönüşüm hassasiyetini ve commit davranışını korur", () => {
+test("mm dönüşüm hassasiyeti ve geometri commit davranışı korunur", () => {
   assert.match(source, /meters \* 1000\)\.toFixed\(1\)/);
   assert.match(source, /nextPosition\[index\] = parsedValue \/ 1000/);
   assert.match(source, /onPositionCommit\(nextPosition\)/);
@@ -36,8 +30,10 @@ test("erişilebilirlik düzenlemesi mm dönüşüm hassasiyetini ve commit davra
   assert.match(source, /if \(event\.key === "Enter"\) event\.currentTarget\.blur\(\);/);
 });
 
-test("validation state is exposed on the rejected axis and the rotation field", () => {
-  assert.ok(source.includes('aria-invalid={positionError?.startsWith(`${axis.key.toUpperCase()} `) ?? false}'));
-  assert.ok(source.includes('aria-errormessage={positionError?.startsWith(`${axis.key.toUpperCase()} `) ? "furniture-position-error" : undefined}'));
-  assert.ok(source.includes('aria-invalid={Boolean(rotationError)}'));
+test("validation state is exposed on each rejected axis and the rotation field", () => {
+  assert.match(source, /type PositionErrors = Partial<Record<Axis, string>>/);
+  assert.match(source, /aria-invalid=\{Boolean\(positionErrors\[axis\.key\]\)\}/);
+  assert.match(source, /aria-errormessage=\{positionErrors\[axis\.key\] \? \x60furniture-position-\$\{axis\.key\}-error\x60 : undefined\}/);
+  assert.match(source, /aria-invalid=\{Boolean\(rotationError\)\}/);
+  assert.match(source, /aria-errormessage=\{rotationError \? "furniture-rotation-error" : undefined\}/);
 });
