@@ -3,8 +3,15 @@ import type {
   ProjectQuoteCostCategory,
   ProjectQuoteRevisionComparison,
   ProjectQuoteRevisionCostLineSnapshot,
-  ProjectQuoteRevisionLineChange
+  ProjectQuoteRevisionLineChange,
+  ProjectQuoteRevisionStockSheetGroupChange,
+  ProjectQuoteRevisionStockSheetGroupChangedField,
+  ProjectQuoteRevisionStockSheetGroupComparison,
+  ProjectQuoteRevisionStockSheetManifestComparison,
+  ProjectQuoteRevisionStockSheetPartChange,
+  ProjectQuoteRevisionStockSheetPartChangeCounts
 } from "./projectQuoteRevision.ts";
+import type { ProjectQuoteStockSheetGroupSnapshot } from "./projectQuotePricingSnapshot.ts";
 
 export const PROJECT_QUOTE_REVISION_COMPARISON_FILE_TYPE = "mobilyacad-quote-revision-comparison" as const;
 
@@ -13,7 +20,7 @@ export const PROJECT_QUOTE_REVISION_COMPARISON_MAX_LINE_CHANGES = 2_000;
 
 export interface ProjectQuoteRevisionComparisonFile {
   fileType: typeof PROJECT_QUOTE_REVISION_COMPARISON_FILE_TYPE;
-  schemaVersion: 1 | 2 | 3;
+  schemaVersion: 1 | 2 | 3 | 4;
   comparison: ProjectQuoteRevisionComparison;
 }
 
@@ -361,9 +368,318 @@ function sameChangedLineIdentity(
   );
 }
 
-function validateComparison(value: unknown, allowResourceIdentity: boolean, allowHardwareBom: boolean): ProjectQuoteRevisionComparison {
+
+function requireSortedIdentifiersAllowEmpty(value: unknown, label: string): string[] {
+  if (!Array.isArray(value) || value.length > 10_000) throw new Error(label + " en fazla 10.000 kimlik içeren bir liste olmalıdır.");
+  const identifiers = value.map((item, index) => requireIdentifier(item, label + " " + (index + 1)));
+  if (identifiers.some((id, index) => index > 0 && identifiers[index - 1] >= id)) throw new Error(label + " sıralı ve benzersiz olmalıdır.");
+  return identifiers;
+}
+
+function validateStockSheetGroupId(value: unknown, label: string): string {
+  const groupId = requireText(value, label, 512);
+  let parsed: unknown;
+  try { parsed = JSON.parse(groupId) as unknown; } catch { throw new Error(label + " kanonik JSON kimliği olmalıdır."); }
+  if (!Array.isArray(parsed) || parsed.length !== 2 || typeof parsed[0] !== "string" ||
+      parsed[0].trim() !== parsed[0] || parsed[0].length === 0 || typeof parsed[1] !== "number" ||
+      !Number.isSafeInteger(parsed[1]) || parsed[1] <= 0 || JSON.stringify(parsed) !== groupId) {
+    throw new Error(label + " malzeme/kalınlık kimliğiyle uyuşmuyor.");
+  }
+  return groupId;
+}
+
+function validateStockSheetGroupSnapshot(value: unknown, currencyCode: string): ProjectQuoteStockSheetGroupSnapshot {
+  if (!isRecord(value)) throw new Error("Levha grubu snapshot nesne olmalıdır.");
+  requireAllowedKeys(value, new Set([
+    "groupId", "materialId", "thicknessMm", "sourcePartIds", "sheetCount",
+    "pricePerSheetMinor", "stockSheetCostMinor", "currencyCode", "sourceReference"
+  ]), "Levha grubu snapshot");
+  requireRequiredKeys(value, new Set([
+    "groupId", "materialId", "thicknessMm", "sourcePartIds", "sheetCount",
+    "pricePerSheetMinor", "stockSheetCostMinor", "currencyCode"
+  ]), "Levha grubu snapshot");
+  const materialId = requireText(value.materialId, "Levha grubu malzeme kimliği", 240);
+  if (typeof value.thicknessMm !== "number" || !Number.isFinite(value.thicknessMm) || value.thicknessMm <= 0) {
+    throw new Error("Levha grubu kalınlığı pozitif ve sonlu mm değeri olmalıdır.");
+  }
+  const thicknessTicks = Math.round(value.thicknessMm * 10);
+  if (!Number.isSafeInteger(thicknessTicks) || thicknessTicks <= 0) throw new Error("Levha grubu kalınlığı güvenli 0.1 mm grup anahtarına yuvarlanmalıdır.");
+  const groupId = validateStockSheetGroupId(value.groupId, "Levha grubu kimliği");
+  if (groupId !== JSON.stringify([materialId, thicknessTicks])) throw new Error("Levha grubu kimliği malzeme ve normalize mm kalınlığıyla uyuşmuyor.");
+  const sourcePartIds = requireSortedIdentifiersAllowEmpty(value.sourcePartIds, "Levha grubu Part kimlikleri");
+  const sheetCount = requireSafeInteger(value.sheetCount, "Levha grubu levha adedi", 1);
+  const pricePerSheetMinor = requireSafeInteger(value.pricePerSheetMinor, "Levha grubu birim fiyatı");
+  const stockSheetCostMinor = requireSafeInteger(value.stockSheetCostMinor, "Levha grubu maliyeti");
+  const expectedCost = BigInt(sheetCount) * BigInt(pricePerSheetMinor);
+  if (expectedCost > BigInt(Number.MAX_SAFE_INTEGER) || expectedCost !== BigInt(stockSheetCostMinor)) {
+    throw new Error("Levha grubu maliyeti levha adedi ve birim fiyatıyla uyuşmuyor.");
+  }
+  const groupCurrencyCode = requireText(value.currencyCode, "Levha grubu para birimi", 3);
+  if (!currencyPattern.test(groupCurrencyCode) || groupCurrencyCode !== currencyCode) throw new Error("Levha grubu para birimi karşılaştırma para birimiyle uyuşmalıdır.");
+  const sourceReference = value.sourceReference === undefined ? undefined : requireText(value.sourceReference, "Levha grubu fiyat referansı", 512);
+  return {
+    groupId, materialId, thicknessMm: value.thicknessMm, sourcePartIds, sheetCount,
+    pricePerSheetMinor, stockSheetCostMinor, currencyCode: groupCurrencyCode,
+    ...(sourceReference === undefined ? {} : { sourceReference })
+  };
+}
+
+function validateStockSheetManifestCoverage(
+  value: unknown, label: string
+): ProjectQuoteRevisionStockSheetManifestComparison["from"] {
+  if (!isRecord(value)) throw new Error(label + " geçerli bir nesne olmalıdır.");
+  requireExactKeys(value, new Set(["basis", "materialCostBasisSchemaVersion", "manifestVersion", "partCount"]), label);
+  const basis = value.basis;
+  if (basis !== null && basis !== "net-consumption" && basis !== "stock-sheet-purchase") throw new Error(label + " maliyet temeli desteklenmiyor.");
+  const materialCostBasisSchemaVersion = value.materialCostBasisSchemaVersion;
+  if (materialCostBasisSchemaVersion !== null && materialCostBasisSchemaVersion !== 1 && materialCostBasisSchemaVersion !== 2) throw new Error(label + " maliyet temeli sürümü desteklenmiyor.");
+  const manifestVersion = value.manifestVersion;
+  if (manifestVersion !== null && manifestVersion !== 2) throw new Error(label + " manifest sürümü desteklenmiyor.");
+  const partCount = value.partCount === null ? null : requireSafeInteger(value.partCount, label + " Part adedi");
+  if ((manifestVersion === 2) !== (partCount !== null)) throw new Error(label + " manifest Part adedi v2 kapsamıyla uyuşmuyor.");
+  if (basis === null && (materialCostBasisSchemaVersion !== null || manifestVersion !== null)) throw new Error(label + " maliyet temeli olmayan snapshot manifest taşıyamaz.");
+  if (basis === "net-consumption" && ((materialCostBasisSchemaVersion !== 1 && materialCostBasisSchemaVersion !== 2) || manifestVersion !== null)) throw new Error(label + " net tüketim kapsamı geçersiz.");
+  if (basis === "stock-sheet-purchase") {
+    if (materialCostBasisSchemaVersion !== 1 && materialCostBasisSchemaVersion !== 2) throw new Error(label + " levha satın alma sürümü geçersiz.");
+    if ((manifestVersion === 2 && materialCostBasisSchemaVersion !== 2) ||
+        (manifestVersion === null && (materialCostBasisSchemaVersion !== 1 || partCount !== null))) throw new Error(label + " levha satın alma manifest kapsamı geçersiz.");
+  }
+  return {
+    basis: basis as ProjectQuoteRevisionStockSheetManifestComparison["from"]["basis"],
+    materialCostBasisSchemaVersion: materialCostBasisSchemaVersion as ProjectQuoteRevisionStockSheetManifestComparison["from"]["materialCostBasisSchemaVersion"],
+    manifestVersion: manifestVersion as ProjectQuoteRevisionStockSheetManifestComparison["from"]["manifestVersion"],
+    partCount
+  };
+}
+
+function validateStockSheetManifestComparison(value: unknown): ProjectQuoteRevisionStockSheetManifestComparison {
+  if (!isRecord(value)) throw new Error("Levha manifest karşılaştırması nesne olmalıdır.");
+  requireExactKeys(value, new Set(["schemaVersion", "from", "to", "status", "counts", "changes"]), "Levha manifest karşılaştırması");
+  if (value.schemaVersion !== 1) throw new Error("Levha manifest karşılaştırma sürümü desteklenmiyor.");
+  const from = validateStockSheetManifestCoverage(value.from, "Başlangıç manifest kapsamı");
+  const to = validateStockSheetManifestCoverage(value.to, "Hedef manifest kapsamı");
+  const expectedStatus = from.manifestVersion === 2 ? (to.manifestVersion === 2 ? "comparable" : "to-unavailable")
+    : (to.manifestVersion === 2 ? "from-unavailable" : "both-unavailable");
+  if (value.status !== expectedStatus) throw new Error("Levha manifest karşılaştırma durumu kapsamla uyuşmuyor.");
+  if (expectedStatus !== "comparable") {
+    if (value.counts !== null || value.changes !== null) throw new Error("Eksik manifest kapsamından Part sayaç veya farkı üretilemez.");
+    return { schemaVersion: 1, from, to, status: expectedStatus as ProjectQuoteRevisionStockSheetManifestComparison["status"], counts: null, changes: null };
+  }
+  if (from.basis !== "stock-sheet-purchase" || to.basis !== "stock-sheet-purchase" ||
+      from.materialCostBasisSchemaVersion !== 2 || to.materialCostBasisSchemaVersion !== 2 ||
+      from.partCount === null || to.partCount === null) throw new Error("Karşılaştırılabilir manifest iki doğrulanmış schema-v2 levha satın alma kapsamı gerektirir.");
+  if (!isRecord(value.counts)) throw new Error("Levha manifest sayaçları nesne olmalıdır.");
+  requireExactKeys(value.counts, new Set(["fromPartCount", "toPartCount", "addedPartCount", "removedPartCount", "unchangedPartCount"]), "Levha manifest sayaçları");
+  const counts = {
+    fromPartCount: requireSafeInteger(value.counts.fromPartCount, "Başlangıç manifest Part adedi"),
+    toPartCount: requireSafeInteger(value.counts.toPartCount, "Hedef manifest Part adedi"),
+    addedPartCount: requireSafeInteger(value.counts.addedPartCount, "Eklenen manifest Part adedi"),
+    removedPartCount: requireSafeInteger(value.counts.removedPartCount, "Kaldırılan manifest Part adedi"),
+    unchangedPartCount: requireSafeInteger(value.counts.unchangedPartCount, "Değişmeyen manifest Part adedi")
+  };
+  if (counts.fromPartCount !== from.partCount || counts.toPartCount !== to.partCount ||
+      counts.fromPartCount !== counts.removedPartCount + counts.unchangedPartCount ||
+      counts.toPartCount !== counts.addedPartCount + counts.unchangedPartCount) throw new Error("Levha manifest Part sayaçları kapsamla uzlaşmıyor.");
+  if (!Array.isArray(value.changes) || value.changes.length > 10_000) throw new Error("Levha manifest Part fark listesi geçersiz.");
+  const changes = value.changes.map((entry, index) => {
+    if (!isRecord(entry)) throw new Error("Levha manifest farkı " + (index + 1) + " nesne olmalıdır.");
+    requireExactKeys(entry, new Set(["type", "partId"]), "Levha manifest farkı");
+    if (entry.type !== "added" && entry.type !== "removed") throw new Error("Levha manifest fark türü geçersiz.");
+    return { type: entry.type, partId: requireIdentifier(entry.partId, "Levha manifest Part kimliği") };
+  });
+  if (changes.some((change, index) => index > 0 && changes[index - 1].partId >= change.partId) ||
+      changes.filter(change => change.type === "added").length !== counts.addedPartCount ||
+      changes.filter(change => change.type === "removed").length !== counts.removedPartCount ||
+      changes.length !== counts.addedPartCount + counts.removedPartCount) throw new Error("Levha manifest Part farkları sıralı ve sayaçlarla tutarlı olmalıdır.");
+  return { schemaVersion: 1, from, to, status: "comparable", counts, changes };
+}
+
+function validateStockSheetGroupChange(value: unknown, currencyCode: string): ProjectQuoteRevisionStockSheetGroupChange {
+  if (!isRecord(value)) throw new Error("Levha grubu farkı nesne olmalıdır.");
+  requireExactKeys(value, new Set(["type", "groupId", "from", "to", "changedFields"]), "Levha grubu farkı");
+  if (value.type !== "added" && value.type !== "removed" && value.type !== "changed") throw new Error("Levha grubu fark türü desteklenmiyor.");
+  const groupId = validateStockSheetGroupId(value.groupId, "Levha grubu fark kimliği");
+  const from = value.from === null ? null : validateStockSheetGroupSnapshot(value.from, currencyCode);
+  const to = value.to === null ? null : validateStockSheetGroupSnapshot(value.to, currencyCode);
+  if ((from !== null && from.groupId !== groupId) || (to !== null && to.groupId !== groupId)) throw new Error("Levha grubu fark kimliği snapshot kimliğiyle uyuşmuyor.");
+  if (!Array.isArray(value.changedFields)) throw new Error("Levha grubu changedFields listesi olmalıdır.");
+  const allowedFields = new Set(["sourcePartIds", "sheetCount", "pricePerSheetMinor", "stockSheetCostMinor", "sourceReference"]);
+  const changedFields = value.changedFields.map(field => {
+    if (typeof field !== "string" || !allowedFields.has(field)) throw new Error("Levha grubu changedFields anahtarı desteklenmiyor.");
+    return field as ProjectQuoteRevisionStockSheetGroupChangedField;
+  });
+  if (value.type === "added") {
+    if (from !== null || to === null || changedFields.length !== 0) throw new Error("Eklenen levha grubu yalnızca hedef snapshot içermelidir.");
+  } else if (value.type === "removed") {
+    if (from === null || to !== null || changedFields.length !== 0) throw new Error("Kaldırılan levha grubu yalnızca başlangıç snapshot içermelidir.");
+  } else {
+    if (from === null || to === null) throw new Error("Değişen levha grubu iki snapshot içermelidir.");
+    const expectedFields: ProjectQuoteRevisionStockSheetGroupChangedField[] = [];
+    if (JSON.stringify(from.sourcePartIds) !== JSON.stringify(to.sourcePartIds)) expectedFields.push("sourcePartIds");
+    if (from.sheetCount !== to.sheetCount) expectedFields.push("sheetCount");
+    if (from.pricePerSheetMinor !== to.pricePerSheetMinor) expectedFields.push("pricePerSheetMinor");
+    if (from.stockSheetCostMinor !== to.stockSheetCostMinor) expectedFields.push("stockSheetCostMinor");
+    if ((from.sourceReference ?? null) !== (to.sourceReference ?? null)) expectedFields.push("sourceReference");
+    if (expectedFields.length === 0 || JSON.stringify(changedFields) !== JSON.stringify(expectedFields)) throw new Error("Levha grubu changedFields snapshot farkları ve sabit sıralamayla uyuşmuyor.");
+  }
+  return { type: value.type, groupId, from, to, changedFields };
+}
+
+type ExpectedQuoteComparison = Pick<
+  ProjectQuoteRevisionComparison,
+  "projectId" | "fromRevisionId" | "fromRevisionNumber" | "toRevisionId" | "toRevisionNumber" |
+  "currencyCode" | "fromGrandTotalMinor" | "toGrandTotalMinor" | "grandTotalDeltaMinor" | "categoryDeltasMinor"
+>;
+
+function validateStockSheetGroupComparison(value: unknown, expected: ExpectedQuoteComparison): ProjectQuoteRevisionStockSheetGroupComparison {
+  if (!isRecord(value)) throw new Error("Levha grubu teklif karşılaştırması nesne olmalıdır.");
+  requireExactKeys(value, new Set([
+    "schemaVersion", "projectId", "fromRevisionId", "fromRevisionNumber", "toRevisionId", "toRevisionNumber",
+    "currencyCode", "fromStockSheetCostMinor", "toStockSheetCostMinor", "stockSheetCostDeltaMinor",
+    "fromSheetCount", "toSheetCount", "sheetCountDelta", "fromMaterialCategoryTotalMinor",
+    "toMaterialCategoryTotalMinor", "materialCategoryDeltaMinor", "fromGrandTotalMinor",
+    "toGrandTotalMinor", "grandTotalDeltaMinor", "categoryDeltasMinor", "groupCounts",
+    "stockSheetPartCounts", "stockSheetPartChanges", "stockSheetManifestComparison", "groupChanges"
+  ]), "Levha grubu teklif karşılaştırması");
+  if (value.schemaVersion !== 1) throw new Error("Levha grubu teklif karşılaştırma sürümü desteklenmiyor.");
+  const projectId = requireIdentifier(value.projectId, "Levha grubu proje kimliği");
+  const fromRevisionId = requireIdentifier(value.fromRevisionId, "Levha grubu başlangıç revizyonu");
+  const toRevisionId = requireIdentifier(value.toRevisionId, "Levha grubu hedef revizyonu");
+  const fromRevisionNumber = requireSafeInteger(value.fromRevisionNumber, "Levha grubu başlangıç revizyon numarası", 1);
+  const toRevisionNumber = requireSafeInteger(value.toRevisionNumber, "Levha grubu hedef revizyon numarası", 1);
+  if (toRevisionNumber <= fromRevisionNumber || fromRevisionId === toRevisionId) throw new Error("Levha grubu hedef revizyonu başlangıç revizyonundan yeni olmalıdır.");
+  if (projectId !== expected.projectId || fromRevisionId !== expected.fromRevisionId ||
+      fromRevisionNumber !== expected.fromRevisionNumber || toRevisionId !== expected.toRevisionId ||
+      toRevisionNumber !== expected.toRevisionNumber) throw new Error("Levha grubu revizyon kimlikleri ana karşılaştırmayla uyuşmuyor.");
+
+  const currencyCode = requireText(value.currencyCode, "Levha grubu para birimi", 3);
+  if (!currencyPattern.test(currencyCode) || currencyCode !== expected.currencyCode) throw new Error("Levha grubu para birimi ana karşılaştırmayla uyuşmuyor.");
+  const fromStockSheetCostMinor = requireSafeInteger(value.fromStockSheetCostMinor, "Başlangıç levha maliyeti");
+  const toStockSheetCostMinor = requireSafeInteger(value.toStockSheetCostMinor, "Hedef levha maliyeti");
+  const stockSheetCostDeltaMinor = requireSafeInteger(value.stockSheetCostDeltaMinor, "Levha maliyet farkı", Number.MIN_SAFE_INTEGER);
+  if (BigInt(toStockSheetCostMinor) - BigInt(fromStockSheetCostMinor) !== BigInt(stockSheetCostDeltaMinor)) throw new Error("Levha maliyet farkı başlangıç/hedef toplamlarıyla uyuşmuyor.");
+  const fromSheetCount = requireSafeInteger(value.fromSheetCount, "Başlangıç levha adedi");
+  const toSheetCount = requireSafeInteger(value.toSheetCount, "Hedef levha adedi");
+  const sheetCountDelta = requireSafeInteger(value.sheetCountDelta, "Levha adedi farkı", Number.MIN_SAFE_INTEGER);
+  if (BigInt(toSheetCount) - BigInt(fromSheetCount) !== BigInt(sheetCountDelta)) throw new Error("Levha adedi farkı başlangıç/hedef adetleriyle uyuşmuyor.");
+  const fromMaterialCategoryTotalMinor = requireSafeInteger(value.fromMaterialCategoryTotalMinor, "Başlangıç malzeme kategori toplamı");
+  const toMaterialCategoryTotalMinor = requireSafeInteger(value.toMaterialCategoryTotalMinor, "Hedef malzeme kategori toplamı");
+  const materialCategoryDeltaMinor = requireSafeInteger(value.materialCategoryDeltaMinor, "Malzeme kategori farkı", Number.MIN_SAFE_INTEGER);
+  if (BigInt(toMaterialCategoryTotalMinor) - BigInt(fromMaterialCategoryTotalMinor) !== BigInt(materialCategoryDeltaMinor)) throw new Error("Malzeme kategori farkı başlangıç/hedef toplamlarıyla uyuşmuyor.");
+  const fromGrandTotalMinor = requireSafeInteger(value.fromGrandTotalMinor, "Levha grubu başlangıç genel toplamı");
+  const toGrandTotalMinor = requireSafeInteger(value.toGrandTotalMinor, "Levha grubu hedef genel toplamı");
+  const grandTotalDeltaMinor = requireSafeInteger(value.grandTotalDeltaMinor, "Levha grubu genel toplam farkı", Number.MIN_SAFE_INTEGER);
+  if (fromGrandTotalMinor !== expected.fromGrandTotalMinor || toGrandTotalMinor !== expected.toGrandTotalMinor ||
+      grandTotalDeltaMinor !== expected.grandTotalDeltaMinor ||
+      BigInt(toGrandTotalMinor) - BigInt(fromGrandTotalMinor) !== BigInt(grandTotalDeltaMinor)) throw new Error("Levha grubu genel toplamları ana karşılaştırmayla uyuşmuyor.");
+
+  if (!isRecord(value.categoryDeltasMinor)) throw new Error("Levha grubu kategori farkları nesne olmalıdır.");
+  requireExactKeys(value.categoryDeltasMinor, categoryKeys, "Levha grubu kategori farkları");
+  const categoryDeltasMinor = {} as Record<ProjectQuoteCostCategory, number>;
+  let categoryDeltaTotal = 0n;
+  for (const category of categories) {
+    const delta = requireSafeInteger(value.categoryDeltasMinor[category], "Levha grubu " + category + " kategori farkı", Number.MIN_SAFE_INTEGER);
+    if (delta !== expected.categoryDeltasMinor[category]) throw new Error("Levha grubu kategori farkları ana karşılaştırmayla uyuşmuyor.");
+    categoryDeltasMinor[category] = delta;
+    categoryDeltaTotal += BigInt(delta);
+  }
+  if (categoryDeltaTotal !== BigInt(grandTotalDeltaMinor) || categoryDeltasMinor.material !== materialCategoryDeltaMinor) throw new Error("Levha grubu kategori farkları malzeme/genel toplamla uzlaşmıyor.");
+
+  if (!isRecord(value.groupCounts)) throw new Error("Levha grubu sayaçları nesne olmalıdır.");
+  requireExactKeys(value.groupCounts, new Set(["addedGroupCount", "removedGroupCount", "changedGroupCount", "unchangedGroupCount"]), "Levha grubu sayaçları");
+  const groupCounts = {
+    addedGroupCount: requireSafeInteger(value.groupCounts.addedGroupCount, "Eklenen levha grubu adedi"),
+    removedGroupCount: requireSafeInteger(value.groupCounts.removedGroupCount, "Kaldırılan levha grubu adedi"),
+    changedGroupCount: requireSafeInteger(value.groupCounts.changedGroupCount, "Değişen levha grubu adedi"),
+    unchangedGroupCount: requireSafeInteger(value.groupCounts.unchangedGroupCount, "Değişmeyen levha grubu adedi")
+  };
+
+  if (!isRecord(value.stockSheetPartCounts)) throw new Error("Levha Part sayaçları nesne olmalıdır.");
+  requireExactKeys(value.stockSheetPartCounts, new Set([
+    "fromPartCount", "toPartCount", "addedPartCount", "removedPartCount", "movedPartCount", "unchangedPartCount"
+  ]), "Levha Part sayaçları");
+  const stockSheetPartCounts: ProjectQuoteRevisionStockSheetPartChangeCounts = {
+    fromPartCount: requireSafeInteger(value.stockSheetPartCounts.fromPartCount, "Başlangıç levha Part adedi"),
+    toPartCount: requireSafeInteger(value.stockSheetPartCounts.toPartCount, "Hedef levha Part adedi"),
+    addedPartCount: requireSafeInteger(value.stockSheetPartCounts.addedPartCount, "Eklenen levha Part adedi"),
+    removedPartCount: requireSafeInteger(value.stockSheetPartCounts.removedPartCount, "Kaldırılan levha Part adedi"),
+    movedPartCount: requireSafeInteger(value.stockSheetPartCounts.movedPartCount, "Taşınan levha Part adedi"),
+    unchangedPartCount: requireSafeInteger(value.stockSheetPartCounts.unchangedPartCount, "Değişmeyen levha Part adedi")
+  };
+  if (stockSheetPartCounts.fromPartCount !== stockSheetPartCounts.removedPartCount + stockSheetPartCounts.movedPartCount + stockSheetPartCounts.unchangedPartCount ||
+      stockSheetPartCounts.toPartCount !== stockSheetPartCounts.addedPartCount + stockSheetPartCounts.movedPartCount + stockSheetPartCounts.unchangedPartCount) throw new Error("Levha Part sayaçları başlangıç/hedef üyelikleriyle uzlaşmıyor.");
+
+  if (!Array.isArray(value.stockSheetPartChanges) || value.stockSheetPartChanges.length > 10_000) throw new Error("Levha Part fark listesi geçersiz.");
+  const stockSheetPartChanges: ProjectQuoteRevisionStockSheetPartChange[] = value.stockSheetPartChanges.map((entry, index) => {
+    if (!isRecord(entry)) throw new Error("Levha Part farkı " + (index + 1) + " nesne olmalıdır.");
+    requireExactKeys(entry, new Set(["type", "partId", "fromGroupId", "toGroupId"]), "Levha Part farkı");
+    if (entry.type !== "added" && entry.type !== "removed" && entry.type !== "moved") throw new Error("Levha Part fark türü desteklenmiyor.");
+    const partId = requireIdentifier(entry.partId, "Levha Part kimliği");
+    const fromGroupId = entry.fromGroupId === null ? null : validateStockSheetGroupId(entry.fromGroupId, "Başlangıç levha grup kimliği");
+    const toGroupId = entry.toGroupId === null ? null : validateStockSheetGroupId(entry.toGroupId, "Hedef levha grup kimliği");
+    if ((entry.type === "added" && (fromGroupId !== null || toGroupId === null)) ||
+        (entry.type === "removed" && (fromGroupId === null || toGroupId !== null)) ||
+        (entry.type === "moved" && (fromGroupId === null || toGroupId === null || fromGroupId === toGroupId))) throw new Error("Levha Part fark türü grup kimlikleriyle uyuşmuyor.");
+    return { type: entry.type, partId, fromGroupId, toGroupId };
+  });
+  if (stockSheetPartChanges.some((change, index) => index > 0 && stockSheetPartChanges[index - 1].partId >= change.partId) ||
+      stockSheetPartChanges.filter(change => change.type === "added").length !== stockSheetPartCounts.addedPartCount ||
+      stockSheetPartChanges.filter(change => change.type === "removed").length !== stockSheetPartCounts.removedPartCount ||
+      stockSheetPartChanges.filter(change => change.type === "moved").length !== stockSheetPartCounts.movedPartCount ||
+      stockSheetPartChanges.length !== stockSheetPartCounts.addedPartCount + stockSheetPartCounts.removedPartCount + stockSheetPartCounts.movedPartCount) throw new Error("Levha Part farkları sıralı ve sayaçlarla tutarlı olmalıdır.");
+
+  const stockSheetManifestComparison = validateStockSheetManifestComparison(value.stockSheetManifestComparison);
+  if (stockSheetManifestComparison.status === "comparable") {
+    if (stockSheetManifestComparison.counts === null || stockSheetManifestComparison.changes === null) throw new Error("Karşılaştırılabilir manifest sayaç/fark verisi eksik.");
+    if (stockSheetPartCounts.fromPartCount !== stockSheetManifestComparison.counts.fromPartCount ||
+        stockSheetPartCounts.toPartCount !== stockSheetManifestComparison.counts.toPartCount) throw new Error("Levha grubu Part sayaçları aggregate manifest kapsamıyla uyuşmuyor.");
+    const expectedManifestChanges = stockSheetPartChanges.filter(change => change.type !== "moved").map(change => ({ type: change.type, partId: change.partId }));
+    if (JSON.stringify(stockSheetManifestComparison.changes) !== JSON.stringify(expectedManifestChanges)) throw new Error("Levha grubu Part ekleme/kaldırma farkları aggregate manifestle uyuşmuyor.");
+  }
+
+  if (!Array.isArray(value.groupChanges) || value.groupChanges.length > 10_000) throw new Error("Levha grubu fark listesi geçersiz.");
+  const groupChanges = value.groupChanges.map(entry => validateStockSheetGroupChange(entry, currencyCode));
+  if (groupChanges.some((change, index) => index > 0 && groupChanges[index - 1].groupId >= change.groupId) ||
+      groupChanges.filter(change => change.type === "added").length !== groupCounts.addedGroupCount ||
+      groupChanges.filter(change => change.type === "removed").length !== groupCounts.removedGroupCount ||
+      groupChanges.filter(change => change.type === "changed").length !== groupCounts.changedGroupCount ||
+      groupChanges.length !== groupCounts.addedGroupCount + groupCounts.removedGroupCount + groupCounts.changedGroupCount) throw new Error("Levha grubu farkları sıralı ve sayaçlarla tutarlı olmalıdır.");
+  const groupCostDelta = groupChanges.reduce((total, change) =>
+    total + BigInt(change.to?.stockSheetCostMinor ?? 0) - BigInt(change.from?.stockSheetCostMinor ?? 0), 0n);
+  const groupSheetCountDelta = groupChanges.reduce((total, change) =>
+    total + BigInt(change.to?.sheetCount ?? 0) - BigInt(change.from?.sheetCount ?? 0), 0n);
+  if (groupCostDelta !== BigInt(stockSheetCostDeltaMinor) || groupSheetCountDelta !== BigInt(sheetCountDelta)) throw new Error("Levha grubu farkları toplam maliyet ve levha adedi farkıyla uzlaşmıyor.");
+  const fromPartOwners = new Set<string>(), toPartOwners = new Set<string>();
+  for (const change of groupChanges) {
+    for (const [side, group, owners] of [["from", change.from, fromPartOwners], ["to", change.to, toPartOwners]] as const) {
+      if (group === null) continue;
+      for (const partId of group.sourcePartIds) {
+        if (owners.has(partId)) throw new Error(side + " revizyonunda Part birden fazla levha grubuna atanamaz.");
+        owners.add(partId);
+      }
+    }
+  }
+
+  return {
+    schemaVersion: 1, projectId, fromRevisionId, fromRevisionNumber, toRevisionId, toRevisionNumber, currencyCode,
+    fromStockSheetCostMinor, toStockSheetCostMinor, stockSheetCostDeltaMinor, fromSheetCount, toSheetCount, sheetCountDelta,
+    fromMaterialCategoryTotalMinor, toMaterialCategoryTotalMinor, materialCategoryDeltaMinor,
+    fromGrandTotalMinor, toGrandTotalMinor, grandTotalDeltaMinor, categoryDeltasMinor, groupCounts,
+    stockSheetPartCounts, stockSheetPartChanges, stockSheetManifestComparison, groupChanges
+  };
+}
+
+function validateComparison(
+  value: unknown,
+  allowResourceIdentity: boolean,
+  allowHardwareBom: boolean,
+  allowStockSheetGroupComparison: boolean
+): ProjectQuoteRevisionComparison {
   if (!isRecord(value)) throw new Error("Teklif revizyon karşılaştırması geçerli bir nesne olmalıdır.");
-  requireExactKeys(value, comparisonKeys, "Teklif revizyon karşılaştırması");
+  const allowedComparisonKeys = allowStockSheetGroupComparison ? new Set([...comparisonKeys, "stockSheetGroupComparison"]) : comparisonKeys;
+  const requiredComparisonKeys = allowStockSheetGroupComparison ? new Set([...comparisonKeys, "stockSheetGroupComparison"]) : comparisonKeys;
+  requireAllowedKeys(value, allowedComparisonKeys, "Teklif revizyon karşılaştırması");
+  requireRequiredKeys(value, requiredComparisonKeys, "Teklif revizyon karşılaştırması");
   if (value.schemaVersion !== 1) throw new Error("Desteklenmeyen teklif karşılaştırma sürümü.");
   const projectId = requireIdentifier(value.projectId, "Proje kimliği");
   const fromRevisionId = requireIdentifier(value.fromRevisionId, "Başlangıç revizyon kimliği");
@@ -433,24 +749,27 @@ function validateComparison(value: unknown, allowResourceIdentity: boolean, allo
     return { type, from, to };
   });
 
+  const stockSheetGroupComparison = allowStockSheetGroupComparison
+    ? validateStockSheetGroupComparison(value.stockSheetGroupComparison, {
+        projectId, fromRevisionId, fromRevisionNumber, toRevisionId, toRevisionNumber,
+        currencyCode, fromGrandTotalMinor, toGrandTotalMinor, grandTotalDeltaMinor, categoryDeltasMinor
+      })
+    : undefined;
+
   for (const category of categories) {
-    if (categoryLineDeltas.get(category) !== BigInt(categoryDeltasMinor[category])) {
-      throw new Error(category + " satır farkları kategori toplam farkıyla uyuşmuyor.");
+    const stockSheetCostDelta = category === "material" && stockSheetGroupComparison !== undefined
+      ? BigInt(stockSheetGroupComparison.stockSheetCostDeltaMinor)
+      : 0n;
+    const expectedLineDelta = BigInt(categoryDeltasMinor[category]) - stockSheetCostDelta;
+    if (categoryLineDeltas.get(category) !== expectedLineDelta) {
+      throw new Error(category + " satır ve levha grubu farkları kategori toplamıyla uyuşmuyor.");
     }
   }
 
   return {
-    schemaVersion: 1,
-    projectId,
-    fromRevisionId,
-    fromRevisionNumber,
-    toRevisionId,
-    toRevisionNumber,
-    currencyCode,
-    fromGrandTotalMinor,
-    toGrandTotalMinor,
-    grandTotalDeltaMinor,
-    categoryDeltasMinor,
+    schemaVersion: 1, projectId, fromRevisionId, fromRevisionNumber, toRevisionId, toRevisionNumber,
+    currencyCode, fromGrandTotalMinor, toGrandTotalMinor, grandTotalDeltaMinor, categoryDeltasMinor,
+    ...(stockSheetGroupComparison === undefined ? {} : { stockSheetGroupComparison }),
     lineChanges
   };
 }
@@ -474,13 +793,15 @@ export function serializeProjectQuoteRevisionComparisonFile(
     if (!Array.isArray(resultValue.diagnostics) || resultValue.diagnostics.length !== 0) {
       throw new Error("Hazır teklif karşılaştırması tanı/engel içermemelidir.");
     }
-    const comparison = validateComparison(resultValue.comparison, true, true);
+    const hasStockSheetGroupComparison = isRecord(resultValue.comparison) &&
+      Object.prototype.hasOwnProperty.call(resultValue.comparison, "stockSheetGroupComparison");
+    const comparison = validateComparison(resultValue.comparison, true, true, hasStockSheetGroupComparison);
     const hasHardwareBomMetadata = comparison.lineChanges.some(change =>
       [change.from, change.to].some(line => line !== null && [...hardwareMetadataKeys].some(key => Object.prototype.hasOwnProperty.call(line, key)))
     );
     const file: ProjectQuoteRevisionComparisonFile = {
       fileType: PROJECT_QUOTE_REVISION_COMPARISON_FILE_TYPE,
-      schemaVersion: hasHardwareBomMetadata ? 3 : 2,
+      schemaVersion: hasStockSheetGroupComparison ? 4 : hasHardwareBomMetadata ? 3 : 2,
       comparison
     };
     const json = JSON.stringify(file);
@@ -495,7 +816,7 @@ export function serializeProjectQuoteRevisionComparisonFile(
   }
 }
 
-/** Parses strict legacy JSON v1, resource-aware JSON v2, or hardware-BOM-aware JSON v3 comparison envelopes. */
+/** Parses strict legacy JSON v1, resource-aware JSON v2, hardware-BOM JSON v3, or stock-sheet-aware JSON v4 comparison envelopes. */
 export function parseProjectQuoteRevisionComparisonFile(
   jsonValue: unknown
 ): ProjectQuoteRevisionComparisonFileParseResult {
@@ -516,9 +837,13 @@ export function parseProjectQuoteRevisionComparisonFile(
     if (parsed.fileType !== PROJECT_QUOTE_REVISION_COMPARISON_FILE_TYPE) {
       throw new Error("Dosya türü MobilyaCAD teklif karşılaştırması değildir.");
     }
-    if (parsed.schemaVersion !== 1 && parsed.schemaVersion !== 2 && parsed.schemaVersion !== 3) throw new Error("Desteklenmeyen teklif karşılaştırma JSON sürümü.");
-    const schemaVersion = parsed.schemaVersion as 1 | 2 | 3;
-    const comparison = deepFreeze(validateComparison(parsed.comparison, schemaVersion >= 2, schemaVersion === 3));
+    if (parsed.schemaVersion !== 1 && parsed.schemaVersion !== 2 && parsed.schemaVersion !== 3 && parsed.schemaVersion !== 4) {
+      throw new Error("Desteklenmeyen teklif karşılaştırma JSON sürümü.");
+    }
+    const schemaVersion = parsed.schemaVersion as 1 | 2 | 3 | 4;
+    const comparison = deepFreeze(validateComparison(
+      parsed.comparison, schemaVersion >= 2, schemaVersion >= 3, schemaVersion === 4
+    ));
     const file = deepFreeze({
       fileType: PROJECT_QUOTE_REVISION_COMPARISON_FILE_TYPE,
       schemaVersion,

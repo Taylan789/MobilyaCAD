@@ -3034,3 +3034,18 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Known limits:** Test/contract coverage only; no runtime pricing algorithm, supplier data, frontend, adapter, geometry, nesting, CNC or machine output changed. No prices or sheet quantities are recommended. Viewport p95/memory remain NOT MEASURED; physical workshop validation remains human-only.
 - **Parallel ownership:** No frontend/**, adapter/benchmark-owned, workflow, secret/setting, helper-agent branch or main files changed. UI-owned INT-003 remains separate; INT-002/PERF-001 remain specialist-owned.
 - **Next:** DOM-264 — round-trip zero-Part group cost/sheet-count revisions through quote-history append and standalone comparison JSON without changing manifest availability or Part-delta semantics.
+
+
+## 30 Kasım 2026 03:39 TRT — DOM-264 IMPLEMENTED; EXACT-SHA VERIFICATION PENDING
+
+- **Base HEAD:** 81ba800bd76e0e3babee4995a9b6dc6ed4f5a7a8 on dev/github-work.
+- **Visible test-site baseline:** UI-owned viewport-toolbar and material-thickness responsive improvements are present at this HEAD; CI, QA and Pages deployment completed successfully. This domain commit does not touch frontend files.
+- **Delivery:** Quote-history append now has an end-to-end regression for zero-Part stock-sheet groups across both-unavailable, from-unavailable and to-unavailable aggregate manifest states. The resulting monetary comparison retains group-level sheet count, per-sheet price, derived cost, currency/source reference and zero Part membership.
+- **Standalone export:** Monetary comparison JSON v4 carries the nested stock-sheet group comparison. Strict parsing checks canonical group identity, normalized thickness key, empty/sorted Part lists, sheet-count × unit-price arithmetic, changed fields, group/Part counts, manifest coverage, and group/category/grand-total reconciliation. Existing JSON v1-v3 remain supported; v4 rejects tampered group costs.
+- **Changed files:** domain/production/projectQuoteRevisionComparisonFile.ts, domain/production/projectQuoteRevision.test.mjs, domain/production/projectQuoteRevisionComparisonFile.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md, AI_PROGRESS.md.
+- **Implementation commit:** this delivery commit; exact SHA and Actions run IDs will be recorded in the verification follow-up.
+- **Automatic verification:** CI, QA Test and Pages are expected to trigger from this push. No result is claimed until the exact-HEAD Actions runs complete.
+- **Known limits:** No frontend or CSV adapter change; no new price defaults, nesting/CNC/machine output or physical workshop validation. Existing lint warnings and unmeasured viewport p95/memory remain separate checklist gaps.
+- **Parallel ownership:** No frontend/**, adapter/benchmark-owned files, workflow/secrets/settings, helper-agent branch or main changes. Integration/Performance job remains disabled and no specialist branch is assigned; UI-owned PRs remain separate.
+- **AI Developer:** the prior free-model HTTP 429 run is stale relative to this HEAD; a failed-job rerun will be attempted only after this commit and exact-SHA checks, using the workflow's explicit dev/github-work checkout.
+- **Next:** DOM-265 — persist zero-Part stock-sheet quote revisions through the project-file append/save/reopen path without losing the nested comparison or manifest availability.

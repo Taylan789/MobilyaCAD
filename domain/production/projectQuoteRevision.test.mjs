@@ -7837,3 +7837,98 @@ test("DOM-263: zero-Part stock-sheet group cost and sheet-count revisions remain
     assert.ok(Object.isFrozen(comparison), scenario.name + ": result must remain immutable");
   }
 });
+
+
+test("DOM-264: zero-Part stock-sheet cost and sheet-count revisions survive append and standalone comparison JSON v4", () => {
+  const createZeroPartStockSheetSnapshot = ({ sheetCount, pricePerSheetMinor, manifestV2 }) => {
+    const snapshot = setDom143StockSheetGroups(
+      createDom143StockSheetAuditSnapshot({ emptyBase: true }),
+      [{
+        materialId: "mdf-18", thicknessMm: 18, sourcePartIds: [], sheetCount,
+        pricePerSheetMinor, sourceReference: "operator:zero-part-stock-sheet"
+      }]
+    );
+    return manifestV2 ? setDom143StockSheetManifestV2(snapshot) : snapshot;
+  };
+  const scenarios = [
+    { name: "both legacy manifests unavailable", from: { sheetCount: 1, pricePerSheetMinor: 500, manifestV2: false },
+      to: { sheetCount: 3, pricePerSheetMinor: 750, manifestV2: false }, expectedManifestStatus: "both-unavailable" },
+    { name: "from-side legacy manifest unavailable", from: { sheetCount: 1, pricePerSheetMinor: 500, manifestV2: false },
+      to: { sheetCount: 3, pricePerSheetMinor: 750, manifestV2: true }, expectedManifestStatus: "from-unavailable" },
+    { name: "to-side legacy manifest unavailable", from: { sheetCount: 3, pricePerSheetMinor: 750, manifestV2: true },
+      to: { sheetCount: 1, pricePerSheetMinor: 500, manifestV2: false }, expectedManifestStatus: "to-unavailable" }
+  ];
+  for (const scenario of scenarios) {
+    const fromSnapshot = createZeroPartStockSheetSnapshot(scenario.from);
+    const toSnapshot = createZeroPartStockSheetSnapshot(scenario.to);
+    const history = { projectId: "project-42", revisions: [createHistoryRevision({ pricingSnapshot: fromSnapshot })] };
+    const originalHistoryJson = JSON.stringify(history);
+    const appended = appendProjectQuoteRevision(history, {
+      revisionId: "quote-r2", createdAt: "2026-11-30T00:00:00Z", pricingSnapshot: toSnapshot
+    });
+    assert.equal(appended.status, "ready", scenario.name + ": " + appended.diagnostics.join("; "));
+    assert.ok(appended.history);
+    assert.equal(appended.history.revisions.length, 2, scenario.name);
+    assert.equal(appended.history.revisions[1].revisionNumber, 2, scenario.name);
+    assert.equal(appended.history.revisions[1].previousRevisionId, "quote-r1", scenario.name);
+    assert.equal(JSON.stringify(history), originalHistoryJson, scenario.name + ": append must not mutate input history");
+
+    const result = compareProjectQuoteRevisions(appended.history, "quote-r1", "quote-r2");
+    assert.equal(result.status, "ready", scenario.name + ": " + result.diagnostics.join("; "));
+    assert.ok(result.comparison);
+    const comparison = result.comparison;
+    const groupComparison = comparison.stockSheetGroupComparison;
+    assert.ok(groupComparison, scenario.name + ": stock-sheet group comparison must be retained");
+    const fromCostMinor = scenario.from.sheetCount * scenario.from.pricePerSheetMinor;
+    const toCostMinor = scenario.to.sheetCount * scenario.to.pricePerSheetMinor;
+    const expectedCostDeltaMinor = toCostMinor - fromCostMinor;
+    const expectedSheetCountDelta = scenario.to.sheetCount - scenario.from.sheetCount;
+    assert.equal(groupComparison.stockSheetManifestComparison.status, scenario.expectedManifestStatus, scenario.name);
+    assert.equal(groupComparison.stockSheetManifestComparison.counts, null, scenario.name);
+    assert.equal(groupComparison.stockSheetManifestComparison.changes, null, scenario.name);
+    assert.deepEqual(groupComparison.stockSheetPartCounts, {
+      fromPartCount: 0, toPartCount: 0, addedPartCount: 0, removedPartCount: 0, movedPartCount: 0, unchangedPartCount: 0
+    }, scenario.name);
+    assert.deepEqual(groupComparison.stockSheetPartChanges, [], scenario.name);
+    assert.equal(groupComparison.fromStockSheetCostMinor, fromCostMinor, scenario.name);
+    assert.equal(groupComparison.toStockSheetCostMinor, toCostMinor, scenario.name);
+    assert.equal(groupComparison.stockSheetCostDeltaMinor, expectedCostDeltaMinor, scenario.name);
+    assert.equal(groupComparison.fromSheetCount, scenario.from.sheetCount, scenario.name);
+    assert.equal(groupComparison.toSheetCount, scenario.to.sheetCount, scenario.name);
+    assert.equal(groupComparison.sheetCountDelta, expectedSheetCountDelta, scenario.name);
+    assert.equal(groupComparison.categoryDeltasMinor.material, expectedCostDeltaMinor, scenario.name);
+    assert.equal(groupComparison.grandTotalDeltaMinor, expectedCostDeltaMinor, scenario.name);
+    assert.deepEqual(groupComparison.groupCounts, {
+      addedGroupCount: 0, removedGroupCount: 0, changedGroupCount: 1, unchangedGroupCount: 0
+    }, scenario.name);
+    assert.equal(groupComparison.groupChanges.length, 1, scenario.name);
+    const groupChange = groupComparison.groupChanges[0];
+    assert.equal(groupChange.type, "changed", scenario.name);
+    assert.deepEqual(groupChange.changedFields, ["sheetCount", "pricePerSheetMinor", "stockSheetCostMinor"], scenario.name);
+    assert.deepEqual(groupChange.from.sourcePartIds, [], scenario.name);
+    assert.deepEqual(groupChange.to.sourcePartIds, [], scenario.name);
+    assert.equal(groupChange.from.sheetCount, scenario.from.sheetCount, scenario.name);
+    assert.equal(groupChange.to.sheetCount, scenario.to.sheetCount, scenario.name);
+    assert.equal(groupChange.from.pricePerSheetMinor, scenario.from.pricePerSheetMinor, scenario.name);
+    assert.equal(groupChange.to.pricePerSheetMinor, scenario.to.pricePerSheetMinor, scenario.name);
+    assert.equal(groupChange.from.stockSheetCostMinor, fromCostMinor, scenario.name);
+    assert.equal(groupChange.to.stockSheetCostMinor, toCostMinor, scenario.name);
+
+    const serialized = serializeProjectQuoteRevisionComparisonFile(result);
+    assert.equal(serialized.status, "ready", scenario.name + ": " + serialized.diagnostics.join("; "));
+    assert.ok(serialized.json);
+    assert.equal(JSON.parse(serialized.json).schemaVersion, 4, scenario.name);
+    const parsed = parseProjectQuoteRevisionComparisonFile(serialized.json);
+    assert.equal(parsed.status, "ready", scenario.name + ": " + parsed.diagnostics.join("; "));
+    assert.deepEqual(parsed.comparison, comparison, scenario.name);
+    assert.equal(parsed.comparison.stockSheetGroupComparison.stockSheetManifestComparison.status, scenario.expectedManifestStatus, scenario.name);
+    assert.deepEqual(parsed.comparison.stockSheetGroupComparison.groupChanges[0].to.sourcePartIds, [], scenario.name);
+    assert.ok(Object.isFrozen(parsed.comparison.stockSheetGroupComparison.groupChanges[0].to), scenario.name);
+    const tamperedCost = JSON.parse(serialized.json);
+    tamperedCost.comparison.stockSheetGroupComparison.groupChanges[0].to.stockSheetCostMinor += 1;
+    const blockedCost = parseProjectQuoteRevisionComparisonFile(JSON.stringify(tamperedCost));
+    assert.equal(blockedCost.status, "blocked", scenario.name);
+    assert.equal(blockedCost.file, null, scenario.name);
+    assert.equal(blockedCost.comparison, null, scenario.name);
+  }
+});

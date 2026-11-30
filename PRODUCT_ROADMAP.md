@@ -4429,3 +4429,26 @@ The first implementation QA attempt had one stale legacy fixture count (932/933)
 ### Sonraki adım
 
 **DOM-264:** Sıfır-Part levha gruplarındaki sheet-count/cost değişikliklerini teklif revizyonu append ve standalone comparison JSON round-trip boyunca koru; manifest availability ve Part delta sözleşmesini değiştirme.
+
+
+## 30 Kasım 2026 03:39 TRT — DOM-264 IMPLEMENTED; EXACT-SHA VERIFICATION PENDING
+
+**Kullanıcı akışı:** Kullanıcı, Part atanmamış bir levha grubuna adet ve birim fiyat girebilir. Yeni teklif revizyonu eklendiğinde bu ticari değişiklikler hem revizyon karşılaştırmasında hem de bağımsız JSON dosyasında kaybolmamalı; eski/tek taraflı manifestlerden Part farkı türetilmemelidir.
+
+**Bu dilimde:** appendProjectQuoteRevision ile sıfır-Part revizyonu eklenmesi, compareProjectQuoteRevisions içindeki nested stock-sheet grup karşılaştırması ve standalone monetary comparison JSON v4 round-trip'i üç manifest-availability durumunda kapsandı. JSON v4 grup adet/fiyat/maliyet snapshot'larını, changedFields, Part sayaçlarını ve manifest durumunu korur. Tamper testi tutarsız grup maliyetini reddeder. JSON v1-v3 geriye dönük okuma davranışı korunur.
+
+**Kabul kriterleri:** Append kaynak history'yi değiştirmez; revisionNumber/previousRevisionId zinciri korunur; group-level sheetCount, pricePerSheetMinor ve stockSheetCostMinor aynı kalır; aggregate manifest unavailable ise counts/changes null kalır; Part sayıları sıfır ve Part değişiklik listesi boştur; JSON v4 serialize/parse sonucu domain comparison ile birebir aynıdır; bozulmuş grup maliyeti import sırasında bloklanır.
+
+**10/10 checklist delta:** Reliability/data integrity ve quote correctness — zero-Part grup verisi append + bağımsız JSON v4 boyunca kayıpsız taşınır, nested maliyet/adet ve genel toplam tutarlılığı doğrulanır. CAD Core, görünür frontend, CSV adapter geometry/quantity round-trip ve viewport p95/memory bu dilimde değişmedi; p95/memory NOT MEASURED. CNC/makine standardı ve fiziksel atölye uygunluğu insan/üretici doğrulaması gerektirir.
+
+**Değişen dosyalar:** domain/production/projectQuoteRevisionComparisonFile.ts, domain/production/projectQuoteRevision.test.mjs, domain/production/projectQuoteRevisionComparisonFile.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md, AI_PROGRESS.md.
+
+**Exact-SHA verification:** Bu commit için CI, QA Test ve Pages sonuçları henüz görülmedi; doğrulama bekliyor. Test sitesi mevcut başarılı UI baseline'ı olan https://taylan789.github.io/MobilyaCAD/ adresinde 81ba800bd76e0e3babee4995a9b6dc6ed4f5a7a8 SHA'sını gösteriyor; domain commit'i ancak exact-SHA CI/QA/build sonrası yayınlanacak.
+
+### Sıradaki 3–5 küçük görev
+
+1. **DOM-265:** Sıfır-Part levha grubu revizyonlarını proje JSON v2 append/save/reopen/restore boyunca koru; nested grup karşılaştırması ve manifest availability semantiğini kaybetme.
+2. **INT-003 (UI-owned):** JSON v2 envelope startup/new/save/open entegrasyonunu yalnızca frontend sahibinin dalında tamamla.
+3. **INT-002 (specialist-owned):** JSON v2/v3 ve CSV adapter geometry/quantity round-trip kanıtı; adapter/test dosyalarına dokunma.
+4. **PERF-001 (specialist-owned):** 2D/3D viewport p95, scene-update ve memory için tekrarlanabilir baseline; mevcut ölçüm NOT MEASURED.
+5. **QA-003:** INT-001/INT-002 exact-SHA adapter ve uçtan uca export kanıtı gelene kadar BLOCKED.

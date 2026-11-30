@@ -349,7 +349,7 @@ test("unknown fields and unsupported comparison versions are rejected during par
   assert.equal(unknownResult.comparison, null);
 
   const unsupported = JSON.parse(valid.json);
-  unsupported.schemaVersion = 4;
+  unsupported.schemaVersion = 5;
   const unsupportedResult = parseProjectQuoteRevisionComparisonFile(JSON.stringify(unsupported));
   assert.equal(unsupportedResult.status, "blocked");
   assert.equal(unsupportedResult.comparison, null);

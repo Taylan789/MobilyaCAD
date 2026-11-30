@@ -2227,3 +2227,15 @@ This is a provenance and export-validation contract only. It does not change mat
 - Stock-sheet cost, material-category and grand-total deltas must reconcile with the user-entered group sheet-count and unit-price changes. No price, currency, sheet quantity or supplier reference is inferred by the comparison.
 - Regression coverage exercises both-unavailable, from-unavailable and to-unavailable manifest states, including positive and negative sheet-count/cost deltas, while preserving immutable input history.
 - This is a quote-revision comparison contract/test slice. It does not add pricing defaults, change material consumption, modify nesting geometry, emit CNC operations or claim machine/workshop validation.
+
+
+## DOM-264 — Zero-Part stock-sheet revisions in standalone quote comparison JSON v4
+
+- appendProjectQuoteRevision may append a stock-sheet purchase snapshot whose sourcePartIds list is empty; the appended revision keeps its user-entered sheet count, per-sheet price, derived group cost, currency and source reference.
+- compareProjectQuoteRevisions retains the complete stockSheetGroupComparison when either compared revision uses stock-sheet purchase. The monetary standalone comparison file now uses schema v4 when that nested comparison is present; legacy JSON v1-v3 remain strict and unchanged.
+- JSON v4 preserves group snapshots, ordered changedFields, group counts, Part counts/changes and manifest coverage. The parser checks canonical material/thickness group identity, 0.1 mm group-id normalization, empty-or-sorted unique Part IDs, positive sheet quantity, safe integer price/cost arithmetic, currency agreement, group cost/quantity deltas, category totals and grand-total reconciliation.
+- If either aggregate schema-v2 manifest is unavailable, its status remains both-unavailable, from-unavailable or to-unavailable, and aggregate manifest counts/changes remain null. Group-level Part counts remain separate; an empty Part list never creates a Part ID or delta.
+- Stock-sheet purchase group cost is represented by the nested group comparison rather than quote line changes. JSON v4 validation therefore reconciles material line deltas after accounting for stockSheetCostDeltaMinor; it does not double-count panel purchase costs.
+- The JSON v4 import/export path fails closed for inconsistent group snapshots, changed-field lists, totals, manifest coverage or tampered group costs. It does not infer prices, quantities, supplier references, nesting geometry, CNC coordinates, machine standards or workshop safety.
+
+This is a quote-revision append and standalone JSON compatibility slice. It does not add UI integration, CSV support, CNC output or physical workshop validation.
