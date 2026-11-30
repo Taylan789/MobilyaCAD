@@ -4981,16 +4981,18 @@ The first implementation passed CI but QA found the new test assumed a material 
 
 ## DOM-285 — Project JSON v2 sonrası çoklu malzeme verim grubu geçişleri
 
-**Durum:** IMPLEMENTED — exact-SHA CI, QA ve Pages doğrulaması bekleniyor.
+**Durum:** VERIFIED AND DEPLOYED — implementation/test commit [3b9144f4dc1d3d241566d46d678599a4ecb63dfc](https://github.com/Taylan789/MobilyaCAD/commit/3b9144f4dc1d3d241566d46d678599a4ecb63dfc).
 
 **Kullanıcı akışı:** Operatör farklı malzeme/kalınlıklara atanmış birden fazla mobilya için teklif revizyonları kaydeder; bir Part'ın malzeme grubu değişir, bir grup kaldırılır ve yeni bir grup eklenir. Teklif geçmişi boş project JSON v2 dosyasına aktarılır, proje JSON olarak kaydedilip yeniden açılır ve birinci/üçüncü revizyon karşılaştırılır.
 
-**Kabul kriterleri:**
-- Grup ekleme/kaldırma farkları tam materialId@thicknessMm kimlikleriyle hesaplanır.
+**Kabul kriterleri karşılandı:**
+- Grup ekleme/kaldırma farkları tam materialId@thicknessMm kimlikleriyle korunur.
 - Aynı Part ID'nin mdf@18 → birch@15 hareketi Part ekleme/silme değildir; her iki endpoint'in Part listesi ve açık verim girdisi korunur.
 - Aradaki stock-sheet schema v2 revizyonu, seçilmemiş endpoint olduğu için net-consumption schema v3 karşılaştırmasına manifest veya stock-sheet kapsamı taşımaz.
 - Summary/input sırası, project-v2 restore ve strict comparison JSON v5 round-trip doğrulanır; sıra bozulması fail-closed davranır.
 
 **10/10 checklist delta:** Teklif geçmişi / geriye uyumluluk / export güvenilirliği için çoklu grup ekleme-çıkarma ve aynı-Part geçişi project-v2 restore sonrasında otomatik kapsama alındı. CAD geometri/transform, browser dosya aktarımı, CSV adapter fidelity, viewport p95/bellek ve fiziksel CNC kabulü bu dilimle ölçülmedi.
+
+**Exact-SHA doğrulama:** CI [#46532458881](https://github.com/Taylan789/MobilyaCAD/actions/runs/46532458881) SUCCESS; QA [#46532458997](https://github.com/Taylan789/MobilyaCAD/actions/runs/46532458997) SUCCESS — 611/611 frontend + 967/967 domain, strict TypeScript, lint 36 warnings/0 errors, production build, production-only audit 0 vulnerabilities; Pages [#46532458985](https://github.com/Taylan789/MobilyaCAD/actions/runs/46532458985) SUCCESS with exact pages_build_version=3b9144f4dc1d3d241566d46d678599a4ecb63dfc at https://taylan789.github.io/MobilyaCAD/.
 
 **Sonraki küçük işler:** DOM-286 project-v2 restore sonrası yeni çoklu-grup revizyon append ve immutable history/audit; UI-owned INT-003 ayrı frontend hattında; specialist-owned INT-002/PERF-001 ve QA-003 adapter kanıtı bekliyor.
