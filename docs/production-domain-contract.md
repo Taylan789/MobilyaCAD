@@ -2352,3 +2352,17 @@ DOM-270 exact-SHA verification: commit [a9d79fd544a342d38023488ff2b723b2c594a014
 - Frontend integration is additive: existing `stockSheetPartCounts`, `stockSheetPartChanges` and `groupChanges` remain available. A frontend consumer may read `partOwnershipManifest` for full revision-side membership; no frontend file is changed by this domain slice.
 
 **DOM-271 exact-SHA verification:** commit [7e4a594171eb9681b8b6f764f5a74a34c844809f](https://github.com/Taylan789/MobilyaCAD/commit/7e4a594171eb9681b8b6f764f5a74a34c844809f) passed CI [#46372434161](https://github.com/Taylan789/MobilyaCAD/actions/runs/46372434161) and QA [#46372434376](https://github.com/Taylan789/MobilyaCAD/actions/runs/46372434376): 585/585 frontend + 943/943 domain tests; DOM-270 test #562 (extended with nested-v2/legacy-v1 assertions); strict shared-domain TypeScript; lint 36 warnings / 0 errors; production build; production-only audit 0 vulnerabilities. Pages [#46372434093](https://github.com/Taylan789/MobilyaCAD/actions/runs/46372434093) SUCCESS; deploy log confirms exact pages_build_version=7e4a594171eb9681b8b6f764f5a74a34c844809f at https://taylan789.github.io/MobilyaCAD/.
+
+
+## Teklif revizyonu karşılaştırması — Part sahipliği manifesti sınırları
+
+Nested group comparison schema v2, outer standalone comparison JSON v4 içinde tam Part sahipliği manifesti taşır. Her revision tarafında:
+
+- Manifest nesnesi yalnızca schemaVersion, from ve to alanlarını içerir.
+- from ve to listelerinin her biri en fazla 10.000 levha grubu içerebilir.
+- Her grup yalnızca canonical JSON groupId ve sourcePartIds alanlarını taşır. Group ID, malzeme kimliği ile 0,1 mm kalınlık tick değerinden oluşan canonical JSON tuple olmalıdır.
+- sourcePartIds boş olabilir; boş olmayan liste en fazla 10.000 geçerli kimlik içermeli ve alfabetik olarak sıralı, benzersiz olmalıdır.
+- Aynı revision tarafında bir Part birden fazla levha grubuna atanamaz.
+- Standalone JSON dosyasının toplamı UTF-8 olarak 1 MiB sınırını aşamaz. Parser ve serializer sınırı uygular; aşımda kısmi dosya/karşılaştırma döndürülmez.
+
+Outer JSON v4 içindeki legacy nested group schema v1 dosyaları okunabilir ve aynı nested v1 biçiminde yeniden yazılabilir. Nested v1 dosyasında tam Part sahipliği manifesti bulunmaz; yalnızca değişen grup snapshot'larından tam proje sahipliği çıkarımı yapılmaz. Nested v2 ise manifest alanını zorunlu tutar.

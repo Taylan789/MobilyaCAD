@@ -4646,3 +4646,26 @@ Initial CI [#46334343160](https://github.com/Taylan789/MobilyaCAD/actions/runs/4
 2. UI-owned INT-003 — JSON v2 editor startup/new/save/open yalnızca PR #206 içinde
 3. Specialist-owned INT-002 / PERF-001 — JSON/CSV adapter round-trip ve viewport p95/memory baseline; fiili specialist branch/job yok
 4. QA-003 — adapter exact-SHA ve uçtan uca export kanıtına kadar BLOCKED
+
+
+## 30 Kasım 2026 11:14 TRT — DOM-272 (exact-SHA verification pending)
+
+**Kullanıcı akışı:** Kullanıcı teklif revizyonu karşılaştırmasını JSON dosyasına aktarır ve tekrar açar. Büyük bir projede 10.000 Part'a kadar sahiplik bilgisi kayıpsız korunmalı; bozuk veya sınırı aşan dosya kısmi veriyle açılmamalı; eski nested v1 dosyaları da geriye dönük okunabilmelidir.
+
+**Bu dilim:** Nested schema v2 manifesti için 10.000 Part sınırında geçerli round-trip, bozuk/duplicate/sırasız group ve Part kimlikleri, duplicate sahiplik, eksik/fazla alan, yanlış sürüm, 10.000 üzeri grup/Part listeleri ve toplam 1 MiB UTF-8 dosya sınırı otomatik regresyona eklendi. Legacy outer v4 + nested v1 okuma/yazma manifest uydurmadan korunuyor; nested v2 manifesti eksikse reddediliyor.
+
+**Kabul kriterleri:** Geçerli 10.000 Part manifesti parse/serialize deep-equal; tüm malformed ve over-limit senaryolarında parser file/comparison=null, serializer json=null; nested v1 aynı sürümde round-trip; nested v2 manifest alanı zorunlu.
+
+**Değişen dosyalar:** domain/production/projectQuoteRevisionComparisonFile.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md, AI_PROGRESS.md. Runtime hesaplama davranışı değiştirilmedi; mevcut validator sınırları için eksik regresyon kanıtı tamamlandı.
+
+**Doğrulama:** Exact-SHA CI/QA/Pages pending. Base HEAD a3ef7455aa227ded72a1525b83b34ed90f9e2601 için CI #46372742703, QA #46372742691 ve Pages #46372742657 SUCCESS; Pages tam base SHA'yı dağıttı. Yeni commit için doğrulama görülmeden başarı veya deployment iddiası yok.
+
+**10/10 checklist delta:** güvenilirlik, export kayıpsızlığı ve geriye uyumlulukta manifest boyut/kimlik sınırları ile legacy-v1 ayrımı otomatik kanıta bağlandı. CAD geometri/transform, görünür UI, CSV adapter geometry/quantity, viewport p95/memory ve CNC/makine doğrulaması değişmedi; p95/memory NOT MEASURED, fiziksel üretim uygunluğu insan/üretici doğrulaması gerektirir.
+
+**Bilinen kısıtlar:** JSON dosyası 1 MiB sınırında kalır; daha büyük projeler için yeni bir bölümlü/streaming format tasarımı gerekir ve bu görev kapsamında değildir. CSV adapter ve viewport profiling specialist-owned; fiili specialist branch/job bulunmuyor.
+
+**Sıradaki görevler:**
+1. DOM-273 — project quote-history save/reopen ardından standalone comparison JSON v4 ownership-manifest round-trip
+2. UI-owned INT-003 — JSON v2 editor startup/new/save/open yalnızca PR #206 içinde
+3. Specialist-owned INT-002 / PERF-001 — JSON/CSV adapter round-trip ve viewport p95/memory baseline; fiili specialist branch/job yok
+4. QA-003 — adapter exact-SHA ve uçtan uca export kanıtına kadar BLOCKED

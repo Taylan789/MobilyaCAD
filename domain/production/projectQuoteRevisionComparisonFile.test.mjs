@@ -930,3 +930,173 @@ test("DOM-270: standalone comparison JSON v4 round-trips non-empty Part ownershi
     assert.equal(serializedTampered.json, null, label);
   }
 });
+
+ 
+test("DOM-272: nested v2 Part ownership manifest enforces item and UTF-8 file limits with legacy-v1 compatibility", () => {
+  const projectId = "dom-272-project";
+  const partIds = Array.from({ length: 10_000 }, (_, index) => "part-" + String(index).padStart(5, "0"));
+  const groups = [
+    { materialId: "mdf-18", thicknessMm: 18, sourcePartIds: partIds },
+    { materialId: "oak-16", thicknessMm: 16, sourcePartIds: [] }
+  ];
+
+  const first = createProjectQuoteRevision({
+    projectId,
+    revisionId: "dom-272-r1",
+    revisionNumber: 1,
+    createdAt: "2026-11-30T10:00:00Z",
+    previousRevision: null,
+    sourceIntegrityVersion: 1,
+    pricingSnapshot: createPartOwnershipPricingSnapshot("2026-11-29", groups)
+  });
+  assert.equal(first.status, "ready", first.diagnostics.join(" | "));
+
+  const appended = appendProjectQuoteRevision({
+    schemaVersion: 1,
+    projectId,
+    revisions: [first.revision]
+  }, {
+    revisionId: "dom-272-r2",
+    createdAt: "2026-11-30T10:10:00Z",
+    pricingSnapshot: createPartOwnershipPricingSnapshot("2026-11-30", groups)
+  });
+  assert.equal(appended.status, "ready", appended.diagnostics.join(" | "));
+
+  const comparisonResult = compareProjectQuoteRevisions(appended.history, "dom-272-r1", "dom-272-r2");
+  assert.equal(comparisonResult.status, "ready", comparisonResult.diagnostics.join(" | "));
+  const groupComparison = comparisonResult.comparison.stockSheetGroupComparison;
+  assert.ok(groupComparison);
+  assert.equal(groupComparison.schemaVersion, 2);
+  assert.equal(groupComparison.groupCounts.unchangedGroupCount, 2);
+  assert.equal(groupComparison.stockSheetPartCounts.fromPartCount, 10_000);
+  assert.equal(groupComparison.stockSheetPartCounts.toPartCount, 10_000);
+  assert.equal(groupComparison.stockSheetPartCounts.unchangedPartCount, 10_000);
+  assert.deepEqual(groupComparison.stockSheetPartChanges, []);
+  assert.equal(groupComparison.partOwnershipManifest.from[0].sourcePartIds.length, 10_000);
+
+  const serialized = serializeProjectQuoteRevisionComparisonFile(comparisonResult);
+  assert.equal(serialized.status, "ready", serialized.diagnostics.join(" | "));
+  assert.ok(serialized.json);
+  assert.ok(new TextEncoder().encode(serialized.json).byteLength < 1_048_576);
+  const parsed = parseProjectQuoteRevisionComparisonFile(serialized.json);
+  assert.equal(parsed.status, "ready", parsed.diagnostics.join(" | "));
+  assert.deepEqual(parsed.comparison, comparisonResult.comparison);
+
+  const mutations = [
+    ["duplicate group identity", candidate => {
+      const manifest = candidate.comparison.stockSheetGroupComparison.partOwnershipManifest;
+      manifest.from[1].groupId = manifest.from[0].groupId;
+    }],
+    ["unsorted group identities", candidate => {
+      candidate.comparison.stockSheetGroupComparison.partOwnershipManifest.from.reverse();
+    }],
+    ["non-canonical group identity", candidate => {
+      candidate.comparison.stockSheetGroupComparison.partOwnershipManifest.from[0].groupId = "mdf-18";
+    }],
+    ["duplicate Part identity", candidate => {
+      const ids = candidate.comparison.stockSheetGroupComparison.partOwnershipManifest.from[0].sourcePartIds;
+      ids[1] = ids[0];
+    }],
+    ["unsorted Part identities", candidate => {
+      const ids = candidate.comparison.stockSheetGroupComparison.partOwnershipManifest.from[0].sourcePartIds;
+      [ids[0], ids[1]] = [ids[1], ids[0]];
+    }],
+    ["invalid Part identifier", candidate => {
+      candidate.comparison.stockSheetGroupComparison.partOwnershipManifest.from[0].sourcePartIds[0] = "invalid part id";
+    }],
+    ["duplicate Part owner across groups", candidate => {
+      candidate.comparison.stockSheetGroupComparison.partOwnershipManifest.from[1].sourcePartIds = ["part-00000"];
+    }],
+    ["more than 10,000 Part identifiers", candidate => {
+      candidate.comparison.stockSheetGroupComparison.partOwnershipManifest.from[0].sourcePartIds.push("part-10000");
+    }],
+    ["more than 10,000 groups", candidate => {
+      candidate.comparison.stockSheetGroupComparison.partOwnershipManifest.from = Array.from({ length: 10_001 }, () => null);
+    }],
+    ["unsupported manifest version", candidate => {
+      candidate.comparison.stockSheetGroupComparison.partOwnershipManifest.schemaVersion = 2;
+    }],
+    ["unexpected manifest property", candidate => {
+      candidate.comparison.stockSheetGroupComparison.partOwnershipManifest.extra = true;
+    }],
+    ["missing target-side manifest", candidate => {
+      delete candidate.comparison.stockSheetGroupComparison.partOwnershipManifest.to;
+    }]
+  ];
+
+  for (const [label, mutate] of mutations) {
+    const candidate = JSON.parse(serialized.json);
+    mutate(candidate);
+    const candidateJson = JSON.stringify(candidate);
+    const parsedCandidate = parseProjectQuoteRevisionComparisonFile(candidateJson);
+    assert.equal(parsedCandidate.status, "blocked", label);
+    assert.equal(parsedCandidate.file, null, label);
+    assert.equal(parsedCandidate.comparison, null, label);
+    const serializedCandidate = serializeProjectQuoteRevisionComparisonFile({
+      status: "ready",
+      comparison: candidate.comparison,
+      diagnostics: []
+    });
+    assert.equal(serializedCandidate.status, "blocked", label);
+    assert.equal(serializedCandidate.json, null, label);
+  }
+
+  const oversizedManifest = JSON.parse(serialized.json);
+  const longPartIds = Array.from({ length: 10_000 }, (_, index) =>
+    "p" + String(index).padStart(5, "0") + "-" + "x".repeat(112)
+  );
+  oversizedManifest.comparison.stockSheetGroupComparison.partOwnershipManifest.from[0].sourcePartIds = longPartIds;
+  oversizedManifest.comparison.stockSheetGroupComparison.partOwnershipManifest.to[0].sourcePartIds = longPartIds;
+  const oversizedJson = JSON.stringify(oversizedManifest);
+  assert.ok(new TextEncoder().encode(oversizedJson).byteLength > 1_048_576);
+  const oversizedParsed = parseProjectQuoteRevisionComparisonFile(oversizedJson);
+  assert.equal(oversizedParsed.status, "blocked");
+  assert.equal(oversizedParsed.file, null);
+  assert.equal(oversizedParsed.comparison, null);
+  const oversizedSerialized = serializeProjectQuoteRevisionComparisonFile({
+    status: "ready",
+    comparison: oversizedManifest.comparison,
+    diagnostics: []
+  });
+  assert.equal(oversizedSerialized.status, "blocked");
+  assert.equal(oversizedSerialized.json, null);
+
+  const legacyV1Envelope = JSON.parse(serialized.json);
+  const legacyV1GroupComparison = legacyV1Envelope.comparison.stockSheetGroupComparison;
+  legacyV1GroupComparison.schemaVersion = 1;
+  delete legacyV1GroupComparison.partOwnershipManifest;
+  const legacyV1Json = JSON.stringify(legacyV1Envelope);
+  const legacyV1Parsed = parseProjectQuoteRevisionComparisonFile(legacyV1Json);
+  assert.equal(legacyV1Parsed.status, "ready", legacyV1Parsed.diagnostics.join(" | "));
+  assert.equal(legacyV1Parsed.file.schemaVersion, 4);
+  assert.equal(legacyV1Parsed.comparison.stockSheetGroupComparison.schemaVersion, 1);
+  assert.equal(Object.hasOwn(legacyV1Parsed.comparison.stockSheetGroupComparison, "partOwnershipManifest"), false);
+  assert.deepEqual(legacyV1Parsed.comparison.stockSheetGroupComparison.stockSheetPartChanges, []);
+  const legacyV1Serialized = serializeProjectQuoteRevisionComparisonFile({
+    status: "ready",
+    comparison: legacyV1Parsed.comparison,
+    diagnostics: []
+  });
+  assert.equal(legacyV1Serialized.status, "ready", legacyV1Serialized.diagnostics.join(" | "));
+  const legacyV1Reserialized = JSON.parse(legacyV1Serialized.json);
+  assert.equal(legacyV1Reserialized.schemaVersion, 4);
+  assert.equal(legacyV1Reserialized.comparison.stockSheetGroupComparison.schemaVersion, 1);
+  assert.equal(Object.hasOwn(legacyV1Reserialized.comparison.stockSheetGroupComparison, "partOwnershipManifest"), false);
+
+  const legacyWithUnexpectedManifest = JSON.parse(legacyV1Json);
+  legacyWithUnexpectedManifest.comparison.stockSheetGroupComparison.partOwnershipManifest =
+    JSON.parse(serialized.json).comparison.stockSheetGroupComparison.partOwnershipManifest;
+  assert.equal(parseProjectQuoteRevisionComparisonFile(JSON.stringify(legacyWithUnexpectedManifest)).status, "blocked");
+  assert.equal(serializeProjectQuoteRevisionComparisonFile({
+    status: "ready",
+    comparison: legacyWithUnexpectedManifest.comparison,
+    diagnostics: []
+  }).status, "blocked");
+
+  const v2WithoutManifest = JSON.parse(serialized.json);
+  delete v2WithoutManifest.comparison.stockSheetGroupComparison.partOwnershipManifest;
+  const missingV2Parsed = parseProjectQuoteRevisionComparisonFile(JSON.stringify(v2WithoutManifest));
+  assert.equal(missingV2Parsed.status, "blocked");
+  assert.equal(missingV2Parsed.file, null);
+  assert.equal(missingV2Parsed.comparison, null);
+});
