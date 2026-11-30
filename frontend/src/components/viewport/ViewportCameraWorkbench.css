@@ -929,3 +929,36 @@
     margin-inline: 1px;
   }
 }
+
+/* UI-VIEWPORT-HUD-MID-WIDE-CANVAS-001 — keep the live room instrument compact on a wide desktop canvas without hiding measurements. */
+@container cad-viewport (min-width: 821px) and (max-width: 980px) {
+  .cad-viewport-dimension-readout {
+    width: min(286px, calc(100% - 20px));
+    gap: 6px;
+    padding: 7px 8px 8px;
+  }
+
+  .cad-viewport-dimension-readout__header {
+    gap: 7px;
+    padding-bottom: 5px;
+  }
+
+  .cad-viewport-dimension-readout__header > small {
+    max-width: 124px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .cad-viewport-dimension-readout__dimensions {
+    gap: 3px;
+  }
+
+  .cad-viewport-dimension-readout__dimensions > div {
+    min-height: 32px;
+    padding: 4px 6px;
+  }
+
+  .cad-viewport-dimension-readout__dimensions strong {
+    font-size: 11px;
+  }
+}
