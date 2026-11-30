@@ -209,3 +209,23 @@
     }
   }
 }
+
+
+/* UI-MATERIAL-CATALOG-MID-DESKTOP-SPLIT-001 — keep inventory and editor visible together in medium desktop docks. */
+@container material-catalog (min-width: 821px) and (max-width: 960px) {
+  .mc-material-library__workspace {
+    grid-template-columns: minmax(0, 1.15fr) minmax(280px, .85fr);
+    gap: 12px;
+  }
+
+  .mc-material-library__editor form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mc-material-library__editor-heading,
+  .mc-material-library__draft-preview,
+  .mc-material-library__form-actions,
+  .mc-material-library__error {
+    grid-column: auto;
+  }
+}
