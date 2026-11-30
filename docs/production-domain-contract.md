@@ -2244,3 +2244,8 @@ This is a quote-revision append and standalone JSON compatibility slice. It does
 ### DOM-264 QA correction
 
 The initial exact-SHA QA run exposed a fixture issue: an empty quote summary intentionally removes all cost lines, while revision append requires at least one valid quote line. The zero-Part regression now keeps the ordinary non-panel quote lines and assigns an empty Part-ID list only to the stock-sheet group. The parser also preserves the pre-existing diagnostic for legacy comparisons without nested stock-sheet data.
+
+
+### DOM-264 fixture-isolation correction
+
+DOM-263 remains the original compare-only regression with an intentionally empty quote base. DOM-264 is the separate append/standalone JSON v4 regression: it retains valid non-panel quote cost lines while its stock-sheet group has an empty Part-ID list. The non-empty quote assertions belong only to DOM-264, so the two regression fixtures remain independent.

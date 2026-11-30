@@ -3059,3 +3059,12 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Pages:** site artifact build succeeded, but the exact-SHA CI/QA gate did not deploy 9e3cf; the last confirmed deployment remains the UI baseline at 81ba800bd76e0e3babee4995a9b6dc6ed4f5a7a8.
 - **Changed files in this correction:** domain/production/projectQuoteRevisionComparisonFile.ts, domain/production/projectQuoteRevision.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, AI_PROGRESS.md, PRODUCT_ROADMAP.md.
 - **Next verification:** new commit's CI, QA (shared tests, domain type-check, lint, production build, dependency audit) and Pages deployment. No success is claimed before the exact-SHA runs finish.
+
+
+## 30 Kasım 2026 03:42 TRT — DOM-264 FIXTURE ISOLATION; RERUN PENDING
+
+- **Correction commit under review:** f74ac4a9cc8deee2bc1978b56456356255afda9d.
+- **Exact-SHA checks:** CI succeeded (run 46330424601). Unit tests passed. DOM-264 itself passed, but shared domain tests failed because four DOM-264-only non-empty quote assertions were inserted into the earlier DOM-263 compare-only test (run 46330424598).
+- **Fix in this follow-up:** remove those four assertions from DOM-263 and place them only in DOM-264. DOM-263's original empty-base fixture remains unchanged; DOM-264 retains valid non-panel quote lines and explicitly proves the stock-sheet Part list is empty. No tests are removed or weakened.
+- **Pages:** build artifact succeeded, but deployment remains gated on QA; the last confirmed live test-site SHA remains 81ba800bd76e0e3babee4995a9b6dc6ed4f5a7a8.
+- **Next:** rerun exact-SHA CI/QA, then confirm Pages deployment before reporting the domain slice live.

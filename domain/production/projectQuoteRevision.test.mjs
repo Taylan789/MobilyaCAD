@@ -7765,10 +7765,6 @@ test("DOM-263: zero-Part stock-sheet group cost and sheet-count revisions remain
   for (const scenario of scenarios) {
     const fromSnapshot = createZeroPartStockSheetSnapshot(scenario.from);
     const toSnapshot = createZeroPartStockSheetSnapshot(scenario.to);
-    assert.ok(fromSnapshot.quoteSummary.costSummary?.lines.length > 0, scenario.name + ": retain valid non-panel quote lines");
-    assert.ok(toSnapshot.quoteSummary.costSummary?.lines.length > 0, scenario.name + ": retain valid non-panel quote lines");
-    assert.deepEqual(fromSnapshot.materialCostBasis.stockSheetGroups[0].sourcePartIds, [], scenario.name);
-    assert.deepEqual(toSnapshot.materialCostBasis.stockSheetGroups[0].sourcePartIds, [], scenario.name);
     const history = createHistoryWithSnapshots(fromSnapshot, toSnapshot);
     const originalHistoryJson = JSON.stringify(history);
     const result = compareProjectQuoteRevisionStockSheetGroups(history, "quote-r1", "quote-r2");
@@ -7865,6 +7861,10 @@ test("DOM-264: zero-Part stock-sheet cost and sheet-count revisions survive appe
   for (const scenario of scenarios) {
     const fromSnapshot = createZeroPartStockSheetSnapshot(scenario.from);
     const toSnapshot = createZeroPartStockSheetSnapshot(scenario.to);
+    assert.ok(fromSnapshot.quoteSummary.costSummary?.lines.length > 0, scenario.name + ": retain valid non-panel quote lines");
+    assert.ok(toSnapshot.quoteSummary.costSummary?.lines.length > 0, scenario.name + ": retain valid non-panel quote lines");
+    assert.deepEqual(fromSnapshot.materialCostBasis.stockSheetGroups[0].sourcePartIds, [], scenario.name);
+    assert.deepEqual(toSnapshot.materialCostBasis.stockSheetGroups[0].sourcePartIds, [], scenario.name);
     const history = { projectId: "project-42", revisions: [createHistoryRevision({ pricingSnapshot: fromSnapshot })] };
     const originalHistoryJson = JSON.stringify(history);
     const appended = appendProjectQuoteRevision(history, {

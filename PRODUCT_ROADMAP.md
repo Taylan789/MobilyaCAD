@@ -4457,3 +4457,8 @@ The first implementation QA attempt had one stale legacy fixture count (932/933)
 ## 30 Kasım 2026 03:41 TRT — DOM-264 TEST FIX; EXACT-SHA RERUN PENDING
 
 The first implementation commit (9e3cf4159cc0fb324eb4adf31528ef05941289c6) passed frontend CI but QA shared domain tests caught two real compatibility issues: the new zero-Part fixture had no remaining quote cost lines, and the validator changed an existing diagnostic for legacy comparisons. The fixture now retains valid non-panel quote lines while the stock-sheet group Part list remains empty; the legacy diagnostic is preserved. The failing assertions were corrected at the implementation level, not removed or relaxed. Pages built the artifact but correctly withheld deployment because QA failed. The next commit must pass exact-SHA CI/QA and Pages before test-site update.
+
+
+## 30 Kasım 2026 03:42 TRT — DOM-264 fixture-isolation follow-up
+
+The second exact-SHA QA run (f74ac4a9cc8deee2bc1978b56456356255afda9d) confirmed the new DOM-264 append/JSON-v4 scenario passes, but four assertions intended for DOM-264 had been placed in the pre-existing DOM-263 compare-only test. They are now scoped only to DOM-264; DOM-263 retains its original empty-base fixture. CI passed; QA and Pages must be rerun before deployment.
