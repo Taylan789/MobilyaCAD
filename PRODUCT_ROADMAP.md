@@ -4774,3 +4774,6 @@ Next tasks:
 2. UI-owned INT-003 — keep project editor startup/new/save/open work within its separate PR and document the yield-summary presentation contract without editing frontend files.
 3. Specialist-owned INT-002 / PERF-001 — JSON/CSV adapter round-trip and viewport p95/memory baseline; no specialist branch/job is currently available.
 4. QA-003 — remain BLOCKED until adapter exact-SHA and end-to-end export evidence exists.
+
+
+DOM-277 verification correction: the first implementation SHA passed CI but its new revision test had a fixture-only ReferenceError; the Pages workflow correctly withheld deployment because QA did not pass. A follow-up commit inlines the existing labor/tariff fixture. DOM-277 remains implementation-complete but not release-verified until CI, QA and Pages pass on the corrected exact SHA.

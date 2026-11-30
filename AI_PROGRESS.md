@@ -3319,3 +3319,14 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - Parallel ownership: no frontend/**, UI-owned PR, adapter/benchmark-owned file, helper-agent branch, workflow, secret/setting or main was modified. No Integration/Performance specialist branch exists; INT-002/PERF-001 remain specialist-owned and QA-003 remains blocked on adapter evidence.
 - AI Developer: latest run #46423646327 failed before product work on OpenRouter free daily HTTP 429 (50/50 requests, 0 remaining; reset 1 December 2026 03:00 TRT). Failed job logs were inspected; no rerun, paid fallback or credential/setting change.
 - Next: DOM-278 — standalone quote-history JSON v1 round-trip for yield-priced nested schema-v3 snapshots, preserving legacy v1 and stock-sheet v2 compatibility.
+
+
+## DOM-277 exact-SHA QA correction
+
+- Implementation commit: 1880c5d2d03b34fd531ee714c6c9bad7c4a2e0ae.
+- CI: [run 46431637334](https://github.com/Taylan789/MobilyaCAD/actions/runs/46431637334) SUCCESS.
+- QA: [run 46431637296](https://github.com/Taylan789/MobilyaCAD/actions/runs/46431637296) FAILURE — the new revision regression referenced undefined test variables workItems/tariffs. The failure was a test-fixture ReferenceError, not a failed production assertion.
+- Test-site deployment: [run 46431637507](https://github.com/Taylan789/MobilyaCAD/actions/runs/46431637507) FAILURE at the required CI/QA gate; the deploy job was SKIPPED. The test site was not updated with this revision.
+- Fix: the regression now uses the same explicit labor-work and tariff fixture as the existing snapshot fixture. No production behavior or test assertion was weakened or removed.
+- Follow-up commit: this commit; exact SHA and rerun results will be recorded after creation.
+- Next: verify CI, QA and the gated Pages deployment on the corrected exact SHA.

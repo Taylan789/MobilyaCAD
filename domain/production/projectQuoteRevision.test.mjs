@@ -7946,8 +7946,22 @@ test("yield-priced quote assumptions survive immutable revision validation and r
       resourceType: "material", resourceId: "mdf-18", unit: "m2",
       unitPriceMinor: 1250, currencyCode: "TRY", sourceReference: "atolye-malzeme-fiyat-listesi"
     }],
-    workItems,
-    tariffTable: tariffs,
+    workItems: [{
+      id: "assembly-labor",
+      category: "labor",
+      description: "Dolap montaj işçiliği",
+      duration: 1.5,
+      unit: "h",
+      tariffId: "labor-hourly"
+    }],
+    tariffTable: [{
+      tariffId: "labor-hourly",
+      category: "labor",
+      unit: "h",
+      unitPriceMinor: 2400,
+      currencyCode: "TRY",
+      sourceReference: "atolye-iscilik-tarifesi"
+    }],
     consumptionPriceList: snapshotResult.snapshot.consumptionPriceList,
     laborOperationTariffList: snapshotResult.snapshot.laborOperationTariffList,
     materialCostBasis: {
