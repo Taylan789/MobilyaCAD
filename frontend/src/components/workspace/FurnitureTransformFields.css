@@ -301,3 +301,60 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+
+
+/* UI-TRANSFORM-INSPECTOR-COMPACT-RAIL-001 — give rotation and coordinate guidance a full readable row in narrow inspector docks. */
+@container (max-width: 320px) {
+  .cad-transform-rotation {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .cad-transform-rotation__label {
+    min-width: 0;
+    flex-wrap: wrap;
+  }
+
+  .cad-transform-rotation__range {
+    margin-left: 0;
+  }
+
+  .cad-transform-rotation__value {
+    width: 100%;
+  }
+
+  .cad-transform-rotation__value input {
+    width: 100%;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .cad-transform-reference-row {
+    flex-wrap: wrap;
+  }
+
+  .cad-transform-help {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cad-transform-rotation,
+  .cad-transform-rotation__label,
+  .cad-transform-reference-row {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .cad-transform-rotation,
+  .cad-transform-help,
+  .cad-transform-reference-unit {
+    border-color: CanvasText !important;
+    color: CanvasText !important;
+    background: Canvas !important;
+  }
+}
