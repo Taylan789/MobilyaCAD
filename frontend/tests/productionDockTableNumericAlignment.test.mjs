@@ -8,7 +8,9 @@ const dockCss = readFileSync(
   new URL("../src/styles/cad-production-dock-collapse-001.css", import.meta.url),
   "utf8",
 );
-const register = dockCss.slice(dockCss.indexOf("/* UI-PRODUCTION-PART-REGISTER-ALIGNMENT-001"));
+const registerStart = dockCss.indexOf("/* UI-PRODUCTION-PART-REGISTER-ALIGNMENT-001");
+const registerEnd = dockCss.indexOf("/* UI-PRODUCTION-MATERIAL-GRID-001", registerStart);
+const register = dockCss.slice(registerStart, registerEnd === -1 ? undefined : registerEnd);
 
 test("production part register keeps its real column order and aligns only numeric fields", () => {
   assert.ok(
