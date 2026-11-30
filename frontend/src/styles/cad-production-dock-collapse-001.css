@@ -323,3 +323,51 @@
     border-left-color: CanvasText;
   }
 }
+
+
+/* UI-PRODUCTION-MATERIAL-GRID-001 — scan live project materials as a responsive production register. */
+@container cad-production-dock (min-width: 561px) {
+  .cad-app .cad-dock-materials {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)) !important;
+    gap: 8px !important;
+    overflow: visible !important;
+    padding: 10px !important;
+  }
+
+  .cad-app .cad-dock-materials > div {
+    min-width: 0 !important;
+    width: 100%;
+    max-width: none;
+    grid-template-columns: 24px minmax(0, 1fr) !important;
+  }
+
+  .cad-app .cad-dock-materials > div > strong,
+  .cad-app .cad-dock-materials > div > small {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+@container cad-production-dock (max-width: 560px) {
+  .cad-app .cad-dock-materials {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 7px !important;
+    overflow: visible !important;
+    padding: 8px !important;
+  }
+
+  .cad-app .cad-dock-materials > div {
+    min-width: 0 !important;
+    width: 100%;
+    max-width: none;
+    grid-template-columns: 24px minmax(0, 1fr) !important;
+  }
+
+  .cad-app .cad-dock-materials > div > strong,
+  .cad-app .cad-dock-materials > div > small {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
