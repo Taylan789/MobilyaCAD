@@ -1,0 +1,106 @@
+/* UI-PRODUCTION-CUTLIST-CONTAINER-001 — keep real cut rows scannable in compact production workspaces. */
+.mc-production-studio .mc-production__cut-list {
+  container-name: production-cut-list;
+  container-type: inline-size;
+}
+
+@container production-cut-list (max-width: 720px) {
+  .mc-production-studio .mc-production__cut-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 9px 10px;
+  }
+
+  .mc-production-studio .mc-production__cut-main {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .mc-production-studio .mc-production__cut-side {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: center;
+  }
+
+  .mc-production-studio .mc-production__cut-focus {
+    grid-column: 1 / -1;
+    justify-self: start;
+    width: auto;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 36px;
+    padding-inline: 10px;
+  }
+
+  .mc-production-studio .mc-production__cut-focus > span {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    clip: auto;
+    clip-path: none;
+    white-space: nowrap;
+  }
+}
+
+@container production-cut-list (max-width: 480px) {
+  .mc-production-studio .mc-production__cut-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 7px 9px;
+    padding: 8px 9px;
+  }
+
+  .mc-production-studio .mc-production__cut-main {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  .mc-production-studio .mc-production__cut-side {
+    grid-column: 1;
+    grid-row: 2;
+    flex-direction: row;
+    align-items: baseline;
+    gap: 7px;
+    text-align: left;
+  }
+
+  .mc-production-studio .mc-production__cut-side span,
+  .mc-production-studio .mc-production__cut-side small {
+    text-align: left;
+  }
+
+  .mc-production-studio .mc-production__cut-focus {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: end;
+    min-height: 36px;
+    padding-inline: 9px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mc-production-studio .mc-production__cut-focus {
+    transition: none;
+    transform: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .mc-production-studio .mc-production__cut-row,
+  .mc-production-studio .mc-production__cut-focus {
+    border-color: CanvasText;
+  }
+
+  .mc-production-studio .mc-production__cut-focus {
+    color: ButtonText;
+    background: ButtonFace;
+  }
+
+  .mc-production-studio .mc-production__cut-focus:focus-visible {
+    outline-color: Highlight;
+  }
+}

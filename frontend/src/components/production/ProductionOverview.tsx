@@ -14,6 +14,7 @@ import type { ProjectProductionResult } from "../../engine/projectProduction";
 import "./ProductionOverview.css";
 import "./ProductionOverviewRegister.css";
 import "./ProductionOverviewMaterialRegister.css";
+import "./ProductionOverviewCutListResponsive.css";
 
 interface ProductionOverviewProps {
   furnitureCount: number;
