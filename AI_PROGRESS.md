@@ -3234,15 +3234,16 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Next:** DOM-272 — expand malformed/duplicate/oversized manifest boundary coverage and the legacy nested-v1 compatibility matrix.
 
 
-## 30 Kasım 2026 11:14 TRT — DOM-272 IMPLEMENTED (exact-SHA verification pending)
+## 30 Kasım 2026 11:14 TRT — DOM-272 VERIFIED AND DEPLOYED
 
 - **Base HEAD:** a3ef7455aa227ded72a1525b83b34ed90f9e2601 on dev/github-work.
 - **Delivery:** added a focused DOM-272 regression for the nested v2 Part-ownership manifest. It exercises exactly 10,000 sorted Part IDs as a valid round-trip, rejects duplicate/unsorted/non-canonical group and Part identities, duplicate Part ownership, missing/extra keys, unsupported schema versions, more than 10,000 groups/Part IDs, and a manifest-expanded file above the 1 MiB UTF-8 limit.
 - **Backward compatibility:** outer JSON v4 with legacy nested schema v1 remains readable and serializable without adding or inferring a full ownership manifest; nested v2 without its required manifest is rejected.
 - **Changed files:** domain/production/projectQuoteRevisionComparisonFile.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md, AI_PROGRESS.md. No runtime calculation/source, frontend, adapter/benchmark, workflow, secret/setting, helper-agent branch or main file changed.
 - **Acceptance:** parser and serializer must both fail closed with null file/comparison/JSON for every malformed or over-limit case; valid 10,000-Part input round-trips exactly.
-- **Exact-SHA CI/QA/Pages:** pending; no success or deployment is claimed for this commit. Existing base SHA a3ef7455aa227ded72a1525b83b34ed90f9e2601 has CI #46372742703, QA #46372742691 and Pages #46372742657 SUCCESS; Pages log confirms the exact base SHA at https://taylan789.github.io/MobilyaCAD/.
+- **Exact-SHA CI:** [#46380957333](https://github.com/Taylan789/MobilyaCAD/actions/runs/46380957333) SUCCESS. **QA:** [#46380957249](https://github.com/Taylan789/MobilyaCAD/actions/runs/46380957249) SUCCESS — 585/585 frontend + 944/944 domain tests; DOM-272 test #563 passed; strict shared-domain TypeScript, lint 36 warnings / 0 errors, production build and production-only audit 0 vulnerabilities. Full dependency install still reports 4 moderate advisories.
 - **AI Developer:** run #46344157162 failed before product work with OpenRouter free-model daily HTTP 429 (50 limit, 0 remaining; reset 1 December 2026 03:00 TRT). Logs inspected; no premature rerun, paid fallback or credential/settings change. Its integration-performance job was skipped; no agent/integration-performance-* branch exists.
 - **Parallel ownership:** UI PR #344 and UI-owned INT-003 PR #206 remain separate and untouched. No frontend/** or specialist-owned adapter/benchmark files were changed.
 - **Known limits:** viewport p95/memory remain NOT MEASURED; CSV adapter geometry/quantity round-trip and physical CNC/machine acceptance remain unverified. Physical production acceptance requires operator/manufacturer validation.
+- **Test-site deployment:** [Pages #46380957402](https://github.com/Taylan789/MobilyaCAD/actions/runs/46380957402) SUCCESS; deploy log confirms exact pages_build_version=1536cc52ed4397620527919bdd0edaef69ac181b at https://taylan789.github.io/MobilyaCAD/.
 - **Next:** DOM-273 — verify project quote-history save/reopen followed by standalone comparison JSON v4 Part-ownership manifest round-trip.

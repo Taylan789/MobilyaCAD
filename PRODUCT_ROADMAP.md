@@ -4648,7 +4648,7 @@ Initial CI [#46334343160](https://github.com/Taylan789/MobilyaCAD/actions/runs/4
 4. QA-003 — adapter exact-SHA ve uçtan uca export kanıtına kadar BLOCKED
 
 
-## 30 Kasım 2026 11:14 TRT — DOM-272 (exact-SHA verification pending)
+## 30 Kasım 2026 11:14 TRT — DOM-272 VERIFIED AND DEPLOYED
 
 **Kullanıcı akışı:** Kullanıcı teklif revizyonu karşılaştırmasını JSON dosyasına aktarır ve tekrar açar. Büyük bir projede 10.000 Part'a kadar sahiplik bilgisi kayıpsız korunmalı; bozuk veya sınırı aşan dosya kısmi veriyle açılmamalı; eski nested v1 dosyaları da geriye dönük okunabilmelidir.
 
@@ -4658,7 +4658,7 @@ Initial CI [#46334343160](https://github.com/Taylan789/MobilyaCAD/actions/runs/4
 
 **Değişen dosyalar:** domain/production/projectQuoteRevisionComparisonFile.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md, AI_PROGRESS.md. Runtime hesaplama davranışı değiştirilmedi; mevcut validator sınırları için eksik regresyon kanıtı tamamlandı.
 
-**Doğrulama:** Exact-SHA CI/QA/Pages pending. Base HEAD a3ef7455aa227ded72a1525b83b34ed90f9e2601 için CI #46372742703, QA #46372742691 ve Pages #46372742657 SUCCESS; Pages tam base SHA'yı dağıttı. Yeni commit için doğrulama görülmeden başarı veya deployment iddiası yok.
+**Doğrulama:** commit [1536cc52ed4397620527919bdd0edaef69ac181b](https://github.com/Taylan789/MobilyaCAD/commit/1536cc52ed4397620527919bdd0edaef69ac181b) için CI [#46380957333](https://github.com/Taylan789/MobilyaCAD/actions/runs/46380957333) SUCCESS; QA [#46380957249](https://github.com/Taylan789/MobilyaCAD/actions/runs/46380957249) SUCCESS — 585/585 frontend + 944/944 domain, DOM-272 #563 passed, strict shared-domain TypeScript, lint 36 warnings/0 errors, production build, production-only audit 0 vulnerabilities. Pages [#46380957402](https://github.com/Taylan789/MobilyaCAD/actions/runs/46380957402) SUCCESS; exact pages_build_version deployed to https://taylan789.github.io/MobilyaCAD/. Full dependency install still reports 4 moderate advisories.
 
 **10/10 checklist delta:** güvenilirlik, export kayıpsızlığı ve geriye uyumlulukta manifest boyut/kimlik sınırları ile legacy-v1 ayrımı otomatik kanıta bağlandı. CAD geometri/transform, görünür UI, CSV adapter geometry/quantity, viewport p95/memory ve CNC/makine doğrulaması değişmedi; p95/memory NOT MEASURED, fiziksel üretim uygunluğu insan/üretici doğrulaması gerektirir.
 
