@@ -313,3 +313,46 @@
     color: CanvasText;
   }
 }
+
+
+/* UI-MATERIAL-USAGE-TRACE-MID-DOCK-001 — keep furniture and Part identity on one line while the real source label gets its own readable row in medium-width material docks. */
+@container material-catalog (min-width: 561px) and (max-width: 720px) {
+  .mc-material-card__locations ul {
+    gap: 4px;
+  }
+
+  .mc-material-card__locations li button {
+    min-height: 44px;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 4px 9px;
+    padding: 6px 8px;
+  }
+
+  .mc-material-card__locations li button > span {
+    grid-column: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .mc-material-card__locations li button > strong {
+    grid-column: 2;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .mc-material-card__locations li button > small {
+    grid-column: 1 / -1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: #aebdc5;
+    font-size: 7.5px;
+    line-height: 1.35;
+    text-align: left;
+    white-space: normal;
+  }
+}
