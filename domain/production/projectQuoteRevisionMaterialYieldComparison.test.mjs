@@ -54,17 +54,26 @@ function createProductionReport(groups) {
 }
 
 function createYieldQuoteSnapshot(groups, yieldInputs) {
-  const materialIds = [...new Set(groups.map(group => group.materialId))].sort();
+  const materialPrices = groups
+    .map(group => ({ materialId: group.materialId, thicknessMm: group.thicknessMm }))
+    .filter((price, index, all) => all.findIndex(candidate =>
+      candidate.materialId === price.materialId && candidate.thicknessMm === price.thicknessMm
+    ) === index)
+    .sort((left, right) => {
+      if (left.materialId !== right.materialId) return left.materialId < right.materialId ? -1 : 1;
+      return left.thicknessMm - right.thicknessMm;
+    });
   const result = createProjectQuotePricingSnapshot({
     quotedOn: "2026-11-30",
     productionReport: createProductionReport(groups),
-    consumptionPriceTable: materialIds.map((materialId, index) => ({
+    consumptionPriceTable: materialPrices.map((material, index) => ({
       resourceType: "material",
-      resourceId: materialId,
+      resourceId: material.materialId,
+      thicknessMm: material.thicknessMm,
       unit: "m2",
       unitPriceMinor: 1200 + index * 100,
       currencyCode: "TRY",
-      sourceReference: "operator:dom-282:" + materialId
+      sourceReference: "operator:dom-282:" + material.materialId + ":" + material.thicknessMm
     })),
     workItems: [],
     tariffTable: [],
