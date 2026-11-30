@@ -2541,3 +2541,7 @@ compareProjectQuoteRevisions sonucu, seçilen iki uç revizyondan en az birinde 
 
 The first exact-SHA QA run identified a test-only missing import for parseProjectQuoteRevisionHistoryFile. The new DOM-286 scenario reached the post-append history re-export assertion, while the other 967 domain tests passed. The test now imports the existing parser explicitly; no runtime/domain calculation or file schema was changed. Corrected exact-SHA CI/QA/Pages results remain pending.
 
+
+
+**DOM-286 exact-SHA validation:** CI [#46539541150](https://github.com/Taylan789/MobilyaCAD/actions/runs/46539541150) SUCCESS; QA [#46539541183](https://github.com/Taylan789/MobilyaCAD/actions/runs/46539541183) SUCCESS — 620/620 frontend tests + 968/968 domain tests (DOM-286 test #594 passed), strict shared-domain type-check, lint 36 warnings / 0 errors, production TypeScript/Vite build, production-only audit 0 vulnerabilities. Pages [#46539541201](https://github.com/Taylan789/MobilyaCAD/actions/runs/46539541201) SUCCESS; exact pages_build_version=9922755aae968ab2efc60e7288f9aa705ddaca5f deployed to https://taylan789.github.io/MobilyaCAD/. The preceding failed QA attempt was corrected by importing the existing history parser; no production code/schema change was required.
+

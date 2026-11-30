@@ -4995,11 +4995,11 @@ The first implementation passed CI but QA found the new test assumed a material 
 
 **Exact-SHA doğrulama:** CI [#46532458881](https://github.com/Taylan789/MobilyaCAD/actions/runs/46532458881) SUCCESS; QA [#46532458997](https://github.com/Taylan789/MobilyaCAD/actions/runs/46532458997) SUCCESS — 611/611 frontend + 967/967 domain, strict TypeScript, lint 36 warnings/0 errors, production build, production-only audit 0 vulnerabilities; Pages [#46532458985](https://github.com/Taylan789/MobilyaCAD/actions/runs/46532458985) SUCCESS with exact pages_build_version=3b9144f4dc1d3d241566d46d678599a4ecb63dfc at https://taylan789.github.io/MobilyaCAD/.
 
-**Sonraki küçük işler:** DOM-286 project-v2 restore sonrası yeni çoklu-grup revizyon append ve immutable history/audit; UI-owned INT-003 ayrı frontend hattında; specialist-owned INT-002/PERF-001 ve QA-003 adapter kanıtı bekliyor.
+**Sonraki küçük işler:** DOM-287 restored project-v2 üzerinde duplicate revision ID / malformed multi-material yield append fail-closed ve immutability; UI-owned INT-003 ayrı frontend hattında; specialist-owned INT-002/PERF-001 ve QA-003 adapter kanıtı bekliyor.
 
 ## DOM-286 — Project JSON v2 restore sonrası yeni çoklu malzeme verim revizyonu
 
-**Durum:** TEST CORRECTION COMMITTED — initial CI passed; QA found a missing test-only history parser import; corrected exact-SHA CI/QA/Pages doğrulaması bekleniyor.
+**Durum:** VERIFIED AND DEPLOYED — corrected implementation/test commit 9922755aae968ab2efc60e7288f9aa705ddaca5f; CI #46539541150, QA #46539541183 and Pages #46539541201 SUCCESS.
 
 **Kullanıcı akışı:** Kullanıcı teklif geçmişini ayrı JSON history dosyasından boş project JSON v2 dosyasına aktarır, projeyi kaydedip yeniden açar ve yeni malzeme/kalınlık verim revizyonu ekler. Önceki revizyonlar immutable kalır; karşılaştırma seçilen iki uç revizyonla sınırlıdır.
 
