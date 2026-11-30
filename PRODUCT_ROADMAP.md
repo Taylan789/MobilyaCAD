@@ -4690,3 +4690,13 @@ Initial CI [#46334343160](https://github.com/Taylan789/MobilyaCAD/actions/runs/4
 2. UI-owned INT-003 — JSON v2 editor startup/new/save/open yalnızca PR #206 içinde; App entegrasyonu ve güncel-base revalidation bekleniyor
 3. Specialist-owned INT-002 / PERF-001 — JSON/CSV adapter round-trip ve viewport p95/memory baseline; fiili specialist branch/job yok
 4. QA-003 — adapter exact-SHA ve uçtan uca export kanıtına kadar BLOCKED
+
+
+### DOM-274 — Reopened non-adjacent quote history and mixed manifest availability
+
+- Three append-only revisions are serialized to standalone history JSON v1 and reopened before comparison.
+- Endpoint comparison supports non-adjacent revision IDs; intermediate revisions are preserved in history but do not contribute cumulative deltas.
+- Stock-sheet material-cost basis v1 has exact per-group Part IDs but no aggregate v2 manifest. In v2→v1 and v1→v2 comparisons, aggregate manifest status is explicitly unavailable and aggregate counts/changes remain null.
+- Exact group-level Part movement/addition/removal remains available from the two endpoint group snapshots and round-trips through outer comparison JSON v4 / nested group schema v2.
+- **Acceptance evidence pending:** exact-SHA CI, QA and Pages runs. No browser filesystem, CSV adapter, nesting or CNC/machine acceptance is implied.
+- **Next:** DOM-275 — longer mixed-history endpoint matrix, then return to the highest-value production calculation gap.

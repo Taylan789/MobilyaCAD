@@ -3262,3 +3262,16 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Parallel work:** UI PR #335 remains open/separate; INT-003 PR #206 remains draft/separate. No `agent/integration-performance-*` branch exists; specialist job is disabled/skipped, so INT-002/PERF-001 remain specialist-owned and QA-003 remains blocked on adapter evidence.
 - **AI Developer:** run [#46344157162](https://github.com/Taylan789/MobilyaCAD/actions/runs/46344157162) failed on OpenRouter free daily HTTP 429; the logged reset is 1 December 2026 03:00 TRT, still in the future at this run. No rerun, paid fallback or credential/setting change.
 - **Next:** DOM-274 — compare non-adjacent revisions after standalone history reopen, including mixed legacy/manifest availability without inventing Part deltas.
+
+
+## 30 Kasım 2026 13:49 TRT — DOM-274 IMPLEMENTED (exact-SHA verification pending)
+
+- **Base HEAD:** `9f5c94e211ff13de8b4f5f47fe4369c164c3fe24` on `dev/github-work`; the base SHA's CI, QA and Pages runs were all completed successfully before this domain-only test change.
+- **Delivery:** added a three-revision standalone history JSON v1 regression. It reopens the full chain, compares non-adjacent r1→r3 endpoints, and separately exercises v2→legacy-v1 and legacy-v1→v2 manifest availability.
+- **Acceptance:** non-adjacent comparison ignores the intermediate revision for delta calculation; aggregate manifest counts/changes remain null when either endpoint lacks schema-v2 aggregate coverage; exact group-level Part movement/add/remove data remains round-trippable through outer comparison JSON v4 / nested group schema v2.
+- **Changed files:** `domain/production/projectQuoteRevisionComparisonFile.test.mjs`, `docs/production-domain-contract.md`, `AI_COORDINATION.md`, `AI_PROGRESS.md`, `PRODUCT_ROADMAP.md`.
+- **Implementation SHA / Actions / Pages:** pending GitHub commit creation and exact-SHA workflow results; no test success or deployment is claimed yet.
+- **Known limits:** this is domain serialization/provenance regression coverage, not browser file download/upload or physical disk persistence. No runtime pricing, frontend, CSV adapter, nesting or CNC behavior changed.
+- **Parallel ownership:** no `frontend/**`, adapter/benchmark-owned files, workflows, secrets/settings, helper-agent branches or `main` files changed. UI PR #335 remains separate; INT-003 PR #206 remains draft; no Integration/Performance specialist branch exists.
+- **AI Developer:** run [#46344157162](https://github.com/Taylan789/MobilyaCAD/actions/runs/46344157162) remains failed on OpenRouter free daily HTTP 429 (50/50 requests, 0 remaining; reset 1 December 2026 03:00 TRT). Failed job logs were inspected; no premature rerun, paid fallback or credential/setting change.
+- **Next:** DOM-275 — exercise mixed manifest availability across a longer reopened history with repeated unchanged endpoint groups and deterministic comparison ordering.

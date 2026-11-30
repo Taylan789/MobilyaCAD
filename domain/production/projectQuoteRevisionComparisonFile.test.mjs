@@ -1221,3 +1221,122 @@ test("DOM-273: standalone quote-history save/reopen feeds a lossless comparison 
   assert.equal(comparisonResaved.status, "ready", comparisonResaved.diagnostics.join(" | "));
   assert.equal(comparisonResaved.json, comparisonFile.json);
 });
+
+
+function createLegacyPartOwnershipPricingSnapshot(quotedOn, groups) {
+  const snapshot = structuredClone(createPartOwnershipPricingSnapshot(quotedOn, groups));
+  snapshot.materialCostBasis.schemaVersion = 1;
+  delete snapshot.materialCostBasis.sourcePartIds;
+  return snapshot;
+}
+
+test("DOM-274: reopened non-adjacent revisions preserve mixed legacy/v2 manifest availability", () => {
+  const projectId = "dom-274-project";
+  const first = createProjectQuoteRevision({
+    projectId,
+    revisionId: "dom-274-r1",
+    revisionNumber: 1,
+    createdAt: "2026-11-30T12:30:00Z",
+    previousRevision: null,
+    sourceIntegrityVersion: 1,
+    pricingSnapshot: createPartOwnershipPricingSnapshot("2026-11-28", [
+      { materialId: "mdf-18", thicknessMm: 18, sourcePartIds: ["part-a", "part-b"] },
+      { materialId: "oak-16", thicknessMm: 16, sourcePartIds: ["part-c"] }
+    ])
+  });
+  assert.equal(first.status, "ready", first.diagnostics.join(" | "));
+
+  const second = appendProjectQuoteRevision({
+    schemaVersion: 1,
+    projectId,
+    revisions: [first.revision]
+  }, {
+    revisionId: "dom-274-r2",
+    createdAt: "2026-11-30T12:40:00Z",
+    pricingSnapshot: createLegacyPartOwnershipPricingSnapshot("2026-11-29", [
+      { materialId: "mdf-18", thicknessMm: 18, sourcePartIds: ["part-a"] },
+      { materialId: "oak-16", thicknessMm: 16, sourcePartIds: ["part-c", "part-d"] }
+    ])
+  });
+  assert.equal(second.status, "ready", second.diagnostics.join(" | "));
+  assert.equal(second.history.revisions[1].pricingSnapshot.materialCostBasis.schemaVersion, 1);
+  assert.equal(second.history.revisions[1].pricingSnapshot.materialCostBasis.sourcePartIds, undefined);
+
+  const third = appendProjectQuoteRevision(second.history, {
+    revisionId: "dom-274-r3",
+    createdAt: "2026-11-30T12:50:00Z",
+    pricingSnapshot: createPartOwnershipPricingSnapshot("2026-11-30", [
+      { materialId: "birch-15", thicknessMm: 15, sourcePartIds: ["part-b"] },
+      { materialId: "mdf-18", thicknessMm: 18, sourcePartIds: ["part-a"] },
+      { materialId: "oak-16", thicknessMm: 16, sourcePartIds: ["part-c"] },
+      { materialId: "plywood-12", thicknessMm: 12, sourcePartIds: ["part-d"] }
+    ])
+  });
+  assert.equal(third.status, "ready", third.diagnostics.join(" | "));
+
+  const historyFile = serializeProjectQuoteRevisionHistoryFile(third.history);
+  assert.equal(historyFile.status, "ready", historyFile.diagnostics.join(" | "));
+  assert.ok(historyFile.json);
+  const reopenedHistory = parseProjectQuoteRevisionHistoryFile(historyFile.json);
+  assert.equal(reopenedHistory.status, "ready", reopenedHistory.diagnostics.join(" | "));
+  assert.deepEqual(reopenedHistory.history, third.history);
+  assert.deepEqual(reopenedHistory.history.revisions.map(revision => revision.revisionId), [
+    "dom-274-r1", "dom-274-r2", "dom-274-r3"
+  ]);
+
+  const compareAndRoundTrip = (fromRevisionId, toRevisionId) => {
+    const result = compareProjectQuoteRevisions(reopenedHistory.history, fromRevisionId, toRevisionId);
+    assert.equal(result.status, "ready", result.diagnostics.join(" | "));
+    assert.ok(result.comparison?.stockSheetGroupComparison);
+    const serialized = serializeProjectQuoteRevisionComparisonFile(result);
+    assert.equal(serialized.status, "ready", serialized.diagnostics.join(" | "));
+    assert.ok(serialized.json);
+    const parsed = parseProjectQuoteRevisionComparisonFile(serialized.json);
+    assert.equal(parsed.status, "ready", parsed.diagnostics.join(" | "));
+    assert.deepEqual(parsed.comparison, result.comparison);
+    const resaved = serializeProjectQuoteRevisionComparisonFile({
+      status: "ready",
+      comparison: parsed.comparison,
+      diagnostics: []
+    });
+    assert.equal(resaved.status, "ready", resaved.diagnostics.join(" | "));
+    assert.equal(resaved.json, serialized.json);
+    assert.equal(JSON.parse(serialized.json).schemaVersion, 4);
+    assert.equal(JSON.parse(serialized.json).comparison.stockSheetGroupComparison.schemaVersion, 2);
+    return parsed.comparison.stockSheetGroupComparison;
+  };
+
+  const nonAdjacent = compareAndRoundTrip("dom-274-r1", "dom-274-r3");
+  assert.equal(nonAdjacent.fromRevisionNumber, 1);
+  assert.equal(nonAdjacent.toRevisionNumber, 3);
+  assert.equal(nonAdjacent.stockSheetManifestComparison.status, "comparable");
+  assert.deepEqual(nonAdjacent.stockSheetManifestComparison.counts, {
+    fromPartCount: 3,
+    toPartCount: 4,
+    addedPartCount: 1,
+    removedPartCount: 0,
+    unchangedPartCount: 3
+  });
+  assert.deepEqual(nonAdjacent.stockSheetPartChanges, [
+    { type: "moved", partId: "part-b", fromGroupId: JSON.stringify(["mdf-18", 180]), toGroupId: JSON.stringify(["birch-15", 150]) },
+    { type: "added", partId: "part-d", fromGroupId: null, toGroupId: JSON.stringify(["plywood-12", 120]) }
+  ]);
+
+  const v2ToLegacy = compareAndRoundTrip("dom-274-r1", "dom-274-r2");
+  assert.equal(v2ToLegacy.stockSheetManifestComparison.status, "to-unavailable");
+  assert.equal(v2ToLegacy.stockSheetManifestComparison.counts, null);
+  assert.equal(v2ToLegacy.stockSheetManifestComparison.changes, null);
+  assert.deepEqual(v2ToLegacy.stockSheetPartChanges, [
+    { type: "removed", partId: "part-b", fromGroupId: JSON.stringify(["mdf-18", 180]), toGroupId: null },
+    { type: "added", partId: "part-d", fromGroupId: null, toGroupId: JSON.stringify(["oak-16", 160]) }
+  ]);
+
+  const legacyToV2 = compareAndRoundTrip("dom-274-r2", "dom-274-r3");
+  assert.equal(legacyToV2.stockSheetManifestComparison.status, "from-unavailable");
+  assert.equal(legacyToV2.stockSheetManifestComparison.counts, null);
+  assert.equal(legacyToV2.stockSheetManifestComparison.changes, null);
+  assert.deepEqual(legacyToV2.stockSheetPartChanges, [
+    { type: "added", partId: "part-b", fromGroupId: null, toGroupId: JSON.stringify(["birch-15", 150]) },
+    { type: "moved", partId: "part-d", fromGroupId: JSON.stringify(["oak-16", 160]), toGroupId: JSON.stringify(["plywood-12", 120]) }
+  ]);
+});

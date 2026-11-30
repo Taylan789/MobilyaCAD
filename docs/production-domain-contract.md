@@ -2374,3 +2374,12 @@ Outer JSON v4 içindeki legacy nested group schema v1 dosyaları okunabilir ve a
 - The comparison must preserve moved, added and removed Part transitions, the full deterministic from/to ownership manifest (including an empty group), and the nested group-comparison schema v2 inside the outer JSON v4 envelope.
 - Parsing and reserializing the reopened comparison must produce a deep-equal comparison and the same deterministic JSON text. The history envelope remains v1; no format bump or monetary calculation change is introduced.
 - This is an automated domain serialization-chain test, not proof of browser download/upload or filesystem persistence. Frontend adapters, CNC output, machine compatibility and physical workshop validation remain separate and are not implied.
+
+
+## DOM-274 — Reopened non-adjacent revisions and mixed manifest availability
+
+- A comparison is requested by explicit revision IDs from one validated, append-only history. The source and target do not need to be adjacent; the target sequence must still be newer.
+- Standalone history JSON v1 save/reopen must preserve all intermediate revisions while the comparison uses only the requested endpoint snapshots. Intermediate revisions are not folded into a cumulative delta.
+- A stock-sheet purchase material-cost basis schema v1 retains exact per-group `sourcePartIds` but has no aggregate schema-v2 `sourcePartIds` manifest. Comparing v1 with v2 therefore marks aggregate coverage as `from-unavailable` or `to-unavailable` and keeps aggregate `counts` / `changes` null.
+- Group-level Part movement/addition/removal may still be derived from the exact from/to group snapshots; it must not be presented as an aggregate manifest delta. The nested comparison schema v2 and outer comparison JSON v4 preserve this distinction through parse/reserialize.
+- This contract does not infer geometry, material pricing, nesting yield, CNC coordinates or machine readiness.
