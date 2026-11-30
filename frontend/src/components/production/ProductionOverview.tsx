@@ -13,6 +13,7 @@ import type { MaterialConsumptionSummary } from "../../engine/materialConsumptio
 import type { ProjectProductionResult } from "../../engine/projectProduction";
 import "./ProductionOverview.css";
 import "./ProductionOverviewRegister.css";
+import "./ProductionOverviewMaterialRegister.css";
 
 interface ProductionOverviewProps {
   furnitureCount: number;
