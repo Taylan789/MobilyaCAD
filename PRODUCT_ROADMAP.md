@@ -4870,9 +4870,12 @@ The first implementation passed CI but QA found the new test assumed a material 
 5. **Production quality checklist:** keep CAD geometry/transform, visible UX, adapter fidelity, viewport p95/memory and physical CNC acceptance marked NOT MEASURED until the owning lanes provide evidence.
 
 
+
 ## DOM-281 — Project-restored yield assumption provenance in quote comparisons
 
-**Status:** IMPLEMENTED — exact-SHA CI/QA/Pages verification pending.
+**Status:** VERIFIED AND DEPLOYED — implementation [6ae7fdd](https://github.com/Taylan789/MobilyaCAD/commit/6ae7fdd480707026e65b67cc11722e5a7c8d0307).
+
+**Exact-SHA evidence:** CI [#46471554013](https://github.com/Taylan789/MobilyaCAD/actions/runs/46471554013) SUCCESS; QA [#46471554116](https://github.com/Taylan789/MobilyaCAD/actions/runs/46471554116) SUCCESS — 600/600 frontend + 963/963 domain tests, strict shared-domain TypeScript, lint 36 warnings/0 errors, production build and production-only audit (0 vulnerabilities); Pages [#46471554267](https://github.com/Taylan789/MobilyaCAD/actions/runs/46471554267) SUCCESS with exact pages_build_version=6ae7fdd480707026e65b67cc11722e5a7c8d0307 at https://taylan789.github.io/MobilyaCAD/.
 
 **User flow:** Open a project JSON v2 file with a validated quote history, restore it, append a new explicit-yield quote revision, save/reopen the project, then compare either a legacy-to-yield pair or two yield-priced revisions.
 
@@ -4880,14 +4883,14 @@ The first implementation passed CI but QA found the new test assumed a material 
 - compareProjectQuoteRevisions adds materialYieldComparison only when at least one selected endpoint has an explicit nested material-cost-basis schema-v3 yield snapshot.
 - Both endpoints remain visible. A missing cost basis is null; legacy net-consumption v1 and stock-sheet v2 retain their basis/schema identity with materialYield: null; v3 preserves the exact user-entered percentages and validated per-material net/gross/waste summary.
 - No 100% default, supplier yield, fire allowance, nesting result or machine assumption is inferred.
-- Standalone quote-comparison JSON schema v5 validates the endpoint basis, material identity, thickness, percentage precision, Part IDs, area precision, gross-area formula and aggregate net/gross/waste totals. Existing comparison JSON v1–v4 remain readable.
+- Standalone quote-comparison JSON schema v5 validates endpoint basis, material identity, thickness, percentage precision, Part IDs, area precision, gross-area formula and aggregate net/gross/waste totals. Existing comparison JSON v1–v4 remain readable.
 - Existing quote monetary deltas and line identity semantics remain unchanged; the new field is provenance only.
 
-**Acceptance criteria:**
+**Acceptance criteria met:**
 - Project JSON v2 import → stringify/save → parse/reopen → append → save/reopen → compare retains both endpoint yield snapshots.
 - Legacy v1 endpoint explicitly reports materialYield: null; v3 endpoint retains the exact saved user percentage and summary.
 - Two v3 endpoints preserve their independent input percentages and summaries.
-- Comparison JSON v5 round-trips exactly; a tampered gross-area snapshot is rejected atomically.
+- Comparison JSON v5 round-trips exactly; a tampered gross-area snapshot is rejected.
 - Legacy comparison JSON v1–v4 remain compatible.
 
 **10/10 checklist delta:** quote revision provenance and comparison serialization now have explicit, versioned yield-assumption evidence. CAD geometry/transform, browser file persistence, CSV adapter fidelity, viewport p95/memory and physical CNC acceptance remain unchanged or not measured.
