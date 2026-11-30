@@ -371,3 +371,46 @@
     overflow-wrap: anywhere;
   }
 }
+
+
+/* UI-PRODUCTION-PART-REGISTER-PINNED-ID-001 — keep part identity visible while scanning wide production columns. */
+.cad-app .cad-dock-table-wrap {
+  overscroll-behavior: contain;
+}
+
+.cad-app .cad-dock-table {
+  min-width: 760px;
+}
+
+.cad-app .cad-dock-table th:first-child,
+.cad-app .cad-dock-table td:first-child {
+  position: sticky;
+  left: 0;
+  min-width: 176px;
+  z-index: 2;
+  background: #1a2a35;
+  box-shadow: 1px 0 0 rgba(116, 151, 173, .24);
+}
+
+.cad-app .cad-dock-table th:first-child {
+  z-index: 3;
+  background: #172630;
+}
+
+.cad-app .cad-dock-table tbody tr:nth-child(even) td:first-child {
+  background: #1d2e39;
+}
+
+.cad-app .cad-dock-table tbody tr:hover td:first-child {
+  background: #263e4c;
+}
+
+@media (forced-colors: active) {
+  .cad-app .cad-dock-table th:first-child,
+  .cad-app .cad-dock-table td:first-child {
+    color: CanvasText;
+    background: Canvas;
+    border-right: 1px solid CanvasText;
+    box-shadow: none;
+  }
+}
