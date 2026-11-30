@@ -570,3 +570,132 @@
     color: ButtonText;
   }
 }
+
+
+/* UI-VIEWPORT-TOOLBAR-CONTAINER-FIT-001 — adapt the command rail to the real width left by the open CAD docks. */
+.cad-viewport-toolbar {
+  container-name: cad-toolbar;
+  container-type: inline-size;
+}
+
+@container cad-toolbar (min-width: 821px) and (max-width: 920px) {
+  .cad-viewport-title {
+    min-width: 0 !important;
+    flex: 0 1 auto !important;
+    gap: 8px !important;
+  }
+
+  .cad-viewport-title > div {
+    min-width: 0 !important;
+  }
+
+  .studio-viewport-actions {
+    min-width: 0 !important;
+    flex: 0 1 auto !important;
+    gap: 3px !important;
+  }
+
+  .studio-transform-tools button {
+    min-width: 56px !important;
+    padding-inline: 5px !important;
+    gap: 4px !important;
+  }
+
+  .studio-viewport-actions .studio-view-label {
+    padding-inline: 5px !important;
+  }
+}
+
+@container cad-toolbar (max-width: 820px) {
+  .cad-viewport-title {
+    min-width: 0 !important;
+    flex: 0 1 auto !important;
+    gap: 6px !important;
+  }
+
+  .cad-viewport-title-icon {
+    width: 27px !important;
+    height: 27px !important;
+    flex: 0 0 27px !important;
+  }
+
+  .cad-viewport-title > div {
+    min-width: 0 !important;
+  }
+
+  .cad-viewport-title strong {
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+  }
+
+  .cad-viewport-title small,
+  .studio-viewport-actions .studio-view-label,
+  .studio-panel-tools .studio-panel-toggle__label {
+    display: none !important;
+  }
+
+  .studio-viewport-actions {
+    min-width: 0 !important;
+    flex: 0 1 auto !important;
+    gap: 2px !important;
+  }
+
+  .studio-transform-tools button {
+    width: 34px !important;
+    min-width: 34px !important;
+    padding-inline: 0 !important;
+    gap: 0 !important;
+    font-size: 0 !important;
+  }
+
+  .studio-transform-tools button svg {
+    width: 14px !important;
+    height: 14px !important;
+  }
+
+  .studio-panel-tools button.studio-panel-toggle {
+    width: 28px !important;
+    min-width: 28px !important;
+  }
+
+  .studio-viewport-actions .studio-unit-pill {
+    min-width: 28px !important;
+    margin-inline: 0 !important;
+  }
+}
+
+@container cad-toolbar (max-width: 560px) {
+  .cad-viewport-title-icon {
+    width: 24px !important;
+    height: 24px !important;
+    flex-basis: 24px !important;
+  }
+
+  .cad-viewport-title strong {
+    font-size: 10px !important;
+  }
+
+  .studio-transform-tools button {
+    width: 30px !important;
+    min-width: 30px !important;
+  }
+
+  .studio-panel-tools button.studio-panel-toggle {
+    width: 26px !important;
+    min-width: 26px !important;
+  }
+
+  .studio-viewport-actions .studio-unit-pill {
+    min-width: 26px !important;
+    height: 20px !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-transform-tools button,
+  .studio-panel-tools button.studio-panel-toggle {
+    transition: none !important;
+    transform: none !important;
+  }
+}
