@@ -3194,3 +3194,17 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **AI Developer:** run [#46344157162](https://github.com/Taylan789/MobilyaCAD/actions/runs/46344157162) failed on OpenRouter free-model quota HTTP 429 (50/50 requests, 0 remaining; reset 1 December 2026 03:00 TRT). Failed job logs were inspected; no rerun before reset, paid fallback or credential/settings change.
 - **Known limits:** this is stored Part provenance comparison coverage, not a nesting algorithm, CSV adapter change, CNC/postprocessor or physical workshop validation. Viewport p95/memory remain NOT MEASURED; CNC/machine acceptance requires operator/manufacturer verification.
 - **Next:** DOM-270 — round-trip non-empty Part ownership comparison through standalone comparison JSON v4 and reject tampered Part/group/manifest changes.
+
+
+## 30 Kasım 2026 09:38 TRT — DOM-270 IMPLEMENTED (exact-SHA verification pending)
+
+- **Base HEAD:** ba149f22c9c74482edb9ac29ec9437be367375b7 on dev/github-work; no active GitHub Actions run was present before this change.
+- **Delivery:** standalone quote-revision comparison JSON v4 now has regression coverage for non-empty Part ownership round-trip. Parser and serializer cross-check added/removed/moved Part group IDs against changed-group snapshots and aggregate manifest changes.
+- **Tamper coverage:** a forged Part destination group, a changed-group Part membership and an aggregate manifest Part ID each must block both parse and serialize with no partial output.
+- **Acceptance:** moved Parts remain in both aggregate manifests and are excluded from manifest added/removed changes; JSON v4 parse result deep-equals the source comparison; legacy JSON v1-v3 parsing remains untouched.
+- **Changed files:** domain/production/projectQuoteRevisionComparisonFile.ts, domain/production/projectQuoteRevisionComparisonFile.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md, AI_PROGRESS.md.
+- **Exact-SHA CI/QA/Pages:** pending; no test success or test-site deployment is claimed.
+- **Parallel ownership:** no frontend/**, adapter/benchmark-owned files, workflow, secrets/settings, helper-agent branches or main changes. UI-owned PR #335 and UI-owned INT-003 PR #206 remain separate. No agent/integration-performance-* branch exists; INT-002/PERF-001 remain specialist-owned and QA-003 remains blocked on adapter evidence.
+- **AI Developer:** run [#46344157162](https://github.com/Taylan789/MobilyaCAD/actions/runs/46344157162) failed on OpenRouter free-model daily HTTP 429 (50/50 requests, 0 remaining; reset 1 December 2026 03:00 TRT). Failed job logs were inspected; no rerun before reset, paid fallback or credential/settings change.
+- **Known limits:** this is standalone stored-provenance comparison validation, not a CSV adapter, nesting algorithm, CNC/postprocessor or physical workshop validation. Viewport p95/memory remain NOT MEASURED.
+- **Next:** DOM-271 — add a versioned full Part-ownership manifest for changed and unchanged stock-sheet groups while retaining compatibility with existing comparison JSON v4.

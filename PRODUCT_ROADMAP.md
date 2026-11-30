@@ -4600,7 +4600,26 @@ Initial CI [#46334343160](https://github.com/Taylan789/MobilyaCAD/actions/runs/4
 **Bilinen sınırlar:** bu dilim stored Part provenance karşılaştırmasını doğrular; yeni nesting algoritması, fiyat kataloğu, CSV adapter, CNC/postprocessor veya fiziksel üretim uygunluğu eklemez. UI-owned INT-003, specialist-owned INT-002/PERF-001 ve QA-003 blokajı ayrı kalır.
 
 **Sıradaki görevler:**
-1. DOM-270 — non-empty Part ownership comparison'ını standalone comparison JSON v4 round-trip ve tamper rejection ile doğrula
-2. INT-003 — JSON v2 editor startup/new/save/open entegrasyonu yalnızca UI-owned PR #206 içinde; hâlâ draft
-3. INT-002 / PERF-001 — specialist-owned adapter round-trip ve viewport baseline; fiili specialist branch/job yok
-4. QA-003 — adapter evidence gelene kadar BLOCKED
+1. **DOM-271:** standalone comparison v4 için değişmeyen gruplardaki tam Part sahipliği manifestini de doğrula; nested sürüm ve eski v4 uyumluluğunu koru
+2. **INT-003 (UI-owned):** JSON v2 editor startup/new/save/open entegrasyonunu yalnızca PR #206 içinde tamamla; ayrı ve draft kalır
+3. **INT-002 / PERF-001 (specialist-owned):** JSON/CSV adapter round-trip ve viewport p95/memory baseline; fiili specialist branch/job yok
+4. **QA-003:** adapter exact-SHA ve uçtan uca export kanıtı gelene kadar BLOCKED
+
+
+## 30 Kasım 2026 09:38 TRT — DOM-270 IMPLEMENTED (exact-SHA verification pending)
+
+**Kullanıcı akışı:** Kullanıcı iki teklif revizyonunu JSON karşılaştırma dosyasına aktarır ve yeniden açtığında her Part'ın aynı grupta kalma, başka gruba taşınma, eklenme veya kaldırılma durumunu kayıpsız görmelidir. Part grup sahipliği ile aggregate manifest üyeliği birbirine karıştırılmamalıdır.
+
+**Bu dilim:** Gerçek iki revision history üzerinden non-empty Part ownership karşılaştırması üretildi; standalone comparison JSON v4 serialize/parse round-trip eklendi. Moved Part, aggregate manifestte added/removed olarak gösterilmez. Reader ve writer; Part change group ID'si, değişen grup snapshot'ı veya aggregate manifest Part ID'si tutarsız olduğunda fail-closed davranır.
+
+**Kabul kriterleri:** JSON v4 round-trip sonucu kaynak karşılaştırmayla deep-equal; Part changes sıralı ve grup snapshot'larıyla uzlaşır; aggregate manifest yalnızca gerçek added/removed ID'leri taşır; üç farklı tamper senaryosunda parser file/comparison=null, serializer json=null döndürür. Legacy JSON v1-v3 sözleşmeleri değişmez.
+
+**Değişen dosyalar:** domain/production/projectQuoteRevisionComparisonFile.ts, domain/production/projectQuoteRevisionComparisonFile.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md, AI_PROGRESS.md.
+
+**Exact-SHA doğrulama:** CI/QA/Pages sonuçları bu commit için bekleniyor; doğrulanmış başarı veya deployment iddiası yok.
+
+**10/10 checklist delta:** reliability/data integrity ve quote-revision export alanlarında non-empty Part ownership v4 round-trip ve Part/group/manifest tamper rejection otomatik kapsama eklendi. CAD geometri/transform, görünür UI, CSV adapter geometry/quantity ve viewport p95/memory bu dilimde değişmedi; p95/memory NOT MEASURED.
+
+**Bilinen sınırlar:** v4 comparison yalnızca mevcut changed-group snapshot ve Part-change provenance alanlarını taşır; bu dilim tam proje Part kataloğu veya değişmeyen grupların tam listesi için yeni bir veri alanı eklemez. CNC/makine/atölye uygunluğu insan/üretici doğrulaması gerektirir.
+
+**Sıradaki adım:** DOM-271 — tam ownership manifesti ve değişmeyen grup üyeliği için geriye uyumlu nested comparison schema v2 tasarımı/testi. UI-owned INT-003, specialist-owned INT-002/PERF-001 ve QA-003 sınırları korunur.

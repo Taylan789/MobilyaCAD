@@ -6,6 +6,8 @@ import {
   compareProjectQuoteRevisions,
   createProjectQuoteRevision
 } from "./projectQuoteRevision.ts";
+import { calculateCabinetProjectProductionWithDiagnostics } from "./projectProduction.ts";
+import { createProjectQuotePricingSnapshot } from "./projectQuotePricingSnapshot.ts";
 import {
   parseProjectQuoteRevisionComparisonFile,
   PROJECT_QUOTE_REVISION_COMPARISON_FILE_TYPE,
@@ -707,4 +709,165 @@ test("DOM-126c JSON v1 and v2 readers remain compatible and reject hardware BOM 
   assert.equal(parsedV1Hardware.status, "blocked");
   assert.equal(parsedV1Hardware.file, null);
   assert.equal(parsedV1Hardware.comparison, null);
+});
+
+
+function createPartOwnershipPricingSnapshot(quotedOn, groups) {
+  const productionReport = calculateCabinetProjectProductionWithDiagnostics({
+    schemaVersion: 1,
+    furniture: []
+  });
+  const snapshotResult = createProjectQuotePricingSnapshot({
+    quotedOn,
+    productionReport,
+    consumptionPriceTable: [],
+    workItems: [],
+    tariffTable: [],
+    consumptionPriceList: null,
+    laborOperationTariffList: null,
+    quoteAdjustments: [{
+      id: "dom-270-adjustment",
+      category: "waste",
+      description: "DOM-270 test fixture",
+      quantity: 1,
+      unit: "adet",
+      unitPriceMinor: 1000,
+      currencyCode: "TRY",
+      sourceReference: "dom-270:test"
+    }]
+  });
+  assert.equal(snapshotResult.status, "ready", snapshotResult.diagnostics.join(" | "));
+  const snapshot = structuredClone(snapshotResult.snapshot);
+  const baseCost = snapshot.quoteSummary.costSummary;
+  assert.ok(baseCost);
+
+  const stockSheetGroups = groups.map(group => ({
+    groupId: JSON.stringify([group.materialId, Math.round(group.thicknessMm * 10)]),
+    materialId: group.materialId,
+    thicknessMm: group.thicknessMm,
+    sourcePartIds: [...group.sourcePartIds].sort(),
+    sheetCount: 1,
+    pricePerSheetMinor: 1000,
+    stockSheetCostMinor: 1000,
+    currencyCode: "TRY",
+    sourceReference: "operator:dom-270"
+  })).sort((left, right) => left.groupId < right.groupId ? -1 : left.groupId > right.groupId ? 1 : 0);
+  const flattenedPartIds = stockSheetGroups.flatMap(group => group.sourcePartIds);
+  const sourcePartIds = [...new Set(flattenedPartIds)].sort();
+  assert.equal(sourcePartIds.length, flattenedPartIds.length, "a Part may belong to only one stock-sheet group per revision");
+
+  const panelMaterialCostMinor = stockSheetGroups.reduce((total, group) => total + group.stockSheetCostMinor, 0);
+  const edgeBandingCostMinor = baseCost.categoryTotalsMinor.material;
+  const materialCategoryTotalMinor = panelMaterialCostMinor + edgeBandingCostMinor;
+  snapshot.schemaVersion = 2;
+  snapshot.materialCostBasis = {
+    schemaVersion: 2,
+    basis: "stock-sheet-purchase",
+    currencyCode: "TRY",
+    panelMaterialCostMinor,
+    edgeBandingCostMinor,
+    materialCategoryTotalMinor,
+    categoryTotalsMinor: {
+      ...baseCost.categoryTotalsMinor,
+      material: materialCategoryTotalMinor
+    },
+    grandTotalMinor: baseCost.grandTotalMinor + panelMaterialCostMinor,
+    materialSourceCount: stockSheetGroups.length,
+    sourcePartIds,
+    stockSheetGroups
+  };
+  return snapshot;
+}
+
+test("DOM-270: standalone comparison JSON v4 round-trips non-empty Part ownership and rejects tampered group/manifest provenance", () => {
+  const projectId = "dom-270-project";
+  const first = createProjectQuoteRevision({
+    projectId,
+    revisionId: "dom-270-r1",
+    revisionNumber: 1,
+    createdAt: "2026-11-30T09:00:00Z",
+    previousRevision: null,
+    sourceIntegrityVersion: 1,
+    pricingSnapshot: createPartOwnershipPricingSnapshot("2026-11-28", [
+      { materialId: "mdf-18", thicknessMm: 18, sourcePartIds: ["part-a", "part-b"] },
+      { materialId: "oak-16", thicknessMm: 16, sourcePartIds: ["part-c", "part-e"] },
+      { materialId: "plywood-12", thicknessMm: 12, sourcePartIds: ["part-f"] }
+    ])
+  });
+  assert.equal(first.status, "ready", first.diagnostics.join(" | "));
+  const appended = appendProjectQuoteRevision({
+    schemaVersion: 1,
+    projectId,
+    revisions: [first.revision]
+  }, {
+    revisionId: "dom-270-r2",
+    createdAt: "2026-11-30T09:10:00Z",
+    sourceIntegrityVersion: 1,
+    pricingSnapshot: createPartOwnershipPricingSnapshot("2026-11-29", [
+      { materialId: "birch-15", thicknessMm: 15, sourcePartIds: ["part-b", "part-d"] },
+      { materialId: "mdf-18", thicknessMm: 18, sourcePartIds: ["part-a"] },
+      { materialId: "oak-16", thicknessMm: 16, sourcePartIds: ["part-c"] },
+      { materialId: "plywood-12", thicknessMm: 12, sourcePartIds: ["part-f"] }
+    ])
+  });
+  assert.equal(appended.status, "ready", appended.diagnostics.join(" | "));
+
+  const comparisonResult = compareProjectQuoteRevisions(appended.history, "dom-270-r1", "dom-270-r2");
+  assert.equal(comparisonResult.status, "ready", comparisonResult.diagnostics.join(" | "));
+  assert.ok(comparisonResult.comparison?.stockSheetGroupComparison);
+  const originalGroupComparison = comparisonResult.comparison.stockSheetGroupComparison;
+  const groupIds = {
+    birch: JSON.stringify(["birch-15", 150]),
+    mdf: JSON.stringify(["mdf-18", 180]),
+    oak: JSON.stringify(["oak-16", 160])
+  };
+  assert.deepEqual(originalGroupComparison.stockSheetPartChanges, [
+    { type: "moved", partId: "part-b", fromGroupId: groupIds.mdf, toGroupId: groupIds.birch },
+    { type: "added", partId: "part-d", fromGroupId: null, toGroupId: groupIds.birch },
+    { type: "removed", partId: "part-e", fromGroupId: groupIds.oak, toGroupId: null }
+  ]);
+
+  const serialized = serializeProjectQuoteRevisionComparisonFile(comparisonResult);
+  assert.equal(serialized.status, "ready", serialized.diagnostics.join(" | "));
+  assert.ok(serialized.json);
+  const envelope = JSON.parse(serialized.json);
+  assert.equal(envelope.schemaVersion, 4);
+  const parsed = parseProjectQuoteRevisionComparisonFile(serialized.json);
+  assert.equal(parsed.status, "ready", parsed.diagnostics.join(" | "));
+  assert.equal(parsed.file.schemaVersion, 4);
+  assert.deepEqual(parsed.comparison, comparisonResult.comparison);
+  assert.deepEqual(parsed.comparison.stockSheetGroupComparison.stockSheetPartChanges, originalGroupComparison.stockSheetPartChanges);
+  assert.deepEqual(parsed.comparison.stockSheetGroupComparison.stockSheetManifestComparison.changes, [
+    { type: "added", partId: "part-d" },
+    { type: "removed", partId: "part-e" }
+  ]);
+
+  const tamperCases = [
+    ["Part owner group ID", candidate => {
+      candidate.comparison.stockSheetGroupComparison.stockSheetPartChanges[0].toGroupId = groupIds.oak;
+    }],
+    ["group snapshot Part membership", candidate => {
+      const mdfChange = candidate.comparison.stockSheetGroupComparison.groupChanges.find(change => change.groupId === groupIds.mdf);
+      assert.ok(mdfChange?.to);
+      mdfChange.to.sourcePartIds = ["part-z"];
+    }],
+    ["aggregate manifest change", candidate => {
+      candidate.comparison.stockSheetGroupComparison.stockSheetManifestComparison.changes[0].partId = "part-c";
+    }]
+  ];
+  for (const [label, mutate] of tamperCases) {
+    const candidate = JSON.parse(serialized.json);
+    mutate(candidate);
+    const parsedTampered = parseProjectQuoteRevisionComparisonFile(JSON.stringify(candidate));
+    assert.equal(parsedTampered.status, "blocked", label);
+    assert.equal(parsedTampered.file, null, label);
+    assert.equal(parsedTampered.comparison, null, label);
+    const serializedTampered = serializeProjectQuoteRevisionComparisonFile({
+      status: "ready",
+      comparison: candidate.comparison,
+      diagnostics: []
+    });
+    assert.equal(serializedTampered.status, "blocked", label);
+    assert.equal(serializedTampered.json, null, label);
+  }
 });

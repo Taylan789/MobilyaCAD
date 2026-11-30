@@ -650,15 +650,31 @@ function validateStockSheetGroupComparison(value: unknown, expected: ExpectedQuo
   const groupSheetCountDelta = groupChanges.reduce((total, change) =>
     total + BigInt(change.to?.sheetCount ?? 0) - BigInt(change.from?.sheetCount ?? 0), 0n);
   if (groupCostDelta !== BigInt(stockSheetCostDeltaMinor) || groupSheetCountDelta !== BigInt(sheetCountDelta)) throw new Error("Levha grubu farkları toplam maliyet ve levha adedi farkıyla uzlaşmıyor.");
-  const fromPartOwners = new Set<string>(), toPartOwners = new Set<string>();
+  const fromPartOwners = new Map<string, string>(), toPartOwners = new Map<string, string>();
   for (const change of groupChanges) {
     for (const [side, group, owners] of [["from", change.from, fromPartOwners], ["to", change.to, toPartOwners]] as const) {
       if (group === null) continue;
       for (const partId of group.sourcePartIds) {
         if (owners.has(partId)) throw new Error(side + " revizyonunda Part birden fazla levha grubuna atanamaz.");
-        owners.add(partId);
+        owners.set(partId, group.groupId);
       }
     }
+  }
+  const expectedPartChanges: ProjectQuoteRevisionStockSheetPartChange[] = [];
+  const affectedPartIds = [...new Set([...fromPartOwners.keys(), ...toPartOwners.keys()])].sort();
+  for (const partId of affectedPartIds) {
+    const fromGroupId = fromPartOwners.get(partId) ?? null;
+    const toGroupId = toPartOwners.get(partId) ?? null;
+    if (fromGroupId === null && toGroupId !== null) {
+      expectedPartChanges.push({ type: "added", partId, fromGroupId: null, toGroupId });
+    } else if (fromGroupId !== null && toGroupId === null) {
+      expectedPartChanges.push({ type: "removed", partId, fromGroupId, toGroupId: null });
+    } else if (fromGroupId !== null && toGroupId !== null && fromGroupId !== toGroupId) {
+      expectedPartChanges.push({ type: "moved", partId, fromGroupId, toGroupId });
+    }
+  }
+  if (JSON.stringify(expectedPartChanges) !== JSON.stringify(stockSheetPartChanges)) {
+    throw new Error("Levha Part sahipliği farkları grup snapshot'larıyla uyuşmuyor.");
   }
 
   return {
