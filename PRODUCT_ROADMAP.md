@@ -4931,7 +4931,7 @@ The first implementation passed CI but QA found the new test assumed a material 
 
 ## DOM-283 — Quote comparison provenance across material-group reassignment
 
-**Status:** IMPLEMENTED — exact-SHA CI/QA/Pages verification pending.
+**Status:** CORRECTION IN PROGRESS — initial exact-SHA QA exposed a strict comparison JSON v5 manifest-coverage parser gap; product verification remains pending.
 
 **User flow:** An operator keeps a furniture/Part identity while changing its catalogue material ID and panel thickness between quote revisions, then compares the revisions or exports the comparison JSON.
 
@@ -4943,7 +4943,7 @@ The first implementation passed CI but QA found the new test assumed a material 
 
 **10/10 checklist delta:** Reliability / export fidelity / backward compatibility gain automated coverage for same-Part material-group reassignment and the no-basis, net-consumption v1, stock-sheet v2 and yield v3 endpoint matrix. CAD geometry/transform, visible UI, browser file transfer, CSV adapter fidelity, viewport p95/memory and physical CNC acceptance are unchanged or NOT MEASURED.
 
-**Known limits:** domain comparison API and strict JSON v5 only; browser download/upload, CSV adapter round-trip, nesting/kerf, CNC/postprocessor, machine format and physical workshop acceptance are not established. CNC and workshop suitability remain operator/manufacturer validation.
+**QA correction:** a stock-sheet v2 → yield-priced net-consumption v3 comparison exposed that the strict JSON v5 parser rejected v3 manifest coverage even though the domain contract correctly reports it as unavailable. The correction now accepts net-consumption v3 only with null manifest version and Part count; stock-sheet purchase remains limited to v1/v2. Exact-SHA revalidation is pending.\n\n**Known limits:** domain comparison API and strict JSON v5 only; browser download/upload, CSV adapter round-trip, nesting/kerf, CNC/postprocessor, machine format and physical workshop acceptance are not established. CNC and workshop suitability remain operator/manufacturer validation.
 
 ### Next 3–5 small tasks
 

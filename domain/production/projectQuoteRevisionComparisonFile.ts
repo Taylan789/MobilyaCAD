@@ -436,13 +436,14 @@ function validateStockSheetManifestCoverage(
   const basis = value.basis;
   if (basis !== null && basis !== "net-consumption" && basis !== "stock-sheet-purchase") throw new Error(label + " maliyet temeli desteklenmiyor.");
   const materialCostBasisSchemaVersion = value.materialCostBasisSchemaVersion;
-  if (materialCostBasisSchemaVersion !== null && materialCostBasisSchemaVersion !== 1 && materialCostBasisSchemaVersion !== 2) throw new Error(label + " maliyet temeli sürümü desteklenmiyor.");
+  if (materialCostBasisSchemaVersion !== null && materialCostBasisSchemaVersion !== 1 && materialCostBasisSchemaVersion !== 2 && materialCostBasisSchemaVersion !== 3) throw new Error(label + " maliyet temeli sürümü desteklenmiyor.");
   const manifestVersion = value.manifestVersion;
   if (manifestVersion !== null && manifestVersion !== 2) throw new Error(label + " manifest sürümü desteklenmiyor.");
   const partCount = value.partCount === null ? null : requireSafeInteger(value.partCount, label + " Part adedi");
   if ((manifestVersion === 2) !== (partCount !== null)) throw new Error(label + " manifest Part adedi v2 kapsamıyla uyuşmuyor.");
   if (basis === null && (materialCostBasisSchemaVersion !== null || manifestVersion !== null)) throw new Error(label + " maliyet temeli olmayan snapshot manifest taşıyamaz.");
-  if (basis === "net-consumption" && ((materialCostBasisSchemaVersion !== 1 && materialCostBasisSchemaVersion !== 2) || manifestVersion !== null)) throw new Error(label + " net tüketim kapsamı geçersiz.");
+  // Net-consumption schema v3 stores yield assumptions, not a stock-sheet Part manifest.
+  if (basis === "net-consumption" && ((materialCostBasisSchemaVersion !== 1 && materialCostBasisSchemaVersion !== 2 && materialCostBasisSchemaVersion !== 3) || manifestVersion !== null)) throw new Error(label + " net tüketim kapsamı geçersiz.");
   if (basis === "stock-sheet-purchase") {
     if (materialCostBasisSchemaVersion !== 1 && materialCostBasisSchemaVersion !== 2) throw new Error(label + " levha satın alma sürümü geçersiz.");
     if ((manifestVersion === 2 && materialCostBasisSchemaVersion !== 2) ||

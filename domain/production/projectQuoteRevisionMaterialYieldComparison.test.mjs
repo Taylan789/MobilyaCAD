@@ -433,6 +433,15 @@ test("DOM-283: quote comparisons preserve Part provenance across material-group 
   });
   assert.ok(stockSheetV2Comparison.comparison?.stockSheetGroupComparison);
   assert.equal(stockSheetV2Comparison.comparison.stockSheetGroupComparison.groupCounts.removedGroupCount, 1);
+  assert.deepEqual(
+    stockSheetV2Comparison.comparison.stockSheetGroupComparison.stockSheetManifestComparison.to,
+    {
+      basis: "net-consumption",
+      materialCostBasisSchemaVersion: 3,
+      manifestVersion: null,
+      partCount: null
+    }
+  );
 
   const roundTripComparison = result => {
     const serialized = serializeProjectQuoteRevisionComparisonFile(result);
