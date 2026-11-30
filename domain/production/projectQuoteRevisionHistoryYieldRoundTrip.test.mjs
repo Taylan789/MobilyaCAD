@@ -5,7 +5,11 @@ import { BODY_PANEL_GROUPS } from "./bodyPanelMaterials.ts";
 import { calculateCabinetProjectProductionWithDiagnostics } from "./projectProduction.ts";
 import { createProjectQuotePricingSnapshot } from "./projectQuotePricingSnapshot.ts";
 import {
-  appendProjectQuoteRevision
+  appendProjectQuoteRevision,
+  calculateProjectQuoteRevisionSourceIntegrityAudit,
+  calculateProjectQuoteRevisionSourceMapAudit,
+  compareProjectQuoteRevisions,
+  compareProjectQuoteRevisionSourceMaps
 } from "./projectQuoteRevision.ts";
 import {
   importProjectQuoteRevisionHistoryFileIntoProject,
@@ -202,7 +206,7 @@ function createEmptyProjectV2(projectId) {
   };
 }
 
-test("DOM-278: standalone quote-history v1 preserves nested material-cost-basis v1/v2/v3 and project reopen", () => {
+test("DOM-279: reopened yield history supports non-adjacent quote comparison and source audits", () => {
   const projectId = "dom-278-project";
   const legacySnapshot = createNetConsumptionSnapshot();
   const stockSheetSnapshot = createStockSheetSnapshot();
@@ -280,6 +284,89 @@ test("DOM-278: standalone quote-history v1 preserves nested material-cost-basis 
   const restored = readProjectQuoteRevisionHistoryFromProjectFile(reopenedProject);
   assert.equal(restored.status, "ready", restored.diagnostics.join("; "));
   assert.deepEqual(restored.history, parsed.history);
+
+  // Compare only the selected endpoints: the intermediate stock-sheet revision must not
+  // be folded into the legacy-net to yield-priced monetary delta.
+  const quoteComparison = compareProjectQuoteRevisions(restored.history, "dom-278-r1", "dom-278-r3");
+  assert.equal(quoteComparison.status, "ready", quoteComparison.diagnostics.join("; "));
+  assert.ok(quoteComparison.comparison);
+  assert.equal(quoteComparison.comparison.fromRevisionId, "dom-278-r1");
+  assert.equal(quoteComparison.comparison.fromRevisionNumber, 1);
+  assert.equal(quoteComparison.comparison.toRevisionId, "dom-278-r3");
+  assert.equal(quoteComparison.comparison.toRevisionNumber, 3);
+  assert.equal(quoteComparison.comparison.stockSheetGroupComparison, undefined);
+  assert.ok(quoteComparison.comparison.categoryDeltasMinor.material > 0);
+  assert.ok(quoteComparison.comparison.grandTotalDeltaMinor > 0);
+  assert.equal(
+    quoteComparison.comparison.grandTotalDeltaMinor,
+    quoteComparison.comparison.toGrandTotalMinor - quoteComparison.comparison.fromGrandTotalMinor
+  );
+  const yieldMaterialChange = quoteComparison.comparison.lineChanges.find(change =>
+    change.type === "changed" && change.from?.category === "material" && change.from.unit === "m2" &&
+    change.to?.category === "material" && change.to.unit === "m2"
+  );
+  assert.ok(yieldMaterialChange);
+  assert.ok(yieldMaterialChange.from.quantity > 0);
+  assert.ok(yieldMaterialChange.to.quantity > yieldMaterialChange.from.quantity);
+  assert.equal(yieldMaterialChange.to.quantity, savedYield.summary.totalGrossAreaM2);
+
+  const sourceMapAudit = calculateProjectQuoteRevisionSourceMapAudit(restored.history);
+  assert.equal(sourceMapAudit.status, "ready", sourceMapAudit.diagnostics.join("; "));
+  assert.ok(sourceMapAudit.audit);
+  assert.equal(sourceMapAudit.audit.revisionCount, 3);
+  assert.deepEqual(
+    sourceMapAudit.audit.revisions.map(revision => [
+      revision.revisionId,
+      revision.materialCostBasisSchemaVersion,
+      revision.sourceIntegrityVersion
+    ]),
+    [
+      ["dom-278-r1", 1, null],
+      ["dom-278-r2", 2, 1],
+      ["dom-278-r3", 3, 1]
+    ]
+  );
+  assert.ok(sourceMapAudit.audit.revisions[2].counts.lineCount > 0);
+  assert.equal(sourceMapAudit.audit.revisions[2].counts.duplicateSourceIdentityCount, 0);
+
+  const sourceIntegrityAudit = calculateProjectQuoteRevisionSourceIntegrityAudit(restored.history);
+  assert.equal(sourceIntegrityAudit.status, "ready", sourceIntegrityAudit.diagnostics.join("; "));
+  assert.ok(sourceIntegrityAudit.audit);
+  assert.equal(sourceIntegrityAudit.audit.revisionCount, 3);
+  assert.equal(sourceIntegrityAudit.audit.legacyRevisionCount, 1);
+  assert.equal(sourceIntegrityAudit.audit.strictRevisionCount, 2);
+  assert.deepEqual(
+    sourceIntegrityAudit.audit.revisions.map(revision => [
+      revision.revisionId,
+      revision.sourceIntegrityVersion,
+      revision.materialCostBasisSchemaVersion
+    ]),
+    [
+      ["dom-278-r1", null, 1],
+      ["dom-278-r2", 1, 2],
+      ["dom-278-r3", 1, 3]
+    ]
+  );
+
+  const sourceMapComparison = compareProjectQuoteRevisionSourceMaps(
+    restored.history,
+    "dom-278-r1",
+    "dom-278-r3"
+  );
+  assert.equal(sourceMapComparison.status, "ready", sourceMapComparison.diagnostics.join("; "));
+  assert.ok(sourceMapComparison.comparison);
+  assert.equal(sourceMapComparison.comparison.fromRevisionNumber, 1);
+  assert.equal(sourceMapComparison.comparison.toRevisionNumber, 3);
+  assert.equal(sourceMapComparison.comparison.fromSourceIntegrityVersion, null);
+  assert.equal(sourceMapComparison.comparison.toSourceIntegrityVersion, 1);
+  assert.equal(sourceMapComparison.comparison.fromLineCount, sourceMapAudit.audit.revisions[0].lines.length);
+  assert.equal(sourceMapComparison.comparison.toLineCount, sourceMapAudit.audit.revisions[2].lines.length);
+  assert.equal(
+    sourceMapComparison.comparison.counts.addedLineCount +
+      sourceMapComparison.comparison.counts.removedLineCount +
+      sourceMapComparison.comparison.counts.changedLineCount,
+    sourceMapComparison.comparison.changes.length
+  );
 
   const reexported = serializeProjectQuoteRevisionHistoryFile(restored.history);
   assert.equal(reexported.status, "ready", reexported.diagnostics.join("; "));

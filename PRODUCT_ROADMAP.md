@@ -4806,3 +4806,24 @@ DOM-277 second verification note: the fixture correction made all 960 unit tests
 ### DOM-278 release evidence — 30 Kasım 2026 17:00 TRT
 
 Exact implementation SHA `d706a3f57b11356fea424e619186cf294a225fb3` is verified and deployed. CI [#46434040221](https://github.com/Taylan789/MobilyaCAD/actions/runs/46434040221), QA [#46434040140](https://github.com/Taylan789/MobilyaCAD/actions/runs/46434040140) and Pages [#46434040097](https://github.com/Taylan789/MobilyaCAD/actions/runs/46434040097) all succeeded. QA measured 591/591 frontend and 961/961 domain tests, strict TypeScript, 36 lint warnings / 0 errors, production build and zero production dependency vulnerabilities. Pages log confirmed the exact SHA at https://taylan789.github.io/MobilyaCAD/.
+
+
+## 30 Kasım 2026 17:48 TRT — DOM-279 IMPLEMENTED (exact-SHA verification pending)
+
+**Scope:** Reopened quote-history comparison and source integrity. The next test slice extends the mixed nested schema-v1/v2/v3 yield-priced history from DOM-278 through project JSON v2 import/reopen, then compares revision 1 directly with revision 3. The intermediate stock-sheet revision remains historical context and is not included in the endpoint pricing delta.
+
+**Acceptance criteria:**
+- Non-adjacent endpoint comparison is ready and identifies revisions 1 and 3 exactly.
+- The yield-priced m² line quantity equals the saved gross-area estimate and is greater than the legacy net quantity.
+- Material and grand-total deltas are positive and reconcile to the selected endpoint totals.
+- The source-map audit retains nested basis versions v1/v2/v3 and the legacy first revision's missing integrity marker.
+- The source-integrity audit reports one legacy and two strict revisions; source-map comparison preserves endpoint markers and audit line counts.
+
+**Status:** Implemented in `domain/production/projectQuoteRevisionHistoryYieldRoundTrip.test.mjs`; exact-SHA CI/QA/Pages verification pending. No runtime pricing or frontend code changed.
+
+**Next 3–5 tasks:**
+1. **DOM-280:** preserve yield-priced nested schema-v3 snapshots through project-level history append, restore and subsequent quote revision append; verify legacy compatibility and immutable snapshots.
+2. **UI-owned INT-003:** project editor startup/new/save/open and yield-summary presentation remain in the separate UI PR; do not edit frontend files in the domain lane.
+3. **Specialist-owned INT-002 / PERF-001:** JSON/CSV adapter round-trip plus reproducible viewport p95/memory baseline; the specialist workflow remains disabled and no specialist branch/job is available.
+4. **QA-003:** remain blocked until adapter exact-SHA and end-to-end export evidence exists.
+5. **Production quality checklist:** keep CAD geometry/transform, visible UX, adapter fidelity, viewport p95/memory and physical CNC acceptance marked not measured until their owning lanes provide evidence.

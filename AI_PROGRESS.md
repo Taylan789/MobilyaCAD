@@ -3367,3 +3367,15 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - Pages [#46434040097](https://github.com/Taylan789/MobilyaCAD/actions/runs/46434040097) SUCCESS. Deployment log confirms exact `pages_build_version=d706a3f57b11356fea424e619186cf294a225fb3` and environment URL https://taylan789.github.io/MobilyaCAD/.
 - Known non-blocking warnings: existing lint warnings and >500 KB bundle warning remain; viewport p95/memory are not measured. No CNC/machine output or physical workshop validation is claimed.
 - Next: DOM-279 — non-adjacent quote revision comparison and source-map/source-integrity audit after yield-priced history import/reopen.
+
+
+## 30 Kasım 2026 17:48 TRT — DOM-279 IMPLEMENTED (exact-SHA verification pending)
+
+- **Base HEAD:** `5e042584e7ea851267d18ff5c316523969c34d63` on `dev/github-work`; branch ref and all five target blob SHAs were re-read immediately before writing. No active GitHub Actions run was present; no AI Developer or QA job was running.
+- **Base validation:** CI [#46442226166](https://github.com/Taylan789/MobilyaCAD/actions/runs/46442226166), QA [#46442226156](https://github.com/Taylan789/MobilyaCAD/actions/runs/46442226156) and Pages [#46442226153](https://github.com/Taylan789/MobilyaCAD/actions/runs/46442226153) succeeded for exact base SHA `5e042584e7ea851267d18ff5c316523969c34d63`. The Pages workflow's exact-SHA CI/QA gate also passed.
+- **Delivery:** extended the DOM-278 mixed v1/v2/v3 yield-history regression to compare non-adjacent revision 1 and revision 3 after standalone history JSON v1 import into project JSON v2 and JSON reopen. The intermediate stock-sheet revision remains in history but does not contribute to endpoint-only monetary deltas.
+- **New assertions:** gross-area material quantity is greater than legacy net quantity and matches the saved yield snapshot; material/grand-total deltas are positive and reconcile to endpoint totals; source-map audit retains nested versions `[1,2,3]`; source-integrity audit retains one legacy marker absence and two strict revisions; source-map comparison preserves the legacy-to-strict endpoint markers and audit line counts.
+- **Changed files:** `domain/production/projectQuoteRevisionHistoryYieldRoundTrip.test.mjs`, `docs/production-domain-contract.md`, `AI_COORDINATION.md`, `AI_PROGRESS.md`, `PRODUCT_ROADMAP.md`. No runtime pricing source, frontend, adapter/benchmark-owned file, workflow, secret/setting, helper-agent branch or `main` file changed.
+- **Implementation commit:** pending creation in this run; exact-SHA CI/QA/Pages results must be recorded after Actions finish. No test success or new deployment is claimed yet.
+- **Known limits:** domain API and JSON/project round-trip coverage only; not browser file download/upload or physical filesystem persistence. CSV adapter fidelity and viewport p95/memory remain specialist-owned/not measured; CNC and machine acceptance remain operator/manufacturer validation.
+- **Next:** DOM-280 — preserve nested schema-v3 yield-priced snapshots through project-level history append, restore and a subsequent revision append, with immutable history and legacy compatibility.

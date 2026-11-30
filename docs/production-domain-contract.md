@@ -2439,3 +2439,14 @@ The first legacy revision intentionally omits the later `sourceIntegrityVersion`
 A tampered v3 gross-area summary must be rejected by the standalone parser and import boundary; a rejected import must leave the target project unchanged. No default yield, supplier rate or material price is inferred.
 
 This is a domain regression for existing generic history validation/serialization; it does not add a new file version, UI yield controls, adapter-owned CSV support, nesting/kerf, CNC output or physical workshop acceptance. Exact-SHA CI [#46434040221](https://github.com/Taylan789/MobilyaCAD/actions/runs/46434040221), QA [#46434040140](https://github.com/Taylan789/MobilyaCAD/actions/runs/46434040140) and Pages [#46434040097](https://github.com/Taylan789/MobilyaCAD/actions/runs/46434040097) all succeeded for implementation `d706a3f57b11356fea424e619186cf294a225fb3`. QA passed 591/591 frontend + 961/961 domain tests, strict TypeScript, production build and production dependency audit (0 vulnerabilities); Pages deployed the exact SHA to https://taylan789.github.io/MobilyaCAD/.
+
+
+## DOM-279 — Non-adjacent quote comparison and audits after yield-history reopen
+
+The DOM-278 mixed history is now exercised beyond serialization: after standalone quote-history JSON v1 import into project JSON v2 and JSON stringify/parse reopen, the domain compares revision 1 directly with revision 3. Revision 2 remains present in the history but is not treated as a cumulative pricing delta; the comparison uses only the selected endpoint snapshots.
+
+The regression verifies that the legacy net-consumption material line and the later explicit-yield material line compare as one changed m² line, with the later quantity equal to the saved gross-area estimate and greater than the earlier net quantity. The positive material and grand-total deltas must reconcile to the two endpoint totals; the intermediate stock-sheet revision does not inject a stock-sheet group comparison when neither endpoint uses that basis.
+
+After reopen, the source-map audit must still report the ordered nested material-cost-basis versions `[1, 2, 3]`, with the legacy first revision's missing `sourceIntegrityVersion` represented as `null` rather than inferred. The source-integrity audit must report one legacy and two strict revisions. A direct source-map provenance comparison of revisions 1 and 3 must preserve the endpoint revision numbers, legacy/strict marker values and line counts from the audit.
+
+This slice adds regression coverage for existing comparison/audit APIs only. It does not change quote arithmetic, material yield inputs, file schema versions, UI behavior, adapter-owned CSV behavior, nesting/kerf, CNC output or physical workshop acceptance.
