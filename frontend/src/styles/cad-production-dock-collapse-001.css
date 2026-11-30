@@ -330,7 +330,6 @@
   .cad-app .cad-dock-materials {
     display: grid !important;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)) !important;
-    align-content: start;
     gap: 8px !important;
     overflow: visible !important;
     padding: 10px !important;
@@ -354,7 +353,6 @@
   .cad-app .cad-dock-materials {
     display: grid !important;
     grid-template-columns: minmax(0, 1fr) !important;
-    align-content: start;
     gap: 7px !important;
     overflow: visible !important;
     padding: 8px !important;
