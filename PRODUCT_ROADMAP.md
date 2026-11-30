@@ -4931,7 +4931,7 @@ The first implementation passed CI but QA found the new test assumed a material 
 
 ## DOM-283 — Quote comparison provenance across material-group reassignment
 
-**Status:** CORRECTION IN PROGRESS — initial exact-SHA QA exposed a strict comparison JSON v5 manifest-coverage parser gap; product verification remains pending.
+**Status:** VERIFIED — the strict JSON v5 manifest-coverage parser correction passed exact-SHA CI, QA and Pages.
 
 **User flow:** An operator keeps a furniture/Part identity while changing its catalogue material ID and panel thickness between quote revisions, then compares the revisions or exports the comparison JSON.
 
@@ -4943,7 +4943,7 @@ The first implementation passed CI but QA found the new test assumed a material 
 
 **10/10 checklist delta:** Reliability / export fidelity / backward compatibility gain automated coverage for same-Part material-group reassignment and the no-basis, net-consumption v1, stock-sheet v2 and yield v3 endpoint matrix. CAD geometry/transform, visible UI, browser file transfer, CSV adapter fidelity, viewport p95/memory and physical CNC acceptance are unchanged or NOT MEASURED.
 
-**QA correction:** a stock-sheet v2 → yield-priced net-consumption v3 comparison exposed that the strict JSON v5 parser rejected v3 manifest coverage even though the domain contract correctly reports it as unavailable. The correction now accepts net-consumption v3 only with null manifest version and Part count; stock-sheet purchase remains limited to v1/v2. Exact-SHA revalidation is pending.\n\n**Known limits:** domain comparison API and strict JSON v5 only; browser download/upload, CSV adapter round-trip, nesting/kerf, CNC/postprocessor, machine format and physical workshop acceptance are not established. CNC and workshop suitability remain operator/manufacturer validation.
+**QA correction and verification:** a stock-sheet v2 → yield-priced net-consumption v3 comparison exposed that the strict JSON v5 parser rejected v3 manifest coverage even though the domain contract correctly reports it as unavailable. The parser now accepts net-consumption v3 only with null manifest version and Part count; stock-sheet purchase remains limited to v1/v2. Exact-SHA CI [#46499791416](https://github.com/Taylan789/MobilyaCAD/actions/runs/46499791416), QA [#46499791406](https://github.com/Taylan789/MobilyaCAD/actions/runs/46499791406) and Pages [#46499791461](https://github.com/Taylan789/MobilyaCAD/actions/runs/46499791461) all succeeded for `d71889d4ef8f3a387033cbb0d49593ff9305d0e2`; the test site deployed that exact SHA.\n\n**Known limits:** domain comparison API and strict JSON v5 only; browser download/upload, CSV adapter round-trip, nesting/kerf, CNC/postprocessor, machine format and physical workshop acceptance are not established. CNC and workshop suitability remain operator/manufacturer validation.
 
 ### Next 3–5 small tasks
 
