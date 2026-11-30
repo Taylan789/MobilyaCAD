@@ -4999,7 +4999,7 @@ The first implementation passed CI but QA found the new test assumed a material 
 
 ## DOM-286 — Project JSON v2 restore sonrası yeni çoklu malzeme verim revizyonu
 
-**Durum:** IMPLEMENTED — exact-SHA CI/QA/Pages doğrulaması bekleniyor.
+**Durum:** TEST CORRECTION COMMITTED — initial CI passed; QA found a missing test-only history parser import; corrected exact-SHA CI/QA/Pages doğrulaması bekleniyor.
 
 **Kullanıcı akışı:** Kullanıcı teklif geçmişini ayrı JSON history dosyasından boş project JSON v2 dosyasına aktarır, projeyi kaydedip yeniden açar ve yeni malzeme/kalınlık verim revizyonu ekler. Önceki revizyonlar immutable kalır; karşılaştırma seçilen iki uç revizyonla sınırlıdır.
 

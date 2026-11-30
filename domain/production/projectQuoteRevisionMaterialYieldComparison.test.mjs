@@ -15,7 +15,10 @@ import {
   parseProjectQuoteRevisionComparisonFile,
   serializeProjectQuoteRevisionComparisonFile
 } from "./projectQuoteRevisionComparisonFile.ts";
-import { serializeProjectQuoteRevisionHistoryFile } from "./projectQuoteRevisionFile.ts";
+import {
+  parseProjectQuoteRevisionHistoryFile,
+  serializeProjectQuoteRevisionHistoryFile
+} from "./projectQuoteRevisionFile.ts";
 import {
   appendProjectQuoteRevisionToProjectFile,
   importProjectQuoteRevisionHistoryFileIntoProject,

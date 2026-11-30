@@ -3490,7 +3490,7 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 
 ## 1 Aralık 2026 02:39 TRT — DOM-286 IMPLEMENTED (exact-SHA validation pending)
 
-- **Base HEAD:** 1aa0f395907cb9f963e10bb4290318c2f4ec2edb. Implementation/test commit SHA will be recorded after GitHub creates the commit and its exact-SHA checks are inspected.
+- **Base HEAD:** 1aa0f395907cb9f963e10bb4290318c2f4ec2edb. Initial implementation/test commit: ced78b364bbe2e0c0fbfc765db621f6e5710e983. CI #46539274213 SUCCESS; QA #46539274205 FAILURE only because parseProjectQuoteRevisionHistoryFile was referenced but not imported; Pages #46539274271 build SUCCESS, gate FAILURE and deployment SKIPPED. Corrected follow-up commit is recorded below.
 - **Delivery:** Added a project-v2 restore → new multi-material yield revision append regression. It proves continuous revision IDs/numbers/previous links, explicit material/thickness yield groups, same-Part reassignment, added/removed groups, immutable prior snapshots and additive source-map/source-integrity audits.
 - **Round-trip:** Standalone history JSON v1 import → project JSON v2 stringify/parse restore → append → project save/reopen → history export/parse → non-adjacent r1→r3 comparison and comparison JSON v5 round-trip. The intervening stock-sheet v2 revision does not leak into the selected yield endpoints.
 - **Changed files:** domain/production/projectQuoteRevisionMaterialYieldComparison.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, AI_PROGRESS.md, PRODUCT_ROADMAP.md.
@@ -3499,3 +3499,14 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Ownership:** No frontend/**, adapter/benchmark-owned files, workflow, secrets/settings, helper-agent branch or main files changed. No Integration/Performance branch exists; its job is disabled/skipped, so INT-002/PERF-001 and QA-003 remain specialist-blocked. UI-owned INT-003 remains separate.
 - **AI Developer:** run [#46423646327](https://github.com/Taylan789/MobilyaCAD/actions/runs/46423646327) failed before product work on OpenRouter free daily HTTP 429 (50/50 requests; reset 1 December 2026 03:00 TRT). It is not rerun before reset; no paid fallback or credential/setting change.
 - **Next:** DOM-287 — verify duplicate revision ID and malformed yield append fail-closed after project-v2 restore, with null outputs and no mutation of the original project/history.
+
+
+## 1 Aralık 2026 02:45 TRT — DOM-286 test-only correction (exact-SHA validation pending)
+
+- **Base HEAD:** ced78b364bbe2e0c0fbfc765db621f6e5710e983.
+- **QA finding:** Exact-SHA CI [#46539274213](https://github.com/Taylan789/MobilyaCAD/actions/runs/46539274213) SUCCESS. QA [#46539274205](https://github.com/Taylan789/MobilyaCAD/actions/runs/46539274205) FAILED in shared-domain tests: DOM-286 referenced parseProjectQuoteRevisionHistoryFile without importing the existing parser. The other 967 domain tests passed; DOM-286 reached the post-append export/parse section before the ReferenceError.
+- **Correction:** Added the missing named import from projectQuoteRevisionFile.ts. No production code, schema, pricing arithmetic or API changed.
+- **Initial Pages:** [#46539274271](https://github.com/Taylan789/MobilyaCAD/actions/runs/46539274271) build SUCCESS; exact-SHA CI/QA gate FAILED because QA was red; deploy job SKIPPED. The test site was not updated to the failed SHA.
+- **Correction commit SHA and exact-SHA CI/QA/Pages:** pending GitHub commit creation and new Actions results.
+- **Known limits / ownership:** Browser persistence, CSV adapter fidelity, viewport p95/memory, nesting/kerf, CNC/machine and physical workshop validation remain unverified. No frontend, adapter/benchmark, workflow, secret/setting, helper-agent branch or main files changed.
+- **Next:** Confirm corrected DOM-286 exact-SHA QA, then proceed to DOM-287 fail-closed append rejection coverage.

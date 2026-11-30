@@ -2535,3 +2535,9 @@ compareProjectQuoteRevisions sonucu, seçilen iki uç revizyondan en az birinde 
 - Non-adjacent r1 → r3 comparison ve source-map comparison yalnızca seçilen uç snapshot'ları kullanır; aradaki stock-sheet v2 grubu yield karşılaştırmasına sızmaz. Comparison JSON v5 round-trip doğrulanır.
 - Bu dilim mevcut domain API ve JSON stringify/parse davranışını test eder; browser dosya aktarımı, CSV adapter fidelity, supplier yield, nesting/kerf, CNC ve fiziksel atölye kabulü iddia etmez. Makine/atölye doğrulaması üretici/operatör kanıtı gerektirir.
 
+
+
+### DOM-286 test correction
+
+The first exact-SHA QA run identified a test-only missing import for parseProjectQuoteRevisionHistoryFile. The new DOM-286 scenario reached the post-append history re-export assertion, while the other 967 domain tests passed. The test now imports the existing parser explicitly; no runtime/domain calculation or file schema was changed. Corrected exact-SHA CI/QA/Pages results remain pending.
+
