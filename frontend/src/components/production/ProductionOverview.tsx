@@ -4,7 +4,6 @@ import {
   CheckCircle2,
   ClipboardList,
   Crosshair,
-  Layers3,
   Package,
   Ruler
 } from "lucide-react";
