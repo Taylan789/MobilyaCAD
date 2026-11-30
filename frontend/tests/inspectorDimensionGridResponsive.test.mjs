@@ -16,20 +16,20 @@ const appSource = readFileSync(
 );
 const delivery = inspectorCss.split("/* UI-INSPECTOR-DIMENSION-GRID-001")[1] ?? "";
 
-test("UI-INSPECTOR-DIMENSION-GRID-001 sizes the inspector from its own available width", () => {
+test("UI-INSPECTOR-DIMENSION-GRID-001 keeps the 270px dimension layout threshold inside the compacted dock", () => {
   assert.match(delivery, /\.cad-inspector-tabs\s*\{[^}]*container-type:\s*inline-size;[^}]*container-name:\s*cad-inspector;/s);
   assert.match(delivery, /@container\s+cad-inspector\s*\(min-width:\s*270px\)/);
   assert.match(appSource, /import\s+"\.\/styles\/workspace-viewport-fit\.css"/);
   assert.match(
     viewportFitCss,
-    /\.cad-app \.cad-inspector\s*\{[^}]*flex:\s*0 0 clamp\(264px,\s*calc\(7vw \+ 186\.9px\),\s*360px\) !important;/s
+    /\.cad-app \.cad-inspector\s*\{[^}]*flex:\s*0 0 clamp\(272px,\s*calc\(7\.8vw \+ 160px\),\s*360px\) !important;/s
   );
   const inspectorWidthAt = (viewportWidth) =>
-    Math.max(264, Math.min(viewportWidth * 0.07 + 186.9, 360));
-  assert.equal(Math.round(inspectorWidthAt(1280) * 10) / 10, 276.5);
-  assert.equal(Math.round(inspectorWidthAt(1440) * 10) / 10, 287.7);
-  assert.ok(inspectorWidthAt(1280) >= 270 && inspectorWidthAt(1280) < 300);
-  assert.ok(inspectorWidthAt(1440) >= 270 && inspectorWidthAt(1440) < 300);
+    Math.max(272, Math.min(viewportWidth * 0.078 + 160, 360));
+  assert.equal(inspectorWidthAt(1280), 272);
+  assert.equal(Math.round(inspectorWidthAt(1440) * 100) / 100, 272.32);
+  assert.ok(inspectorWidthAt(1280) - 2 >= 270);
+  assert.ok(inspectorWidthAt(1440) - 2 >= 270);
 });
 
 test("wide inspector puts the three selected-furniture dimensions on one row", () => {
