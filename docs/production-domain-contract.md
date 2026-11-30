@@ -2514,3 +2514,13 @@ compareProjectQuoteRevisions sonucu, seçilen iki uç revizyondan en az birinde 
 - `compareProjectQuoteRevisions` yalnızca istenen birinci ve üçüncü revizyonu karşılaştırır. Ara revizyonun maliyet/Part verileri uç nokta farkına karıştırılmaz. Kaynak eşleme karşılaştırması da aynı 1 → 3 revizyon numaralarını ve endpoint integrity marker'larını taşır.
 - Standalone karşılaştırma JSON v5, restore edilmiş geçmişten üretilen iki tam yield endpoint snapshot'ını ve ortak stabil Part ID listesini kayıpsız round-trip eder. Eksik legacy verim girdisi, tedarikçi yüzdesi veya fire oranı türetilmez.
 - Bu regresyon domain API'leri ve JSON serialize/parse sınırlarını doğrular; browser download/upload, CSV adapter, dosya sistemi kalıcılığı, nesting/kerf, CNC/makine uyumluluğu veya fiziksel atölye kabulünü kanıtlamaz.
+
+
+## DOM-285 — Project JSON v2 restore sonrası çoklu malzeme verim grubu geçişleri
+
+- Teklif geçmişi standalone JSON v1 olarak içe aktarılıp project JSON v2 zarfına yerleştirildikten ve JSON stringify/parse ile yeniden açıldıktan sonra 1 → 3 gibi non-adjacent karşılaştırmalar yalnızca seçilen uç revizyonları kullanır.
+- Çoklu malzeme/kalınlık gruplarının eklenmesi ve kaldırılması, normalize materialId@thicknessMm kimliklerinin küme farkıyla tam olarak korunur. Aynı stabil Part ID'nin MDF 18 mm grubundan huş 15 mm grubuna taşınması yeni/kaldırılmış Part olarak sayılmaz; iki uç snapshot da kendi açık verim yüzdesini ve Part listesini taşır.
+- Karşılaştırma 1 ve 3 numaralı net tüketim schema v3 uçlarını seçtiğinde, aradaki stock-sheet schema v2 revizyonundan manifest veya levha kapsamı devralmaz. stockSheetGroupComparison yalnızca seçilen uçlardan biri doğrulanmış stock-sheet satın alma temeline sahip olduğunda üretilir; net tüketim schema v3 için stock-sheet manifest sürümü/Part sayısı türetilmez.
+- Summary satırları ve yield girdileri aynı deterministik malzeme/kalınlık sırasını korur. Her uçtaki yüzde, net/brüt/fire özeti ve Part sahipliği birbirinden bağımsızdır; eksik gruba varsayılan verim veya tedarikçi oranı atanmaz.
+- Strict comparison JSON v5, restore edilmiş uç snapshot'larını kayıpsız round-trip eder; girdi/satır sırası bozulmuş geçmiş veya JSON blocked döner ve kısmi karşılaştırma üretmez.
+- Bu dilim mevcut domain API ve JSON v5 sözleşmesini değiştirmez; project-v2 geçmiş geri yükleme, karşılaştırma ve export doğrulamasını genişletir. Browser dosya aktarımı, CSV adapter, nesting/kerf, CNC/makine standardı ve fiziksel atölye kabulü bu testin kapsamı değildir.

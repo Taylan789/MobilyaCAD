@@ -4972,8 +4972,25 @@ The first implementation passed CI but QA found the new test assumed a material 
 
 ### Sonraki 3–5 küçük görev
 
-1. **DOM-285:** project-v2 restore sonrası non-adjacent multi-material yield comparisons: grup ekleme/çıkarma, aynı Part'ın gruplar arası taşınması ve manifest kapsamının yalnızca doğrulanmış schema'larda korunması.
+1. **DOM-286:** project JSON v2 restore sonrasında yeni çoklu malzeme verim revizyonu ekle; önceki Part/grup snapshot'larını değiştirmeden append, audit ve non-adjacent comparison zincirini doğrula.
 2. **UI-owned INT-003:** editör başlangıç/yeni/kaydet/aç ve görünür verim özeti entegrasyonu ayrı frontend dalında kalır.
 3. **Specialist-owned INT-002 / PERF-001:** JSON/CSV adapter round-trip ve tekrarlanabilir viewport p95/bellek baseline; specialist job disabled, branch yok.
 4. **QA-003:** specialist adapter exact-SHA ve uçtan uca export kanıtı gelene kadar BLOCKED.
 5. **10/10 kalite checklist'i:** geometri/transform, görünür UX, browser persistence, adapter fidelity, viewport p95/bellek ve fiziksel CNC kabulünü kanıt gelene kadar NOT MEASURED tut.
+
+
+## DOM-285 — Project JSON v2 sonrası çoklu malzeme verim grubu geçişleri
+
+**Durum:** IMPLEMENTED — exact-SHA CI, QA ve Pages doğrulaması bekleniyor.
+
+**Kullanıcı akışı:** Operatör farklı malzeme/kalınlıklara atanmış birden fazla mobilya için teklif revizyonları kaydeder; bir Part'ın malzeme grubu değişir, bir grup kaldırılır ve yeni bir grup eklenir. Teklif geçmişi boş project JSON v2 dosyasına aktarılır, proje JSON olarak kaydedilip yeniden açılır ve birinci/üçüncü revizyon karşılaştırılır.
+
+**Kabul kriterleri:**
+- Grup ekleme/kaldırma farkları tam materialId@thicknessMm kimlikleriyle hesaplanır.
+- Aynı Part ID'nin mdf@18 → birch@15 hareketi Part ekleme/silme değildir; her iki endpoint'in Part listesi ve açık verim girdisi korunur.
+- Aradaki stock-sheet schema v2 revizyonu, seçilmemiş endpoint olduğu için net-consumption schema v3 karşılaştırmasına manifest veya stock-sheet kapsamı taşımaz.
+- Summary/input sırası, project-v2 restore ve strict comparison JSON v5 round-trip doğrulanır; sıra bozulması fail-closed davranır.
+
+**10/10 checklist delta:** Teklif geçmişi / geriye uyumluluk / export güvenilirliği için çoklu grup ekleme-çıkarma ve aynı-Part geçişi project-v2 restore sonrasında otomatik kapsama alındı. CAD geometri/transform, browser dosya aktarımı, CSV adapter fidelity, viewport p95/bellek ve fiziksel CNC kabulü bu dilimle ölçülmedi.
+
+**Sonraki küçük işler:** DOM-286 project-v2 restore sonrası yeni çoklu-grup revizyon append ve immutable history/audit; UI-owned INT-003 ayrı frontend hattında; specialist-owned INT-002/PERF-001 ve QA-003 adapter kanıtı bekliyor.

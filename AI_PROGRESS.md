@@ -3471,3 +3471,17 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Parallel ownership:** no frontend, adapter/benchmark, workflow, secret/setting, helper-agent branch or `main` files changed. The Integration/Performance job is disabled and no specialist branch exists; INT-002/PERF-001 and QA-003 remain blocked on specialist adapter evidence. UI-owned PRs remain separate and untouched.
 - **AI Developer:** [run #46423646327](https://github.com/Taylan789/MobilyaCAD/actions/runs/46423646327) remains failed on OpenRouter free daily HTTP 429 until 1 December 2026 03:00 TRT; no rerun or paid fallback.
 - **Next:** DOM-285 — project-v2 restored non-adjacent multi-material yield comparison for group additions/removals and stable Part moves.
+
+
+## 1 Aralık 2026 01:54 TRT — DOM-285 IMPLEMENTED (exact-SHA verification pending)
+
+- **Base HEAD:** 5b122d3be0680b9f9b0c550ed35fae8dd5004069 on dev/github-work; no active CI, QA, Pages or AI Developer run was present before the change.
+- **Delivery:** Added a project JSON v2 restore regression for non-adjacent multi-material/multi-thickness yield comparisons. It covers exact group additions/removals, stable Part IDs moving from mdf@18 to birch@15, unchanged groups, added/removed Part identities, explicit endpoint yield percentages and deterministic input/summary ordering.
+- **Manifest boundary:** An intervening stock-sheet schema-v2 revision is deliberately skipped by the 1 → 3 comparison. The test requires the two selected net-consumption schema-v3 endpoints to remain complete and forbids a stock-sheet comparison/manifest from leaking from the unselected middle revision.
+- **Round-trip / failure behavior:** Standalone history JSON v1 → project JSON v2 import → stringify/parse restore → non-adjacent compare → strict comparison JSON v5 round-trip; tampered yield input order must fail closed with a null comparison.
+- **Changed files:** domain/production/projectQuoteRevisionMaterialYieldComparison.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, AI_PROGRESS.md, PRODUCT_ROADMAP.md. No frontend/**, runtime pricing code, adapter/benchmark-owned files, workflows, secrets/settings, helper-agent branches or main files changed.
+- **Implementation commit:** pending immediate post-write SHA verification.
+- **Exact-SHA CI / QA / Pages:** pending; no test success or deployment is claimed yet.
+- **Known limits:** This validates domain and JSON string round-trips, not browser download/upload, filesystem persistence, CSV adapter fidelity, nesting/kerf, viewport p95/memory, CNC compatibility or physical workshop safety. CNC/machine acceptance remains manufacturer/operator validation.
+- **Parallel ownership:** UI-owned frontend PRs remain separate and untouched. No integration/performance specialist branch was available; its job remains skipped/disabled, so INT-002/PERF-001 and QA-003 remain specialist-blocked. AI Developer's latest run failed before product work on OpenRouter free-tier HTTP 429 (50/50 requests; reset 1 December 2026 03:00 TRT); no rerun, paid fallback or credential/setting change.
+- **Next:** DOM-286 — append a new multi-material yield revision after project-v2 restore and verify immutable prior snapshots, audits and non-adjacent comparison continuity.
