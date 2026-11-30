@@ -2274,3 +2274,7 @@ Final implementation commit f267812cf564471ada2765bbd4c6b78fb91d358d passed Mobi
 ### DOM-265 fixture correction
 
 The first exact-SHA QA run correctly reported `sourceReference` in `changedFields`: the initial fixture used a different reference in each revision, so the production comparison correctly surfaced four changed fields rather than only sheet count, unit price and derived cost. The regression's intended scenario is a stable purchase source with changed commercial values. All three snapshots now use the same source reference, and the test asserts that reference survives project save/reopen. The comparison behavior and validation rules are unchanged.
+
+### DOM-265 final verification
+
+Corrected implementation commit `56f4a5a00bc0bf02b9c3a20a8e322fd597cc6165` passed CI [#46334512370](https://github.com/Taylan789/MobilyaCAD/actions/runs/46334512370) and QA [#46334512274](https://github.com/Taylan789/MobilyaCAD/actions/runs/46334512274): 563/563 unit + 938/938 domain tests, DOM-265 subtest #618, strict shared-domain TypeScript, lint 36 warnings/0 errors, production build and production-only audit 0 vulnerabilities. Pages [#46334512334](https://github.com/Taylan789/MobilyaCAD/actions/runs/46334512334) deployed this exact SHA to https://taylan789.github.io/MobilyaCAD/. The first fixture correctly failed because it changed sourceReference as well as the commercial fields; the corrected fixture holds the source reference constant. This validates project-file persistence only, not CSV adapter fidelity, CNC output or physical workshop safety.

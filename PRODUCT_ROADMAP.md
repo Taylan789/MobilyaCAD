@@ -4498,7 +4498,7 @@ Exact-SHA CI passed, and unit/shared-domain tests passed, including the correcte
 
 **Değişen dosyalar:** `domain/production/projectQuoteRevisionProjectFileJsonRoundTrip.test.mjs`, `docs/production-domain-contract.md`, `AI_COORDINATION.md`, `PRODUCT_ROADMAP.md`; commit SHA ve exact Actions kanıtı `AI_PROGRESS.md` kaydında tutulur.
 
-**Exact-SHA CI/QA/Pages:** bu dilim için henüz sonuç görülmedi; doğrulama bekliyor. Test sitesi yalnızca başarılı exact-SHA CI + QA + production build sonrasında güncellenebilir.
+**Exact-SHA verification:** CI [#46334512370](https://github.com/Taylan789/MobilyaCAD/actions/runs/46334512370) SUCCESS; QA [#46334512274](https://github.com/Taylan789/MobilyaCAD/actions/runs/46334512274) SUCCESS — 563/563 unit + 938/938 domain, DOM-265 #618, strict shared-domain TypeScript, lint 36 warnings/0 errors, production build, production audit 0 vulnerabilities; Pages [#46334512334](https://github.com/Taylan789/MobilyaCAD/actions/runs/46334512334) SUCCESS and exact SHA 56f4a5a00bc0bf02b9c3a20a8e322fd597cc6165 is live at https://taylan789.github.io/MobilyaCAD/.
 
 ### Sıradaki 3–5 küçük görev
 
@@ -4511,4 +4511,4 @@ Exact-SHA CI passed, and unit/shared-domain tests passed, including the correcte
 
 ### DOM-265 QA correction — exact-SHA rerun pending
 
-Initial CI [#46334343160](https://github.com/Taylan789/MobilyaCAD/actions/runs/46334343160) passed. QA [#46334343140](https://github.com/Taylan789/MobilyaCAD/actions/runs/46334343140) passed 937/938 domain tests; the single new assertion exposed that the fixture changed `sourceReference` as well as the intended sheet count and price. The domain correctly included `sourceReference` in `changedFields`. The fixture now holds that reference constant and explicitly checks it after restore. Pages [#46334343167](https://github.com/Taylan789/MobilyaCAD/actions/runs/46334343167) built successfully but withheld deployment because QA failed. The last confirmed test-site deployment remains SHA `11adc9db0075ddc033d94bf3221b61e55c6c650b`; no failed build was published.
+Initial CI [#46334343160](https://github.com/Taylan789/MobilyaCAD/actions/runs/46334343160) passed. QA [#46334343140](https://github.com/Taylan789/MobilyaCAD/actions/runs/46334343140) passed 937/938 domain tests; the single new assertion correctly exposed the changed `sourceReference` in `changedFields`. The fixture was corrected to keep the operator reference constant. Corrected exact-SHA CI [#46334512370](https://github.com/Taylan789/MobilyaCAD/actions/runs/46334512370), QA [#46334512274](https://github.com/Taylan789/MobilyaCAD/actions/runs/46334512274) and Pages [#46334512334](https://github.com/Taylan789/MobilyaCAD/actions/runs/46334512334) all passed; the test site now serves correction SHA `56f4a5a00bc0bf02b9c3a20a8e322fd597cc6165`.
