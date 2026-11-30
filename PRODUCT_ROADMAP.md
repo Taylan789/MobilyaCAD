@@ -4839,3 +4839,30 @@ The first implementation passed CI but QA found the new test assumed a material 
 **Exact-SHA evidence:** CI [#46444617662](https://github.com/Taylan789/MobilyaCAD/actions/runs/46444617662) SUCCESS; QA [#46444617807](https://github.com/Taylan789/MobilyaCAD/actions/runs/46444617807) SUCCESS — 594/594 frontend + 961/961 domain, strict shared-domain TypeScript, lint, production build and production-only audit (0 vulnerabilities); Pages [#46444617669](https://github.com/Taylan789/MobilyaCAD/actions/runs/46444617669) SUCCESS with exact pages_build_version=f15eb1943b4ef896bfad3797972c0de838131253 at https://taylan789.github.io/MobilyaCAD/.
 
 **Next:** DOM-280 — preserve yield-priced nested schema-v3 snapshots through project-level history append, restore and a subsequent revision append; preserve legacy compatibility and immutable history. UI-owned INT-003 and specialist-owned INT-002/PERF-001 remain separate; QA-003 remains blocked until adapter exact-SHA and end-to-end export evidence exists.
+
+## DOM-280 — Project-level append/restore for yield-priced quote history
+
+**Status:** IMPLEMENTED — exact-SHA CI/QA/Pages verification pending.
+
+**User flow:** The operator opens a project-v2 file containing legacy, stock-sheet and yield-priced quote revisions; saves/reopens it; appends a new yield-priced revision; saves/reopens again; then appends another revision without losing earlier assumptions or history.
+
+**Acceptance criteria:**
+- Project envelope stays at format v2 and quote history at schema v1; nested material-cost-basis v3 remains independently versioned.
+- Project-level append derives revision number and previous link from the validated history and returns a new project without mutating the input.
+- JSON stringify/parse followed by `readProjectQuoteRevisionHistoryFromProjectFile` restores a deeply frozen, appendable history.
+- Two further project-level appends retain the complete legacy v1 / stock-sheet v2 / yield v3 sequence, with revision numbers 1–5 and an unbroken previous-revision chain.
+- The first legacy revision remains marker-free; strict revisions retain `sourceIntegrityVersion: 1`.
+- Explicit 80%, 70% and 60% yield assumptions, net/gross/waste summaries and gross-area quote-line quantities remain consistent after both save/reopen cycles.
+- Existing project and restored input objects are not mutated.
+
+**10/10 checklist delta:** project save/load and quote-history integrity now have an explicit mixed-version append → JSON save/reopen/restore → append → save/reopen/restore → append regression. CAD geometry, visible UX, CSV adapter fidelity, viewport p95/memory and physical CNC acceptance are unchanged or not measured.
+
+**Known limits:** this is a domain API + JSON stringify/parse test, not browser file download/upload or physical filesystem persistence. It does not validate supplier yield, nesting/kerf, CNC coordinates, machine formats or physical workshop safety. Yield remains user-entered; CNC/workshop acceptance remains a human/manufacturer gate.
+
+### Next 3–5 small tasks
+
+1. **DOM-281:** compare project-restored yield revisions and expose explicit yield-assumption provenance in quote revision comparison; preserve legacy/unavailable states and do not infer supplier data.
+2. **UI-owned INT-003:** project editor startup/new/save/open and yield-summary presentation remain in the separate frontend PR; no frontend edits in the domain lane.
+3. **Specialist-owned INT-002 / PERF-001:** JSON/CSV adapter round-trip plus reproducible viewport p95/memory baseline; no specialist branch/job is currently available.
+4. **QA-003:** remain BLOCKED until specialist adapter exact-SHA and end-to-end export evidence exists.
+5. **Production quality checklist:** keep CAD geometry/transform, visible UX, adapter fidelity, viewport p95/memory and physical CNC acceptance marked NOT MEASURED until the owning lanes provide evidence.

@@ -12,6 +12,7 @@ import {
   compareProjectQuoteRevisionSourceMaps
 } from "./projectQuoteRevision.ts";
 import {
+  appendProjectQuoteRevisionToProjectFile,
   importProjectQuoteRevisionHistoryFileIntoProject,
   readProjectQuoteRevisionHistoryFromProjectFile
 } from "./projectQuoteRevisionProjectFile.ts";
@@ -394,4 +395,158 @@ test("DOM-279: reopened yield history supports non-adjacent quote comparison and
   const rejectedImport = importProjectQuoteRevisionHistoryFileIntoProject(untouchedTarget, tamperedJson);
   assert.equal(rejectedImport.status, "blocked");
   assert.equal(JSON.stringify(untouchedTarget), targetBefore);
+});
+
+
+test("DOM-280: project-level append, save/restore and a subsequent append preserve yield-priced schema-v3 snapshots", () => {
+  const projectId = "dom-280-project";
+  const legacySnapshot = createNetConsumptionSnapshot();
+  const stockSheetSnapshot = createStockSheetSnapshot();
+  const yieldSnapshot80 = createNetConsumptionSnapshot(80);
+  const yieldSnapshot70 = createNetConsumptionSnapshot(70);
+  const yieldSnapshot60 = createNetConsumptionSnapshot(60);
+
+  const first = appendRevision({
+    schemaVersion: 1,
+    projectId,
+    revisions: []
+  }, "dom-280-r1", "2026-11-30T10:00:00Z", legacySnapshot);
+
+  // Keep the first legacy revision genuinely marker-free while appending later strict revisions.
+  const legacyRevision = { ...first.revisions[0] };
+  delete legacyRevision.sourceIntegrityVersion;
+  const legacyHistory = {
+    schemaVersion: 1,
+    projectId,
+    revisions: [legacyRevision]
+  };
+  const second = appendRevision(
+    legacyHistory,
+    "dom-280-r2",
+    "2026-11-30T11:00:00Z",
+    stockSheetSnapshot
+  );
+  const history = appendRevision(
+    second,
+    "dom-280-r3",
+    "2026-11-30T12:00:00Z",
+    yieldSnapshot80
+  );
+
+  const historyFile = serializeProjectQuoteRevisionHistoryFile(history);
+  assert.equal(historyFile.status, "ready", historyFile.diagnostics.join("; "));
+  assert.ok(historyFile.json);
+
+  const imported = importProjectQuoteRevisionHistoryFileIntoProject(
+    createEmptyProjectV2(projectId),
+    historyFile.json
+  );
+  assert.equal(imported.status, "ready", imported.diagnostics.join("; "));
+  assert.ok(imported.project);
+
+  // A project JSON save/reopen is the restore boundary before the first project-level append.
+  const importedProjectJson = JSON.stringify(imported.project);
+  const restoredProject = JSON.parse(importedProjectJson);
+  const restored = readProjectQuoteRevisionHistoryFromProjectFile(restoredProject);
+  assert.equal(restored.status, "ready", restored.diagnostics.join("; "));
+  assert.deepEqual(restored.history, history);
+  assert.deepEqual(
+    restored.history.revisions.map(revision => revision.pricingSnapshot.materialCostBasis?.schemaVersion),
+    [1, 2, 3]
+  );
+
+  const restoredProjectBeforeAppend = JSON.stringify(restoredProject);
+  const fourthAppend = appendProjectQuoteRevisionToProjectFile(restoredProject, {
+    revisionId: "dom-280-r4",
+    createdAt: "2026-11-30T13:00:00Z",
+    pricingSnapshot: yieldSnapshot70
+  });
+  assert.equal(fourthAppend.status, "ready", fourthAppend.diagnostics.join("; "));
+  assert.ok(fourthAppend.project);
+  assert.ok(fourthAppend.history);
+  assert.equal(JSON.stringify(restoredProject), restoredProjectBeforeAppend);
+  assert.deepEqual(
+    fourthAppend.history.revisions.map(revision => revision.revisionId),
+    ["dom-280-r1", "dom-280-r2", "dom-280-r3", "dom-280-r4"]
+  );
+  assert.equal(fourthAppend.history.revisions[3].revisionNumber, 4);
+  assert.equal(fourthAppend.history.revisions[3].previousRevisionId, "dom-280-r3");
+
+  // Save/reopen the appended project, restore its history, then append once more.
+  const fourthProjectJson = JSON.stringify(fourthAppend.project);
+  const fourthReopenedProject = JSON.parse(fourthProjectJson);
+  const fourthRestored = readProjectQuoteRevisionHistoryFromProjectFile(fourthReopenedProject);
+  assert.equal(fourthRestored.status, "ready", fourthRestored.diagnostics.join("; "));
+  assert.deepEqual(fourthRestored.history, fourthAppend.history);
+
+  const fourthReopenedProjectBeforeAppend = JSON.stringify(fourthReopenedProject);
+  const fifthAppend = appendProjectQuoteRevisionToProjectFile(fourthReopenedProject, {
+    revisionId: "dom-280-r5",
+    createdAt: "2026-11-30T14:00:00Z",
+    pricingSnapshot: yieldSnapshot60
+  });
+  assert.equal(fifthAppend.status, "ready", fifthAppend.diagnostics.join("; "));
+  assert.ok(fifthAppend.project);
+  assert.ok(fifthAppend.history);
+  assert.equal(JSON.stringify(fourthReopenedProject), fourthReopenedProjectBeforeAppend);
+  assert.equal(fifthAppend.history.revisions[4].revisionNumber, 5);
+  assert.equal(fifthAppend.history.revisions[4].previousRevisionId, "dom-280-r4");
+
+  const finalProject = JSON.parse(JSON.stringify(fifthAppend.project));
+  assert.equal(finalProject.formatVersion, 2);
+  const finalRestored = readProjectQuoteRevisionHistoryFromProjectFile(finalProject);
+  assert.equal(finalRestored.status, "ready", finalRestored.diagnostics.join("; "));
+  assert.deepEqual(finalRestored.history, fifthAppend.history);
+
+  const finalHistory = finalRestored.history;
+  assert.ok(finalHistory);
+  assert.equal(finalHistory.schemaVersion, 1);
+  assert.equal(finalHistory.projectId, projectId);
+  assert.deepEqual(
+    finalHistory.revisions.map(revision => revision.revisionId),
+    ["dom-280-r1", "dom-280-r2", "dom-280-r3", "dom-280-r4", "dom-280-r5"]
+  );
+  assert.deepEqual(
+    finalHistory.revisions.map(revision => revision.revisionNumber),
+    [1, 2, 3, 4, 5]
+  );
+  assert.deepEqual(
+    finalHistory.revisions.map(revision => revision.previousRevisionId),
+    [null, "dom-280-r1", "dom-280-r2", "dom-280-r3", "dom-280-r4"]
+  );
+  assert.deepEqual(
+    finalHistory.revisions.map(revision => revision.pricingSnapshot.materialCostBasis?.schemaVersion),
+    [1, 2, 3, 3, 3]
+  );
+  assert.equal(finalHistory.revisions[0].sourceIntegrityVersion, undefined);
+  assert.deepEqual(
+    finalHistory.revisions.map(revision => revision.sourceIntegrityVersion),
+    [undefined, 1, 1, 1, 1]
+  );
+  assert.deepEqual(finalHistory.revisions.slice(0, 3), history.revisions);
+
+  for (const entry of [
+    { index: 2, yieldPercent: 80 },
+    { index: 3, yieldPercent: 70 },
+    { index: 4, yieldPercent: 60 }
+  ]) {
+    const revision = finalHistory.revisions[entry.index];
+    const basis = revision.pricingSnapshot.materialCostBasis;
+    assert.equal(basis.schemaVersion, 3);
+    assert.ok(basis.materialYield);
+    assert.equal(basis.materialYield.inputs[0].yieldPercent, entry.yieldPercent);
+    const panelLine = revision.pricingSnapshot.quoteSummary.costSummary.lines.find(
+      line => line.category === "material" && line.unit === "m2"
+    );
+    assert.ok(panelLine);
+    assert.equal(panelLine.quantity, basis.materialYield.summary.totalGrossAreaM2);
+    assert.ok(basis.materialYield.summary.totalWasteAreaM2 > 0);
+    assert.ok(Object.isFrozen(revision));
+    assert.ok(Object.isFrozen(revision.pricingSnapshot));
+    assert.ok(Object.isFrozen(basis.materialYield));
+    assert.ok(Object.isFrozen(basis.materialYield.inputs));
+    assert.ok(Object.isFrozen(basis.materialYield.summary.lines));
+  }
+  assert.ok(Object.isFrozen(finalHistory));
+  assert.ok(Object.isFrozen(finalHistory.revisions));
 });
