@@ -2239,3 +2239,8 @@ This is a provenance and export-validation contract only. It does not change mat
 - The JSON v4 import/export path fails closed for inconsistent group snapshots, changed-field lists, totals, manifest coverage or tampered group costs. It does not infer prices, quantities, supplier references, nesting geometry, CNC coordinates, machine standards or workshop safety.
 
 This is a quote-revision append and standalone JSON compatibility slice. It does not add UI integration, CSV support, CNC output or physical workshop validation.
+
+
+### DOM-264 QA correction
+
+The initial exact-SHA QA run exposed a fixture issue: an empty quote summary intentionally removes all cost lines, while revision append requires at least one valid quote line. The zero-Part regression now keeps the ordinary non-panel quote lines and assigns an empty Part-ID list only to the stock-sheet group. The parser also preserves the pre-existing diagnostic for legacy comparisons without nested stock-sheet data.

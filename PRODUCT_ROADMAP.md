@@ -4452,3 +4452,8 @@ The first implementation QA attempt had one stale legacy fixture count (932/933)
 3. **INT-002 (specialist-owned):** JSON v2/v3 ve CSV adapter geometry/quantity round-trip kanıtı; adapter/test dosyalarına dokunma.
 4. **PERF-001 (specialist-owned):** 2D/3D viewport p95, scene-update ve memory için tekrarlanabilir baseline; mevcut ölçüm NOT MEASURED.
 5. **QA-003:** INT-001/INT-002 exact-SHA adapter ve uçtan uca export kanıtı gelene kadar BLOCKED.
+
+
+## 30 Kasım 2026 03:41 TRT — DOM-264 TEST FIX; EXACT-SHA RERUN PENDING
+
+The first implementation commit (9e3cf4159cc0fb324eb4adf31528ef05941289c6) passed frontend CI but QA shared domain tests caught two real compatibility issues: the new zero-Part fixture had no remaining quote cost lines, and the validator changed an existing diagnostic for legacy comparisons. The fixture now retains valid non-panel quote lines while the stock-sheet group Part list remains empty; the legacy diagnostic is preserved. The failing assertions were corrected at the implementation level, not removed or relaxed. Pages built the artifact but correctly withheld deployment because QA failed. The next commit must pass exact-SHA CI/QA and Pages before test-site update.

@@ -7765,6 +7765,10 @@ test("DOM-263: zero-Part stock-sheet group cost and sheet-count revisions remain
   for (const scenario of scenarios) {
     const fromSnapshot = createZeroPartStockSheetSnapshot(scenario.from);
     const toSnapshot = createZeroPartStockSheetSnapshot(scenario.to);
+    assert.ok(fromSnapshot.quoteSummary.costSummary?.lines.length > 0, scenario.name + ": retain valid non-panel quote lines");
+    assert.ok(toSnapshot.quoteSummary.costSummary?.lines.length > 0, scenario.name + ": retain valid non-panel quote lines");
+    assert.deepEqual(fromSnapshot.materialCostBasis.stockSheetGroups[0].sourcePartIds, [], scenario.name);
+    assert.deepEqual(toSnapshot.materialCostBasis.stockSheetGroups[0].sourcePartIds, [], scenario.name);
     const history = createHistoryWithSnapshots(fromSnapshot, toSnapshot);
     const originalHistoryJson = JSON.stringify(history);
     const result = compareProjectQuoteRevisionStockSheetGroups(history, "quote-r1", "quote-r2");
@@ -7842,7 +7846,7 @@ test("DOM-263: zero-Part stock-sheet group cost and sheet-count revisions remain
 test("DOM-264: zero-Part stock-sheet cost and sheet-count revisions survive append and standalone comparison JSON v4", () => {
   const createZeroPartStockSheetSnapshot = ({ sheetCount, pricePerSheetMinor, manifestV2 }) => {
     const snapshot = setDom143StockSheetGroups(
-      createDom143StockSheetAuditSnapshot({ emptyBase: true }),
+      createDom143StockSheetAuditSnapshot({ emptyBase: false }),
       [{
         materialId: "mdf-18", thicknessMm: 18, sourcePartIds: [], sheetCount,
         pricePerSheetMinor, sourceReference: "operator:zero-part-stock-sheet"

@@ -3049,3 +3049,13 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Parallel ownership:** No frontend/**, adapter/benchmark-owned files, workflow/secrets/settings, helper-agent branch or main changes. Integration/Performance job remains disabled and no specialist branch is assigned; UI-owned PRs remain separate.
 - **AI Developer:** the prior free-model HTTP 429 run is stale relative to this HEAD; a failed-job rerun will be attempted only after this commit and exact-SHA checks, using the workflow's explicit dev/github-work checkout.
 - **Next:** DOM-265 — persist zero-Part stock-sheet quote revisions through the project-file append/save/reopen path without losing the nested comparison or manifest availability.
+
+
+## 30 Kasım 2026 03:41 TRT — DOM-264 QA CORRECTION; RERUN PENDING
+
+- **First implementation:** 9e3cf4159cc0fb324eb4adf31528ef05941289c6 on dev/github-work.
+- **Observed exact-SHA checks:** MobilyaCAD CI succeeded (run 46330259353). QA Test failed only in shared domain tests (run 46330259235): the new fixture set emptyBase=true, which deliberately removes every quote cost line; append correctly rejected that invalid quote. The same run also caught a legacy error-message compatibility assertion.
+- **Correction:** DOM-264 fixture now retains valid non-panel quote cost lines while its stock-sheet group has an empty sourcePartIds list; explicit assertions guard both conditions. Comparisons without nested stock-sheet data retain their previous diagnostic wording. Existing tests were not weakened.
+- **Pages:** site artifact build succeeded, but the exact-SHA CI/QA gate did not deploy 9e3cf; the last confirmed deployment remains the UI baseline at 81ba800bd76e0e3babee4995a9b6dc6ed4f5a7a8.
+- **Changed files in this correction:** domain/production/projectQuoteRevisionComparisonFile.ts, domain/production/projectQuoteRevision.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, AI_PROGRESS.md, PRODUCT_ROADMAP.md.
+- **Next verification:** new commit's CI, QA (shared tests, domain type-check, lint, production build, dependency audit) and Pages deployment. No success is claimed before the exact-SHA runs finish.

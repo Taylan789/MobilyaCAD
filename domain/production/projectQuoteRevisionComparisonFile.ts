@@ -762,7 +762,9 @@ function validateComparison(
       : 0n;
     const expectedLineDelta = BigInt(categoryDeltasMinor[category]) - stockSheetCostDelta;
     if (categoryLineDeltas.get(category) !== expectedLineDelta) {
-      throw new Error(category + " satır ve levha grubu farkları kategori toplamıyla uyuşmuyor.");
+      throw new Error(stockSheetGroupComparison === undefined
+        ? category + " satır farkları kategori toplam farkıyla uyuşmuyor."
+        : category + " satır ve levha grubu farkları kategori toplamıyla uyuşmuyor.");
     }
   }
 
