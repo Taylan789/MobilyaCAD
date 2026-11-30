@@ -2423,3 +2423,19 @@ Request contract:
 Snapshot contract: The outer quote pricing snapshot remains schema v2. Its materialCostBasis uses nested schema v3 when yield pricing is applied and stores materialYield.schemaVersion=1, normalized explicit inputs and the complete net/gross/waste summary. The quote revision validator recomputes the integer half-up area relation, matches every Part group to exactly one panel-material quote line, and requires that line quantity to equal the saved gross area. Existing nested schema-v1 net-area and schema-v2 stock-sheet snapshots remain readable.
 
 Rounding and limits: Area stays at 0.000001 m² with integer half-up arithmetic; the panel price unit remains the caller-supplied m2 price. This is not a nesting/kerf/sheet-count optimizer and does not price edge-band waste. Actual board utilization remains an explicit operator/supplier input and physical workshop acceptance.
+
+
+## DOM-278 — Standalone quote-history JSON v1 for nested material-cost-basis schema v3
+
+The standalone quote-history file envelope remains `fileType: "mobilyacad-quote-revision-history"`, `schemaVersion: 1`. The outer file version is independent of the nested pricing snapshot version and must not be bumped merely because a revision carries explicit yield pricing.
+
+The regression covers one immutable history containing:
+- legacy net-consumption material-cost-basis schema v1;
+- stock-sheet purchase material-cost-basis schema v2, including its explicit group/cost data;
+- net-consumption material-cost-basis schema v3 with user-entered material/thickness yield and the saved net/gross/waste summary.
+
+The first legacy revision intentionally omits the later `sourceIntegrityVersion` marker. Standalone serialization, parsing, project JSON v2 import, JSON stringify/parse reopen and deterministic re-export must preserve that absence while newer appended revisions retain marker 1. The v3 yield input and gross-area material quote-line quantity must remain reconciled after every round-trip.
+
+A tampered v3 gross-area summary must be rejected by the standalone parser and import boundary; a rejected import must leave the target project unchanged. No default yield, supplier rate or material price is inferred.
+
+This is a domain regression for existing generic history validation/serialization; it does not add a new file version, UI yield controls, adapter-owned CSV support, nesting/kerf, CNC output or physical workshop acceptance. Exact-SHA CI/QA/Pages evidence is recorded in `AI_PROGRESS.md` after Actions completes.

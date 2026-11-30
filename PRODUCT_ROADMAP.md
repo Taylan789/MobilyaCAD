@@ -4780,3 +4780,24 @@ DOM-277 verification correction: the first implementation SHA passed CI but its 
 
 
 DOM-277 second verification note: the fixture correction made all 960 unit tests pass, but strict TypeScript exposed remaining v1/v2-only revision audit metadata and source-map comparison validation. The Pages workflow correctly skipped deployment because QA was not green. A follow-up commit widens the nested schema version contract to v3 and adds a source-map JSON round-trip regression. DOM-277 remains unreleased until exact-SHA CI, QA and Pages all pass.
+
+
+## 30 Kasım 2026 16:54 TRT — DOM-278 current delivery
+
+**Base:** `4d20d0da3a0b1249241dda72cab6fae1a57a0229` on `dev/github-work`.
+
+**DOM-277 verification:** exact-SHA CI [#46432573989](https://github.com/Taylan789/MobilyaCAD/actions/runs/46432573989), QA [#46432574008](https://github.com/Taylan789/MobilyaCAD/actions/runs/46432574008) and Pages [#46432574003](https://github.com/Taylan789/MobilyaCAD/actions/runs/46432574003) all SUCCESS. QA: 591/591 frontend + 960/960 domain; strict shared-domain TypeScript; lint 36 warnings / 0 errors; production build; production-only audit 0 vulnerabilities. Pages deployed the exact base SHA to https://taylan789.github.io/MobilyaCAD/.
+
+**DOM-278 implementation:** one new domain regression covers a mixed immutable quote history with nested material-cost-basis schema v1 (legacy net consumption), v2 (stock-sheet purchase) and v3 (explicit yield). It round-trips standalone quote-history JSON v1, imports into project JSON v2, reopens and re-exports deterministically. A legacy first revision without sourceIntegrityVersion remains marker-free; new revisions retain marker 1. The v3 yield input and net/gross/waste totals remain tied to the gross-area quote line. A forged gross area must be blocked before import and leave the target project unchanged.
+
+**Status:** implementation and documentation are committed together; exact-SHA CI/QA/Pages verification is pending. The prior deployment remains the verified base above until all three checks pass for the new SHA.
+
+**10/10 checklist delta:** reliability/data integrity and project save/load gain an end-to-end mixed-version quote-history regression, including tamper rejection and immutable import. Geometry, visible UI, CSV adapter fidelity, viewport p95/memory and physical CNC acceptance are unchanged or not measured. Physical workshop/machine acceptance remains human/producer validation.
+
+### Next 3–5 small tasks
+
+1. **DOM-278 verification:** confirm exact-SHA CI, QA and gated Pages deployment for the new history round-trip test.
+2. **DOM-279:** compare non-adjacent revisions and re-run source-map/source-integrity audits after yield-priced history JSON import and project reopen.
+3. **UI-owned INT-003:** keep project editor startup/new/save/open and yield-summary presentation in the separate frontend PR; no frontend edits in the domain lane.
+4. **Specialist-owned INT-002 / PERF-001:** adapter JSON/CSV geometry/quantity round-trip plus reproducible viewport p95/memory baseline; no specialist branch/job is currently available.
+5. **QA-003:** remain BLOCKED until specialist adapter exact-SHA and end-to-end export evidence exists.
