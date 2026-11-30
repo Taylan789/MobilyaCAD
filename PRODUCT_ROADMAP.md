@@ -4952,3 +4952,28 @@ The first implementation passed CI but QA found the new test assumed a material 
 3. **Specialist-owned INT-002 / PERF-001:** JSON/CSV adapter round-trip plus reproducible viewport p95/memory baseline; the specialist job is currently disabled and no specialist branch is available.
 4. **QA-003:** remain BLOCKED until specialist adapter exact-SHA and end-to-end export evidence exists.
 5. **10/10 quality checklist:** keep CAD geometry/transform, visible UX, adapter fidelity, viewport p95/memory and physical CNC acceptance marked NOT MEASURED until their owning lanes provide evidence.
+
+
+## DOM-284 — Project JSON v2 restore sonrası uzak teklif revizyonu ve Part kaynak izi
+
+**Durum:** IMPLEMENTED — exact-SHA CI/QA/Pages doğrulaması bekleniyor.
+
+**Kullanıcı akışı:** Operatör üç teklif revizyonunu saklar; aynı Part ilk revizyonda MDF 18 mm, son revizyonda huş 15 mm olarak yeniden atanır. Aradaki legacy revizyon korunur. Teklif geçmişi project JSON v2 içine aktarılır, proje kaydedilip yeniden açılır ve operatör birinci ile üçüncü revizyonu karşılaştırır.
+
+**Teslim edilen doğrulama sözleşmesi:**
+- Project JSON v2 import/save/reopen, tüm revizyon snapshot'larını ve history JSON v1 re-export sonucunu deterministik korur.
+- Aradaki marker-free legacy revizyonun `sourceIntegrityVersion` alanı sonradan eklenmez; source-map ve source-integrity audit bir legacy, iki strict revizyon sayar.
+- Non-adjacent 1 → 3 karşılaştırması yalnızca seçilen endpoint'leri kullanır; aynı Part ID her endpoint'te kendi malzeme/kalınlık/verim snapshot'ıyla korunur.
+- Strict comparison JSON v5, iki tam yield endpoint snapshot'ını ve Part ID listelerini kayıpsız round-trip eder.
+
+**10/10 checklist delta:** quote history project-v2 restore, legacy marker geriye uyumluluğu, non-adjacent endpoint seçimi, source-map/source-integrity audit ve comparison JSON v5 endpoint fidelity otomatik kanıta bağlandı. Browser file transfer, CSV adapter fidelity, viewport p95/bellek, nesting/kerf ve fiziksel CNC kabulü ölçülmedi.
+
+**Exact-SHA doğrulama:** beklemede; CI, QA ve Pages başarılı olmadan yeni test sitesi deployment'ı iddia edilmez.
+
+### Sonraki 3–5 küçük görev
+
+1. **DOM-285:** project-v2 restore sonrası non-adjacent multi-material yield comparisons: grup ekleme/çıkarma, aynı Part'ın gruplar arası taşınması ve manifest kapsamının yalnızca doğrulanmış schema'larda korunması.
+2. **UI-owned INT-003:** editör başlangıç/yeni/kaydet/aç ve görünür verim özeti entegrasyonu ayrı frontend dalında kalır.
+3. **Specialist-owned INT-002 / PERF-001:** JSON/CSV adapter round-trip ve tekrarlanabilir viewport p95/bellek baseline; specialist job disabled, branch yok.
+4. **QA-003:** specialist adapter exact-SHA ve uçtan uca export kanıtı gelene kadar BLOCKED.
+5. **10/10 kalite checklist'i:** geometri/transform, görünür UX, browser persistence, adapter fidelity, viewport p95/bellek ve fiziksel CNC kabulünü kanıt gelene kadar NOT MEASURED tut.

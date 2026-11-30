@@ -3456,3 +3456,16 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Known limits:** this proves domain comparison and strict JSON v5 serialization only; browser download/upload, CSV adapter fidelity, viewport p95/memory, supplier yield, nesting/kerf, CNC compatibility and physical workshop safety remain unverified. Machine and workshop acceptance require operator/manufacturer validation.
 - **Parallel ownership:** AI Developer run [#46423646327](https://github.com/Taylan789/MobilyaCAD/actions/runs/46423646327) failed before product work on OpenRouter free-tier HTTP 429 (50/50 daily requests; reset 1 December 2026 03:00 TRT); no rerun, paid fallback or credential/setting change was made. The integration/performance job remains disabled (`if: false`); no specialist branch/job was available, so INT-002/PERF-001 and QA-003 remain specialist-blocked.
 - **Next:** DOM-284 — verify reassigned Part provenance after project JSON v2 restore and non-adjacent quote revision selection.
+
+
+## 30 Kasım 2026 23:20 TRT — DOM-284 IMPLEMENTED (exact-SHA verification pending)
+
+- **Base HEAD:** `de16451636830260416bc3fbf33b17ec5a7f8f3a` on `dev/github-work`; no active CI/QA/Pages/AI Developer run was present before the change.
+- **Delivery:** added an end-to-end regression for standalone quote-history JSON v1 → project JSON v2 import → JSON save/reopen/restore → non-adjacent quote comparison (revision 1 → 3) → source-map/source-integrity audits → strict comparison JSON v5 round-trip. The same stable Part IDs remain on the `mdf-18@18` and `birch-15@15` endpoint groups.
+- **Legacy behavior:** the marker-free middle schema-v1 revision remains without `sourceIntegrityVersion` after later strict revision append, project import/restore and history re-export. Audits must count one legacy and two strict revisions.
+- **Changed files:** `domain/production/projectQuoteRevisionMaterialYieldComparison.test.mjs`, `docs/production-domain-contract.md`, `AI_COORDINATION.md`, `AI_PROGRESS.md`, `PRODUCT_ROADMAP.md`.
+- **Implementation commit SHA:** pending creation of this record's commit; record will be finalized after GitHub returns the commit SHA.
+- **Exact-SHA CI / QA / Pages:** pending. Do not claim test success or deployment until all three runs complete successfully for the implementation SHA.
+- **Known limits:** domain APIs and JSON serialization are covered, not browser download/upload, filesystem persistence, CSV adapter fidelity, viewport p95/memory, nesting/kerf, CNC/machine compatibility or physical workshop safety. Supplier yield is not inferred; machine/workshop acceptance remains operator/manufacturer validation.
+- **Parallel ownership:** no frontend, adapter/benchmark, workflow, secret/setting, helper-agent branch or `main` files changed. The Integration/Performance job is disabled and no specialist branch exists; INT-002/PERF-001 and QA-003 remain blocked on specialist adapter evidence. AI Developer run [#46423646327](https://github.com/Taylan789/MobilyaCAD/actions/runs/46423646327) remains failed on free-tier HTTP 429 until 1 December 2026 03:00 TRT; no rerun or paid fallback.
+- **Next:** DOM-285 — project-v2 restored non-adjacent multi-material yield comparison for group additions/removals and stable Part moves.

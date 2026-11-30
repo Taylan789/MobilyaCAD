@@ -2504,3 +2504,13 @@ compareProjectQuoteRevisions sonucu, seçilen iki uç revizyondan en az birinde 
 - Eski revision'daki `sourceIntegrityVersion` alanının yokluğu geriye dönük uyumluluk için yok olarak kalır; append/import işlemi bu işareti geçmişe dönük eklemez.
 - Standalone teklif karşılaştırma JSON v5, no-basis / net-consumption v1 / stock-sheet v2 / explicit-yield v3 uç nokta durumlarını ve Part ID listelerini kayıpsız round-trip eder. Stock-sheet manifest kapsamı net-consumption v3 hedefinde `manifestVersion: null` ve `partCount: null` tutar; yalnızca doğrulanmış stock-sheet schema v2 manifestVersion 2 taşıyabilir. Eksik verim, tedarikçi yüzdesi veya fire oranı türetilmez.
 - Bu doğrulama domain karşılaştırma API'si ve strict JSON parser/serializer kapsamındadır; browser download/upload, CSV adapter, nesting/kerf, CNC/makine uyumluluğu veya fiziksel atölye kabulü değildir.
+
+
+## DOM-284 — Project JSON v2 restore sonrası uzak revizyon karşılaştırması
+
+- Teklif geçmişi standalone JSON v1 olarak doğrulanıp boş project JSON v2 zarfına aktarıldıktan sonra proje JSON stringify/parse ile yeniden açıldığında tüm revizyon snapshot'ları korunmalıdır.
+- Aynı stabil Part ID'nin ilk uç noktada `mdf-18@18`, üçüncü uç noktada `birch-15@15` grubunda bulunması bir malzeme/kalınlık yeniden atamasıdır; iki uç noktanın tam verim girdileri, net/brüt/fire özeti ve Part ID listeleri birbirinden bağımsız korunur.
+- Aradaki ikinci revizyon marker-free legacy schema-v1 snapshot'ıdır. `sourceIntegrityVersion` alanının yokluğu project JSON v2 import/restore ve daha sonraki strict revizyon append işleminden sonra da yok kalır; source-map ve source-integrity audit bu revizyonu legacy olarak sayar.
+- `compareProjectQuoteRevisions` yalnızca istenen birinci ve üçüncü revizyonu karşılaştırır. Ara revizyonun maliyet/Part verileri uç nokta farkına karıştırılmaz. Kaynak eşleme karşılaştırması da aynı 1 → 3 revizyon numaralarını ve endpoint integrity marker'larını taşır.
+- Standalone karşılaştırma JSON v5, restore edilmiş geçmişten üretilen iki tam yield endpoint snapshot'ını ve ortak stabil Part ID listesini kayıpsız round-trip eder. Eksik legacy verim girdisi, tedarikçi yüzdesi veya fire oranı türetilmez.
+- Bu regresyon domain API'leri ve JSON serialize/parse sınırlarını doğrular; browser download/upload, CSV adapter, dosya sistemi kalıcılığı, nesting/kerf, CNC/makine uyumluluğu veya fiziksel atölye kabulünü kanıtlamaz.
