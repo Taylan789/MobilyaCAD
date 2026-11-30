@@ -2269,3 +2269,8 @@ Final implementation commit f267812cf564471ada2765bbd4c6b78fb91d358d passed Mobi
 - When both revisions contain schema-v2 empty manifests, comparison remains `comparable` with zero Part counts and an empty Part-change list. The independent group comparison still preserves the actual sheet-count, unit-price and stock-sheet-cost changes.
 - The project envelope remains formatVersion 2; this is a compatibility regression slice, not a schema bump. JSON v1 legacy behavior and the existing envelope size/depth limits remain unchanged.
 - No Part identity, price, quantity, material supplier, nesting geometry, CNC coordinate, machine standard or physical workshop safety is inferred. Frontend wiring and adapter round-trip evidence remain separately owned.
+
+
+### DOM-265 fixture correction
+
+The first exact-SHA QA run correctly reported `sourceReference` in `changedFields`: the initial fixture used a different reference in each revision, so the production comparison correctly surfaced four changed fields rather than only sheet count, unit price and derived cost. The regression's intended scenario is a stable purchase source with changed commercial values. All three snapshots now use the same source reference, and the test asserts that reference survives project save/reopen. The comparison behavior and validation rules are unchanged.

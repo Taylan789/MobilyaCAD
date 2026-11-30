@@ -195,12 +195,12 @@ test("DOM-265: zero-Part stock-sheet quote revisions survive project JSON v2 sav
   const firstSnapshot = createZeroPartStockSheetSnapshot({
     sheetCount: 2,
     pricePerSheetMinor: 6200,
-    sourceReference: "operator:zero-part-stock-sheet:r1"
+    sourceReference: "operator:zero-part-stock-sheet"
   });
   const secondSnapshot = createZeroPartStockSheetSnapshot({
     sheetCount: 3,
     pricePerSheetMinor: 6400,
-    sourceReference: "operator:zero-part-stock-sheet:r2"
+    sourceReference: "operator:zero-part-stock-sheet"
   });
 
   const first = appendProjectQuoteRevisionToProjectFile(
@@ -234,7 +234,7 @@ test("DOM-265: zero-Part stock-sheet quote revisions survive project JSON v2 sav
     assert.deepEqual(group.sourcePartIds, []);
     assert.equal(group.stockSheetCostMinor, group.sheetCount * group.pricePerSheetMinor);
     assert.equal(group.currencyCode, "TRY");
-    assert.match(group.sourceReference, /^operator:zero-part-stock-sheet:/);
+    assert.equal(group.sourceReference, "operator:zero-part-stock-sheet");
   }
 
   const comparisonResult = compareProjectQuoteRevisions(restored.history, "quote-r1", "quote-r2");
@@ -278,7 +278,7 @@ test("DOM-265: zero-Part stock-sheet quote revisions survive project JSON v2 sav
       createZeroPartStockSheetSnapshot({
         sheetCount: 1,
         pricePerSheetMinor: 7000,
-        sourceReference: "operator:zero-part-stock-sheet:r3"
+        sourceReference: "operator:zero-part-stock-sheet"
       })
     )
   );

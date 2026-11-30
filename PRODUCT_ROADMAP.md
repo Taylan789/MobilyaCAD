@@ -4507,3 +4507,8 @@ Exact-SHA CI passed, and unit/shared-domain tests passed, including the correcte
 3. **INT-002 (specialist-owned):** JSON v2/v3 ve CSV adapter geometry/quantity round-trip kanıtı; adapter/test dosyalarına dokunma.
 4. **PERF-001 (specialist-owned):** 2D/3D viewport p95, scene-update ve memory için tekrarlanabilir baseline; mevcut ölçüm NOT MEASURED.
 5. **QA-003:** INT-001/INT-002 exact-SHA adapter ve uçtan uca export kanıtı gelene kadar BLOCKED.
+
+
+### DOM-265 QA correction — exact-SHA rerun pending
+
+Initial CI [#46334343160](https://github.com/Taylan789/MobilyaCAD/actions/runs/46334343160) passed. QA [#46334343140](https://github.com/Taylan789/MobilyaCAD/actions/runs/46334343140) passed 937/938 domain tests; the single new assertion exposed that the fixture changed `sourceReference` as well as the intended sheet count and price. The domain correctly included `sourceReference` in `changedFields`. The fixture now holds that reference constant and explicitly checks it after restore. Pages [#46334343167](https://github.com/Taylan789/MobilyaCAD/actions/runs/46334343167) built successfully but withheld deployment because QA failed. The last confirmed test-site deployment remains SHA `11adc9db0075ddc033d94bf3221b61e55c6c650b`; no failed build was published.
