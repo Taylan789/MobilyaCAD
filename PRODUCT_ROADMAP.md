@@ -4606,7 +4606,7 @@ Initial CI [#46334343160](https://github.com/Taylan789/MobilyaCAD/actions/runs/4
 4. **QA-003:** adapter exact-SHA ve uçtan uca export kanıtı gelene kadar BLOCKED
 
 
-## 30 Kasım 2026 09:38 TRT — DOM-270 IMPLEMENTED (exact-SHA verification pending)
+## 30 Kasım 2026 09:38 TRT — DOM-270 VERIFIED
 
 **Kullanıcı akışı:** Kullanıcı iki teklif revizyonunu JSON karşılaştırma dosyasına aktarır ve yeniden açtığında her Part'ın aynı grupta kalma, başka gruba taşınma, eklenme veya kaldırılma durumunu kayıpsız görmelidir. Part grup sahipliği ile aggregate manifest üyeliği birbirine karıştırılmamalıdır.
 
@@ -4616,7 +4616,7 @@ Initial CI [#46334343160](https://github.com/Taylan789/MobilyaCAD/actions/runs/4
 
 **Değişen dosyalar:** domain/production/projectQuoteRevisionComparisonFile.ts, domain/production/projectQuoteRevisionComparisonFile.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md, AI_PROGRESS.md.
 
-**Exact-SHA doğrulama:** İlk implementation commit 809328634dacca29c0b3a0c794bf3f69daa78b90 için CI [#46368319048](https://github.com/Taylan789/MobilyaCAD/actions/runs/46368319048) SUCCESS; QA [#46368319049](https://github.com/Taylan789/MobilyaCAD/actions/runs/46368319049) 942/943 testte fixture hatasıyla FAILED. Arayüz ajanının bağımsız frontend commit'i 8ca28934a4083a49bf42d277ff83245737b8c496 üzerinde CI [#46368469705](https://github.com/Taylan789/MobilyaCAD/actions/runs/46368469705) SUCCESS, QA [#46368469856](https://github.com/Taylan789/MobilyaCAD/actions/runs/46368469856) aynı 942/943 fixture hatasıyla FAILED. DOM-270 fixture appendProjectQuoteRevision girdisine desteklenmeyen sourceIntegrityVersion alanı eklemişti; fonksiyon bunu kendisi üretir. Pages [#46368319064](https://github.com/Taylan789/MobilyaCAD/actions/runs/46368319064) ve [#46368469672](https://github.com/Taylan789/MobilyaCAD/actions/runs/46368469672) gate başarısız oldu, deploy SKIPPED; test sitesi bu SHA'larla güncellenmedi. Yalnızca fixture girdisi düzeltiliyor; üretim kuralı/test kapsamı gevşetilmiyor.
+**Exact-SHA doğrulama:** İlk iki denemede yalnızca fixture'ın append API'ye desteklenmeyen sourceIntegrityVersion alanını vermesi nedeniyle QA 942/943'te durdu; fixture düzeltildi, test veya üretim kuralı gevşetilmedi. Final correction commit [a9d79fd544a342d38023488ff2b723b2c594a014](https://github.com/Taylan789/MobilyaCAD/commit/a9d79fd544a342d38023488ff2b723b2c594a014) için CI [#46368737237](https://github.com/Taylan789/MobilyaCAD/actions/runs/46368737237) SUCCESS; QA [#46368737315](https://github.com/Taylan789/MobilyaCAD/actions/runs/46368737315) SUCCESS — 585/585 unit + 943/943 domain tests, DOM-270 test #562 passed, strict shared-domain TypeScript, lint 36 warnings/0 errors, production build, production-only audit 0 vulnerabilities. Pages [#46368737236](https://github.com/Taylan789/MobilyaCAD/actions/runs/46368737236) SUCCESS; deploy log confirms exact pages_build_version=a9d79fd544a342d38023488ff2b723b2c594a014 at https://taylan789.github.io/MobilyaCAD/. The deployed tree also includes the independent UI production-register commit 8ca28934a4083a49bf42d277ff83245737b8c496; no frontend file was modified by this domain agent.
 
 **10/10 checklist delta:** reliability/data integrity ve quote-revision export alanlarında non-empty Part ownership v4 round-trip ve Part/group/manifest tamper rejection otomatik kapsama eklendi. CAD geometri/transform, görünür UI, CSV adapter geometry/quantity ve viewport p95/memory bu dilimde değişmedi; p95/memory NOT MEASURED.
 
