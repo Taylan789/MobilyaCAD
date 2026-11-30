@@ -7978,6 +7978,33 @@ test("yield-priced quote assumptions survive immutable revision validation and r
   assert.equal(savedYield.inputs[0].yieldPercent, 80);
   assert.ok(Object.isFrozen(savedYield));
   assert.ok(Object.isFrozen(savedYield.summary.lines));
+
+  const secondRevision = createProjectQuoteRevision(createFirstRevision({
+    revisionId: "quote-r2",
+    revisionNumber: 2,
+    createdAt: "2026-11-17T11:00:00Z",
+    previousRevision: {
+      projectId: "project-42",
+      revisionId: "quote-r1",
+      revisionNumber: 1,
+      createdAt: "2026-11-17T10:00:00Z"
+    },
+    pricingSnapshot: yieldSnapshotResult.snapshot
+  }));
+  assert.equal(secondRevision.status, "ready", secondRevision.diagnostics.join("; "));
+  const sourceMapComparison = compareProjectQuoteRevisionSourceMaps({
+    projectId: "project-42",
+    revisions: [revision.revision, secondRevision.revision]
+  }, "quote-r1", "quote-r2");
+  assert.equal(sourceMapComparison.status, "ready", sourceMapComparison.diagnostics.join("; "));
+  const sourceMapFile = serializeProjectQuoteRevisionSourceMapComparisonFile(sourceMapComparison);
+  assert.equal(sourceMapFile.status, "ready", sourceMapFile.diagnostics.join("; "));
+  assert.ok(sourceMapFile.json);
+  const parsedSourceMap = parseProjectQuoteRevisionSourceMapComparisonFile(sourceMapFile.json);
+  assert.equal(parsedSourceMap.status, "ready", parsedSourceMap.diagnostics.join("; "));
+  assert.equal(parsedSourceMap.comparison.stockSheetManifestComparison.from.materialCostBasisSchemaVersion, 3);
+  assert.equal(parsedSourceMap.comparison.stockSheetManifestComparison.to.materialCostBasisSchemaVersion, 3);
+
   const tampered = structuredClone(yieldSnapshotResult.snapshot);
   tampered.materialCostBasis.materialYield.summary.lines[0].grossAreaM2 += 0.1;
   const rejected = createProjectQuoteRevision(createFirstRevision({ pricingSnapshot: tampered }));

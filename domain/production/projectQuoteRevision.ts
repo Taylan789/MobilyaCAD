@@ -1893,7 +1893,7 @@ export interface ProjectQuoteRevisionStockSheetPartOwnershipManifest {
 
 export interface ProjectQuoteRevisionStockSheetManifestCoverage {
   basis: "net-consumption" | "stock-sheet-purchase" | null;
-  materialCostBasisSchemaVersion: 1 | 2 | null;
+  materialCostBasisSchemaVersion: 1 | 2 | 3 | null;
   manifestVersion: 2 | null;
   /** Null means the revision predates the aggregate manifest or has no stock-sheet purchase basis. */
   partCount: number | null;
@@ -2497,7 +2497,7 @@ export interface ProjectQuoteRevisionSourceIntegrityAuditRevision {
   createdAt: string;
   sourceIntegrityVersion: 1 | null;
   materialCostBasis: "net-consumption" | "stock-sheet-purchase" | null;
-  materialCostBasisSchemaVersion: 1 | 2 | null;
+  materialCostBasisSchemaVersion: 1 | 2 | 3 | null;
   stockSheetManifestVersion: 2 | null;
   stockSheetManifestPartCount: number | null;
 }
@@ -2529,7 +2529,7 @@ export interface ProjectQuoteRevisionSourceMapAuditRevision {
   /** Purchase groups retain their own Part provenance and are not counted as quote cost lines. */
   stockSheetGroups: readonly ProjectQuoteRevisionSourceMapAuditStockSheetGroup[];
   materialCostBasis: "net-consumption" | "stock-sheet-purchase" | null;
-  materialCostBasisSchemaVersion: 1 | 2 | null;
+  materialCostBasisSchemaVersion: 1 | 2 | 3 | null;
   stockSheetManifestVersion: 2 | null;
   stockSheetManifestPartCount: number | null;
   lines: readonly ProjectQuoteRevisionSourceMapAuditLine[];

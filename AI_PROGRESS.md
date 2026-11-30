@@ -3330,3 +3330,14 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - Fix: the regression now uses the same explicit labor-work and tariff fixture as the existing snapshot fixture. No production behavior or test assertion was weakened or removed.
 - Follow-up commit: this commit; exact SHA and rerun results will be recorded after creation.
 - Next: verify CI, QA and the gated Pages deployment on the corrected exact SHA.
+
+
+## DOM-277 schema-v3 audit/parser correction
+
+- Follow-up test-fixture commit: f686ebec3ab5f9832f8153d05571a4697650301e.
+- CI: [run 46431998149](https://github.com/Taylan789/MobilyaCAD/actions/runs/46431998149) SUCCESS.
+- QA: [run 46431998055](https://github.com/Taylan789/MobilyaCAD/actions/runs/46431998055) FAILURE — all 960/960 unit tests passed; strict TypeScript then found the revision audit/coverage public types and source-map comparison parser still constrained nested material-cost-basis schema to 1|2. The new schema-v3 quote snapshot therefore could not flow through source-map audit metadata.
+- Test-site deployment: [run 46431998100](https://github.com/Taylan789/MobilyaCAD/actions/runs/46431998100) FAILURE at the required CI/QA gate; deploy job was SKIPPED. The test site remains on the last verified deployment.
+- Fix: audit/coverage types and the source-map comparison parser now accept nested schema v3; the revision regression also round-trips the v3 audit metadata through the standalone comparison JSON file. No test was removed or weakened.
+- Follow-up commit: this commit; exact SHA and rerun results will be recorded after creation.
+- Next: verify strict TypeScript, all 960+ tests, CI and the gated Pages deployment on this exact SHA.

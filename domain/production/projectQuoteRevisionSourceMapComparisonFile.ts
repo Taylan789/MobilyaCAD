@@ -144,11 +144,11 @@ function validateCoverage(value: unknown): ProjectQuoteRevisionStockSheetManifes
   const v=record(value,"Manifest kapsamı");
   keys(v,["basis","materialCostBasisSchemaVersion","manifestVersion","partCount"],["basis","materialCostBasisSchemaVersion","manifestVersion","partCount"],"Manifest kapsamı");
   if(v.basis!==null&&v.basis!=="net-consumption"&&v.basis!=="stock-sheet-purchase")throw new Error("Maliyet temeli desteklenmiyor.");
-  if(v.materialCostBasisSchemaVersion!==null&&v.materialCostBasisSchemaVersion!==1&&v.materialCostBasisSchemaVersion!==2)throw new Error("Maliyet temeli sürümü desteklenmiyor.");
+  if(v.materialCostBasisSchemaVersion!==null&&v.materialCostBasisSchemaVersion!==1&&v.materialCostBasisSchemaVersion!==2&&v.materialCostBasisSchemaVersion!==3)throw new Error("Maliyet temeli sürümü desteklenmiyor.");
   if(v.manifestVersion!==null&&v.manifestVersion!==2)throw new Error("Manifest sürümü desteklenmiyor.");
   const partCount=v.partCount===null?null:integer(v.partCount,"Manifest Part adedi");
   if((v.manifestVersion===2)!==(partCount!==null))throw new Error("Manifest Part adedi v2 kapsamıyla uyuşmuyor.");
-  return {basis:v.basis as "net-consumption"|"stock-sheet-purchase"|null,materialCostBasisSchemaVersion:v.materialCostBasisSchemaVersion as 1|2|null,manifestVersion:v.manifestVersion as 2|null,partCount};
+  return {basis:v.basis as "net-consumption"|"stock-sheet-purchase"|null,materialCostBasisSchemaVersion:v.materialCostBasisSchemaVersion as 1|2|3|null,manifestVersion:v.manifestVersion as 2|null,partCount};
 }
 function validateManifest(value: unknown): ProjectQuoteRevisionStockSheetManifestComparison {
   const v=record(value,"Manifest karşılaştırması");

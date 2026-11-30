@@ -4777,3 +4777,6 @@ Next tasks:
 
 
 DOM-277 verification correction: the first implementation SHA passed CI but its new revision test had a fixture-only ReferenceError; the Pages workflow correctly withheld deployment because QA did not pass. A follow-up commit inlines the existing labor/tariff fixture. DOM-277 remains implementation-complete but not release-verified until CI, QA and Pages pass on the corrected exact SHA.
+
+
+DOM-277 second verification note: the fixture correction made all 960 unit tests pass, but strict TypeScript exposed remaining v1/v2-only revision audit metadata and source-map comparison validation. The Pages workflow correctly skipped deployment because QA was not green. A follow-up commit widens the nested schema version contract to v3 and adds a source-map JSON round-trip regression. DOM-277 remains unreleased until exact-SHA CI, QA and Pages all pass.
