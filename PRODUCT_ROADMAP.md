@@ -4827,3 +4827,7 @@ Exact implementation SHA `d706a3f57b11356fea424e619186cf294a225fb3` is verified 
 3. **Specialist-owned INT-002 / PERF-001:** JSON/CSV adapter round-trip plus reproducible viewport p95/memory baseline; the specialist workflow remains disabled and no specialist branch/job is available.
 4. **QA-003:** remain blocked until adapter exact-SHA and end-to-end export evidence exists.
 5. **Production quality checklist:** keep CAD geometry/transform, visible UX, adapter fidelity, viewport p95/memory and physical CNC acceptance marked not measured until their owning lanes provide evidence.
+
+### DOM-279 verification correction — 30 Kasım 2026
+
+The first implementation passed CI but QA found the new test assumed a material source-identity change must be represented by a single `changed` comparison row. The comparison API can correctly return an exact-identity `removed` + `added` pair. The test is being corrected to validate the endpoint net/gross quantities directly and accept the documented add/remove representation while requiring both endpoint values to appear in the comparison. Pages correctly withheld deployment after the failed QA gate.

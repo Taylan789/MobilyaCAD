@@ -2450,3 +2450,7 @@ The regression verifies that the legacy net-consumption material line and the la
 After reopen, the source-map audit must still report the ordered nested material-cost-basis versions `[1, 2, 3]`, with the legacy first revision's missing `sourceIntegrityVersion` represented as `null` rather than inferred. The source-integrity audit must report one legacy and two strict revisions. A direct source-map provenance comparison of revisions 1 and 3 must preserve the endpoint revision numbers, legacy/strict marker values and line counts from the audit.
 
 This slice adds regression coverage for existing comparison/audit APIs only. It does not change quote arithmetic, material yield inputs, file schema versions, UI behavior, adapter-owned CSV behavior, nesting/kerf, CNC output or physical workshop acceptance.
+
+### DOM-279 verification correction
+
+The first exact-SHA QA run passed the frontend unit suite but caught an over-specific regression matcher: quote comparison preserves exact source identity, so a source-identity change can be represented as an added/removed pair rather than one `changed` row. The correction checks the legacy and yield-priced endpoint material lines directly, then verifies that the comparison's changed/added/removed rows carry both endpoint quantities. The comparison contract and production behavior are unchanged.

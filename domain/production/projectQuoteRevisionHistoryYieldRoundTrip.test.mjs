@@ -301,14 +301,24 @@ test("DOM-279: reopened yield history supports non-adjacent quote comparison and
     quoteComparison.comparison.grandTotalDeltaMinor,
     quoteComparison.comparison.toGrandTotalMinor - quoteComparison.comparison.fromGrandTotalMinor
   );
-  const yieldMaterialChange = quoteComparison.comparison.lineChanges.find(change =>
-    change.type === "changed" && change.from?.category === "material" && change.from.unit === "m2" &&
-    change.to?.category === "material" && change.to.unit === "m2"
+  const legacyCostSummary = restored.history.revisions[0].pricingSnapshot.quoteSummary.costSummary;
+  const yieldCostSummary = restored.history.revisions[2].pricingSnapshot.quoteSummary.costSummary;
+  assert.ok(legacyCostSummary);
+  assert.ok(yieldCostSummary);
+  const legacyMaterialLine = legacyCostSummary.lines.find(line => line.category === "material" && line.unit === "m2");
+  const yieldMaterialLine = yieldCostSummary.lines.find(line => line.category === "material" && line.unit === "m2");
+  assert.ok(legacyMaterialLine);
+  assert.ok(yieldMaterialLine);
+  assert.ok(legacyMaterialLine.quantity > 0);
+  assert.ok(yieldMaterialLine.quantity > legacyMaterialLine.quantity);
+  assert.equal(yieldMaterialLine.quantity, savedYield.summary.totalGrossAreaM2);
+  // Exact source identity may legitimately produce a changed row or an add/remove pair.
+  const materialComparisonChanges = quoteComparison.comparison.lineChanges.filter(change =>
+    [change.from, change.to].some(line => line?.category === "material" && line.unit === "m2")
   );
-  assert.ok(yieldMaterialChange);
-  assert.ok(yieldMaterialChange.from.quantity > 0);
-  assert.ok(yieldMaterialChange.to.quantity > yieldMaterialChange.from.quantity);
-  assert.equal(yieldMaterialChange.to.quantity, savedYield.summary.totalGrossAreaM2);
+  assert.ok(materialComparisonChanges.length > 0);
+  assert.ok(materialComparisonChanges.some(change => change.from?.quantity === legacyMaterialLine.quantity));
+  assert.ok(materialComparisonChanges.some(change => change.to?.quantity === yieldMaterialLine.quantity));
 
   const sourceMapAudit = calculateProjectQuoteRevisionSourceMapAudit(restored.history);
   assert.equal(sourceMapAudit.status, "ready", sourceMapAudit.diagnostics.join("; "));

@@ -3379,3 +3379,10 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Implementation commit:** pending creation in this run; exact-SHA CI/QA/Pages results must be recorded after Actions finish. No test success or new deployment is claimed yet.
 - **Known limits:** domain API and JSON/project round-trip coverage only; not browser file download/upload or physical filesystem persistence. CSV adapter fidelity and viewport p95/memory remain specialist-owned/not measured; CNC and machine acceptance remain operator/manufacturer validation.
 - **Next:** DOM-280 — preserve nested schema-v3 yield-priced snapshots through project-level history append, restore and a subsequent revision append, with immutable history and legacy compatibility.
+
+### DOM-279 first exact-SHA verification — correction required
+
+- Implementation [f114634](https://github.com/Taylan789/MobilyaCAD/commit/f114634acea36b3c15c129a8b38859c0d8839339). CI [#46443999835](https://github.com/Taylan789/MobilyaCAD/actions/runs/46443999835) SUCCESS; QA [#46443999728](https://github.com/Taylan789/MobilyaCAD/actions/runs/46443999728) FAILURE — frontend unit suite passed, 960/961 shared-domain tests passed, with only DOM-279 failing at `assert.ok(yieldMaterialChange)`.
+- Root cause: the test assumed a material cost-line identity change would always be represented by one `changed` pair. The comparison contract may correctly express an exact-source-identity difference as separate `removed` and `added` rows. The assertion was too strict; no production code failure was observed.
+- Pages [#46443999843](https://github.com/Taylan789/MobilyaCAD/actions/runs/46443999843) failed the exact-SHA CI/QA gate and skipped deployment. The live test site remains on the last verified SHA until a corrected exact-SHA QA passes.
+- Correction: assert net and gross quantities directly from the selected endpoint snapshots, then verify that comparison rows carry both quantities whether represented as `changed` or add/remove. No test is deleted or weakened.
