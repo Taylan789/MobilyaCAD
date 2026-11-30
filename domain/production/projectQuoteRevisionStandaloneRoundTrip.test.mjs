@@ -444,3 +444,285 @@ test("DOM-266: zero-Part quote history survives standalone JSON import into an e
   assert.equal(tamperedImport.project, null);
   assert.equal(JSON.stringify(restoredProject), restoredProjectBeforeImport);
 });
+
+
+test("DOM-267: multiple zero-Part stock-sheet groups keep deterministic order and reconciled costs across standalone import and project-v2 restore", () => {
+  const emptyProductionReport = calculateCabinetProjectProductionWithDiagnostics({
+    schemaVersion: 1,
+    furniture: []
+  });
+  const emptySnapshotResult = createProjectQuotePricingSnapshot({
+    quotedOn: "2026-11-30",
+    productionReport: emptyProductionReport,
+    consumptionPriceTable: [],
+    workItems: [],
+    tariffTable: [],
+    consumptionPriceList: null,
+    laborOperationTariffList: null,
+    quoteAdjustments: [{
+      id: "dom-267-adjustment",
+      category: "waste",
+      description: "DOM-267 test fixture",
+      quantity: 1,
+      unit: "adet",
+      unitPriceMinor: 1000,
+      currencyCode: "TRY",
+      sourceReference: "dom-267:test"
+    }]
+  });
+  assert.equal(emptySnapshotResult.status, "ready", emptySnapshotResult.diagnostics.join(" | "));
+  assert.ok(emptySnapshotResult.snapshot);
+
+  const createZeroPartSnapshot = ({ quotedOn, groupValues }) => {
+    const snapshot = structuredClone(emptySnapshotResult.snapshot);
+    const baseCost = snapshot.quoteSummary.costSummary;
+    assert.ok(baseCost);
+
+    const stockSheetGroups = groupValues.map((group) => {
+      const thicknessTicks = Math.round(group.thicknessMm * 10);
+      const stockSheetCostMinor = group.sheetCount * group.pricePerSheetMinor;
+      return {
+        groupId: JSON.stringify([group.materialId, thicknessTicks]),
+        materialId: group.materialId,
+        thicknessMm: group.thicknessMm,
+        sourcePartIds: [],
+        sheetCount: group.sheetCount,
+        pricePerSheetMinor: group.pricePerSheetMinor,
+        stockSheetCostMinor,
+        currencyCode: "TRY",
+        sourceReference: group.sourceReference
+      };
+    }).sort((left, right) => left.groupId < right.groupId ? -1 : left.groupId > right.groupId ? 1 : 0);
+
+    const panelMaterialCostMinor = stockSheetGroups.reduce(
+      (total, group) => total + group.stockSheetCostMinor,
+      0
+    );
+    const edgeBandingCostMinor = baseCost.categoryTotalsMinor.material;
+    const materialCategoryTotalMinor = panelMaterialCostMinor + edgeBandingCostMinor;
+
+    snapshot.quotedOn = quotedOn;
+    snapshot.schemaVersion = 2;
+    snapshot.materialCostBasis = {
+      schemaVersion: 2,
+      basis: "stock-sheet-purchase",
+      currencyCode: "TRY",
+      panelMaterialCostMinor,
+      edgeBandingCostMinor,
+      materialCategoryTotalMinor,
+      categoryTotalsMinor: {
+        ...baseCost.categoryTotalsMinor,
+        material: materialCategoryTotalMinor
+      },
+      grandTotalMinor: baseCost.grandTotalMinor + panelMaterialCostMinor,
+      materialSourceCount: stockSheetGroups.length,
+      sourcePartIds: [],
+      stockSheetGroups
+    };
+    return snapshot;
+  };
+
+  const projectId = "dom-267-project";
+  const emptyProject = {
+    format: "MobilyaCAD",
+    formatVersion: 2,
+    projectId,
+    room: { width: 4000, length: 5000, height: 2800, unit: "mm" },
+    furniture: [],
+    materials: []
+  };
+  const originalProjectJson = JSON.stringify(emptyProject);
+
+  const first = appendProjectQuoteRevisionToProjectFile(emptyProject, {
+    revisionId: "quote-r1",
+    createdAt: "2026-11-30T06:00:00+03:00",
+    pricingSnapshot: createZeroPartSnapshot({
+      quotedOn: "2026-11-28",
+      groupValues: [
+        {
+          materialId: "plywood-12",
+          thicknessMm: 12,
+          sheetCount: 1,
+          pricePerSheetMinor: 8500,
+          sourceReference: "operator:dom-267-plywood"
+        },
+        {
+          materialId: "mdf-18",
+          thicknessMm: 18,
+          sheetCount: 2,
+          pricePerSheetMinor: 6200,
+          sourceReference: "operator:dom-267-mdf"
+        }
+      ]
+    })
+  });
+  assert.equal(first.status, "ready", first.diagnostics.join(" | "));
+  assert.ok(first.project);
+
+  const second = appendProjectQuoteRevisionToProjectFile(first.project, {
+    revisionId: "quote-r2",
+    createdAt: "2026-11-30T06:10:00+03:00",
+    pricingSnapshot: createZeroPartSnapshot({
+      quotedOn: "2026-11-29",
+      groupValues: [
+        {
+          materialId: "mdf-18",
+          thicknessMm: 18,
+          sheetCount: 3,
+          pricePerSheetMinor: 6400,
+          sourceReference: "operator:dom-267-mdf"
+        },
+        {
+          materialId: "plywood-12",
+          thicknessMm: 12,
+          sheetCount: 2,
+          pricePerSheetMinor: 8300,
+          sourceReference: "operator:dom-267-plywood"
+        }
+      ]
+    })
+  });
+  assert.equal(second.status, "ready", second.diagnostics.join(" | "));
+  assert.ok(second.project);
+
+  const embedded = readProjectQuoteRevisionHistoryFromProjectFile(second.project);
+  assert.equal(embedded.status, "ready", embedded.diagnostics.join(" | "));
+  assert.ok(embedded.history);
+  assert.equal(JSON.stringify(emptyProject), originalProjectJson);
+
+  const exported = serializeProjectQuoteRevisionHistoryFile(embedded.history);
+  assert.equal(exported.status, "ready", exported.diagnostics.join(" | "));
+  assert.ok(exported.json);
+  assert.equal(JSON.parse(exported.json).schemaVersion, 1);
+
+  const parsed = parseProjectQuoteRevisionHistoryFile(exported.json);
+  assert.equal(parsed.status, "ready", parsed.diagnostics.join(" | "));
+  assert.ok(parsed.history);
+  assert.deepEqual(parsed.history, embedded.history);
+
+  const restoredProject = {
+    format: "MobilyaCAD",
+    formatVersion: 2,
+    projectId,
+    room: { width: 4000, length: 5000, height: 2800, unit: "mm" },
+    furniture: [],
+    materials: []
+  };
+  const restoredProjectBeforeImport = JSON.stringify(restoredProject);
+  const imported = importProjectQuoteRevisionHistoryFileIntoProject(restoredProject, exported.json);
+  assert.equal(imported.status, "ready", imported.diagnostics.join(" | "));
+  assert.ok(imported.project);
+  assert.ok(imported.history);
+  assert.deepEqual(imported.history, parsed.history);
+  assert.equal(JSON.stringify(restoredProject), restoredProjectBeforeImport);
+
+  const savedRestoredProject = JSON.parse(JSON.stringify(imported.project));
+  const reopened = readProjectQuoteRevisionHistoryFromProjectFile(savedRestoredProject);
+  assert.equal(reopened.status, "ready", reopened.diagnostics.join(" | "));
+  assert.deepEqual(reopened.history, imported.history);
+
+  const reexported = serializeProjectQuoteRevisionHistoryFile(reopened.history);
+  assert.equal(reexported.status, "ready", reexported.diagnostics.join(" | "));
+  assert.equal(reexported.json, exported.json);
+
+  const expectedGroupIds = [
+    JSON.stringify(["mdf-18", 180]),
+    JSON.stringify(["plywood-12", 120])
+  ];
+  const expectedRevisionTotals = [
+    { panelCost: 20900, sheetCount: 3, groupCosts: [12400, 8500] },
+    { panelCost: 35800, sheetCount: 5, groupCosts: [19200, 16600] }
+  ];
+
+  for (const [index, revision] of reopened.history.revisions.entries()) {
+    const basis = revision.pricingSnapshot.materialCostBasis;
+    assert.equal(basis.schemaVersion, 2);
+    assert.equal(basis.basis, "stock-sheet-purchase");
+    assert.equal(basis.materialSourceCount, 2);
+    assert.deepEqual(basis.sourcePartIds, []);
+    assert.deepEqual(
+      basis.stockSheetGroups.map((group) => group.groupId),
+      expectedGroupIds
+    );
+    assert.deepEqual(
+      basis.stockSheetGroups.map((group) => group.sourcePartIds),
+      [[], []]
+    );
+    assert.deepEqual(
+      basis.stockSheetGroups.map((group) => group.stockSheetCostMinor),
+      expectedRevisionTotals[index].groupCosts
+    );
+    assert.equal(
+      basis.stockSheetGroups.reduce((total, group) => total + group.stockSheetCostMinor, 0),
+      basis.panelMaterialCostMinor
+    );
+    assert.equal(basis.panelMaterialCostMinor, expectedRevisionTotals[index].panelCost);
+    assert.equal(
+      basis.stockSheetGroups.reduce((total, group) => total + group.sheetCount, 0),
+      expectedRevisionTotals[index].sheetCount
+    );
+    for (const group of basis.stockSheetGroups) {
+      assert.equal(group.sheetCount * group.pricePerSheetMinor, group.stockSheetCostMinor);
+    }
+    assert.equal(
+      basis.panelMaterialCostMinor + basis.edgeBandingCostMinor,
+      basis.materialCategoryTotalMinor
+    );
+    assert.equal(basis.categoryTotalsMinor.material, basis.materialCategoryTotalMinor);
+    assert.equal(
+      Object.values(basis.categoryTotalsMinor).reduce((total, amount) => total + amount, 0),
+      basis.grandTotalMinor
+    );
+  }
+
+  const comparisonResult = compareProjectQuoteRevisions(reopened.history, "quote-r1", "quote-r2");
+  assert.equal(comparisonResult.status, "ready", comparisonResult.diagnostics.join(" | "));
+  assert.ok(comparisonResult.comparison);
+  const groupComparison = comparisonResult.comparison.stockSheetGroupComparison;
+  assert.ok(groupComparison);
+
+  assert.deepEqual(groupComparison.groupCounts, {
+    addedGroupCount: 0,
+    removedGroupCount: 0,
+    changedGroupCount: 2,
+    unchangedGroupCount: 0
+  });
+  assert.deepEqual(
+    groupComparison.groupChanges.map((change) => change.groupId),
+    expectedGroupIds
+  );
+  assert.deepEqual(
+    groupComparison.groupChanges.map((change) => change.changedFields),
+    [
+      ["sheetCount", "pricePerSheetMinor", "stockSheetCostMinor"],
+      ["sheetCount", "pricePerSheetMinor", "stockSheetCostMinor"]
+    ]
+  );
+  assert.deepEqual(groupComparison.stockSheetPartCounts, {
+    fromPartCount: 0,
+    toPartCount: 0,
+    addedPartCount: 0,
+    removedPartCount: 0,
+    movedPartCount: 0,
+    unchangedPartCount: 0
+  });
+  assert.deepEqual(groupComparison.stockSheetPartChanges, []);
+  assert.equal(groupComparison.stockSheetManifestComparison.status, "comparable");
+  assert.deepEqual(groupComparison.stockSheetManifestComparison.counts, {
+    fromPartCount: 0,
+    toPartCount: 0,
+    addedPartCount: 0,
+    removedPartCount: 0,
+    unchangedPartCount: 0
+  });
+  assert.deepEqual(groupComparison.stockSheetManifestComparison.changes, []);
+  assert.equal(groupComparison.fromStockSheetCostMinor, 20900);
+  assert.equal(groupComparison.toStockSheetCostMinor, 35800);
+  assert.equal(groupComparison.stockSheetCostDeltaMinor, 14900);
+  assert.equal(groupComparison.fromSheetCount, 3);
+  assert.equal(groupComparison.toSheetCount, 5);
+  assert.equal(groupComparison.sheetCountDelta, 2);
+  assert.equal(groupComparison.materialCategoryDeltaMinor, 14900);
+  assert.equal(groupComparison.grandTotalDeltaMinor, 14900);
+  assert.equal(groupComparison.categoryDeltasMinor.material, 14900);
+});

@@ -2291,3 +2291,14 @@ The existing standalone file contract remains `fileType: "mobilyacad-quote-revis
 - This is an import/export contract regression, not a new price engine, nesting algorithm, CNC postprocessor or machine-ready output. Supplier prices remain user-supplied; physical workshop and machine acceptance still require operator/manufacturer validation.
 
 Exact-SHA CI [#46342594203](https://github.com/Taylan789/MobilyaCAD/actions/runs/46342594203), QA [#46342594064](https://github.com/Taylan789/MobilyaCAD/actions/runs/46342594064) and Pages [#46342594130](https://github.com/Taylan789/MobilyaCAD/actions/runs/46342594130) succeeded for implementation commit `584cd0426577e6e6390c172c8d20f85ed191e45c`; the exact SHA is deployed at https://taylan789.github.io/MobilyaCAD/.
+
+ 
+## DOM-267 — Multi-group zero-Part quote history round-trip
+
+A schema-v2 stock-sheet purchase snapshot may contain multiple material/thickness groups even when every group's sourcePartIds is empty and the aggregate sourcePartIds manifest is empty. The standalone quote-history JSON v1 export/import path and the JSON v2 project envelope must preserve every canonical group ID, group order, user-entered sheet count, per-sheet price, derived group cost, currency and optional source reference.
+
+The regression appends two revisions with two distinct groups, deliberately supplies the group fixtures in different input orders, exports and parses the standalone history, imports it into an empty matching project-v2 envelope, then JSON-stringifies/reopens the project and re-exports the history. The canonical group order and standalone JSON must remain deterministic.
+
+For each revision, the sum of stock-sheet group costs must equal panelMaterialCostMinor; each group cost must equal sheetCount multiplied by pricePerSheetMinor; panelMaterialCostMinor plus edgeBandingCostMinor must equal materialCategoryTotalMinor; categoryTotalsMinor.material must equal that material total; and all category totals must reconcile with grandTotalMinor. The revision comparison must report both groups in stable group-ID order, reconcile their individual cost changes with the aggregate stock-sheet/material/grand-total deltas, and retain zero Part counts and an empty Part-change list. No synthetic Part IDs or source coverage are inferred.
+
+All amounts, currencies, sheet quantities and operator references in this regression are explicit synthetic fixture inputs, not catalogue defaults or workshop price recommendations. This contract does not complete UI-owned INT-003 editor save/open integration, adapter-owned CSV geometry/quantity round-trip, nesting optimization, CNC postprocessing, supplier verification or physical workshop validation.

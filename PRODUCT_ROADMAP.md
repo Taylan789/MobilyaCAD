@@ -4535,8 +4535,30 @@ Initial CI [#46334343160](https://github.com/Taylan789/MobilyaCAD/actions/runs/4
 
 ### Sıradaki 3–5 küçük görev
 
-1. **DOM-267:** birden fazla zero-Part stok levha grubunu standalone export/import ve project-v2 restore boyunca deterministik sırada koru; grup maliyetleri ve aggregate material total reconciliation doğrula.
+1. **DOM-268:** çoklu zero-Part stok levha gruplarında unchanged/changed/added/removed geçişlerini deterministic group ID sırası, sıfır Part kapsamı ve toplam maliyet uzlaşımıyla doğrula.
+
 2. **INT-003 (UI-owned):** JSON v2 envelope startup/new/save/open entegrasyonunu yalnızca frontend sahibinin PR/branch'inde tamamla; PR [#206](https://github.com/Taylan789/MobilyaCAD/pull/206) draft ve ayrı kalır.
 3. **INT-002 (specialist-owned):** JSON v2/v3 ve CSV adapter geometry/quantity round-trip kanıtı; adapter/test dosyalarına dokunma.
 4. **PERF-001 (specialist-owned):** 2D/3D viewport p95, scene-update ve memory için tekrarlanabilir baseline; mevcut ölçüm NOT MEASURED.
 5. **QA-003:** INT-001/INT-002 exact-SHA adapter ve uçtan uca export kanıtı gelene kadar BLOCKED.
+
+ 
+## 30 Kasım 2026 06:20 TRT — DOM-267 IMPLEMENTED (exact-SHA verification pending)
+
+**Kullanıcı akışı:** Bir teklif revizyonunda birden fazla malzeme/kalınlık levha satın alma grubu bulunabilir; bu grupların hiçbiri henüz bir proje Part'ına bağlı olmayabilir. Kullanıcı, her grubun açık levha adedi ve birim fiyatını standalone geçmiş dosyasına aktarabilmeli, boş proje JSON v2 zarfına geri yükleyebilmeli ve projeyi yeniden açtığında grupların sırasını ve toplamlarını kayıpsız görmelidir.
+
+**Bu dilim:** İki zero-Part grup içeren iki revizyon, grup girdileri farklı sırada verilerek append edildi. Standalone history JSON v1 serialize/parse, aynı projectId'li boş JSON v2 projeye import, JSON stringify/parse reopen ve yeniden export boyunca kanonik groupId sırası korunur. Her grubun sheetCount × pricePerSheetMinor maliyeti, grup toplamlarının panel satın alma maliyetiyle uzlaşması, material kategori toplamı ve teklif genel toplamı doğrulanır. Karşılaştırma iki grup farkını deterministik sırada raporlar; Part sayaçları ve değişiklik listesi sıfır/boş kalır.
+
+**Kabul kriterleri:** iki grup her iki revizyonda korunur; her revizyonda grup kimlikleri aynı kanonik sıradadır; standalone JSON yeniden export'u byte-for-byte aynıdır; grup maliyetleri panel maliyetini, panel+kenar bandı material toplamını, kategori toplamları genel toplamı uzlaştırır; grup maliyet farkları material ve grand-total farklarına eşittir; manifest comparable ve Part delta sıfırdır.
+
+**Değişen dosyalar:** domain/production/projectQuoteRevisionStandaloneRoundTrip.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md, AI_PROGRESS.md.
+
+**Exact-SHA CI/QA/Pages:** pending; gerçek Actions sonuçları görülmeden test başarısı veya test-site deploy iddiası yoktur.
+
+**10/10 checklist delta:** güvenilirlik/veri bütünlüğü ve project import/export alanlarında çoklu zero-Part group round-trip ve aggregate cost reconciliation otomatik kapsama eklendi. CAD geometri/transform, görünür UI, CSV adapter geometry/quantity, viewport p95/bellek ve CNC/makine doğrulaması bu dilimde değişmedi; p95/bellek NOT MEASURED, fiziksel makine/atölye uygunluğu operatör/üretici doğrulaması gerektirir.
+
+**Bilinen kısıtlar:** fiyat, para birimi, levha adedi ve kaynak referansı yalnızca açık test girdileridir; katalog varsayılanı değildir. UI-owned INT-003, specialist-owned INT-002/PERF-001 ve QA-003 blokajı ayrı kalır. Bu rol frontend/**, adapter/benchmark dosyaları, yardımcı ajan branch'leri, workflow/secrets/settings veya main üzerinde değişiklik yapmadı.
+
+**AI Developer:** run [#46344157162](https://github.com/Taylan789/MobilyaCAD/actions/runs/46344157162) failed at OpenRouter free-model daily quota HTTP 429 (50/50 requests; reset 1 December 2026 03:00 TRT). Failed-job rerun is not safe before that reset; no paid fallback or credential/settings change was made.
+
+**Next:** DOM-268 — multi-group unchanged/changed/added/removed transitions with deterministic ordering, zero-Part manifest reconciliation and no inferred Part movement.
