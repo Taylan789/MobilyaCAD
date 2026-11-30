@@ -4543,7 +4543,7 @@ Initial CI [#46334343160](https://github.com/Taylan789/MobilyaCAD/actions/runs/4
 5. **QA-003:** INT-001/INT-002 exact-SHA adapter ve uçtan uca export kanıtı gelene kadar BLOCKED.
 
  
-## 30 Kasım 2026 06:20 TRT — DOM-267 IMPLEMENTED (exact-SHA verification pending)
+## 30 Kasım 2026 06:20 TRT — DOM-267 VERIFIED AND DEPLOYED
 
 **Kullanıcı akışı:** Bir teklif revizyonunda birden fazla malzeme/kalınlık levha satın alma grubu bulunabilir; bu grupların hiçbiri henüz bir proje Part'ına bağlı olmayabilir. Kullanıcı, her grubun açık levha adedi ve birim fiyatını standalone geçmiş dosyasına aktarabilmeli, boş proje JSON v2 zarfına geri yükleyebilmeli ve projeyi yeniden açtığında grupların sırasını ve toplamlarını kayıpsız görmelidir.
 
@@ -4553,7 +4553,7 @@ Initial CI [#46334343160](https://github.com/Taylan789/MobilyaCAD/actions/runs/4
 
 **Değişen dosyalar:** domain/production/projectQuoteRevisionStandaloneRoundTrip.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md, AI_PROGRESS.md.
 
-**Exact-SHA CI/QA/Pages:** pending; gerçek Actions sonuçları görülmeden test başarısı veya test-site deploy iddiası yoktur.
+**Exact-SHA CI:** [#46346896291](https://github.com/Taylan789/MobilyaCAD/actions/runs/46346896291) SUCCESS. **QA:** [#46346896287](https://github.com/Taylan789/MobilyaCAD/actions/runs/46346896287) SUCCESS — 569/569 unit + 940/940 domain tests; DOM-267 #634 passed; strict shared-domain TypeScript; lint 36 warnings/0 errors; production build; production-only audit 0 vulnerabilities. **Pages:** [#46346896272](https://github.com/Taylan789/MobilyaCAD/actions/runs/46346896272) SUCCESS; deploy log confirms exact pages_build_version 2dd4d803b83ac332191b935a55608a67d0bde81d at https://taylan789.github.io/MobilyaCAD/.
 
 **10/10 checklist delta:** güvenilirlik/veri bütünlüğü ve project import/export alanlarında çoklu zero-Part group round-trip ve aggregate cost reconciliation otomatik kapsama eklendi. CAD geometri/transform, görünür UI, CSV adapter geometry/quantity, viewport p95/bellek ve CNC/makine doğrulaması bu dilimde değişmedi; p95/bellek NOT MEASURED, fiziksel makine/atölye uygunluğu operatör/üretici doğrulaması gerektirir.
 
