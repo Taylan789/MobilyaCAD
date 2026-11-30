@@ -29,9 +29,9 @@ test("narrow production docks keep material rows readable in one column", () => 
 });
 
 test("the grid continues to render the existing live material collection and its real labels", () => {
-  const start = app.indexOf('bottomPanelTab === "materials"');
-  assert.notEqual(start, -1, "expected the existing materials tab");
-  const materialTab = app.slice(start, start + 900);
+  const start = app.indexOf('bottomPanelTab === "materials" && (materials.length > 0 ?');
+  assert.notEqual(start, -1, "expected the existing populated materials view");
+  const materialTab = app.slice(start, start + 600);
   assert.match(materialTab, /materials\.slice\(0,\s*12\)\.map\(\(material\)\s*=>/);
   assert.match(materialTab, /material\.name/);
   assert.match(materialTab, /material\.decor/);
