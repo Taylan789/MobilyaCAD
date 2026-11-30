@@ -193,3 +193,30 @@
     grid-column: 1 / -1;
   }
 }
+
+
+/* UI-MATERIAL-THICKNESS-CONTAINER-RAIL-002 — keep real thickness choices legible in a narrow inspector preview. */
+@container material-preview (max-width: 220px) {
+  .mc-panel-preview__options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+  }
+
+  .mc-panel-preview__options > button {
+    min-height: 38px;
+    padding-inline: 6px;
+    font-size: 9px;
+  }
+}
+
+@container material-preview (max-width: 180px) {
+  .mc-panel-preview__options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mc-panel-preview__options > button {
+    min-height: 36px;
+    justify-content: space-between;
+    padding-inline: 8px;
+  }
+}
