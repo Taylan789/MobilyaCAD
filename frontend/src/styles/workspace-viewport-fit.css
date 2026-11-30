@@ -1,24 +1,24 @@
-/* UI-WORKSPACE-VIEWPORT-FIT-003 — prioritize the center canvas at compact desktop widths.
-   The left library/scene dock yields width at 1280px; the inspector keeps its tested
-   container-responsive width contract. Both return to the existing allocation by 1440px. */
+/* UI-WORKSPACE-CENTER-CANVAS-004 — release more width to the live 3D stage without collapsing the working docks.
+   The library/scene rail stays above 210px; the inspector stays above its 270px
+   container-query threshold. The allocation scales smoothly across desktop widths. */
 @media (min-width: 1101px) and (max-width: 2559px) {
   .cad-app .cad-sidebar {
-    flex: 0 0 clamp(216px, calc(17vw - 1.4px), 300px) !important;
-    flex-basis: clamp(216px, calc(17vw - 1.4px), 300px) !important;
-    width: clamp(216px, calc(17vw - 1.4px), 300px) !important;
-    min-width: clamp(216px, calc(17vw - 1.4px), 300px) !important;
-    max-width: clamp(216px, calc(17vw - 1.4px), 300px) !important;
+    flex: 0 0 clamp(210px, calc(16.5vw + 0px), 300px) !important;
+    flex-basis: clamp(210px, calc(16.5vw + 0px), 300px) !important;
+    width: clamp(210px, calc(16.5vw + 0px), 300px) !important;
+    min-width: clamp(210px, calc(16.5vw + 0px), 300px) !important;
+    max-width: clamp(210px, calc(16.5vw + 0px), 300px) !important;
   }
   .cad-app .cad-inspector {
-    flex: 0 0 clamp(264px, calc(7vw + 186.9px), 360px) !important;
-    flex-basis: clamp(264px, calc(7vw + 186.9px), 360px) !important;
-    width: clamp(264px, calc(7vw + 186.9px), 360px) !important;
-    min-width: clamp(264px, calc(7vw + 186.9px), 360px) !important;
-    max-width: clamp(264px, calc(7vw + 186.9px), 360px) !important;
+    flex: 0 0 clamp(272px, calc(7.8vw + 160px), 360px) !important;
+    flex-basis: clamp(272px, calc(7.8vw + 160px), 360px) !important;
+    width: clamp(272px, calc(7.8vw + 160px), 360px) !important;
+    min-width: clamp(272px, calc(7.8vw + 160px), 360px) !important;
+    max-width: clamp(272px, calc(7.8vw + 160px), 360px) !important;
   }
   .cad-app .cad-workspace-content {
-    gap: clamp(7px, 0.52vw, 10px) !important;
-    padding: clamp(8px, 0.63vw, 12px) !important;
+    gap: clamp(6px, 0.45vw, 9px) !important;
+    padding: clamp(6px, calc(0.49vw + 0px), 10px) !important;
   }
   .cad-viewport-toolbar {
     min-height: clamp(48px, calc(0.49vw + 42.6px), 52px) !important;
