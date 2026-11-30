@@ -15,7 +15,7 @@ test("production header keeps live status readable in the compact tablet width b
 });
 
 test("the return label yields only below 621px while the document status remains present", () => {
-  assert.match(responsiveHeader, /@media \(min-width: 561px\) and \(max-width: 620px\)[\s\S]*?\.mc-production-studio__back span\s*\{\s*display:\s*none/);
+  assert.match(responsiveHeader, /@media \(min-width: 561px\) and \(max-width: 620px\)[\s\S]*?\.mc-production-studio__back span\s*\{[\s\S]*?flex:\s*0 0 0;[\s\S]*?max-width:\s*0;[\s\S]*?font-size:\s*0/);
   assert.match(responsiveHeader, /\.mc-production-studio__document\s*\{\s*max-width:\s*68px/);
   assert.match(responsiveHeader, /@media \(min-width: 561px\) and \(max-width: 700px\)/);
 });

@@ -787,6 +787,9 @@
   }
 
   .mc-production-studio__back span {
-    display: none;
+    flex: 0 0 0;
+    max-width: 0;
+    overflow: hidden;
+    font-size: 0;
   }
 }
