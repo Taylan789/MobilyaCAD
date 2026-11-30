@@ -3350,9 +3350,20 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - Delivery: added `domain/production/projectQuoteRevisionHistoryYieldRoundTrip.test.mjs`. One end-to-end regression creates a legacy nested material-cost-basis v1 quote, a stock-sheet purchase v2 quote, and an explicit-yield v3 quote; appends them to one immutable history; removes the later source-integrity marker from the legacy first revision; serializes/parses the standalone history JSON v1; imports it into an empty project JSON v2 envelope; reopens and deterministically re-exports it.
 - Acceptance: nested versions remain `[1,2,3]`; legacy `sourceIntegrityVersion` stays absent while new revisions retain marker 1; 80% yield inputs, net/gross/waste summary and gross-area quote-line quantity survive; forged gross area is blocked at parse/import and the target project remains unchanged.
 - Changed files: `domain/production/projectQuoteRevisionHistoryYieldRoundTrip.test.mjs`, `docs/production-domain-contract.md`, `AI_COORDINATION.md`, `AI_PROGRESS.md`, `PRODUCT_ROADMAP.md`. No runtime pricing code, frontend, adapter/benchmark-owned file, workflow, secret/setting, helper-agent branch or `main` file changed.
-- Implementation commit SHA: pending the GitHub commit response; record the exact SHA in the verification follow-up after the branch ref update.
-- Exact-SHA CI/QA/Pages for this new test are pending. The previous exact-SHA deployment remains at https://taylan789.github.io/MobilyaCAD/ on base SHA `4d20d0da3a0b1249241dda72cab6fae1a57a0229`; no new deployment is claimed.
+- Implementation commit: [d706a3f](https://github.com/Taylan789/MobilyaCAD/commit/d706a3f57b11356fea424e619186cf294a225fb3).
+- Exact-SHA CI [#46434040221](https://github.com/Taylan789/MobilyaCAD/actions/runs/46434040221) SUCCESS; QA [#46434040140](https://github.com/Taylan789/MobilyaCAD/actions/runs/46434040140) SUCCESS — 591/591 frontend + 961/961 domain tests, strict shared-domain TypeScript, lint 36 warnings/0 errors, production build, production-only audit 0 vulnerabilities.
+- Pages [#46434040097](https://github.com/Taylan789/MobilyaCAD/actions/runs/46434040097) SUCCESS; deployment log confirms exact pages_build_version `d706a3f57b11356fea424e619186cf294a225fb3` at https://taylan789.github.io/MobilyaCAD/.
 - UI PR [#351](https://github.com/Taylan789/MobilyaCAD/pull/351) was reviewed read-only. Its QA [#46432361581](https://github.com/Taylan789/MobilyaCAD/actions/runs/46432361581) failed strict TypeScript against stale base `f686ebec`; current shared base `4d20d0d` fixes the v1/v2-only audit union. The UI owner must update/rebase its branch and rerun exact-SHA QA. The PR was not modified or merged.
 - AI Developer run [#46423646327](https://github.com/Taylan789/MobilyaCAD/actions/runs/46423646327) failed on OpenRouter free daily HTTP 429 (50/50, reset 1 December 2026 03:00 TRT); no rerun before reset, paid fallback or credential/setting change.
 - No `agent/integration-performance-*` branch/job was available; specialist-owned INT-002/PERF-001 and QA-003 remain blocked on adapter evidence.
 - Next: DOM-279 — compare non-adjacent revisions and re-run source-map audit after the yield-priced history has been imported and reopened.
+
+
+## DOM-278 exact-SHA verification — 30 Kasım 2026 17:00 TRT
+
+- Implementation commit: `d706a3f57b11356fea424e619186cf294a225fb3`.
+- CI [#46434040221](https://github.com/Taylan789/MobilyaCAD/actions/runs/46434040221) SUCCESS.
+- QA [#46434040140](https://github.com/Taylan789/MobilyaCAD/actions/runs/46434040140) SUCCESS — frontend 591/591; domain 961/961; strict shared-domain TypeScript PASS; lint 36 warnings / 0 errors; TypeScript + production build PASS; production dependency audit 0 vulnerabilities.
+- Pages [#46434040097](https://github.com/Taylan789/MobilyaCAD/actions/runs/46434040097) SUCCESS. Deployment log confirms exact `pages_build_version=d706a3f57b11356fea424e619186cf294a225fb3` and environment URL https://taylan789.github.io/MobilyaCAD/.
+- Known non-blocking warnings: existing lint warnings and >500 KB bundle warning remain; viewport p95/memory are not measured. No CNC/machine output or physical workshop validation is claimed.
+- Next: DOM-279 — non-adjacent quote revision comparison and source-map/source-integrity audit after yield-priced history import/reopen.

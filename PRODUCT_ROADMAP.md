@@ -4790,14 +4790,19 @@ DOM-277 second verification note: the fixture correction made all 960 unit tests
 
 **DOM-278 implementation:** one new domain regression covers a mixed immutable quote history with nested material-cost-basis schema v1 (legacy net consumption), v2 (stock-sheet purchase) and v3 (explicit yield). It round-trips standalone quote-history JSON v1, imports into project JSON v2, reopens and re-exports deterministically. A legacy first revision without sourceIntegrityVersion remains marker-free; new revisions retain marker 1. The v3 yield input and net/gross/waste totals remain tied to the gross-area quote line. A forged gross area must be blocked before import and leave the target project unchanged.
 
-**Status:** implementation and documentation are committed together; exact-SHA CI/QA/Pages verification is pending. The prior deployment remains the verified base above until all three checks pass for the new SHA.
+**Status: VERIFIED.** Implementation [d706a3f](https://github.com/Taylan789/MobilyaCAD/commit/d706a3f57b11356fea424e619186cf294a225fb3) passed exact-SHA CI [#46434040221](https://github.com/Taylan789/MobilyaCAD/actions/runs/46434040221), QA [#46434040140](https://github.com/Taylan789/MobilyaCAD/actions/runs/46434040140) — 591/591 frontend + 961/961 domain, strict TypeScript, lint 36 warnings/0 errors, production build, production audit 0 vulnerabilities — and Pages [#46434040097](https://github.com/Taylan789/MobilyaCAD/actions/runs/46434040097). The exact SHA is deployed at https://taylan789.github.io/MobilyaCAD/.
 
 **10/10 checklist delta:** reliability/data integrity and project save/load gain an end-to-end mixed-version quote-history regression, including tamper rejection and immutable import. Geometry, visible UI, CSV adapter fidelity, viewport p95/memory and physical CNC acceptance are unchanged or not measured. Physical workshop/machine acceptance remains human/producer validation.
 
 ### Next 3–5 small tasks
 
-1. **DOM-278 verification:** confirm exact-SHA CI, QA and gated Pages deployment for the new history round-trip test.
-2. **DOM-279:** compare non-adjacent revisions and re-run source-map/source-integrity audits after yield-priced history JSON import and project reopen.
+1. **DOM-279:** compare non-adjacent revisions and re-run source-map/source-integrity audits after yield-priced history JSON import and project reopen.
+2. **DOM-280:** preserve yield-priced nested schema-v3 snapshots through project-level history append, restore and subsequent quote revision append.
 3. **UI-owned INT-003:** keep project editor startup/new/save/open and yield-summary presentation in the separate frontend PR; no frontend edits in the domain lane.
 4. **Specialist-owned INT-002 / PERF-001:** adapter JSON/CSV geometry/quantity round-trip plus reproducible viewport p95/memory baseline; no specialist branch/job is currently available.
 5. **QA-003:** remain BLOCKED until specialist adapter exact-SHA and end-to-end export evidence exists.
+
+
+### DOM-278 release evidence — 30 Kasım 2026 17:00 TRT
+
+Exact implementation SHA `d706a3f57b11356fea424e619186cf294a225fb3` is verified and deployed. CI [#46434040221](https://github.com/Taylan789/MobilyaCAD/actions/runs/46434040221), QA [#46434040140](https://github.com/Taylan789/MobilyaCAD/actions/runs/46434040140) and Pages [#46434040097](https://github.com/Taylan789/MobilyaCAD/actions/runs/46434040097) all succeeded. QA measured 591/591 frontend and 961/961 domain tests, strict TypeScript, 36 lint warnings / 0 errors, production build and zero production dependency vulnerabilities. Pages log confirmed the exact SHA at https://taylan789.github.io/MobilyaCAD/.
