@@ -4620,13 +4620,13 @@ Initial CI [#46334343160](https://github.com/Taylan789/MobilyaCAD/actions/runs/4
 
 **10/10 checklist delta:** reliability/data integrity ve quote-revision export alanlarında non-empty Part ownership v4 round-trip ve Part/group/manifest tamper rejection otomatik kapsama eklendi. CAD geometri/transform, görünür UI, CSV adapter geometry/quantity ve viewport p95/memory bu dilimde değişmedi; p95/memory NOT MEASURED.
 
-**Bilinen sınırlar:** v4 comparison yalnızca mevcut changed-group snapshot ve Part-change provenance alanlarını taşır; bu dilim tam proje Part kataloğu veya değişmeyen grupların tam listesi için yeni bir veri alanı eklemez. CNC/makine/atölye uygunluğu insan/üretici doğrulaması gerektirir.
+**Bilinen sınırlar:** v4 comparison artık tüm from/to stock-sheet grupları için Part sahipliği manifestini taşır; bu manifest yalnızca stock-sheet group üyeliğidir, tüm proje Part kataloğu veya tam kaynak/işlem geçmişi değildir. CNC/makine/atölye uygunluğu insan/üretici doğrulaması gerektirir.
 
 **Sıradaki adım:** DOM-272 — full Part-ownership manifestinin malformed, duplicate, oversized ve legacy nested-v1 sınırlarını genişlet; UI-owned INT-003, specialist-owned INT-002/PERF-001 ve QA-003 sınırlarını koru.
 
 ## DOM-271 — Quote comparison JSON v4: complete Part ownership manifest
 
-**Durum:** Kod ve regresyon testi eklendi; exact-SHA CI/QA/Pages sonucu bu commit için bekleniyor. Dış JSON zarfı v4 olarak kaldı; yeni nested stock-sheet group comparison sürümü v2.
+**Durum:** VERIFIED — commit [7e4a594171eb9681b8b6f764f5a74a34c844809f](https://github.com/Taylan789/MobilyaCAD/commit/7e4a594171eb9681b8b6f764f5a74a34c844809f). CI [#46372434161](https://github.com/Taylan789/MobilyaCAD/actions/runs/46372434161), QA [#46372434376](https://github.com/Taylan789/MobilyaCAD/actions/runs/46372434376) ve Pages [#46372434093](https://github.com/Taylan789/MobilyaCAD/actions/runs/46372434093) SUCCESS. QA: 585/585 frontend + 943/943 domain, strict shared-domain TS, lint 36 warnings/0 errors, production build, production-only audit 0 vulnerabilities; exact pages_build_version=7e4a594171eb9681b8b6f764f5a74a34c844809f deployed to https://taylan789.github.io/MobilyaCAD/. Dış JSON zarfı v4 olarak kaldı; yeni nested stock-sheet group comparison sürümü v2.
 
 **Kullanıcı akışı:** İki teklif revizyonu karşılaştırıldığında kullanıcı yalnızca değişen levha gruplarını değil, değişmeyen ve sıfır-Part grupları da dahil her grubun from/to Part sahipliğini standalone JSON dosyasından yeniden açabilmelidir.
 
