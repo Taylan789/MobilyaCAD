@@ -4564,7 +4564,7 @@ Initial CI [#46334343160](https://github.com/Taylan789/MobilyaCAD/actions/runs/4
 **Next:** DOM-268 — multi-group unchanged/changed/added/removed transitions with deterministic ordering, zero-Part manifest reconciliation and no inferred Part movement.
 
 
-## 30 Kasım 2026 07:27 TRT — DOM-268 IMPLEMENTED (exact-SHA verification pending)
+## 30 Kasım 2026 07:27 TRT — DOM-268 VERIFIED AND DEPLOYED
 
 **Kullanıcı akışı:** Bir teklif revizyonunda bazı malzeme/kalınlık levha grupları aynı kalabilir, ticari girdileri değişebilir, yeni grup eklenebilir veya eski grup kaldırılabilir. Karşılaştırma bu dört durumu kanonik grup kimliğine göre ayırmalı; grup seviyesindeki ticari değişiklikleri Part sahipliği değişikliği gibi göstermemelidir.
 
@@ -4572,10 +4572,12 @@ Initial CI [#46334343160](https://github.com/Taylan789/MobilyaCAD/actions/runs/4
 
 **Kabul kriterleri:** added/removed/changed/unchanged sayaçları tam olarak 1'er; added/removed gruplarda field diff boş; changed grupta yalnızca sheetCount, pricePerSheetMinor ve türetilmiş stockSheetCostMinor değişir; unchanged grup snapshot'ı aynıdır; iki revizyonda da aggregate ve grup Part listeleri boştur; schema-v2 manifest comparable ve Part delta sıfırdır; grup maliyet farklarının toplamı panel/material/grand-total farkına eşittir.
 
-**Değişen dosyalar:** domain/production/projectQuoteRevisionStandaloneRoundTrip.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md; exact-SHA CI/QA/Pages kanıtı alındıktan sonra AI_PROGRESS.md doğrulama kaydı güncellenecektir.
+**Değişen dosyalar:** domain/production/projectQuoteRevisionStandaloneRoundTrip.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md, AI_PROGRESS.md.
 
-**Exact-SHA verification:** pending. Bu kayıt henüz başarılı test veya test-site deployment iddiası değildir.
+**Exact-SHA CI:** [#46353792938](https://github.com/Taylan789/MobilyaCAD/actions/runs/46353792938) SUCCESS. **QA:** [#46353793046](https://github.com/Taylan789/MobilyaCAD/actions/runs/46353793046) SUCCESS — 569/569 unit + 941/941 domain tests; DOM-268 #635 passed; strict shared-domain TypeScript; lint 36 warnings/0 errors; production build; production-only audit 0 vulnerabilities. **Pages:** [#46353792919](https://github.com/Taylan789/MobilyaCAD/actions/runs/46353792919) SUCCESS; deploy log confirms exact pages_build_version 2959e6736d0bdd674d0193548a2e9e2c39bc9712 at https://taylan789.github.io/MobilyaCAD/.
 
-**10/10 checklist delta:** güvenilirlik/veri bütünlüğü ve teklif revizyonu karşılaştırma kapsamına dört grup geçişi ile deterministik sıra eklendi. CAD Core/viewport/visible UI, CSV adapter geometry/quantity, viewport p95/bellek ve CNC/makine doğrulaması bu dilimde değişmedi; p95/bellek NOT MEASURED, fiziksel makine/atölye uygunluğu operatör/üretici doğrulaması gerektirir.
+**10/10 checklist delta:** güvenilirlik/veri bütünlüğü ve teklif revizyonu karşılaştırma kapsamına dört grup geçişi, deterministik sıra, sıfır-Part manifest ayrımı ve aggregate cost reconciliation otomatik kanıtla eklendi. CAD Core/viewport/visible UI, CSV adapter geometry/quantity, viewport p95/bellek ve CNC/makine doğrulaması bu dilimde değişmedi; p95/bellek NOT MEASURED, fiziksel makine/atölye uygunluğu operatör/üretici doğrulaması gerektirir.
+
+**Bilinen kısıtlar:** full dependency install 4 moderate advisory raporlar; production-only audit 0 vulnerability. Lint 36 mevcut warning; frontend bundle 500 kB uyarı eşiğinin üzerinde. p95/memory ölçümü yapılmadı; fiziksel CNC/atölye uygunluğu operatör/üretici doğrulaması gerektirir.
 
 **Sıradaki görev:** DOM-269 — non-empty Part ownership added/removed/moved/unchanged geçişleri ve duplicate ownership fail-closed doğrulaması.
