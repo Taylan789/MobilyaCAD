@@ -315,7 +315,7 @@ type QuoteRecord = Record<string, unknown>;
 const quoteBasisInputKeys = new Set([
   "schemaVersion", "basis", "productionReport", "consumptionPriceTable",
   "workItems", "tariffTable", "stockSheetPurchaseReport", "quoteAdjustments",
-  "edgeBandingPricingMode", "edgeBandingRollSpecs", "edgeBandingRollPriceTable"
+  "edgeBandingPricingMode", "edgeBandingRollSpecs", "edgeBandingRollPriceTable", "materialYieldInputs"
 ]);
 
 function inspectQuoteBasisInput<T>(read: () => T, label: string): T {
@@ -554,6 +554,9 @@ export function calculateProjectQuoteWithMaterialCostBasis(value: unknown): Proj
   if (basis === "net-consumption" && "stockSheetPurchaseReport" in input) {
     return blockedQuoteBasis(basis, "Net tüketim temeli stockSheetPurchaseReport kabul etmez.");
   }
+  if (basis === "stock-sheet-purchase" && Object.prototype.hasOwnProperty.call(input, "materialYieldInputs")) {
+    return blockedQuoteBasis(basis, "Malzeme verim girdileri yalnızca net-consumption maliyet temeliyle kullanılabilir.");
+  }
   const edgeBandingPricingMode = input.edgeBandingPricingMode ?? "length";
   if (edgeBandingPricingMode !== "length" && edgeBandingPricingMode !== "roll") {
     return blockedQuoteBasis(basis, "Kenar bandı fiyatlama modu length veya roll olmalıdır.");
@@ -574,7 +577,10 @@ export function calculateProjectQuoteWithMaterialCostBasis(value: unknown): Proj
   }
 
   const basisSourceReport = basis === "net-consumption"
-    ? calculateProjectPricedConsumptionSummary(input.productionReport, input.consumptionPriceTable, { edgeBandingPricingMode })
+    ? calculateProjectPricedConsumptionSummary(input.productionReport, input.consumptionPriceTable, {
+        edgeBandingPricingMode,
+        ...(input.materialYieldInputs === undefined ? {} : { materialYieldInputs: input.materialYieldInputs })
+      })
     : input.stockSheetPurchaseReport;
   const basisSummary = calculateProjectMaterialCostBasisSummary({ schemaVersion: 1, basis, sourceReport: basisSourceReport });
   const quoteOptions: ProjectQuoteEdgeBandingRollOptions = {
@@ -583,7 +589,8 @@ export function calculateProjectQuoteWithMaterialCostBasis(value: unknown): Proj
     ...(edgeBandingPricingMode === "roll" ? {
       edgeBandingRollSpecs: input.edgeBandingRollSpecs,
       edgeBandingRollPriceTable: input.edgeBandingRollPriceTable
-    } : {})
+    } : {}),
+    ...(input.materialYieldInputs === undefined ? {} : { materialYieldInputs: input.materialYieldInputs })
   };
   const quoteSummary = calculateProjectQuoteSummary(
     input.productionReport, input.consumptionPriceTable, input.workItems,

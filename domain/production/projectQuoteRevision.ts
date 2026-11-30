@@ -92,7 +92,8 @@ const materialCostBasisKeys = new Set([
   "grandTotalMinor",
   "materialSourceCount",
   "stockSheetGroups",
-  "sourcePartIds"
+  "sourcePartIds",
+  "materialYield"
 ]);
 const stockSheetGroupKeys = new Set([
   "groupId",
@@ -669,10 +670,138 @@ function validateQuoteSummary(value: unknown, strictSourceIntegrity = false, all
 }
 
 
+const materialYieldSnapshotKeys = new Set(["schemaVersion", "inputs", "summary"]);
+const materialYieldInputKeys = new Set(["materialId", "thicknessMm", "yieldPercent"]);
+const materialYieldSummaryKeys = new Set([
+  "status", "lineCount", "configuredLineCount", "unconfiguredLineCount", "lines",
+  "totalNetAreaM2", "totalGrossAreaM2", "totalWasteAreaM2", "diagnostics"
+]);
+const materialYieldLineKeys = new Set([
+  "material", "materialId", "thicknessMm", "partIds", "netAreaM2", "status",
+  "yieldPercent", "grossAreaM2", "wasteAreaM2", "unconfiguredReason"
+]);
+
+function materialAreaMicros(value: unknown, label: string, allowZero = false): bigint {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || (!allowZero && value === 0)) {
+    throw new Error(label + " geçerli bir m² alanı olmalıdır.");
+  }
+  const scaled = value * 1_000_000;
+  const rounded = Math.round(scaled);
+  if (!Number.isSafeInteger(rounded) || rounded < 0 || (!allowZero && rounded === 0) ||
+      Math.abs(scaled - rounded) > 1e-4) {
+    throw new Error(label + " 0.000001 m² hassasiyetinde olmalıdır.");
+  }
+  return BigInt(rounded);
+}
+
+function validateMaterialYieldSnapshot(value: unknown, quoteSummary: Record<string, unknown>, expectedSourceCount: number): void {
+  if (!isRecord(value)) throw new Error("Teklif malzeme verim snapshot nesnesi olmalıdır.");
+  requireOnlyKeys(value, materialYieldSnapshotKeys, "Teklif malzeme verim snapshot'ı");
+  if (value.schemaVersion !== 1 || !Array.isArray(value.inputs) || value.inputs.length === 0 ||
+      value.inputs.length > 10000 || value.inputs.length !== expectedSourceCount) {
+    throw new Error("Teklif malzeme verim snapshot sürümü veya girdi sayısı geçersiz.");
+  }
+  const inputsByKey = new Map<string, number>();
+  for (const [index, raw] of value.inputs.entries()) {
+    if (!isRecord(raw)) throw new Error("Teklif malzeme verim girdisi geçersiz.");
+    requireOnlyKeys(raw, materialYieldInputKeys, "Teklif malzeme verim girdisi");
+    const materialId = requireText(raw.materialId, "Verim malzeme kimliği", 64);
+    if (!/^[a-z0-9][a-z0-9._-]{0,63}$/.test(materialId)) throw new Error("Verim malzeme kimliği katalog biçiminde olmalıdır.");
+    const thickness = raw.thicknessMm;
+    if (typeof thickness !== "number" || !Number.isFinite(thickness) || thickness <= 0 ||
+        !Number.isSafeInteger(Math.round(thickness * 10)) || Math.abs(Math.round(thickness * 10) / 10 - thickness) > 1e-9) {
+      throw new Error("Verim kalınlığı pozitif ve 0.1 mm hassasiyetinde olmalıdır.");
+    }
+    const percent = raw.yieldPercent;
+    const basisPoints = typeof percent === "number" ? Math.round(percent * 100) : 0;
+    if (typeof percent !== "number" || !Number.isFinite(percent) || percent <= 0 || percent > 100 ||
+        basisPoints < 1 || basisPoints > 10000 || Math.abs(percent - basisPoints / 100) > 1e-8) {
+      throw new Error("Verim yüzdesi 0.01 yüzde puanı hassasiyetinde ve 0–100 aralığında olmalıdır.");
+    }
+    const key = JSON.stringify([materialId, Math.round(thickness * 10)]);
+    if (inputsByKey.has(key)) throw new Error("Verim girdileri yinelenen malzeme/kalınlık içeriyor.");
+    inputsByKey.set(key, percent);
+  }
+  if (!isRecord(value.summary)) throw new Error("Teklif malzeme verim özeti bulunmalıdır.");
+  const summary = value.summary;
+  requireOnlyKeys(summary, materialYieldSummaryKeys, "Teklif malzeme verim özeti");
+  if (summary.status !== "ready") throw new Error("Teklif malzeme verim özeti ready olmalıdır.");
+  const count = requireSafeInteger(summary.lineCount, "Verim satır sayısı", 1);
+  if (count !== expectedSourceCount ||
+      requireSafeInteger(summary.configuredLineCount, "Yapılandırılmış verim satırı", 0) !== count ||
+      requireSafeInteger(summary.unconfiguredLineCount, "Eksik verim satırı", 0) !== 0 ||
+      !Array.isArray(summary.lines) || summary.lines.length !== count ||
+      !Array.isArray(summary.diagnostics) || summary.diagnostics.length !== 0) {
+    throw new Error("Verim özeti tüm panel malzeme gruplarını kapsamalıdır.");
+  }
+  const quoteLines = isRecord(quoteSummary.costSummary) && Array.isArray(quoteSummary.costSummary.lines)
+    ? quoteSummary.costSummary.lines : null;
+  if (quoteLines === null) throw new Error("Verim snapshot'ı teklif maliyet satırlarını gerektirir.");
+  const linesById = new Map<string, Record<string, unknown>>();
+  for (const line of quoteLines) if (isRecord(line) && typeof line.id === "string") linesById.set(line.id, line);
+  const sources = quoteSummary.lineSources as Array<Record<string, unknown>>;
+  const panelSources = sources.filter(source => source.resourceType === "material");
+  if (panelSources.length !== count) throw new Error("Verim özeti panel kaynak satırlarıyla bire bir eşleşmelidir.");
+  let netTotal = 0n, grossTotal = 0n, wasteTotal = 0n;
+  const usedInputs = new Set<string>(), usedSources = new Set<string>();
+  for (const [index, rawLine] of summary.lines.entries()) {
+    if (!isRecord(rawLine)) throw new Error("Verim özeti satırı geçersiz.");
+    requireOnlyKeys(rawLine, materialYieldLineKeys, "Verim özeti satırı");
+    if (rawLine.status !== "ready" || Object.prototype.hasOwnProperty.call(rawLine, "unconfiguredReason")) {
+      throw new Error("Snapshot verim satırları yalnızca ready olmalıdır.");
+    }
+    requireText(rawLine.material, "Verim malzeme adı", 240);
+    const materialId = requireText(rawLine.materialId, "Verim malzeme kimliği", 64);
+    if (!/^[a-z0-9][a-z0-9._-]{0,63}$/.test(materialId)) throw new Error("Verim malzeme kimliği geçersiz.");
+    const thickness = rawLine.thicknessMm;
+    if (typeof thickness !== "number" || !Number.isFinite(thickness) || thickness <= 0 ||
+        !Number.isSafeInteger(Math.round(thickness * 10)) || Math.abs(Math.round(thickness * 10) / 10 - thickness) > 1e-9) {
+      throw new Error("Verim satır kalınlığı geçersiz.");
+    }
+    const key = JSON.stringify([materialId, Math.round(thickness * 10)]);
+    const percent = inputsByKey.get(key);
+    if (percent === undefined || rawLine.yieldPercent !== percent || usedInputs.has(key)) {
+      throw new Error("Verim satırı açık kullanıcı girdisiyle eşleşmiyor.");
+    }
+    usedInputs.add(key);
+    const basisPoints = Math.round(percent * 100);
+    const net = materialAreaMicros(rawLine.netAreaM2, "Net verim alanı");
+    const gross = materialAreaMicros(rawLine.grossAreaM2, "Brüt verim alanı");
+    const waste = materialAreaMicros(rawLine.wasteAreaM2, "Fire verim alanı", true);
+    const expectedGross = (net * 10000n + BigInt(basisPoints) / 2n) / BigInt(basisPoints);
+    if (gross !== expectedGross || waste !== gross - net) throw new Error("Brüt/fire alanı verim girdisiyle uyuşmuyor.");
+    if (!Array.isArray(rawLine.partIds) || rawLine.partIds.length === 0 || rawLine.partIds.length > 10000) {
+      throw new Error("Verim Part kapsamı geçersiz.");
+    }
+    const partIds = rawLine.partIds.map(id => requireIdentifier(id, "Verim Part kimliği")).sort();
+    if (new Set(partIds).size !== partIds.length) throw new Error("Verim Part kimlikleri yinelenemez.");
+    const matches = panelSources.filter(source => source.resourceId === materialId && source.unit === "m2" &&
+      Array.isArray(source.sourcePartIds) && source.sourcePartIds.length === partIds.length &&
+      [...source.sourcePartIds].sort().every((id, i) => id === partIds[i]));
+    if (matches.length !== 1) throw new Error("Verim Part/malzeme kaynağı teklif satırıyla bire bir eşleşmelidir.");
+    const costLineId = matches[0].costLineId;
+    if (typeof costLineId !== "string" || usedSources.has(costLineId)) throw new Error("Verim maliyet satırı yineleniyor.");
+    usedSources.add(costLineId);
+    const costLine = linesById.get(costLineId);
+    if (!costLine || costLine.category !== "material" || costLine.unit !== "m2" ||
+        costLine.quantity !== Number(gross) / 1_000_000) {
+      throw new Error("Verim brüt alanı teklif panel satırı quantity değeriyle eşleşmelidir.");
+    }
+    netTotal += net; grossTotal += gross; wasteTotal += waste;
+  }
+  if (usedInputs.size !== inputsByKey.size ||
+      materialAreaMicros(summary.totalNetAreaM2, "Toplam net alan") !== netTotal ||
+      materialAreaMicros(summary.totalGrossAreaM2, "Toplam brüt alan") !== grossTotal ||
+      materialAreaMicros(summary.totalWasteAreaM2, "Toplam fire alanı", true) !== wasteTotal ||
+      grossTotal - netTotal !== wasteTotal) {
+    throw new Error("Verim snapshot toplamları satır toplamlarıyla uyuşmuyor.");
+  }
+}
+
 function validateMaterialCostBasisSnapshot(value: unknown, quoteSummary: Record<string, unknown>): void {
   if (!isRecord(value)) throw new Error("Teklif malzeme maliyet temeli snapshot nesnesi olmalıdır.");
   requireOnlyKeys(value, materialCostBasisKeys, "Teklif malzeme maliyet temeli snapshot'ı");
-  if (value.schemaVersion !== 1 && value.schemaVersion !== 2) {
+  if (value.schemaVersion !== 1 && value.schemaVersion !== 2 && value.schemaVersion !== 3) {
     throw new Error("Desteklenmeyen teklif malzeme maliyet temeli snapshot sürümü.");
   }
   if (value.basis !== "net-consumption" && value.basis !== "stock-sheet-purchase") {
@@ -680,9 +809,11 @@ function validateMaterialCostBasisSnapshot(value: unknown, quoteSummary: Record<
   }
   const basis = value.basis;
   const hasSourcePartIds = Object.prototype.hasOwnProperty.call(value, "sourcePartIds");
+  const hasMaterialYield = Object.prototype.hasOwnProperty.call(value, "materialYield");
   if (
-    (value.schemaVersion === 2 && (basis !== "stock-sheet-purchase" || !hasSourcePartIds)) ||
-    (value.schemaVersion === 1 && hasSourcePartIds)
+    (value.schemaVersion === 2 && (basis !== "stock-sheet-purchase" || !hasSourcePartIds || hasMaterialYield)) ||
+    (value.schemaVersion === 1 && (hasSourcePartIds || hasMaterialYield)) ||
+    (value.schemaVersion === 3 && (basis !== "net-consumption" || hasSourcePartIds || !hasMaterialYield))
   ) {
     throw new Error("Teklif malzeme maliyet temeli sürümü, levha satın alma Part kapsamı manifestiyle tutarlı olmalıdır.");
   }
@@ -860,6 +991,7 @@ function validateMaterialCostBasisSnapshot(value: unknown, quoteSummary: Record<
       throw new Error("Boş temel teklifli levha satın alma snapshot'ı yalnızca panel satın alma maliyetini içerebilir.");
     }
   }
+  if (value.schemaVersion === 3) validateMaterialYieldSnapshot(value.materialYield, quoteSummary, sourceCount);
 }
 
 function validateStrictQuotePartOwnership(

@@ -3303,4 +3303,19 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Runtime scope:** existing material net-area summary and quote pricing are unchanged. This slice does not persist yield in project JSON/quote snapshots, alter nesting, calculate kerf or edge-band waste, or produce CNC output. No frontend, adapter/benchmark-owned files, secrets/settings, helper-agent branch or `main` files were changed.
 - **Parallel work:** UI PRs #348 and #347 remain separate and untouched; UI-owned INT-003 PR #206 remains draft. No `agent/integration-performance-*` branch exists; specialist-owned INT-002/PERF-001 remain unavailable/unassigned.
 - **AI Developer:** latest run [#46344157162](https://github.com/Taylan789/MobilyaCAD/actions/runs/46344157162) failed before product work on OpenRouter free-model daily HTTP 429; job logs were inspected and the recorded reset is 1 December 2026 03:00 TRT. No rerun, paid fallback or credential/setting change was made.
-- **Next:** DOM-277 — integrate explicit yield into opt-in quote material pricing and immutable quote snapshots while preserving legacy net-area behavior when no yield input is supplied.
+- **Next:** DOM-278 — add standalone quote-history JSON v1 round-trip coverage for yield-priced nested schema-v3 snapshots and legacy compatibility.
+
+
+## 30 Kasım 2026 16:26 TRT — DOM-277 IMPLEMENTED (exact-SHA verification pending)
+
+- Base HEAD: 464db429ff5a7076dd3eed42c09ea8a364fdcbe5 on dev/github-work; CI, QA and Pages for that exact base SHA were successful. No active CI/QA/Pages run was present before implementation.
+- Delivery: explicit materialYieldInputs now flows through calculateProjectPricedConsumptionSummary, calculateProjectQuoteSummary and the net-consumption material-cost basis. Panel material quote quantity uses the gross area from DOM-276 only when the caller supplies the exact material/thickness yield row.
+- Snapshot: nested material-cost-basis schema v3 stores normalized inputs and the complete net/gross/waste summary. Quote revision validation checks the half-up area formula, exact Part ownership, and that each panel material quote line quantity equals its saved gross area.
+- Compatibility: no-yield calls preserve the legacy net-area quantity and nested schema v1; stock-sheet-purchase remains schema v2 and rejects yield input to avoid double-counting. Missing yield yields an incomplete quote without partial monetary totals.
+- Changed files: domain/production/projectPricedConsumption.ts, domain/production/projectQuoteSummary.ts, domain/production/projectMaterialCostBasis.ts, domain/production/projectQuotePricingSnapshot.ts, domain/production/projectQuotePricingSnapshot.test.mjs, domain/production/projectQuoteRevision.ts, domain/production/projectQuoteRevision.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, AI_PROGRESS.md, PRODUCT_ROADMAP.md.
+- Implementation commit: this commit; exact SHA and Actions links will be recorded in the follow-up verification entry after the commit object is created.
+- Automated checks: new quote and revision regression cases added; exact-SHA CI/QA/Pages results are pending. Do not treat tests as passed until Actions reports them.
+- Known limits: no UI integration, project JSON yield-settings persistence, nesting/kerf, board rounding, CNC output or physical workshop validation. Yield remains explicit user input; no supplier percentage or price is inferred.
+- Parallel ownership: no frontend/**, UI-owned PR, adapter/benchmark-owned file, helper-agent branch, workflow, secret/setting or main was modified. No Integration/Performance specialist branch exists; INT-002/PERF-001 remain specialist-owned and QA-003 remains blocked on adapter evidence.
+- AI Developer: latest run #46423646327 failed before product work on OpenRouter free daily HTTP 429 (50/50 requests, 0 remaining; reset 1 December 2026 03:00 TRT). Failed job logs were inspected; no rerun, paid fallback or credential/setting change.
+- Next: DOM-278 — standalone quote-history JSON v1 round-trip for yield-priced nested schema-v3 snapshots, preserving legacy v1 and stock-sheet v2 compatibility.

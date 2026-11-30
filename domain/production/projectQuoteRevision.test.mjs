@@ -7936,3 +7936,37 @@ test("DOM-264: zero-Part stock-sheet cost and sheet-count revisions survive appe
     assert.equal(blockedCost.comparison, null, scenario.name);
   }
 });
+
+
+test("yield-priced quote assumptions survive immutable revision validation and reject gross-area tampering", () => {
+  const yieldSnapshotResult = createProjectQuotePricingSnapshot({
+    quotedOn: "2026-11-30",
+    productionReport,
+    consumptionPriceTable: [{
+      resourceType: "material", resourceId: "mdf-18", unit: "m2",
+      unitPriceMinor: 1250, currencyCode: "TRY", sourceReference: "atolye-malzeme-fiyat-listesi"
+    }],
+    workItems,
+    tariffTable: tariffs,
+    consumptionPriceList: snapshotResult.snapshot.consumptionPriceList,
+    laborOperationTariffList: snapshotResult.snapshot.laborOperationTariffList,
+    materialCostBasis: {
+      basis: "net-consumption",
+      materialYieldInputs: [{ materialId: "mdf-18", thicknessMm: 18, yieldPercent: 80 }]
+    }
+  });
+  assert.equal(yieldSnapshotResult.status, "ready", yieldSnapshotResult.diagnostics.join("; "));
+  assert.equal(yieldSnapshotResult.snapshot?.materialCostBasis?.schemaVersion, 3);
+  const revision = createProjectQuoteRevision(createFirstRevision({ pricingSnapshot: yieldSnapshotResult.snapshot }));
+  assert.equal(revision.status, "ready", revision.diagnostics.join("; "));
+  const savedYield = revision.revision?.pricingSnapshot.materialCostBasis?.materialYield;
+  assert.ok(savedYield);
+  assert.equal(savedYield.inputs[0].yieldPercent, 80);
+  assert.ok(Object.isFrozen(savedYield));
+  assert.ok(Object.isFrozen(savedYield.summary.lines));
+  const tampered = structuredClone(yieldSnapshotResult.snapshot);
+  tampered.materialCostBasis.materialYield.summary.lines[0].grossAreaM2 += 0.1;
+  const rejected = createProjectQuoteRevision(createFirstRevision({ pricingSnapshot: tampered }));
+  assert.equal(rejected.status, "blocked");
+  assert.match(rejected.diagnostics.join(" "), /brüt alan|verim|snapshot/i);
+});

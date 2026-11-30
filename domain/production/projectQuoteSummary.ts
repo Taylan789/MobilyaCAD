@@ -68,15 +68,18 @@ export interface ProjectQuoteEdgeBandingRollOptions {
   edgeBandingRollPriceTable?: unknown;
   /** Excludes panel material prices only; hardware and edge-banding remain priced. */
   panelMaterialPricingMode?: "included" | "excluded";
+  /** Explicit per-material/per-thickness yield inputs for gross-area quote pricing. */
+  materialYieldInputs?: unknown;
 }
 interface ResolvedQuoteOptions {
   edgeBandingPricingMode: "length" | "roll";
   edgeBandingRollSpecs?: unknown;
   edgeBandingRollPriceTable?: unknown;
   panelMaterialPricingMode: "included" | "excluded";
+  materialYieldInputs?: unknown;
 }
 const quoteOptionKeys = new Set([
-  "edgeBandingPricingMode", "edgeBandingRollSpecs", "edgeBandingRollPriceTable", "panelMaterialPricingMode"
+  "edgeBandingPricingMode", "edgeBandingRollSpecs", "edgeBandingRollPriceTable", "panelMaterialPricingMode", "materialYieldInputs"
 ]);
 
 function inspectQuoteOption<T>(read: () => T, label: string): T {
@@ -120,19 +123,25 @@ function resolveQuoteOptions(value: unknown): ResolvedQuoteOptions {
   if (panelMaterialPricingMode !== "included" && panelMaterialPricingMode !== "excluded") {
     throw new Error("Panel malzeme fiyatlama modu included veya excluded olmalıdır.");
   }
+  const materialYieldInputs = options.materialYieldInputs;
+  if (panelMaterialPricingMode === "excluded" && materialYieldInputs !== undefined) {
+    throw new Error("Malzeme verim fiyatlaması yalnızca net-consumption panel maliyet temelinde kullanılabilir.");
+  }
+  const yieldOption = materialYieldInputs === undefined ? {} : { materialYieldInputs };
   if (mode === "length") {
     if (Object.prototype.hasOwnProperty.call(options, "edgeBandingRollSpecs") ||
         Object.prototype.hasOwnProperty.call(options, "edgeBandingRollPriceTable")) {
       throw new Error("Rulo girdileri yalnızca roll fiyatlama modunda kullanılabilir.");
     }
-    return { edgeBandingPricingMode: "length", panelMaterialPricingMode };
+    return { edgeBandingPricingMode: "length", panelMaterialPricingMode, ...yieldOption };
   }
   const rollSpecs = options.edgeBandingRollSpecs;
   const rollPriceTable = options.edgeBandingRollPriceTable;
   if (!inspectQuoteOption(() => Array.isArray(rollSpecs) && Array.isArray(rollPriceTable), "Rulo girdileri")) {
     throw new Error("Roll modu açık rulo ölçüleri ve rulo fiyat tablosu listelerini gerektirir.");
   }
-  return { edgeBandingPricingMode: "roll", edgeBandingRollSpecs: rollSpecs, edgeBandingRollPriceTable: rollPriceTable, panelMaterialPricingMode };
+  return { edgeBandingPricingMode: "roll", edgeBandingRollSpecs: rollSpecs,
+    edgeBandingRollPriceTable: rollPriceTable, panelMaterialPricingMode, ...yieldOption };
 }
 function hasCompleteHardwareSourceCoverage(consumption: ProjectPricedConsumptionSummary): boolean {
   if (consumption.status !== "ready") return true;
@@ -198,7 +207,8 @@ export function calculateProjectQuoteSummary(
   }
   const consumption: ProjectPricedConsumptionSummary = calculateProjectPricedConsumptionSummary(productionReport, consumptionPriceTable, {
     edgeBandingPricingMode: resolvedOptions.edgeBandingPricingMode,
-    panelMaterialPricingMode: resolvedOptions.panelMaterialPricingMode
+    panelMaterialPricingMode: resolvedOptions.panelMaterialPricingMode,
+    ...(resolvedOptions.materialYieldInputs === undefined ? {} : { materialYieldInputs: resolvedOptions.materialYieldInputs })
   });
   const laborOperation: ProjectLaborOperationPricingSummary = calculateProjectLaborOperationPricingSummary(workItems, tariffTable);
   let rollCostSummary: ProjectEdgeBandingRollCostSummary | null = null;

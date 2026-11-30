@@ -14,6 +14,7 @@ import {
   type ProjectCostLineInput,
   type ProjectCostSummary
 } from "./projectCostSummary.ts";
+import { calculateProjectMaterialYieldSummary } from "./projectMaterialYield.ts";
 
 export interface ProjectConsumptionPriceInput {
   resourceType: "material" | "hardware" | "edge-banding";
@@ -339,20 +340,28 @@ export interface ProjectPricedConsumptionOptions {
   edgeBandingPricingMode?: "length" | "roll";
   /** Excludes panel material prices only; hardware and edge-banding remain priced. */
   panelMaterialPricingMode?: "included" | "excluded";
+  /** Explicit per-material/per-thickness yield inputs; absent preserves legacy net-area pricing. */
+  materialYieldInputs?: unknown;
 }
 
 interface ResolvedPricedConsumptionOptions {
   edgeBandingPricingMode: "length" | "roll";
   panelMaterialPricingMode: "included" | "excluded";
+  materialYieldInputs?: unknown;
 }
 
 function resolvePricingOptions(value: unknown): ResolvedPricedConsumptionOptions {
   if (!isRecord(value)) throw new Error("Fiyatlı tüketim seçenekleri geçerli bir nesne olmalıdır.");
   for (const key of Object.keys(value)) {
-    if (key !== "edgeBandingPricingMode" && key !== "panelMaterialPricingMode") {
+    if (key !== "edgeBandingPricingMode" && key !== "panelMaterialPricingMode" && key !== "materialYieldInputs") {
       throw new Error("Fiyatlı tüketim seçenekleri desteklenmeyen alan içeriyor: " + key + ".");
     }
   }
+  const yieldDescriptor = Object.getOwnPropertyDescriptor(value, "materialYieldInputs");
+  if (yieldDescriptor && (!yieldDescriptor.enumerable || !("value" in yieldDescriptor))) {
+    throw new Error("Malzeme verim girdileri own enumerable data property olmalıdır.");
+  }
+  const materialYieldInputs = yieldDescriptor?.value;
   const edgeBandingPricingMode = value.edgeBandingPricingMode ?? "length";
   if (edgeBandingPricingMode !== "length" && edgeBandingPricingMode !== "roll") {
     throw new Error("Kenar bandı fiyatlama modu length veya roll olmalıdır.");
@@ -361,7 +370,11 @@ function resolvePricingOptions(value: unknown): ResolvedPricedConsumptionOptions
   if (panelMaterialPricingMode !== "included" && panelMaterialPricingMode !== "excluded") {
     throw new Error("Panel malzeme fiyatlama modu included veya excluded olmalıdır.");
   }
-  return { edgeBandingPricingMode, panelMaterialPricingMode };
+  if (panelMaterialPricingMode === "excluded" && materialYieldInputs !== undefined) {
+    throw new Error("Malzeme verim fiyatlaması yalnızca net-consumption panel maliyet temelinde kullanılabilir.");
+  }
+  return { edgeBandingPricingMode, panelMaterialPricingMode,
+    ...(materialYieldInputs === undefined ? {} : { materialYieldInputs }) };
 }
 
 export function calculateProjectPricedConsumptionSummary(
@@ -372,7 +385,7 @@ export function calculateProjectPricedConsumptionSummary(
   let resolvedOptions: ResolvedPricedConsumptionOptions;
   try { resolvedOptions = resolvePricingOptions(options); }
   catch (error) { return blockedSummary([diagnosticMessage(error)]); }
-  const { edgeBandingPricingMode, panelMaterialPricingMode } = resolvedOptions;
+  const { edgeBandingPricingMode, panelMaterialPricingMode, materialYieldInputs } = resolvedOptions;
   let prices: Map<string, ProjectConsumptionPriceInput>;
   try {
     prices = validatePriceTable(priceTable);
@@ -416,6 +429,37 @@ export function calculateProjectPricedConsumptionSummary(
     return blockedSummary([diagnosticMessage(error)]);
   }
 
+  let materialYieldByKey: Map<string, { grossAreaM2: number; yieldPercent: number }> | undefined;
+  if (materialYieldInputs !== undefined) {
+    const yieldSummary = calculateProjectMaterialYieldSummary(rawResult, materialYieldInputs);
+    if (yieldSummary.status === "blocked") return blockedSummary(yieldSummary.diagnostics);
+    if (yieldSummary.status === "incomplete") {
+      const requiredLineCount = materialSummaries.length + hardwareSummaries.length +
+        (edgeBandingPricingMode === "length" ? edgeBandingSummaries.length : 0);
+      return {
+        status: "incomplete", currencyCode: null, requiredLineCount, pricedLineCount: 0,
+        missingPrices: [], diagnostics: [...yieldSummary.diagnostics],
+        linePartSources: [], lineHardwareSources: [], costSummary: null
+      };
+    }
+    if (yieldSummary.status === "ready") {
+      if (yieldSummary.lineCount !== materialSummaries.length) {
+        return blockedSummary(["Malzeme verim grupları üretim tüketim gruplarıyla bire bir eşleşmiyor."]);
+      }
+      materialYieldByKey = new Map();
+      for (const line of yieldSummary.lines) {
+        if (line.status !== "ready" || line.materialId === null ||
+            line.grossAreaM2 === null || line.yieldPercent === null) {
+          return blockedSummary(["Hazır malzeme verim özeti eksik bir brüt alan veya yüzde içeriyor."]);
+        }
+        materialYieldByKey.set(JSON.stringify([line.materialId, Math.round(line.thicknessMm * 10)]),
+          { grossAreaM2: line.grossAreaM2, yieldPercent: line.yieldPercent });
+      }
+    } else if (yieldSummary.status === "empty" && materialSummaries.length !== 0) {
+      return blockedSummary(["Malzeme tüketimi varken verim özeti boş olamaz."]);
+    }
+  }
+
   if (productionReport.status === "empty") {
     if (materialSummaries.length !== 0 || hardwareSummaries.length !== 0 || edgeBandingSummaries.length !== 0) {
       return blockedSummary(["Empty üretim raporu tüketim satırı içeremez."]);
@@ -441,8 +485,16 @@ export function calculateProjectPricedConsumptionSummary(
 
   if (panelMaterialPricingMode === "included") {
     for (const material of materialSummaries) {
+      const materialYieldLine = materialYieldByKey?.get(
+        JSON.stringify([material.materialId, Math.round(material.thicknessMm * 10)])
+      );
+      if (materialYieldByKey !== undefined && materialYieldLine === undefined) {
+        return blockedSummary(["Malzeme verim satırı üretim malzeme grubuyla eşleşmiyor."]);
+      }
+      const materialQuantity = materialYieldLine?.grossAreaM2 ?? material.panelAreaM2;
       const description = material.material + " (" + material.thicknessMm + " mm" +
-        (material.materialId === undefined ? "" : "; " + material.materialId) + ")";
+        (material.materialId === undefined ? "" : "; " + material.materialId) + ")" +
+        (materialYieldLine === undefined ? "" : "; brüt satın alma alanı (verim %" + materialYieldLine.yieldPercent + ")");
       if (material.materialId === undefined) {
         missingPrices.push({
           code: "missing-resource-id",
@@ -450,7 +502,7 @@ export function calculateProjectPricedConsumptionSummary(
           resourceId: null,
           description,
           requiredUnit: "m2",
-          quantity: material.panelAreaM2
+          quantity: materialQuantity
         });
       } else {
         const exactPrice = prices.get(priceKey("material", material.materialId, "m2", material.thicknessMm));
@@ -463,7 +515,7 @@ export function calculateProjectPricedConsumptionSummary(
             material.materialId,
             description,
             "m2",
-            material.panelAreaM2,
+            materialQuantity,
             prices,
             material.thicknessMm
           ));
@@ -475,7 +527,7 @@ export function calculateProjectPricedConsumptionSummary(
             costLineId,
             "material",
             description,
-            material.panelAreaM2,
+            materialQuantity,
             "m2",
             price
           );

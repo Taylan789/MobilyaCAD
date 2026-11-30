@@ -23,7 +23,7 @@ Temel ilke: ekrandaki model, hesaplama motoru, kesim listesi ve dışa aktarıla
 | Kenar bantlama / malzeme tüketimi | Domain summary shared Part list calculates quantity-weighted net area/volume, directional edge-banding and catalog/Part/furniture provenance; DOM-276 adds a domain-only explicit yield estimate per materialId + thicknessMm with gross/waste m² outputs | Quote price-line/snapshot integration and UI inputs remain pending; no default yield, nesting/kerf optimization, edge-band waste or CNC output is inferred |
 | Malzeme kataloğu | UI CRUD; mobilya varsayılan materialId ve çekmece grubunda varsayılan + dört panel grubu override; domain gövde/kitaplık motorları altı gövde panel grubu için malzeme override'ını doğrular | Gövde panel override'ları henüz frontend JSON v1/CSV ve UI akışına bağlanmadı; fiyat, tedarikçi ve fire henüz yok |
 | Proje dosyası | Yerel JSON v1 indirme/yükleme; saf serializer/parser; round-trip ve eski v1 uyumluluk; JSON v2 envelope domain quoteRevisionHistory read/append/import, bilinmeyen metadata korunumu ve legacy history append/restore regresyonları (DOM-194 verified) | Editör startup/new/save/open entegrasyonu UI-owned INT-003; şema migrasyonu, otomatik kayıt ve kurtarma yok |
-| Teklif/maliyet | Kullanıcı fiyat tablosu malzeme tüketimini materialId + m2, donanımı hardwareId + özgün BOM birimi, kenar bandını edgeBandingId + açık mm/m birimi ile fiyatlandırır; hardware BOM üretici/katalog referansı `hardwareSourceReferences` alanında, donanım fiyat satırının isteğe bağlı `sourceReference` değeri ise exact hardware cost line ve revision cost-line snapshot'ta ayrı izlenir; kullanıcı girdili işçilik/operasyon tarifesi, tek para birimli birleşik teklif ve tarihli fiyat/tarife katalog snapshot'ı vardır | Eksik donanım fiyatı teklif snapshot'ını bloklar; fiyat, para birimi veya kaynak referansı varsayılmaz. Frontend/UI ve JSON v1/CSV kalıcı revizyon geçmişi entegrasyonu ayrı sahibindedir; vergi, kur, iskonto, otomatik fire/kâr yüzdesi ve üretim onayı yok |
+| Teklif/maliyet | Kullanıcı fiyat tablosu malzeme tüketimini materialId + m2, donanımı hardwareId + özgün BOM birimi, kenar bandını edgeBandingId + açık mm/m birimi ile fiyatlandırır; hardware BOM üretici/katalog referansı `hardwareSourceReferences` alanında, donanım fiyat satırının isteğe bağlı `sourceReference` değeri ise exact hardware cost line ve revision cost-line snapshot'ta ayrı izlenir; kullanıcı girdili işçilik/operasyon tarifesi, tek para birimli birleşik teklif ve tarihli fiyat/tarife katalog snapshot'ı, opt-in net-consumption verim fiyatlaması ve nested material-cost-basis snapshot v3 ile revision doğrulaması vardır | Eksik donanım fiyatı teklif snapshot'ını bloklar; fiyat, para birimi veya kaynak referansı varsayılmaz. Frontend/UI ve JSON v1/CSV kalıcı revizyon geçmişi entegrasyonu ayrı sahibindedir; vergi, kur, iskonto, otomatik fire/kâr yüzdesi ve üretim onayı yok |
 | Test/CI | Latest verified domain slice: [DOM-276 b9ef54e](https://github.com/Taylan789/MobilyaCAD/commit/b9ef54e3bdb1c5ecda5d26b543cfc335b3dcd4cb); CI [#46419499765](https://github.com/Taylan789/MobilyaCAD/actions/runs/46419499765), QA [#46419499606](https://github.com/Taylan789/MobilyaCAD/actions/runs/46419499606) and Pages [#46419499711](https://github.com/Taylan789/MobilyaCAD/actions/runs/46419499711) all SUCCESS for the exact same SHA. QA: 591/591 frontend + 957/957 domain; DOM-276 10 tests; strict shared-domain TypeScript; lint 36 warnings / 0 errors; production build; production-only audit 0 vulnerabilities; exact pages_build_version deployed to https://taylan789.github.io/MobilyaCAD/ | Full dependency tree previously reported 4 moderate advisories; build warns about >500 KB chunks (JS 1.72 MB, CSS 567.54 KB); viewport p95/memory remain NOT MEASURED. UI PR #335/#347/#348 and INT-003 #206 remain separate; specialist branch/job unavailable; CNC/machine acceptance requires operator/manufacturer validation. |
 
 ### Bilinen mimari ve veri boşlukları
@@ -4747,4 +4747,30 @@ Initial CI [#46334343160](https://github.com/Taylan789/MobilyaCAD/actions/runs/4
 
 **Known limits:** this slice calculates an estimate only. It does not modify existing priced-consumption lines, quote snapshots, project JSON, nesting placement, kerf, edge-band roll waste or machine output. Supplier/board yield values remain user inputs; physical production acceptance remains operator/manufacturer validation.
 
-**Next:** DOM-277 — add an opt-in quote-pricing path that consumes these explicit yield inputs and persists the assumption in the immutable quote snapshot without changing legacy net-area pricing.
+**Next:** DOM-278 — verify yield-priced nested schema-v3 material-basis snapshots through standalone quote-history JSON v1 export/import and legacy schema compatibility.
+
+
+## DOM-277 — Opt-in yield-priced quote and immutable snapshot
+
+Status: IMPLEMENTED — exact-SHA CI/QA/Pages verification pending.
+
+User flow: The operator explicitly chooses net-consumption and supplies yield percentages for each exact catalogue material ID and thickness. Panel material quote quantities then use gross purchased area; callers that omit yield continue to price net consumption exactly as before.
+
+Acceptance criteria:
+- Explicit yield inputs are validated by the DOM-276 estimator; no default or supplier rate is inferred.
+- Gross-area pricing applies only to panel material lines; hardware, edge banding, labor, operation, waste and profit semantics remain unchanged.
+- Missing yield returns an incomplete quote with no partial monetary total.
+- stock-sheet-purchase cannot be combined with yield pricing.
+- Immutable quote snapshots record normalized inputs and the complete net/gross/waste summary in nested material-cost-basis schema v3.
+- Quote revision validation reconciles each yield line to exact Part ownership and its gross-area cost-line quantity.
+- Legacy nested schema v1 net-consumption and schema v2 stock-sheet-purchase snapshots remain compatible.
+
+10/10 checklist delta: production pricing gains explicit gross-area input provenance and revision-level formula/Part/quantity validation. CAD geometry, visible UI, project JSON yield-setting persistence, adapter round-trip, viewport p95/memory and physical CNC acceptance are unchanged or not measured.
+
+Known limits: this does not calculate nesting, kerf, sheet rounding, edge-band waste or CNC output. Supplier utilization remains an explicit operator input and physical workshop acceptance remains human validation.
+
+Next tasks:
+1. DOM-278 — standalone quote-history JSON v1 export/import round-trip for nested material-cost-basis schema v3, including legacy schema v1 and stock-sheet schema v2.
+2. UI-owned INT-003 — keep project editor startup/new/save/open work within its separate PR and document the yield-summary presentation contract without editing frontend files.
+3. Specialist-owned INT-002 / PERF-001 — JSON/CSV adapter round-trip and viewport p95/memory baseline; no specialist branch/job is currently available.
+4. QA-003 — remain BLOCKED until adapter exact-SHA and end-to-end export evidence exists.

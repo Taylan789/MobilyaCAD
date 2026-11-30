@@ -9,6 +9,11 @@ import {
   type ProjectQuoteMaterialCostBasisSummary
 } from "./projectMaterialCostBasis.ts";
 import type { ProjectCostCategoryTotals } from "./projectCostSummary.ts";
+import {
+  calculateProjectMaterialYieldSummary,
+  type ProjectMaterialYieldInput,
+  type ProjectMaterialYieldSummary
+} from "./projectMaterialYield.ts";
 import { readProjectEdgeBandingRollPricingFromProjectFile } from "./projectEdgeBandingRollPricingProjectFile.ts";
 
 export interface ProjectQuoteCatalogVersionInput {
@@ -37,9 +42,15 @@ export interface ProjectQuoteStockSheetGroupSnapshot {
   sourceReference?: string;
 }
 
+export interface ProjectQuoteMaterialYieldSnapshot {
+  schemaVersion: 1;
+  inputs: readonly DeepReadonly<ProjectMaterialYieldInput>[];
+  summary: DeepReadonly<ProjectMaterialYieldSummary>;
+}
+
 export interface ProjectQuoteMaterialCostBasisSnapshot {
-  /** v1 is the legacy shape; v2 adds an aggregate Part-coverage manifest for stock-sheet purchases. */
-  schemaVersion: 1 | 2;
+  /** v1 is legacy net consumption; v2 adds stock-sheet Part coverage; v3 stores explicit yield assumptions. */
+  schemaVersion: 1 | 2 | 3;
   basis: ProjectMaterialCostBasis;
   currencyCode: string;
   panelMaterialCostMinor: number;
@@ -51,6 +62,8 @@ export interface ProjectQuoteMaterialCostBasisSnapshot {
   stockSheetGroups: readonly DeepReadonly<ProjectQuoteStockSheetGroupSnapshot>[];
   /** Sorted unique union of all stock-sheet group Part IDs; present only in basis schema v2. */
   sourcePartIds?: readonly string[];
+  /** Explicit yield inputs and the exact net/gross/waste summary used by schema v3. */
+  materialYield?: DeepReadonly<ProjectQuoteMaterialYieldSnapshot>;
 }
 
 export interface ProjectQuotePricingSnapshot {
@@ -66,6 +79,8 @@ export interface ProjectQuotePricingSnapshot {
 export interface ProjectQuoteMaterialCostBasisInput {
   basis: ProjectMaterialCostBasis;
   stockSheetPurchaseReport?: unknown;
+  /** Opt-in only for net-consumption; absent preserves legacy net-area quote pricing. */
+  materialYieldInputs?: unknown;
 }
 
 export interface ProjectQuotePricingSnapshotInput {
@@ -107,7 +122,7 @@ const inputKeys = new Set([
   "projectFile",
   "materialCostBasis"
 ]);
-const materialCostBasisInputKeys = new Set(["basis", "stockSheetPurchaseReport"]);
+const materialCostBasisInputKeys = new Set(["basis", "stockSheetPurchaseReport", "materialYieldInputs"]);
 const catalogVersionKeys = new Set([
   "catalogId",
   "version",
@@ -475,7 +490,8 @@ function createStockSheetGroupSnapshots(value: unknown): ProjectQuoteStockSheetG
 
 function createMaterialCostBasisSnapshot(
   result: ProjectQuoteMaterialCostBasisSummary,
-  input: Record<string, unknown>
+  input: Record<string, unknown>,
+  materialYieldSummary?: ProjectMaterialYieldSummary
 ): ProjectQuoteMaterialCostBasisSnapshot {
   if (
     result.status !== "ready" ||
@@ -515,8 +531,33 @@ function createMaterialCostBasisSnapshot(
   const sourcePartIds = result.basis === "stock-sheet-purchase"
     ? [...new Set(stockSheetGroups.flatMap(group => [...group.sourcePartIds]))].sort()
     : undefined;
+  let materialYield: ProjectQuoteMaterialYieldSnapshot | undefined;
+  if (materialYieldSummary?.status === "ready") {
+    if (result.basis !== "net-consumption" || materialYieldSummary.lineCount !== result.materialSourceCount ||
+        materialYieldSummary.totalGrossAreaM2 === null || materialYieldSummary.totalWasteAreaM2 === null) {
+      throw new Error("Teklif verim snapshot'ı net tüketim panel kaynaklarıyla bire bir eşleşmelidir.");
+    }
+    const summary: ProjectMaterialYieldSummary = {
+      ...materialYieldSummary,
+      lines: materialYieldSummary.lines.map(line => ({ ...line, partIds: [...line.partIds].sort() })),
+      diagnostics: [...materialYieldSummary.diagnostics]
+    };
+    const inputs: ProjectMaterialYieldInput[] = summary.lines.map(line => {
+      if (line.status !== "ready" || line.materialId === null || line.yieldPercent === null ||
+          line.grossAreaM2 === null || line.wasteAreaM2 === null) {
+        throw new Error("Hazır teklif verim snapshot'ı eksik malzeme verim satırı içeremez.");
+      }
+      return { materialId: line.materialId, thicknessMm: line.thicknessMm, yieldPercent: line.yieldPercent };
+    });
+    if (inputs.length !== result.materialSourceCount) {
+      throw new Error("Teklif verim girdisi sayısı panel malzeme kaynak sayısıyla eşleşmelidir.");
+    }
+    materialYield = { schemaVersion: 1, inputs, summary };
+  } else if (materialYieldSummary !== undefined && materialYieldSummary.status !== "empty") {
+    throw new Error("Hazır teklif için tam ve doğrulanmış malzeme verim özeti gereklidir.");
+  }
   return {
-    schemaVersion: result.basis === "stock-sheet-purchase" ? 2 : 1,
+    schemaVersion: materialYield === undefined ? (result.basis === "stock-sheet-purchase" ? 2 : 1) : 3,
     basis: result.basis,
     currencyCode: result.currencyCode,
     panelMaterialCostMinor: result.panelMaterialCostMinor,
@@ -526,7 +567,8 @@ function createMaterialCostBasisSnapshot(
     grandTotalMinor: result.grandTotalMinor,
     materialSourceCount: result.materialSourceCount,
     stockSheetGroups,
-    ...(sourcePartIds === undefined ? {} : { sourcePartIds })
+    ...(sourcePartIds === undefined ? {} : { sourcePartIds }),
+    ...(materialYield === undefined ? {} : { materialYield })
   };
 }
 
@@ -603,6 +645,13 @@ export function createProjectQuotePricingSnapshot(
           materialCostBasisInputKeys
         );
     copyBoundedQuoteSources(input);
+    if (materialCostBasisInput && Object.prototype.hasOwnProperty.call(materialCostBasisInput, "materialYieldInputs")) {
+      materialCostBasisInput.materialYieldInputs = copyBoundedJsonValue(
+        materialCostBasisInput.materialYieldInputs,
+        "Teklif malzeme verim girdileri"
+      );
+      assertBoundedQuoteInputBytes(materialCostBasisInput.materialYieldInputs, "Teklif malzeme verim girdileri");
+    }
     if (materialCostBasisInput?.basis === "stock-sheet-purchase" &&
         Object.prototype.hasOwnProperty.call(materialCostBasisInput, "stockSheetPurchaseReport")) {
       materialCostBasisInput.stockSheetPurchaseReport = copyBoundedStockSheetReport(
@@ -626,6 +675,19 @@ export function createProjectQuotePricingSnapshot(
 
   let quoteSummary: ProjectQuoteSummary;
   let materialCostBasisSnapshot: ProjectQuoteMaterialCostBasisSnapshot | undefined;
+  let materialYieldSummary: ProjectMaterialYieldSummary | undefined;
+  if (materialCostBasisInput && Object.prototype.hasOwnProperty.call(materialCostBasisInput, "materialYieldInputs")) {
+    if (materialCostBasisInput.basis !== "net-consumption") {
+      return blocked("Malzeme verim girdileri yalnızca net-consumption maliyet temelinde kullanılabilir.");
+    }
+    if (!isRecord(input.productionReport) || !isRecord(input.productionReport.result)) {
+      return blocked("Malzeme verim fiyatlaması doğrulanmış proje üretim sonucu gerektirir.");
+    }
+    materialYieldSummary = calculateProjectMaterialYieldSummary(input.productionReport.result, materialCostBasisInput.materialYieldInputs);
+    if (materialYieldSummary.status === "blocked") {
+      return blocked("Teklif malzeme verim girdileri doğrulanamadı: " + (materialYieldSummary.diagnostics[0] ?? "geçersiz verim girdisi."));
+    }
+  }
   try {
     const quoteOptions = resolveEdgeBandingRollOptions(input);
     if (materialCostBasisInput === undefined) {
@@ -652,6 +714,9 @@ export function createProjectQuotePricingSnapshot(
       if (Object.prototype.hasOwnProperty.call(materialCostBasisInput, "stockSheetPurchaseReport")) {
         basisRequest.stockSheetPurchaseReport = materialCostBasisInput.stockSheetPurchaseReport;
       }
+      if (Object.prototype.hasOwnProperty.call(materialCostBasisInput, "materialYieldInputs")) {
+        basisRequest.materialYieldInputs = materialCostBasisInput.materialYieldInputs;
+      }
       const basisResult = calculateProjectQuoteWithMaterialCostBasis(basisRequest);
       if (basisResult.status !== "ready") {
         return {
@@ -665,7 +730,7 @@ export function createProjectQuotePricingSnapshot(
         throw new Error("Hazır malzeme temelli teklif doğrulanmış teklif özeti içermelidir.");
       }
       quoteSummary = basisResult.quoteSummary;
-      materialCostBasisSnapshot = createMaterialCostBasisSnapshot(basisResult, materialCostBasisInput);
+      materialCostBasisSnapshot = createMaterialCostBasisSnapshot(basisResult, materialCostBasisInput, materialYieldSummary);
     }
   } catch (error) {
     return blocked(error instanceof Error ? error.message : String(error));

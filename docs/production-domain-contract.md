@@ -2407,3 +2407,19 @@ Outer JSON v4 içindeki legacy nested group schema v1 dosyaları okunabilir ve a
 - The source `calculateProjectMaterialConsumptionSummary` remains net-only and immutable. This first slice does not change existing priced-consumption lines, quote snapshots, project JSON, nesting, kerf, edge-band waste, CSV adapters or CNC output.
 
 **Frontend/quote handoff:** a future UI may collect yield per material catalogue ID and panel thickness and display net/gross/waste plus the incomplete reason. The quote-pricing integration must be opt-in and preserve the current net-area cost behavior when no yield input is supplied. Persist the selected assumption in the immutable quote snapshot before presenting it as a saved quote calculation. Supplier yield values remain user-entered; physical board utilization still requires workshop validation.
+
+
+## DOM-277 — Opt-in yield-priced quote and immutable pricing snapshot
+
+User flow: A caller explicitly selects the net-consumption panel cost basis, then supplies one materialYieldInputs row for each exact catalogue material ID and panel thickness. The quote prices panel material with the gross purchased area from DOM-276; omitting yield inputs preserves the existing net-area quote path.
+
+Request contract:
+- materialCostBasis.basis must be net-consumption when materialYieldInputs is present.
+- Each input contains only materialId, thicknessMm and yieldPercent. The ID and thickness must match a real production material group exactly.
+- Yield is net usable panel area divided by gross purchased panel area. Accepted values remain 0.01–100.00 in 0.01 percentage-point increments; no default, supplier rate, tax, price or currency conversion is inferred.
+- Missing groups produce an incomplete quote with no partial monetary total. Invalid, duplicate, unknown, accessor-backed or oversized inputs fail closed.
+- stock-sheet-purchase and yield pricing cannot be combined; whole-sheet purchase already prices explicit sheet counts and must not double-count gross-area estimates.
+
+Snapshot contract: The outer quote pricing snapshot remains schema v2. Its materialCostBasis uses nested schema v3 when yield pricing is applied and stores materialYield.schemaVersion=1, normalized explicit inputs and the complete net/gross/waste summary. The quote revision validator recomputes the integer half-up area relation, matches every Part group to exactly one panel-material quote line, and requires that line quantity to equal the saved gross area. Existing nested schema-v1 net-area and schema-v2 stock-sheet snapshots remain readable.
+
+Rounding and limits: Area stays at 0.000001 m² with integer half-up arithmetic; the panel price unit remains the caller-supplied m2 price. This is not a nesting/kerf/sheet-count optimizer and does not price edge-band waste. Actual board utilization remains an explicit operator/supplier input and physical workshop acceptance.

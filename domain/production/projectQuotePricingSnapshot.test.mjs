@@ -1319,3 +1319,53 @@ test("quote source boundary enforces the shared nested-depth budget before prici
   assert.equal(result.snapshot, null);
   assert.match(result.diagnostics[0], /derinliği sınırını/);
 });
+
+
+test("explicit material yield prices net-consumption quotes by gross area and is frozen in the pricing snapshot", () => {
+  const yieldInputs = [{ materialId: "mdf-18", thicknessMm: 18, yieldPercent: 80 }];
+  const legacy = createProjectQuotePricingSnapshot(createInput({ materialCostBasis: { basis: "net-consumption" } }));
+  const yielded = createProjectQuotePricingSnapshot(createInput({
+    materialCostBasis: { basis: "net-consumption", materialYieldInputs: yieldInputs }
+  }));
+  assert.equal(legacy.status, "ready", legacy.diagnostics.join("; "));
+  assert.equal(yielded.status, "ready", yielded.diagnostics.join("; "));
+  assert.equal(legacy.snapshot?.materialCostBasis?.schemaVersion, 1);
+  assert.equal(yielded.snapshot?.schemaVersion, 2);
+  assert.equal(yielded.snapshot?.materialCostBasis?.schemaVersion, 3);
+  const legacyPanelLine = legacy.snapshot.quoteSummary.costSummary.lines.find(line => line.category === "material" && line.unit === "m2");
+  const yieldedPanelLine = yielded.snapshot.quoteSummary.costSummary.lines.find(line => line.category === "material" && line.unit === "m2");
+  const yieldSnapshot = yielded.snapshot.materialCostBasis.materialYield;
+  assert.ok(legacyPanelLine);
+  assert.ok(yieldedPanelLine);
+  assert.ok(yieldSnapshot);
+  assert.deepEqual(yieldSnapshot.inputs, yieldInputs);
+  assert.equal(yieldSnapshot.summary.totalNetAreaM2, legacyPanelLine.quantity);
+  assert.equal(yieldSnapshot.summary.totalGrossAreaM2, yieldedPanelLine.quantity);
+  assert.equal(Math.round(yieldSnapshot.summary.totalWasteAreaM2 * 1_000_000),
+    Math.round((yieldedPanelLine.quantity - legacyPanelLine.quantity) * 1_000_000));
+  assert.equal(yielded.snapshot.materialCostBasis.panelMaterialCostMinor, yieldedPanelLine.lineTotalMinor);
+  assert.ok(yieldedPanelLine.quantity > legacyPanelLine.quantity);
+  assert.ok(Object.isFrozen(yieldSnapshot));
+  assert.ok(Object.isFrozen(yieldSnapshot.inputs));
+  assert.ok(Object.isFrozen(yieldSnapshot.summary.lines));
+});
+
+test("missing explicit yield keeps an opt-in quote incomplete and stock-sheet purchase cannot double-count it", () => {
+  const incomplete = createProjectQuotePricingSnapshot(createInput({
+    materialCostBasis: { basis: "net-consumption", materialYieldInputs: [] }
+  }));
+  assert.equal(incomplete.status, "incomplete");
+  assert.equal(incomplete.snapshot, null);
+  assert.match(incomplete.diagnostics.join(" "), /verim yüzdesi/);
+  const stockSheetPurchaseReport = createStockSheetPurchaseReport(createReport());
+  const blocked = createProjectQuotePricingSnapshot(createInput({
+    materialCostBasis: {
+      basis: "stock-sheet-purchase",
+      stockSheetPurchaseReport,
+      materialYieldInputs: [{ materialId: "mdf-18", thicknessMm: 18, yieldPercent: 80 }]
+    }
+  }));
+  assert.equal(blocked.status, "blocked");
+  assert.equal(blocked.snapshot, null);
+  assert.match(blocked.diagnostics.join(" "), /yalnızca net-consumption/);
+});
