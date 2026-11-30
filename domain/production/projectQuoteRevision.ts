@@ -723,6 +723,7 @@ function validateMaterialYieldSnapshot(value: unknown, quoteSummary: Record<stri
     if (inputsByKey.has(key)) throw new Error("Verim girdileri yinelenen malzeme/kalınlık içeriyor.");
     inputsByKey.set(key, percent);
   }
+  const inputKeysInOrder = [...inputsByKey.keys()];
   if (!isRecord(value.summary)) throw new Error("Teklif malzeme verim özeti bulunmalıdır.");
   const summary = value.summary;
   requireOnlyKeys(summary, materialYieldSummaryKeys, "Teklif malzeme verim özeti");
@@ -760,6 +761,9 @@ function validateMaterialYieldSnapshot(value: unknown, quoteSummary: Record<stri
       throw new Error("Verim satır kalınlığı geçersiz.");
     }
     const key = JSON.stringify([materialId, Math.round(thickness * 10)]);
+    if (inputKeysInOrder[index] !== key) {
+      throw new Error("Verim girdileri ve özet satırları aynı malzeme/kalınlık sırasını izlemelidir.");
+    }
     const percent = inputsByKey.get(key);
     if (percent === undefined || rawLine.yieldPercent !== percent || usedInputs.has(key)) {
       throw new Error("Verim satırı açık kullanıcı girdisiyle eşleşmiyor.");

@@ -2486,3 +2486,12 @@ compareProjectQuoteRevisions sonucu, seçilen iki uç revizyondan en az birinde 
 - Eksik geçmiş verisinden tedarikçi verimi, fire oranı veya varsayılan yüzde türetilmez. null/legacy durumları karşılaştırma çıktısında açıkça korunur.
 - Standalone teklif karşılaştırma JSON v5 bu alanı katı şema doğrulamasıyla saklar. Önceki v1–v4 dosyaları değişmeden okunmaya devam eder; v5 içinde verim girdisi veya alan toplamı değiştirilmişse parse işlemi blocked döner.
 - Bu alan fiyat farkını yeniden hesaplamaz; mevcut endpoint maliyet ve satır farklarıyla birlikte yalnızca her revizyonun kayıtlı verim varsayımını gösterir. Alan bir tedarikçi garantisi, nesting sonucu veya CNC üretim onayı değildir.
+
+
+## Teklif revizyonlarında çoklu malzeme verim grupları — DOM-282
+
+- Yeni teklif snapshot'larında verim girdileri ve özet satırları aynı deterministik kimlik sırasını kullanır: ASCII katalog `materialId`, ardından 0.1 mm hassasiyetindeki `thicknessMm`. Görünen malzeme adı sıralama anahtarı değildir.
+- `materialYield.inputs[i]` ile `materialYield.summary.lines[i]` aynı malzeme/kalınlık grubunu göstermelidir. Teklif revizyonu doğrulaması ve bağımsız karşılaştırma JSON içe aktarma bu sıra uyuşmazlığını reddeder.
+- Karşılaştırma `from` ve `to` alanlarında her uç revizyonun tam grup snapshot'ı korunur. Tüketici, grup kimliği küme farkından eklenen/kaldırılan grupları çıkarabilir; eksik gruba varsayılan yüzde, tedarikçi verimi veya fire oranı atanmaz.
+- Bu sıralama yalnızca yeni snapshot yazımını normalize eder. Önceden kaydedilmiş v3 snapshot'ların kendi içindeki girdi/satır sırası korunur; geçerli eski kayıtlar okunurken yeniden sıralanmaz.
+- Bu sözleşme maliyet farkını veya nesting sonucunu yeniden hesaplamaz; fiyat ve alan değerleri her uç snapshot'tan okunur.

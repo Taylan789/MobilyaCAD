@@ -875,6 +875,9 @@ function validateMaterialYieldSnapshot(
     inputsByKey.set(key, yieldPercent);
     return { materialId, thicknessMm, yieldPercent };
   });
+  const inputKeysInOrder = inputs.map(input =>
+    JSON.stringify([input.materialId, Math.round(input.thicknessMm * 10)])
+  );
 
   if (!isRecord(value.summary)) throw new Error("Malzeme verim özeti bulunmalıdır.");
   const summary = value.summary;
@@ -902,6 +905,9 @@ function validateMaterialYieldSnapshot(
     }
     const thicknessMm = materialYieldThickness(rawLine.thicknessMm, "Verim satır kalınlığı");
     const key = JSON.stringify([materialId, Math.round(thicknessMm * 10)]);
+    if (inputKeysInOrder[index] !== key) {
+      throw new Error("Verim girdileri ve özet satırları aynı malzeme/kalınlık sırasını izlemelidir.");
+    }
     const yieldPercent = inputsByKey.get(key);
     if (yieldPercent === undefined || rawLine.yieldPercent !== yieldPercent || usedInputs.has(key)) {
       throw new Error("Verim satırı açık kullanıcı girdisiyle eşleşmelidir.");

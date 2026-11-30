@@ -537,9 +537,17 @@ function createMaterialCostBasisSnapshot(
         materialYieldSummary.totalGrossAreaM2 === null || materialYieldSummary.totalWasteAreaM2 === null) {
       throw new Error("Teklif verim snapshot'ı net tüketim panel kaynaklarıyla bire bir eşleşmelidir.");
     }
+    // Persist yield groups in a stable catalogue identity order, independent of display labels or input order.
     const summary: ProjectMaterialYieldSummary = {
       ...materialYieldSummary,
-      lines: materialYieldSummary.lines.map(line => ({ ...line, partIds: [...line.partIds].sort() })),
+      lines: materialYieldSummary.lines
+        .map(line => ({ ...line, partIds: [...line.partIds].sort() }))
+        .sort((left, right) => {
+          const leftMaterialId = left.materialId ?? "";
+          const rightMaterialId = right.materialId ?? "";
+          if (leftMaterialId !== rightMaterialId) return leftMaterialId < rightMaterialId ? -1 : 1;
+          return left.thicknessMm - right.thicknessMm;
+        }),
       diagnostics: [...materialYieldSummary.diagnostics]
     };
     const inputs: ProjectMaterialYieldInput[] = summary.lines.map(line => {
