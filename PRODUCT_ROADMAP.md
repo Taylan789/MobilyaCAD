@@ -4665,7 +4665,28 @@ Initial CI [#46334343160](https://github.com/Taylan789/MobilyaCAD/actions/runs/4
 **Bilinen kısıtlar:** JSON dosyası 1 MiB sınırında kalır; daha büyük projeler için yeni bir bölümlü/streaming format tasarımı gerekir ve bu görev kapsamında değildir. CSV adapter ve viewport profiling specialist-owned; fiili specialist branch/job bulunmuyor.
 
 **Sıradaki görevler:**
-1. DOM-273 — project quote-history save/reopen ardından standalone comparison JSON v4 ownership-manifest round-trip
+1. DOM-274 — compare non-adjacent revisions after standalone history reopen, including mixed legacy/manifest availability without inventing Part deltas
 2. UI-owned INT-003 — JSON v2 editor startup/new/save/open yalnızca PR #206 içinde
+3. Specialist-owned INT-002 / PERF-001 — JSON/CSV adapter round-trip ve viewport p95/memory baseline; fiili specialist branch/job yok
+4. QA-003 — adapter exact-SHA ve uçtan uca export kanıtına kadar BLOCKED
+
+
+## DOM-273 — Standalone quote-history reopen → comparison JSON v4 ownership manifest
+
+**Durum:** IMPLEMENTED — exact-SHA CI/QA/Pages verification pending.
+
+**Kullanıcı akışı:** Kullanıcı iki teklif revizyonunu standalone history JSON dosyasına kaydeder, dosyayı yeniden açar ve açılan doğrulanmış geçmişten Part sahipliği karşılaştırması üretip ayrı comparison JSON dosyasına aktarır.
+
+**Bu dilim:** Domain regresyonu iki non-empty stock-sheet revision'ı history JSON v1 ile serialize eder, parse ederek yeniden açar ve karşılaştırmayı yalnızca reopened history üzerinden üretir. Moved Part, gerçek added/removed Part'lar, boş grup ve tüm from/to Part sahipliği manifesti outer comparison JSON v4 / nested group schema v2 içinde kayıpsız korunur. Parsed comparison tekrar serialize edildiğinde aynı JSON metni elde edilir.
+
+**Kabul kriterleri:** History chain ve source-integrity alanları deep-equal; moved Part added/removed sayılmaz; manifest group/Part sırası deterministiktir; JSON v4 + nested v2 sürümleri korunur; parse/serialize sonrası comparison deep-equal ve JSON metni deterministiktir.
+
+**Değişen dosyalar:** `domain/production/projectQuoteRevisionComparisonFile.test.mjs`, `docs/production-domain-contract.md`, `AI_COORDINATION.md`, `AI_PROGRESS.md`, `PRODUCT_ROADMAP.md`.
+
+**Bilinen sınırlar:** Bu bir domain JSON serializer/parser zinciri testidir; browser download/upload veya fiziksel disk kalıcılığı kanıtı değildir. CSV adapter, frontend entegrasyonu, nesting optimizasyonu, CNC/postprocessor, makine ve atölye uygunluğu bu dilimde değişmedi. Viewport p95/bellek NOT MEASURED; fiziksel üretim uygunluğu operatör/üretici doğrulaması gerektirir.
+
+**Sıradaki 3–5 görev:**
+1. DOM-274 — non-adjacent revisions after standalone history reopen; mixed legacy/manifest availability without inferred Part deltas
+2. UI-owned INT-003 — JSON v2 editor startup/new/save/open yalnızca PR #206 içinde; App entegrasyonu ve güncel-base revalidation bekleniyor
 3. Specialist-owned INT-002 / PERF-001 — JSON/CSV adapter round-trip ve viewport p95/memory baseline; fiili specialist branch/job yok
 4. QA-003 — adapter exact-SHA ve uçtan uca export kanıtına kadar BLOCKED

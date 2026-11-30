@@ -9,6 +9,10 @@ import {
 import { calculateCabinetProjectProductionWithDiagnostics } from "./projectProduction.ts";
 import { createProjectQuotePricingSnapshot } from "./projectQuotePricingSnapshot.ts";
 import {
+  parseProjectQuoteRevisionHistoryFile,
+  serializeProjectQuoteRevisionHistoryFile
+} from "./projectQuoteRevisionFile.ts";
+import {
   parseProjectQuoteRevisionComparisonFile,
   PROJECT_QUOTE_REVISION_COMPARISON_FILE_TYPE,
   serializeProjectQuoteRevisionComparisonFile
@@ -1099,4 +1103,121 @@ test("DOM-272: nested v2 Part ownership manifest enforces item and UTF-8 file li
   assert.equal(missingV2Parsed.status, "blocked");
   assert.equal(missingV2Parsed.file, null);
   assert.equal(missingV2Parsed.comparison, null);
+});
+
+
+test("DOM-273: standalone quote-history save/reopen feeds a lossless comparison JSON v4 Part-ownership manifest", () => {
+  const projectId = "dom-273-project";
+  const first = createProjectQuoteRevision({
+    projectId,
+    revisionId: "dom-273-r1",
+    revisionNumber: 1,
+    createdAt: "2026-11-30T11:45:00Z",
+    previousRevision: null,
+    sourceIntegrityVersion: 1,
+    pricingSnapshot: createPartOwnershipPricingSnapshot("2026-11-28", [
+      { materialId: "mdf-18", thicknessMm: 18, sourcePartIds: ["part-a", "part-b"] },
+      { materialId: "oak-16", thicknessMm: 16, sourcePartIds: ["part-c", "part-e"] },
+      { materialId: "plywood-12", thicknessMm: 12, sourcePartIds: ["part-f"] },
+      { materialId: "empty-18", thicknessMm: 18, sourcePartIds: [] }
+    ])
+  });
+  assert.equal(first.status, "ready", first.diagnostics.join(" | "));
+
+  const appended = appendProjectQuoteRevision({
+    schemaVersion: 1,
+    projectId,
+    revisions: [first.revision]
+  }, {
+    revisionId: "dom-273-r2",
+    createdAt: "2026-11-30T11:55:00Z",
+    pricingSnapshot: createPartOwnershipPricingSnapshot("2026-11-29", [
+      { materialId: "birch-15", thicknessMm: 15, sourcePartIds: ["part-b", "part-d"] },
+      { materialId: "mdf-18", thicknessMm: 18, sourcePartIds: ["part-a"] },
+      { materialId: "oak-16", thicknessMm: 16, sourcePartIds: ["part-c"] },
+      { materialId: "plywood-12", thicknessMm: 12, sourcePartIds: ["part-f"] },
+      { materialId: "empty-18", thicknessMm: 18, sourcePartIds: [] }
+    ])
+  });
+  assert.equal(appended.status, "ready", appended.diagnostics.join(" | "));
+
+  const historyFile = serializeProjectQuoteRevisionHistoryFile(appended.history);
+  assert.equal(historyFile.status, "ready", historyFile.diagnostics.join(" | "));
+  assert.ok(historyFile.json);
+  const historyEnvelope = JSON.parse(historyFile.json);
+  assert.equal(historyEnvelope.fileType, "mobilyacad-quote-revision-history");
+  assert.equal(historyEnvelope.schemaVersion, 1);
+
+  const reopenedHistory = parseProjectQuoteRevisionHistoryFile(historyFile.json);
+  assert.equal(reopenedHistory.status, "ready", reopenedHistory.diagnostics.join(" | "));
+  assert.ok(reopenedHistory.history);
+  assert.deepEqual(reopenedHistory.history, appended.history);
+  assert.deepEqual(reopenedHistory.history.revisions.map(revision => ({
+    revisionId: revision.revisionId,
+    revisionNumber: revision.revisionNumber,
+    previousRevisionId: revision.previousRevisionId,
+    sourceIntegrityVersion: revision.sourceIntegrityVersion
+  })), [
+    { revisionId: "dom-273-r1", revisionNumber: 1, previousRevisionId: null, sourceIntegrityVersion: 1 },
+    { revisionId: "dom-273-r2", revisionNumber: 2, previousRevisionId: "dom-273-r1", sourceIntegrityVersion: 1 }
+  ]);
+
+  const comparisonResult = compareProjectQuoteRevisions(reopenedHistory.history, "dom-273-r1", "dom-273-r2");
+  assert.equal(comparisonResult.status, "ready", comparisonResult.diagnostics.join(" | "));
+  assert.ok(comparisonResult.comparison?.stockSheetGroupComparison);
+  const groupComparison = comparisonResult.comparison.stockSheetGroupComparison;
+  assert.equal(groupComparison.schemaVersion, 2);
+
+  const groupIds = {
+    birch: JSON.stringify(["birch-15", 150]),
+    mdf: JSON.stringify(["mdf-18", 180]),
+    oak: JSON.stringify(["oak-16", 160]),
+    plywood: JSON.stringify(["plywood-12", 120]),
+    empty: JSON.stringify(["empty-18", 180])
+  };
+  assert.deepEqual(groupComparison.stockSheetPartChanges, [
+    { type: "moved", partId: "part-b", fromGroupId: groupIds.mdf, toGroupId: groupIds.birch },
+    { type: "added", partId: "part-d", fromGroupId: null, toGroupId: groupIds.birch },
+    { type: "removed", partId: "part-e", fromGroupId: groupIds.oak, toGroupId: null }
+  ]);
+  assert.deepEqual(groupComparison.partOwnershipManifest, {
+    schemaVersion: 1,
+    from: [
+      { groupId: groupIds.empty, sourcePartIds: [] },
+      { groupId: groupIds.mdf, sourcePartIds: ["part-a", "part-b"] },
+      { groupId: groupIds.oak, sourcePartIds: ["part-c", "part-e"] },
+      { groupId: groupIds.plywood, sourcePartIds: ["part-f"] }
+    ],
+    to: [
+      { groupId: groupIds.birch, sourcePartIds: ["part-b", "part-d"] },
+      { groupId: groupIds.empty, sourcePartIds: [] },
+      { groupId: groupIds.mdf, sourcePartIds: ["part-a"] },
+      { groupId: groupIds.oak, sourcePartIds: ["part-c"] },
+      { groupId: groupIds.plywood, sourcePartIds: ["part-f"] }
+    ]
+  });
+
+  const comparisonFile = serializeProjectQuoteRevisionComparisonFile(comparisonResult);
+  assert.equal(comparisonFile.status, "ready", comparisonFile.diagnostics.join(" | "));
+  assert.ok(comparisonFile.json);
+  const comparisonEnvelope = JSON.parse(comparisonFile.json);
+  assert.equal(comparisonEnvelope.schemaVersion, 4);
+  assert.equal(comparisonEnvelope.comparison.stockSheetGroupComparison.schemaVersion, 2);
+
+  const reopenedComparison = parseProjectQuoteRevisionComparisonFile(comparisonFile.json);
+  assert.equal(reopenedComparison.status, "ready", reopenedComparison.diagnostics.join(" | "));
+  assert.ok(reopenedComparison.comparison);
+  assert.deepEqual(reopenedComparison.comparison, comparisonResult.comparison);
+  assert.deepEqual(
+    reopenedComparison.comparison.stockSheetGroupComparison.partOwnershipManifest,
+    groupComparison.partOwnershipManifest
+  );
+
+  const comparisonResaved = serializeProjectQuoteRevisionComparisonFile({
+    status: "ready",
+    comparison: reopenedComparison.comparison,
+    diagnostics: []
+  });
+  assert.equal(comparisonResaved.status, "ready", comparisonResaved.diagnostics.join(" | "));
+  assert.equal(comparisonResaved.json, comparisonFile.json);
 });

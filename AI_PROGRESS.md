@@ -3249,3 +3249,16 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Known limits:** viewport p95/memory remain NOT MEASURED; CSV adapter geometry/quantity round-trip and physical CNC/machine acceptance remain unverified. Physical production acceptance requires operator/manufacturer validation.
 - **Test-site deployment:** [Pages #46380957402](https://github.com/Taylan789/MobilyaCAD/actions/runs/46380957402) SUCCESS; deploy log confirms exact pages_build_version=1536cc52ed4397620527919bdd0edaef69ac181b at https://taylan789.github.io/MobilyaCAD/.
 - **Next:** DOM-273 — verify project quote-history save/reopen followed by standalone comparison JSON v4 Part-ownership manifest round-trip.
+
+
+## 30 Kasım 2026 12:17 TRT — DOM-273 IMPLEMENTED (exact-SHA verification pending)
+
+- **Base HEAD:** `306040e6aaa75bb1622b32814ef150fc2fc12997` on `dev/github-work`. Pre-change CI [#46382359922](https://github.com/Taylan789/MobilyaCAD/actions/runs/46382359922), QA [#46382360016](https://github.com/Taylan789/MobilyaCAD/actions/runs/46382360016) and Pages [#46382359966](https://github.com/Taylan789/MobilyaCAD/actions/runs/46382359966) were successful for the base SHA; no active run existed before the change.
+- **Delivery:** a new DOM-273 domain regression saves two non-empty quote revisions through standalone history JSON v1, reopens the validated history, compares the reopened revisions, and round-trips the complete Part-ownership manifest through standalone comparison JSON v4 / nested schema v2.
+- **Coverage:** exact revision chain and source-integrity markers; moved/added/removed Part semantics; deterministic full from/to manifest including a zero-Part group; outer/nested schema versions; parse/deep-equality and deterministic reserialization.
+- **Changed files:** `domain/production/projectQuoteRevisionComparisonFile.test.mjs`, `docs/production-domain-contract.md`, `AI_COORDINATION.md`, `AI_PROGRESS.md`, `PRODUCT_ROADMAP.md`.
+- **Implementation commit SHA:** pending Git object creation; it will be recorded in the exact-SHA follow-up. New SHA CI/QA/Pages are pending; no success/deployment is claimed.
+- **Known limits:** this verifies domain JSON serialization chaining, not browser download/upload or disk persistence. No runtime calculation, UI, CSV adapter, nesting algorithm, CNC/postprocessor, workflow, secret/setting, helper-agent branch or `main` file changed. CNC/machine and physical production suitability remain human/manufacturer validation; viewport p95/memory remain NOT MEASURED.
+- **Parallel work:** UI PR #335 remains open/separate; INT-003 PR #206 remains draft/separate. No `agent/integration-performance-*` branch exists; specialist job is disabled/skipped, so INT-002/PERF-001 remain specialist-owned and QA-003 remains blocked on adapter evidence.
+- **AI Developer:** run [#46344157162](https://github.com/Taylan789/MobilyaCAD/actions/runs/46344157162) failed on OpenRouter free daily HTTP 429; the logged reset is 1 December 2026 03:00 TRT, still in the future at this run. No rerun, paid fallback or credential/setting change.
+- **Next:** DOM-274 — compare non-adjacent revisions after standalone history reopen, including mixed legacy/manifest availability without inventing Part deltas.

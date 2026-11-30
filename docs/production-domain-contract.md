@@ -2366,3 +2366,11 @@ Nested group comparison schema v2, outer standalone comparison JSON v4 içinde t
 - Standalone JSON dosyasının toplamı UTF-8 olarak 1 MiB sınırını aşamaz. Parser ve serializer sınırı uygular; aşımda kısmi dosya/karşılaştırma döndürülmez.
 
 Outer JSON v4 içindeki legacy nested group schema v1 dosyaları okunabilir ve aynı nested v1 biçiminde yeniden yazılabilir. Nested v1 dosyasında tam Part sahipliği manifesti bulunmaz; yalnızca değişen grup snapshot'larından tam proje sahipliği çıkarımı yapılmaz. Nested v2 ise manifest alanını zorunlu tutar.
+
+
+## DOM-273 — Standalone quote-history reopen → comparison JSON v4
+
+- The domain regression composes the standalone quote-history v1 serializer/parser with the standalone comparison JSON v4 serializer/parser. It creates two non-empty stock-sheet revisions, serializes the complete history, reopens it through `parseProjectQuoteRevisionHistoryFile`, and generates the comparison from that reopened immutable history rather than from the original in-memory object.
+- The comparison must preserve moved, added and removed Part transitions, the full deterministic from/to ownership manifest (including an empty group), and the nested group-comparison schema v2 inside the outer JSON v4 envelope.
+- Parsing and reserializing the reopened comparison must produce a deep-equal comparison and the same deterministic JSON text. The history envelope remains v1; no format bump or monetary calculation change is introduced.
+- This is an automated domain serialization-chain test, not proof of browser download/upload or filesystem persistence. Frontend adapters, CNC output, machine compatibility and physical workshop validation remain separate and are not implied.
