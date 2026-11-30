@@ -802,7 +802,6 @@ test("DOM-270: standalone comparison JSON v4 round-trips non-empty Part ownershi
   }, {
     revisionId: "dom-270-r2",
     createdAt: "2026-11-30T09:10:00Z",
-    sourceIntegrityVersion: 1,
     pricingSnapshot: createPartOwnershipPricingSnapshot("2026-11-29", [
       { materialId: "birch-15", thicknessMm: 15, sourcePartIds: ["part-b", "part-d"] },
       { materialId: "mdf-18", thicknessMm: 18, sourcePartIds: ["part-a"] },
