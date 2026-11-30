@@ -4831,3 +4831,11 @@ Exact implementation SHA `d706a3f57b11356fea424e619186cf294a225fb3` is verified 
 ### DOM-279 verification correction — 30 Kasım 2026
 
 The first implementation passed CI but QA found the new test assumed a material source-identity change must be represented by a single `changed` comparison row. The comparison API can correctly return an exact-identity `removed` + `added` pair. The test is being corrected to validate the endpoint net/gross quantities directly and accept the documented add/remove representation while requiring both endpoint values to appear in the comparison. Pages correctly withheld deployment after the failed QA gate.
+
+## DOM-279 — VERIFIED AND DEPLOYED (30 Kasım 2026)
+
+**Implementation:** [f15eb194](https://github.com/Taylan789/MobilyaCAD/commit/f15eb1943b4ef896bfad3797972c0de838131253). The initial test matcher was corrected to accept the comparison API's exact-source-identity add/remove representation while still checking both endpoint quantities.
+
+**Exact-SHA evidence:** CI [#46444617662](https://github.com/Taylan789/MobilyaCAD/actions/runs/46444617662) SUCCESS; QA [#46444617807](https://github.com/Taylan789/MobilyaCAD/actions/runs/46444617807) SUCCESS — 594/594 frontend + 961/961 domain, strict shared-domain TypeScript, lint, production build and production-only audit (0 vulnerabilities); Pages [#46444617669](https://github.com/Taylan789/MobilyaCAD/actions/runs/46444617669) SUCCESS with exact pages_build_version=f15eb1943b4ef896bfad3797972c0de838131253 at https://taylan789.github.io/MobilyaCAD/.
+
+**Next:** DOM-280 — preserve yield-priced nested schema-v3 snapshots through project-level history append, restore and a subsequent revision append; preserve legacy compatibility and immutable history. UI-owned INT-003 and specialist-owned INT-002/PERF-001 remain separate; QA-003 remains blocked until adapter exact-SHA and end-to-end export evidence exists.

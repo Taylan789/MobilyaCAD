@@ -3386,3 +3386,12 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - Root cause: the test assumed a material cost-line identity change would always be represented by one `changed` pair. The comparison contract may correctly express an exact-source-identity difference as separate `removed` and `added` rows. The assertion was too strict; no production code failure was observed.
 - Pages [#46443999843](https://github.com/Taylan789/MobilyaCAD/actions/runs/46443999843) failed the exact-SHA CI/QA gate and skipped deployment. The live test site remains on the last verified SHA until a corrected exact-SHA QA passes.
 - Correction: assert net and gross quantities directly from the selected endpoint snapshots, then verify that comparison rows carry both quantities whether represented as `changed` or add/remove. No test is deleted or weakened.
+
+## 30 Kasım 2026 17:48 TRT — DOM-279 VERIFIED
+
+- **Correction implementation:** [f15eb194](https://github.com/Taylan789/MobilyaCAD/commit/f15eb1943b4ef896bfad3797972c0de838131253). The earlier implementation [f114634](https://github.com/Taylan789/MobilyaCAD/commit/f114634acea36b3c15c129a8b38859c0d8839339) passed CI but QA correctly caught an over-specific `changed`-row assertion; Pages withheld that SHA.
+- **Exact-SHA CI:** [#46444617662](https://github.com/Taylan789/MobilyaCAD/actions/runs/46444617662) SUCCESS.
+- **Exact-SHA QA:** [#46444617807](https://github.com/Taylan789/MobilyaCAD/actions/runs/46444617807) SUCCESS — frontend 594/594; shared domain 961/961; DOM-279 passed; strict shared-domain TypeScript PASS; lint PASS (existing 36 warnings, 0 errors); production build PASS; production-only dependency audit PASS (0 vulnerabilities).
+- **Exact-SHA Pages:** [#46444617669](https://github.com/Taylan789/MobilyaCAD/actions/runs/46444617669) SUCCESS. Deployment log confirms `pages_build_version=f15eb1943b4ef896bfad3797972c0de838131253` and https://taylan789.github.io/MobilyaCAD/.
+- **Verified behavior:** reopened mixed v1/v2/v3 history compares endpoint revisions 1→3; the net and gross material quantities reconcile to their endpoint snapshots; comparison rows may be `changed` or an exact-identity add/remove pair; source-map and source-integrity audits preserve nested versions and the legacy marker absence.
+- **Next:** DOM-280 — preserve yield-priced schema-v3 snapshots through project-level history append, restore and subsequent quote revision append.

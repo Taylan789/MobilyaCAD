@@ -2454,3 +2454,7 @@ This slice adds regression coverage for existing comparison/audit APIs only. It 
 ### DOM-279 verification correction
 
 The first exact-SHA QA run passed the frontend unit suite but caught an over-specific regression matcher: quote comparison preserves exact source identity, so a source-identity change can be represented as an added/removed pair rather than one `changed` row. The correction checks the legacy and yield-priced endpoint material lines directly, then verifies that the comparison's changed/added/removed rows carry both endpoint quantities. The comparison contract and production behavior are unchanged.
+
+### DOM-279 exact-SHA verification
+
+The corrected regression passed exact-SHA CI [#46444617662](https://github.com/Taylan789/MobilyaCAD/actions/runs/46444617662) and QA [#46444617807](https://github.com/Taylan789/MobilyaCAD/actions/runs/46444617807) for implementation `f15eb1943b4ef896bfad3797972c0de838131253`. QA passed 594/594 frontend and 961/961 domain tests, strict shared-domain TypeScript, lint, production build and production-only dependency audit (0 vulnerabilities). Pages [#46444617669](https://github.com/Taylan789/MobilyaCAD/actions/runs/46444617669) deployed that exact SHA to https://taylan789.github.io/MobilyaCAD/.
