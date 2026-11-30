@@ -5,7 +5,6 @@ import {
   ClipboardList,
   Crosshair,
   Package,
-  Ruler
 } from "lucide-react";
 
 import { Button } from "../ui/button";
