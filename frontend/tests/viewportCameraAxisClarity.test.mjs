@@ -23,17 +23,17 @@ function cameraButton(axis) {
 
 test("orthographic presets disclose the signed world axis used by the camera rig", () => {
   const presets = [
-    ["Y+", "Üst", "top", "PanelTop", "Kamera +Y eksenine bakar"],
-    ["Z+", "Ön", "front", "PanelBottom", "Kamera +Z eksenine bakar"],
-    ["Z-", "Arka", "back", "Square", "Kamera -Z eksenine bakar"],
-    ["X-", "Sol", "left", "PanelLeft", "Kamera -X eksenine bakar"],
-    ["X+", "Sağ", "right", "PanelRight", "Kamera +X eksenine bakar"],
+    ["Y+", "Üst", "top", "PanelTop"],
+    ["Z+", "Ön", "front", "PanelBottom"],
+    ["Z-", "Arka", "back", "Square"],
+    ["X-", "Sol", "left", "PanelLeft"],
+    ["X+", "Sağ", "right", "PanelRight"],
   ];
 
-  for (const [axis, label, orientation, icon, description] of presets) {
+  for (const [axis, label, orientation, icon] of presets) {
     const button = cameraButton(axis);
     assert.ok(button.includes(`aria-label="${label} görünüş"`));
-        assert.ok(button.includes(`title="${label} görünüş · ${axis}"`));
+    assert.ok(button.includes(`title="${label} görünüş · ${axis}"`));
     assert.ok(button.includes(`onClick={() => selectCameraView("${orientation}")}`));
     assert.ok(button.includes(`<${icon} aria-hidden="true" />`));
     assert.ok(button.includes(`className="cad-viewport-camera-tools__axis" aria-hidden="true">${axis}</small>`));
