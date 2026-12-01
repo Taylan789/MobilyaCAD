@@ -1,0 +1,66 @@
+/* UI-MATERIAL-INVENTORY-CONTAINER-DENSITY-001 — size catalogue cards from the actual inventory column, not the viewport. */
+.mc-material-library__catalog {
+  container-name: material-inventory;
+  container-type: inline-size;
+}
+
+@container material-inventory (min-width: 641px) {
+  .mc-material-library__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container material-inventory (max-width: 640px) {
+  .mc-material-library__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mc-material-card {
+    grid-template-columns: 96px minmax(0, 1fr);
+  }
+}
+
+@container material-inventory (max-width: 420px) {
+  .mc-material-card {
+    grid-template-columns: 76px minmax(0, 1fr);
+  }
+
+  .mc-material-card__body {
+    gap: 6px;
+    padding: 8px;
+  }
+
+  .mc-material-card__heading {
+    gap: 4px;
+  }
+
+  .mc-material-card__thicknesses {
+    gap: 3px;
+  }
+
+  .mc-material-card__thicknesses span {
+    padding: 3px 4px;
+  }
+
+  .mc-material-card__footer {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mc-material-card {
+    transition: none;
+  }
+
+  .mc-material-card:hover {
+    transform: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .mc-material-card,
+  .mc-material-card__sample {
+    border-color: CanvasText;
+  }
+}
