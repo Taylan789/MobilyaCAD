@@ -5278,7 +5278,7 @@ Sonraki adım: DOM-296 — frontend sahibinin project JSON v2 raw-text duplicate
 
 ## DOM-301 — Proje kesim planı JSON duplicate-key import koruması
 
-**Durum:** IMPLEMENTED — exact-SHA CI/QA/Pages pending.
+**Durum:** VERIFIED AND DEPLOYED — [implementation commit 51e1c307](https://github.com/Taylan789/MobilyaCAD/commit/51e1c30761b4e441d8b613bc09b8f8a961fbafad). CI [#46636005847](https://github.com/Taylan789/MobilyaCAD/actions/runs/46636005847), QA [#46636005576](https://github.com/Taylan789/MobilyaCAD/actions/runs/46636005576) and Pages [#46636005825](https://github.com/Taylan789/MobilyaCAD/actions/runs/46636005825) all SUCCESS; exact pages_build_version matches the implementation SHA.
 
 **Kullanıcı akışı:** Kullanıcı, çoklu malzeme/kalınlık gruplarını ve isteğe bağlı tam proje Part snapshot'ını taşıyan kesim planı JSON v1/v2/v3 dosyasını içe aktarır. Aynı JSON nesnesinde iki kez kullanılan alan adı varsa son-değer-kazanır davranışıyla sessizce normalize edilmeden dosya reddedilir.
 
