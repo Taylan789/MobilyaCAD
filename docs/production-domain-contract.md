@@ -2564,3 +2564,12 @@ The first exact-SHA QA run identified a test-only missing import for parseProjec
 - Her iki bozuk durumda da orijinal restore edilmiş JSON byte-for-byte değişmeden kalır. Bilinmeyen `metadata` ve `vendorExtension` alanları ile own JSON `__proto__` verisi korunur; nesnenin gerçek prototype zinciri değiştirilmez.
 - Mevcut domain validator zaten benzersiz revision kimliği ve kesintisiz revision numarası/previous-link zinciri şartlarını uygular; bu dilim üretim hesabı, fiyat, şema sürümü veya API değiştirmeden project-v2 restore sınırındaki regresyon kanıtını genişletir.
 - Bu otomatik test JSON stringify/parse ve domain API davranışını doğrular; tarayıcı dosya seçici/indirme, yerel dosya sistemi kalıcılığı, CSV adapter, nesting/kerf, CNC/makine uyumluluğu ve fiziksel atölye kabulü kapsam dışıdır.
+
+
+## DOM-289 — Project JSON v2 restore'da quote-history şema ve revision alanlarını fail-closed doğrulama
+
+- İki geçerli revizyon içeren proje JSON v2 zarfı JSON stringify/parse ile yeniden açılır; restore edilmiş geçmişte desteklenmeyen history schemaVersion, desteklenmeyen revision schemaVersion ve bilinmeyen revision alanı ayrı ayrı bozulur.
+- Her bozuk geçmiş readProjectQuoteRevisionHistoryFromProjectFile ve yeni append sınırında blocked döner; history/project null kalır ve hiçbir kısmi veya otomatik onarılmış geçmiş sunulmaz.
+- Her hata yolunda restore edilmiş JSON byte-stable kalır; proje seviyesindeki metadata, vendorExtension ve own __proto__ JSON verisi korunur, prototype zinciri değiştirilmez.
+- quoteRevisionHistory.schemaVersion alanı bulunmayan legacy geçmiş mevcut validator davranışı gereği okunabilir kalır; desteklenen sürüm 1 ve geriye uyumluluk sessizce kırılmaz.
+- Mevcut validator zaten history/revision anahtarlarını allowlist ile sınırlar ve revision schema v1'i zorunlu tutar; bu dilim yeni runtime kuralı eklemeden project-v2 restore regresyon kanıtını genişletir. Browser dosya aktarımı, CSV adapter, nesting/kerf, CNC/makine standardı ve fiziksel atölye kabulü kapsam dışıdır.
