@@ -426,6 +426,73 @@ test("DOM-288 project JSON v2 restore rejects duplicate IDs and broken revision 
   assert.equal(({}).envelopeMarker, undefined);
 });
 
+test("DOM-289 project JSON v2 restore rejects unsupported history/revision schemas and unknown revision fields while preserving envelope metadata", () => {
+  const sourceProject = createV2Project({
+    metadata: { owner: "workshop", custom: { label: "preserve" } },
+    vendorExtension: { name: "custom", version: 4 }
+  });
+  Object.defineProperty(sourceProject, "__proto__", {
+    value: { envelopeMarker: "preserved" },
+    enumerable: true,
+    configurable: true,
+    writable: true
+  });
+
+  const first = appendProjectQuoteRevisionToProjectFile(sourceProject, createRevision({
+    revisionId: "dom-289-r1",
+    createdAt: "2026-12-01T02:30:00+03:00"
+  }));
+  assert.equal(first.status, "ready", first.diagnostics.join(" | "));
+  assert.ok(first.project);
+
+  const second = appendProjectQuoteRevisionToProjectFile(first.project, createRevision({
+    revisionId: "dom-289-r2",
+    createdAt: "2026-12-01T03:30:00+03:00"
+  }));
+  assert.equal(second.status, "ready", second.diagnostics.join(" | "));
+  assert.ok(second.project);
+
+  const savedProjectJson = JSON.stringify(second.project);
+  const malformedCases = [
+    { name: "unsupported history schema version", diagnostic: /desteklenen şema sürümünü kullanmalıdır/, mutate(history) { history.schemaVersion = 2; } },
+    { name: "unsupported revision schema version", diagnostic: /desteklenen revizyon şemasını kullanmalıdır/, mutate(history) { history.revisions[0].schemaVersion = 2; } },
+    { name: "unknown revision field", diagnostic: /desteklenmeyen alan içeriyor: futureRevisionField/, mutate(history) { history.revisions[0].futureRevisionField = { source: "future-module:v1" }; } }
+  ];
+
+  for (const malformedCase of malformedCases) {
+    const restored = JSON.parse(savedProjectJson);
+    malformedCase.mutate(restored[PROJECT_QUOTE_REVISION_HISTORY_FIELD]);
+    const restoredBefore = JSON.stringify(restored);
+    const read = readProjectQuoteRevisionHistoryFromProjectFile(restored);
+    assert.equal(read.status, "blocked", malformedCase.name);
+    assert.equal(read.history, null, malformedCase.name);
+    assert.match(read.diagnostics.join(" | "), malformedCase.diagnostic, malformedCase.name);
+    const append = appendProjectQuoteRevisionToProjectFile(restored, createRevision({
+      revisionId: "dom-289-r3",
+      createdAt: "2026-12-01T04:30:00+03:00"
+    }));
+    assert.equal(append.status, "blocked", malformedCase.name);
+    assert.equal(append.project, null, malformedCase.name);
+    assert.equal(append.history, null, malformedCase.name);
+    assert.match(append.diagnostics.join(" | "), malformedCase.diagnostic, malformedCase.name);
+    assert.equal(JSON.stringify(restored), restoredBefore, malformedCase.name);
+    assert.deepEqual(restored.metadata, { owner: "workshop", custom: { label: "preserve" } });
+    assert.deepEqual(restored.vendorExtension, { name: "custom", version: 4 });
+    const prototypeData = Object.getOwnPropertyDescriptor(restored, "__proto__");
+    assert.ok(prototypeData);
+    assert.equal("value" in prototypeData, true);
+    assert.deepEqual(prototypeData.value, { envelopeMarker: "preserved" });
+    assert.equal(Object.getPrototypeOf(restored), Object.prototype);
+  }
+
+  const versionlessLegacy = JSON.parse(savedProjectJson);
+  delete versionlessLegacy[PROJECT_QUOTE_REVISION_HISTORY_FIELD].schemaVersion;
+  const legacyRead = readProjectQuoteRevisionHistoryFromProjectFile(versionlessLegacy);
+  assert.equal(legacyRead.status, "ready", legacyRead.diagnostics.join(" | "));
+  assert.equal(legacyRead.history?.revisions.length, 2);
+});
+
+
 test("v2 kararlı projectId olmadan ve desteklenmeyen proje sürümleriyle kullanılamaz", () => {
   const missingId = readProjectQuoteRevisionHistoryFromProjectFile(createV2Project({
     projectId: undefined
