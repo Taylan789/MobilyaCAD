@@ -5217,3 +5217,28 @@ Sonraki adım: DOM-296 — frontend sahibinin project JSON v2 raw-text duplicate
 3. **PERF-001 (specialist-owned):** viewport p95, scene-update ve memory baseline'ı ölç; ölçülmemiş performans iddiası yazma.
 4. **QA-003 (QA-owned):** UI + specialist adapter kanıtı geldikten sonra exact-SHA uçtan uca export/data-flow reconciliation.
 5. **DOM-298 (domain):** UI consumer integration sonrasında project-v2 import sınırında shared preflight, 16 MiB/64-level resource guard ve immutable target-state testlerini çapraz doğrula.
+
+
+## 1 Aralık 2026 12:24 TRT — DOM-299: kaynak eşleme JSON import güvenliği (IMPLEMENTED; Actions pending)
+
+**Kullanıcı akışı:** Kullanıcı, teklif revizyonları arasındaki provenance-only source-map comparison JSON v1 dosyasını içe aktarır. Aynı JSON nesnesinde yinelenen anahtar varsa dosya doğrulayıcıya tekilleştirilmiş değer olarak ulaşmamalı; import fail-closed kalmalıdır.
+
+**Kabul kriterleri:**
+- 1 MiB UTF-8 dosya sınırı geçmeden önce mevcut byte guard çalışır.
+- JSON.parse öncesi decoded-key preflight, envelope ve nested provenance duplicate alanlarını yakalar.
+- Tarama bütçesi 65 frame'dir: root depth 0 + mevcut en fazla 64 değer derinliği. `inconclusive` temiz sonuç sayılmaz; JSON.parse ve mevcut 50.000-node/schema doğrulaması devam eder.
+- Aynı anahtarın farklı sibling object kapsamlarında bulunması geçerli kalır.
+- Başarısız import `file: null` ve `comparison: null` döndürür; fiyat/miktar/tutar verisi provenance-only dosyaya eklenmez.
+
+**Otomatik test kapsamı:** valid serialize/parse round-trip ve freeze; literal/escaped envelope duplicate; nested duplicate; en derin kabul edilen scanner frame; sibling-scope tekrarları; malformed JSON; UTF-8 1 MiB sınırı.
+
+**10/10 checklist delta:** Güvenilirlik / import-export: standalone source-map comparison parser'ındaki duplicate-key parser differential riski kapatıldı (exact-SHA Actions sonucu bekleniyor). CAD Core/UX ve viewport performansı bu dilimde değişmedi. CNC/makine/atölye doğrulaması bu JSON güvenlik diliminin kapsamı değildir.
+
+**Bilinen sınırlar:** Bu, domain standalone source-map comparison JSON v1 parser'ıdır; frontend project JSON v1/v2 browser raw-text yükleyicisi DOM-296 UI sahibindedir. Project-v2 16 MiB/64-level + target immutability çapraz doğrulaması DOM-298 için UI tüketimi beklenir. CSV adapter round-trip ve viewport p95/memory ölçülmedi.
+
+**Sıradaki 3–5 küçük görev:**
+1. DOM-296 (UI-owned): shared preflight'i project JSON v1/v2 raw-text yükleme yoluna bağla; v1 uyumluluğu, v2 unknown metadata ve başarısız import atomikliğini koru.
+2. DOM-298 (domain): DOM-296 entegrasyonu sonrası project-v2 shared preflight + 16 MiB/64-level + immutable target-state çapraz testlerini ekle.
+3. INT-002 (specialist-owned): JSON/CSV adapter geometry + quantity round-trip kanıtı.
+4. PERF-001 (specialist-owned): viewport p95, scene-update ve memory baseline'ı ölç.
+5. QA-003 (QA-owned): UI + adapter kanıtı sonrası exact-SHA uçtan uca export/data-flow reconciliation.

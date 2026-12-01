@@ -1,3 +1,4 @@
+import { preflightJsonDuplicateObjectKeys } from "./jsonDuplicateKeyPreflight.ts";
 import type {
   ProjectQuoteRevisionSourceMapProvenance,
   ProjectQuoteRevisionSourceMapProvenanceChangedField,
@@ -35,6 +36,7 @@ type Budget = { nodes: number };
 const ids = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 const sourceTypes = new Set(["production-consumption", "labor-operation", "quote-adjustment"]);
 const directions = new Set(["top", "bottom", "left", "right"]);
+const MAX_JSON_VALUE_DEPTH = 64;
 const provenanceOrder: readonly ProjectQuoteRevisionSourceMapProvenanceChangedField[] = [
   "sourceType", "sourceId", "sourceReference", "tariffId", "sourcePartIds",
   "resourceType", "resourceId", "resourceUnit", "edgeDirection", "rollCount",
@@ -47,7 +49,7 @@ function isRecord(value: unknown): value is R {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 function copyJson(value: unknown, budget: Budget = { nodes: 0 }, depth = 0): unknown {
-  if (depth > 64 || ++budget.nodes > 50_000) throw new Error("JSON veri derinlik veya kaynak sınırını aşıyor.");
+  if (depth > MAX_JSON_VALUE_DEPTH || ++budget.nodes > 50_000) throw new Error("JSON veri derinlik veya kaynak sınırını aşıyor.");
   if (value === null || typeof value === "string" || typeof value === "boolean") return value;
   if (typeof value === "number") {
     if (!Number.isFinite(value)) throw new Error("JSON sayıları sonlu olmalıdır.");
@@ -372,6 +374,11 @@ export function serializeProjectQuoteRevisionSourceMapComparisonFile(value:unkno
 export function parseProjectQuoteRevisionSourceMapComparisonFile(value:unknown):ProjectQuoteRevisionSourceMapComparisonFileParseResult {
   if(typeof value!=="string")return blockedImport("Kaynak karşılaştırma dosyası JSON metni olmalıdır.");
   if(tooLarge(value))return blockedImport("Kaynak karşılaştırma JSON dosyası 1 MiB UTF-8 sınırını aşamaz.");
+  // copyJson counts the root value at depth 0 and accepts values through depth 64;
+  // the scanner counts the root object as frame 1, so its equivalent budget is 65.
+  if(preflightJsonDuplicateObjectKeys(value,MAX_JSON_VALUE_DEPTH+1)==="duplicate") {
+    return blockedImport("Kaynak karşılaştırma dosyası yinelenen JSON nesne anahtarı içeriyor.");
+  }
   let parsed:unknown;
   try{parsed=JSON.parse(value) as unknown;}catch{return blockedImport("Kaynak karşılaştırma dosyası geçerli JSON içermiyor.");}
   try {

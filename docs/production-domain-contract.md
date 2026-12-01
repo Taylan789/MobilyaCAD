@@ -2627,3 +2627,14 @@ The domain implementation in `domain/production/projectQuoteRevisionFile.ts` is 
 - Project JSON v2 tüketicisi, `PROJECT_QUOTE_REVISION_PROJECT_ENVELOPE_MAX_DEPTH` (64) ile çağırabilir. Bu, project-v2 domain zarfının mevcut 16 MiB / 64-seviye kaynağını değiştirmez.
 
 **Kapsam:** Bu commit domain yardımcı API'sini ve standalone history parser kullanımını doğrular. `frontend/**` dosyaları değiştirilmedi; UI sahibi DOM-293/DOM-296 kapsamında browser project-file raw-text yoluna bu yardımcıyı entegre etmeli ve JSON v1/v2 round-trip, unknown metadata, duplicate literal/escaped key ve failed-import immutability testlerini sürdürmelidir.
+
+
+## DOM-299 — Kaynak eşleme karşılaştırması JSON v1 duplicate-key güvenliği
+
+Kaynak: `domain/production/projectQuoteRevisionSourceMapComparisonFile.ts`.
+
+- Standalone provenance comparison JSON v1 içe aktarımı, `JSON.parse` öncesinde ortak `preflightJsonDuplicateObjectKeys` taramasını çalıştırır. Aynı nesne kapsamındaki literal veya JSON escape çözümlemesi sonrası eşit anahtarlar `blocked` döndürür; kısmi `file` veya `comparison` verilmez.
+- Tarama, dosyanın mevcut 1 MiB UTF-8 sınırı kontrol edildikten sonra çalışır. `copyJson` kökü depth 0 sayıp 64 değer derinliğine izin verdiği için tarama bütçesi 65 frame'dir (root + 64).
+- `clear` yalnızca tarama bütçesi içinde duplicate görülmediğini ifade eder. `inconclusive` başarı sayılmaz; JSON grameri yine `JSON.parse`, şema/manifest/snapshot bütünlüğü ise mevcut doğrulayıcılar tarafından denetlenir. Mevcut 50.000 node ve derinlik sınırları korunur.
+- Aynı alan adının `from` ve `to` gibi ayrı nesne kapsamlarında tekrar etmesi geçerlidir. Monetary comparison JSON/CSV sözleşmesi, fiyat, miktar veya toplam alanları bu provenance-only dosyaya eklenmez.
+- Bu koruma standalone source-map comparison JSON v1 içindir; frontend project JSON v1/v2 raw-text yükleyicisi (DOM-296), project-v2 16 MiB/64-level entegrasyon çapraz testi (DOM-298), CSV adapter ve browser file-transfer akışını tamamlamaz.
