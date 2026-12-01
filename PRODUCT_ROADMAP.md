@@ -5248,7 +5248,7 @@ Sonraki adım: DOM-296 — frontend sahibinin project JSON v2 raw-text duplicate
 
 ## DOM-300 — Teklif karşılaştırma JSON v1-v5 duplicate-key güvenliği
 
-**Durum:** IMPLEMENTED — exact-SHA CI/QA/Pages doğrulaması bekleniyor. Bu görev, standalone teklif revizyonu karşılaştırma dosyalarının parser-differential riskini kapatır; UI veya adapter sahipliğine girmez.
+**Durum:** VERIFIED AND DEPLOYED — [implementation commit 37170bbf437d8600796398023bfade8a992fc722](https://github.com/Taylan789/MobilyaCAD/commit/37170bbf437d8600796398023bfade8a992fc722). CI [#46624739260](https://github.com/Taylan789/MobilyaCAD/actions/runs/46624739260), QA [#46624739418](https://github.com/Taylan789/MobilyaCAD/actions/runs/46624739418) and Pages [#46624739258](https://github.com/Taylan789/MobilyaCAD/actions/runs/46624739258) all SUCCESS. QA 644/644 frontend + 987/987 domain; regression #585; strict TS, lint 36 warnings/0 errors, production build and production audit 0 vulnerabilities; exact SHA deployed to https://taylan789.github.io/MobilyaCAD/. This task closes the standalone quote-revision comparison parser-differential risk without entering UI or adapter ownership.
 
 **Kullanıcı akışı:** Kullanıcı teklif revizyonları arasındaki karşılaştırmayı JSON dosyası olarak içe aktarır. Aynı nesne içinde literal veya JSON escape çözümlemesi sonrası aynı olan anahtarlar varsa dosya, `JSON.parse` son-değer davranışıyla sessizce normalize edilmeden reddedilir.
 
