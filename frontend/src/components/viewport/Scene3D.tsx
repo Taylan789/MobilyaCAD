@@ -2,7 +2,7 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Vector3 } from "three";
-import { Box, Focus, Maximize2, PanelTop, Square } from "lucide-react";
+import { Box, Focus, Maximize2, PanelBottom, PanelLeft, PanelRight, PanelTop, Square } from "lucide-react";
 import {
   OrbitControls,
   Grid,
@@ -667,55 +667,65 @@ export default function Scene3D({
           className={activeView === "top" ? "is-active" : ""}
           aria-label="Üst görünüş"
           aria-pressed={activeView === "top"}
-          title="Üst görünüş"
+          title="Üst görünüş · Y+"
+          data-view-axis="Y+"
           onClick={() => selectCameraView("top")}
         >
           <PanelTop aria-hidden="true" />
           <span>Üst</span>
+          <small className="cad-viewport-camera-tools__axis" aria-hidden="true">Y+</small>
         </button>
         <button
           type="button"
           className={activeView === "front" ? "is-active" : ""}
           aria-label="Ön görünüş"
           aria-pressed={activeView === "front"}
-          title="Ön görünüş"
+          title="Ön görünüş · Z+"
+          data-view-axis="Z+"
           onClick={() => selectCameraView("front")}
         >
-          <Square aria-hidden="true" />
+          <PanelBottom aria-hidden="true" />
           <span>Ön</span>
+          <small className="cad-viewport-camera-tools__axis" aria-hidden="true">Z+</small>
         </button>
         <button
           type="button"
           className={activeView === "back" ? "is-active" : ""}
           aria-label="Arka görünüş"
           aria-pressed={activeView === "back"}
-          title="Arka görünüş"
+          title="Arka görünüş · Z-"
+          data-view-axis="Z-"
           onClick={() => selectCameraView("back")}
         >
           <Square aria-hidden="true" />
           <span>Arka</span>
+          <small className="cad-viewport-camera-tools__axis" aria-hidden="true">Z-</small>
         </button>
         <button
           type="button"
           className={activeView === "left" ? "is-active" : ""}
           aria-label="Sol görünüş"
           aria-pressed={activeView === "left"}
-          title="Sol görünüş"
+          title="Sol görünüş · X-"
+          data-view-axis="X-"
           onClick={() => selectCameraView("left")}
         >
-          <Square aria-hidden="true" />
+          <PanelLeft aria-hidden="true" />
           <span>Sol</span>
+          <small className="cad-viewport-camera-tools__axis" aria-hidden="true">X-</small>
         </button>
         <button
           type="button"
           className={activeView === "right" ? "is-active" : ""}
           aria-label="Sağ görünüş"
           aria-pressed={activeView === "right"}
-          title="Sağ görünüş"
+          title="Sağ görünüş · X+"
+          data-view-axis="X+"
           onClick={() => selectCameraView("right")}
         >
-          <Square aria-hidden="true" />
+          <PanelRight aria-hidden="true" />
           <span>Sağ</span>
+          <small className="cad-viewport-camera-tools__axis" aria-hidden="true">X+</small>
         </button>
         <span className="cad-viewport-camera-tools__divider" />
         <button
