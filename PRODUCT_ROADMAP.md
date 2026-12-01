@@ -5457,7 +5457,7 @@ Sonraki adım: DOM-296 — frontend sahibinin project JSON v2 raw-text duplicate
 
 ## DOM-308 — Kenar bandı kataloğu güvenli veri sınırı
 
-**Durum:** IMPLEMENTED — exact-SHA CI/QA/Pages verification pending.
+**Durum:** VERIFIED AND DEPLOYED — implementation [commit 246ed873](https://github.com/Taylan789/MobilyaCAD/commit/246ed87364fbcfee6f17d613e18e8d1a9f33d26f); CI [#46720573401](https://github.com/Taylan789/MobilyaCAD/actions/runs/46720573401), QA [#46720573458](https://github.com/Taylan789/MobilyaCAD/actions/runs/46720573458), Pages [#46720573481](https://github.com/Taylan789/MobilyaCAD/actions/runs/46720573481) SUCCESS. QA: 668/668 frontend + 1008/1008 shared-domain tests; DOM-308 #394–397; strict shared-domain TypeScript, lint 36 warnings / 0 errors, production build and production-only audit 0 vulnerabilities; exact Pages SHA deployed.
 
 **Kullanıcı akışı:** Proje üretim hesabı, kullanıcı tarafından sağlanan kenar bandı kataloğunu hesap öncesinde doğrular. Katalog girdisi uygulama nesnesi, proxy veya bozuk dizi biçiminde gelirse getter çalıştırmadan ve kısmi parça listesi açığa çıkarmadan reddeder.
 
