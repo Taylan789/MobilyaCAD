@@ -5519,7 +5519,7 @@ Sonraki adım: DOM-296 — frontend sahibinin project JSON v2 raw-text duplicate
 
 ## DOM-310 — Doğrudan donanım BOM giriş güvenliği
 
-**Durum:** QA CORRECTION REQUIRED — CI geçti; QA mevcut non-array input hata metni uyumsuzluğu buldu; Pages verify gate ara SHA'yı yayımlamadı.
+**Durum:** VERIFIED AND DEPLOYED — [commit 19053ec8](https://github.com/Taylan789/MobilyaCAD/commit/19053ec8a8b9e5e695f2d658c82bc5a3bad10a9b); CI #46740073856, QA #46740073725 ve Pages #46740073894 SUCCESS.
 
 **Kullanıcı akışı:** Proje üretim raporundaki donanım BOM satırları özet veya iz API'sine verildiğinde, hesaplama motoru satırları güvenli bir veri kopyasına alır. Bozuk JavaScript nesneleri değer okuması/getter çalıştırması olmadan reddedilir; geçerli BOM satırlarının miktarı ve kaynağı aynen korunur.
 
@@ -5551,3 +5551,13 @@ Sonraki adım: DOM-296 — frontend sahibinin project JSON v2 raw-text duplicate
 - Pages [#46739739355](https://github.com/Taylan789/MobilyaCAD/actions/runs/46739739355) exact-SHA CI/QA kapısında durdu; ara sürüm yayımlanmadı.
 - Düzeltme: non-array koleksiyon için eski “Proje donanım kalemleri bir liste olmalıdır.” mesajı korunur; hardwareItems döngüsünde kullanılmayan indeks kaldırılır.
 - DOM-310, yeni SHA'nın tüm kontrolleri tamamlanana kadar VERIFIED sayılmaz.
+
+
+### DOM-310 exact-SHA kapanışı — 1 Aralık 2026 23:40 TRT
+
+- [CI #46740073856](https://github.com/Taylan789/MobilyaCAD/actions/runs/46740073856), [QA #46740073725](https://github.com/Taylan789/MobilyaCAD/actions/runs/46740073725) ve [Pages #46740073894](https://github.com/Taylan789/MobilyaCAD/actions/runs/46740073894) exact commit 19053ec8... için SUCCESS.
+- QA 673/673 unit + 1020/1020 shared-domain; 5/5 DOM-310 regresyon testi; strict shared-domain type-check; lint 36 warning / 0 error; production build; production-only audit 0 vulnerabilities.
+- Pages test sitesi https://taylan789.github.io/MobilyaCAD/ adresinde exact SHA 19053ec8... olarak doğrulandı.
+- Ara SHA ac781a9c QA diagnostic mismatch nedeniyle yayımlanmadı; düzeltme commit'i eski diagnostic sözleşmesini korudu.
+- 10/10 checklist delta: hardware BOM giriş sınırı ve test kapsamı iyileşti; CAD Core, UX, viewport performansı ve fiziksel CNC doğrulaması bu dilimde ölçülmedi/değişmedi.
+- Sonraki iş DOM-311: doğrudan teklif fiyat tablosu ve işçilik/operasyon tarife input sınırları.

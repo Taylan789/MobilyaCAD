@@ -3850,3 +3850,36 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Parallel ownership:** latest UI PR [#379](https://github.com/Taylan789/MobilyaCAD/pull/379) has CI [#46718888004](https://github.com/Taylan789/MobilyaCAD/actions/runs/46718888004) and QA [#46718946952](https://github.com/Taylan789/MobilyaCAD/actions/runs/46718946952) SUCCESS but remains open and is not included in this test-site SHA; PRs #371 and #370 also remain open with their exact-PR CI/QA success. This domain agent did not merge or modify those frontend branches/PRs. No `agent/integration-performance-*` branch was found and the specialist job remains skipped; INT-002/PERF-001 and QA-003 stay in their owners' lanes.
 - **Known limits:** this was a domain-only validation slice; the UI remains unchanged. Vite's large-chunk warning and viewport p95/memory metrics remain outstanding. No CNC postprocessor or physical workshop acceptance was performed.
 - **Next:** DOM-310 — audit remaining quote-pricing and hardware/BOM catalogue inputs for accessor/proxy/sparse-array safety and all-or-nothing results, without touching UI, adapter or specialist-owned files.
+
+
+## 1 Aralık 2026 23:40 TRT — DOM-310 Donanım BOM giriş güvenliği
+
+**Commitler**
+- İlk uygulama: [ac781a9c294c53a16ec0ecad5feeb11040b71f6a](https://github.com/Taylan789/MobilyaCAD/commit/ac781a9c294c53a16ec0ecad5feeb11040b71f6a) — CI başarılı, QA eski non-array hardwareItems hata metni uyumsuzluğunu buldu; Pages verify gate başarısız olduğu için bu SHA yayımlanmadı.
+- QA düzeltmesi ve yayımlanan sürüm: [19053ec8a8b9e5e695f2d658c82bc5a3bad10a9b](https://github.com/Taylan789/MobilyaCAD/commit/19053ec8a8b9e5e695f2d658c82bc5a3bad10a9b).
+
+**Değişen dosyalar**
+- domain/production/projectMaterialSummary.ts
+- domain/production/projectMaterialSummary.test.mjs
+- docs/production-domain-contract.md
+- AI_COORDINATION.md
+- PRODUCT_ROADMAP.md
+
+**Teslimat**
+- calculateProjectHardwareConsumptionSummary ve calculateProjectHardwareBomTrace doğrudan hardwareItems listesini descriptor-safe kopyalar.
+- Proje hardwareItems alanı own enumerable data property olmalı; BOM satırları yalnızca izinli alanları own data descriptor ile taşımalı.
+- Standart/dense/ek özelliksiz listeler, 100.000 BOM satırı ve 1–10.000 sourcePartIds sınırları uygulanır. Getter, sparse list, nested accessor ve Proxy reflection hataları fail-closed reddedilir.
+- Geçerli ondalıklı quantity, özgün unit, hardwareId+unit gruplaması, furniture/Part bağı ve sourceReference korunur. Fiyat, stok, montaj veya CNC standardı türetilmez.
+
+**Otomatik doğrulama — exact SHA 19053ec8...**
+- CI [#46740073856](https://github.com/Taylan789/MobilyaCAD/actions/runs/46740073856): SUCCESS.
+- QA [#46740073725](https://github.com/Taylan789/MobilyaCAD/actions/runs/46740073725): SUCCESS; 673/673 unit tests, 1020/1020 shared-domain tests; DOM-310 regresyonları 5/5; strict shared-domain type-check ve production build başarılı.
+- Lint: 36 mevcut warning / 0 error. Production-only dependency audit: 0 vulnerability. npm ci tam dependency ağacında 4 moderate advisory gösterdi; lockfile/dependency değişikliği yapılmadı.
+- Pages [#46740073894](https://github.com/Taylan789/MobilyaCAD/actions/runs/46740073894): SUCCESS; exact SHA 19053ec8... yayımlandı. Test sitesi: https://taylan789.github.io/MobilyaCAD/.
+
+**Bilinen kısıtlar / koordinasyon**
+- Gerçek CNC/makine postprocessor veya fiziksel üretim doğrulaması yapılmadı.
+- frontend/**, UI PR/branch, adapter/benchmark alanları, CI workflow, secrets ve main değiştirilmedi. UI agent'ın açık PR'ları bu çalışmada merge edilmedi.
+- Integration/Performance agent branch'i bulunmadı; PERF-001/INT-002 ayrı sahiplikte kaldı.
+- MobilyaCAD AI Developer run [#46569111577](https://github.com/Taylan789/MobilyaCAD/actions/runs/46569111577) OpenRouter free-model daily 429 nedeniyle başarısız; reset 2 Aralık 2026 03:00 TRT. Rerun yapılmadı, secret/ayar değiştirilmedi.
+- Sonraki görev: DOM-311 — doğrudan teklif tüketim fiyat tablosu ve işçilik/operasyon tarife validator girişlerini descriptor-safe doğrulama açısından denetle.
