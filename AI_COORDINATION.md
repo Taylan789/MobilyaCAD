@@ -2098,3 +2098,11 @@ Bu dosya dört geliştirme/denetim rolünün ortak görev panosu ve entegrasyon 
 - Domain sözleşmesi `decor?: string` olarak eşitlendi; değer yalnızca doğrulanıp hesap dışında bırakılır. Non-string decor reddedilir; fiyat/renk/tedarikçi çıkarımı yapılmaz.
 - Yeni domain testi optional decor uyumluluğunu ve non-string reddini kapsar. Frontend dosyaları değiştirilmedi.
 - Düzeltme sonrası exact-SHA CI/QA/Pages yeniden bekleniyor.
+
+
+### DOM-309 QA düzeltmesi 3 — 1 Aralık 2026 22:39 TRT
+
+- [QA #46727333720](https://github.com/Taylan789/MobilyaCAD/actions/runs/46727333720) frontend 668/668 geçti; shared-domain 1014/1015 testte tek bir tanı metni uyumsuzluğu buldu. Yinelenen kalınlık reddi doğru çalışıyordu ancak eski `yinelenen panel kalınlığı` tanı sözleşmesini değiştirmişti.
+- Tanı metni geriye uyumlu biçimde `... için yinelenen panel kalınlığı bulundu.` olarak düzeltildi; testler zayıflatılmadı.
+- Pages [#46727334153](https://github.com/Taylan789/MobilyaCAD/actions/runs/46727334153) QA kapısında FAILURE ile durdu; bu SHA test sitesine deploy edilmedi.
+- Yeni exact-SHA CI/QA/Pages doğrulaması bekleniyor.

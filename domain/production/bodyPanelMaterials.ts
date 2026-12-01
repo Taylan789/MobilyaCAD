@@ -202,7 +202,7 @@ function copyDenseBodyPanelThicknesses(value: unknown, materialId: string): numb
       throw createSafeValidationError(label + " sıfırdan büyük ve sonlu mm değerleri olmalıdır.");
     }
     if (seen.has(thickness)) {
-      throw createSafeValidationError(label + " yinelenen kalınlık içeremez.");
+      throw createSafeValidationError(materialId + " için yinelenen panel kalınlığı bulundu.");
     }
     seen.add(thickness);
     copied.push(thickness);
