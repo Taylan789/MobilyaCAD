@@ -5196,3 +5196,24 @@ Kabul kriterleri:
 Durum: VERIFIED AND DEPLOYED — implementation/test commit [92b5e38faed800e99ab770047357ef250f017333](https://github.com/Taylan789/MobilyaCAD/commit/92b5e38faed800e99ab770047357ef250f017333).
 
 Sonraki adım: DOM-296 — frontend sahibinin project JSON v2 raw-text duplicate-key preflight'ini mevcut browser load akışına eklemesi. JSON v1 uyumluluğu ve bilinmeyen v2 metadata korunmalı; başarısız import aktif projeyi değiştirmemeli.
+
+
+## DOM-297 — Paylaşılan JSON duplicate-key preflight
+
+**Durum:** IMPLEMENTED — exact-SHA CI, QA ve Pages sonuçları bekleniyor.
+
+**Kullanıcı akışı:** Project JSON v1/v2 dosyası veya standalone quote-history JSON v1 dosyası parse edilmeden önce aynı nesne içinde iki kez kullanılan, JSON escape'leri çözüldüğünde aynı olan anahtarlar tespit edilir.
+
+**Teslimat:** Non-recursive ve çağıranın verdiği nesting budget ile çalışan ortak `preflightJsonDuplicateObjectKeys(rawText, maxDepth)` API'si eklendi. Standalone quote-history parser artık aynı yardımcıyı 65 seviye bütçesiyle kullanır; mevcut 1 MiB dosya / 64 history seviye kuralları değişmez. `clear`, `duplicate` ve `inconclusive` sonuçları birbirinden ayrılır; JSON gramerinin tek otoritesi yine `JSON.parse` olarak kalır.
+
+**Otomatik kabul kapsamı:** decoded duplicate key; escaped key eşitliği; farklı sibling object scope'larında aynı alanın geçerli olması; array içindeki nesneler; string içindeki anahtar benzeri metin; açık nesting sınırı; malformed JSON için inconclusive sonuç.
+
+**Sınırlar:** Frontend project-file parser henüz bu yardımcıyı tüketmüyor; UI-owned DOM-296 entegrasyonu gereklidir. Bu domain değişikliği tek başına browser file-picker/download, UI state atomikliği, CSV adapter round-trip, viewport performansı veya CNC/makine uyumluluğunu kanıtlamaz.
+
+### Güncel sonraki 3–5 görev
+
+1. **DOM-296 (UI-owned):** shared preflight'i project JSON v1/v2 raw-text yükleme yolunda `JSON.parse` öncesi çağır; v1 uyumluluğu, v2 unknown metadata ve başarısız import atomikliğini koru.
+2. **INT-002 (specialist-owned):** JSON/CSV adapter geometry + quantity round-trip kanıtı; specialist branch/job etkinleştirilmeden bu sahiplik alanına girme.
+3. **PERF-001 (specialist-owned):** viewport p95, scene-update ve memory baseline'ı ölç; ölçülmemiş performans iddiası yazma.
+4. **QA-003 (QA-owned):** UI + specialist adapter kanıtı geldikten sonra exact-SHA uçtan uca export/data-flow reconciliation.
+5. **DOM-298 (domain):** UI consumer integration sonrasında project-v2 import sınırında shared preflight, 16 MiB/64-level resource guard ve immutable target-state testlerini çapraz doğrula.

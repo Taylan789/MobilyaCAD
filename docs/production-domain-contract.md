@@ -2613,3 +2613,17 @@ The domain implementation in `domain/production/projectQuoteRevisionFile.ts` is 
 - Standalone history JSON envelope'unda yinelenen decoded anahtar varsa import blocked, project: null, history: null döndürür. Hedef proje JSON'u, mevcut boş geçmiş, metadata/vendor alanları ve prototype verisi değişmez.
 - Import sonrasında history yeniden okunur; source-map ve source-integrity audit sonuçları, import öncesi immutable audit snapshot'larıyla birebir eşit kalır.
 - Bu domain testi browser file picker, frontend project-file parser veya CSV adapter round-trip doğrulaması değildir; tam proje JSON raw-text duplicate-key preflight frontend sahibinin DOM-293 görevidir.
+
+
+## DOM-297 — Paylaşılan raw JSON duplicate-key preflight sözleşmesi
+
+`domain/production/jsonDuplicateKeyPreflight.ts` modülü, JSON metni `JSON.parse` öncesinde aynı nesne kapsamındaki yinelenen, decode edilmiş anahtarları tespit eden saf bir yardımcı sunar:
+
+- `preflightJsonDuplicateObjectKeys(rawText, maxDepth)` sonucu `"duplicate"` ise dosya parse edilmeden reddedilir.
+- `"clear"` yalnızca tarayıcının verdiğiniz derinlik bütçesi içinde yinelenen anahtar görmediği anlamına gelir; tam JSON grameri için yine `JSON.parse` kullanılmalıdır.
+- `"inconclusive"` bozuk/eksik metin veya derinlik bütçesinin aşılması anlamına gelir. Çağıran katman bunu tek başına başarı kabul etmemeli; `JSON.parse` ve mevcut şema/kaynak sınırı doğrulaması devam etmelidir.
+- `maxDepth` root nesne/diziyi seviye 1 sayar. Yardımcı dosya boyutu veya şema limiti belirlemez; her format kendi mevcut kaynak sınırını verir.
+- Standalone quote-history JSON v1 parser'ı root dosya zarfı + mevcut 64 history seviyesi için 65 tarama çerçevesi kullanır; 1 MiB dosya ve 64 history seviyesi sınırı değişmez.
+- Project JSON v2 tüketicisi, `PROJECT_QUOTE_REVISION_PROJECT_ENVELOPE_MAX_DEPTH` (64) ile çağırabilir. Bu, project-v2 domain zarfının mevcut 16 MiB / 64-seviye kaynağını değiştirmez.
+
+**Kapsam:** Bu commit domain yardımcı API'sini ve standalone history parser kullanımını doğrular. `frontend/**` dosyaları değiştirilmedi; UI sahibi DOM-293/DOM-296 kapsamında browser project-file raw-text yoluna bu yardımcıyı entegre etmeli ve JSON v1/v2 round-trip, unknown metadata, duplicate literal/escaped key ve failed-import immutability testlerini sürdürmelidir.

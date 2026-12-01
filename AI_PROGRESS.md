@@ -3687,3 +3687,15 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Parallel ownership:** No frontend/**, adapter/benchmark-owned files, workflow, secret/setting, helper-agent branch or main files were changed. UI-owned DOM-293 / INT-003 remain separate; no Integration/Performance specialist branch was found and its job remains skipped, so INT-002/PERF-001 and QA-003 remain specialist-blocked.
 - **AI Developer:** [#46569111577](https://github.com/Taylan789/MobilyaCAD/actions/runs/46569111577) remains failed before product work on OpenRouter free-tier daily HTTP 429 (limit 50, remaining 0; reset 2 December 2026 03:00 TRT). No rerun, paid fallback or credential/setting change.
 - **Next:** DOM-296 (UI-owned) — implement project JSON v2 raw-text duplicate-key preflight; keep project v1 compatibility and unknown v2 envelope metadata, and preserve active project state on rejection.
+
+
+## 1 Aralık 2026 11:57 TRT — DOM-297 SHARED JSON PREFLIGHT (Actions pending)
+
+- **Base HEAD:** `80d4b1da70ef0be5b4905925a55191974c2e5797` on `dev/github-work`.
+- **Commit SHA:** GitHub commit sonucu alındıktan ve exact-SHA kontrolleri görüldükten sonra sonraki progress güncellemesinde kaydedilecek.
+- **Teslimat:** Çağıranın verdiği nesting budget ile çalışan ortak, non-recursive raw-JSON duplicate-key preflight eklendi; standalone quote-history JSON v1 parser'ı bunu 65 frame (dış dosya zarfı + mevcut 64 history seviyesi) ile kullanıyor.
+- **Eklenen testler:** decoded literal/escaped duplicate; nested array; sibling object scope; string literal; açık derinlik sınırı; malformed input ve primitive root.
+- **Değişen dosyalar:** `domain/production/jsonDuplicateKeyPreflight.ts`, `domain/production/jsonDuplicateKeyPreflight.test.mjs`, `domain/production/projectQuoteRevisionFile.ts`, `docs/production-domain-contract.md`, `AI_COORDINATION.md`, `PRODUCT_ROADMAP.md`, `AI_PROGRESS.md`.
+- **Otomatik doğrulama:** exact-SHA CI, QA ve Pages bekleniyor. Önceki HEAD `80d4b1da70ef0be5b4905925a55191974c2e5797` için kontroller SUCCESS idi; bu, yeni commit'i doğrulamaz.
+- **Bilinen sınırlar:** UI-owned project JSON v1/v2 raw-text entegrasyonu dahil değil; browser file transfer, CSV adapter fidelity, viewport p95/memory ve fiziksel CNC/atölye kabulü doğrulanmadı. Specialist branch yok; specialist workflow job disabled.
+- **Sonraki adım:** DOM-296 UI sahibi ortak yardımcıyı JSON.parse öncesi tüketir; ardından DOM-298 domain regression project-v2 preflight ve mevcut 16 MiB/64-level atomikliğini doğrular.
