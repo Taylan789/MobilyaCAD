@@ -5174,16 +5174,17 @@ A mixed legacy/strict quote-history regression now compares source-map and sourc
 
 ### Next 3–5 small tasks
 
-1. **DOM-295:** duplicate-key import against an existing empty project-v2 history is implemented; exact-SHA CI/QA/Pages evidence is pending.
-2. **DOM-296 (UI-owned):** implement the DOM-293 raw-text duplicate-key preflight in the project JSON v2 browser load path; preserve JSON v1 and unknown envelope metadata.
-3. **INT-002 (specialist-owned):** JSON/CSV adapter geometry and quantity round-trip; remain blocked until the isolated specialist job/branch and evidence exist.
-4. **PERF-001 (specialist-owned):** establish reproducible viewport p95, scene-update and memory baselines; remain **NOT MEASURED** until measured.
-5. **QA-003:** end-to-end export/data-flow audit after UI and specialist adapter evidence; do not substitute domain-only tests for browser/adapter validation.
+1. **DOM-296 (UI-owned):** implement the DOM-293 raw-text duplicate-key preflight in the project JSON v2 browser load path; preserve JSON v1 and unknown envelope metadata.
+2. **INT-002 (specialist-owned):** JSON/CSV adapter geometry and quantity round-trip; remain blocked until the isolated specialist job/branch and evidence exist.
+3. **PERF-001 (specialist-owned):** establish reproducible viewport p95, scene-update and memory baselines; remain **NOT MEASURED** until measured.
+4. **QA-003:** end-to-end export/data-flow audit after UI and specialist adapter evidence; do not substitute domain-only tests for browser/adapter validation.
 
 
 ## DOM-295 — Mevcut boş teklif geçmişine duplicate-key import girişiminde atomiklik
 
 Kullanıcı akışı: Kullanıcı, project JSON v2 dosyasında önceden oluşturulmuş boş teklif geçmişi varken standalone quote-history JSON dosyasını içe aktarır. Dosya aynı JSON nesnesinde yinelenen anahtar içeriyorsa import reddedilmeli; mevcut proje ve audit temeli aynı kalmalıdır.
+
+Doğrulama: CI [#46600643503](https://github.com/Taylan789/MobilyaCAD/actions/runs/46600643503) SUCCESS; QA [#46600643720](https://github.com/Taylan789/MobilyaCAD/actions/runs/46600643720) SUCCESS (644/644 unit + 976/976 domain tests; DOM-295 test #670; strict TypeScript, lint 36 warnings/0 errors, production build, audit 0 vulnerabilities); Pages [#46600643544](https://github.com/Taylan789/MobilyaCAD/actions/runs/46600643544) SUCCESS and exact pages_build_version deployed to https://taylan789.github.io/MobilyaCAD/.
 
 Kabul kriterleri:
 - Hedefteki boş history, readProjectQuoteRevisionHistoryFromProjectFile ile empty ve sıfır revision olarak okunur.
@@ -5192,6 +5193,6 @@ Kabul kriterleri:
 - Hedef proje JSON'u, boş quoteRevisionHistory, metadata, vendor extension ve own __proto__ verisi/prototype'u byte-for-byte veya descriptor düzeyinde değişmeden kalır.
 - Import sonrası history tekrar okunur; source-map ve source-integrity audit snapshot'ları import öncesiyle birebir aynıdır.
 
-Durum: IMPLEMENTED — exact-SHA CI/QA/Pages sonuçları henüz bu commit için doğrulanmadı.
+Durum: VERIFIED AND DEPLOYED — implementation/test commit [92b5e38faed800e99ab770047357ef250f017333](https://github.com/Taylan789/MobilyaCAD/commit/92b5e38faed800e99ab770047357ef250f017333).
 
 Sonraki adım: DOM-296 — frontend sahibinin project JSON v2 raw-text duplicate-key preflight'ini mevcut browser load akışına eklemesi. JSON v1 uyumluluğu ve bilinmeyen v2 metadata korunmalı; başarısız import aktif projeyi değiştirmemeli.

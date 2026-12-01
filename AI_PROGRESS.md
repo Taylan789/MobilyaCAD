@@ -3674,12 +3674,16 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Next:** DOM-295 — verify duplicate-key blocked import is atomic against a target project with an existing empty quote-history envelope and unchanged source-map/source-integrity audit basis.
 
 
-## 1 Aralık 2026 10:39 TRT — DOM-295 IMPLEMENTED (exact-SHA validation pending)
+## 1 Aralık 2026 10:39 TRT — DOM-295 VERIFIED AND DEPLOYED
 
-- Base HEAD: 6319507fe5960547dc1713c6db785be3afd4442a on dev/github-work; branch and target blob SHAs were re-read immediately before the write.
-- Delivery: Added a domain regression proving that a duplicate-key standalone history file is rejected when the target project already contains a valid empty quote-history envelope. The test compares pre/post project JSON, prototype and history, and proves source-map/source-integrity audit snapshots remain identical.
-- Changed files: domain/production/projectQuoteRevisionStandaloneRoundTrip.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md, AI_PROGRESS.md.
-- Exact-SHA CI / QA / Pages: pending; no test or deployment success is claimed yet.
-- Known limits: This is a domain import/audit regression, not the frontend-owned full project JSON raw-text parser, browser file transfer, CSV adapter, viewport performance baseline or CNC validation.
-- Parallel ownership: No frontend/**, adapter/benchmark-owned files, workflow, secret/setting, helper-agent branch or main files were changed. UI-owned DOM-293 / INT-003 remain separate; no Integration/Performance specialist branch was found, so INT-002/PERF-001 and QA-003 remain specialist-blocked.
-- Next: DOM-296 (UI-owned) — implement project JSON v2 raw-text duplicate-key preflight; keep project v1 compatibility and unknown v2 envelope metadata, and preserve active project state on rejection.
+- **Base HEAD:** 6319507fe5960547dc1713c6db785be3afd4442a on dev/github-work.
+- **Implementation/test commit:** [92b5e38faed800e99ab770047357ef250f017333](https://github.com/Taylan789/MobilyaCAD/commit/92b5e38faed800e99ab770047357ef250f017333).
+- **Delivery:** Added a domain regression proving that a duplicate-key standalone history file is rejected when the target project already contains a valid empty quote-history envelope. The test compares pre/post project JSON, prototype and history, and proves source-map/source-integrity audit snapshots remain identical.
+- **Changed files:** domain/production/projectQuoteRevisionStandaloneRoundTrip.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md, AI_PROGRESS.md.
+- **Exact-SHA CI:** [#46600643503](https://github.com/Taylan789/MobilyaCAD/actions/runs/46600643503) SUCCESS — TypeScript production build and lint passed.
+- **Exact-SHA QA:** [#46600643720](https://github.com/Taylan789/MobilyaCAD/actions/runs/46600643720) SUCCESS — 644/644 unit tests + 976/976 shared-domain tests; DOM-295 test #670 passed; strict shared-domain TypeScript passed; lint 36 warnings / 0 errors; production build passed; production-only audit found 0 vulnerabilities.
+- **Exact-SHA Pages:** [#46600643544](https://github.com/Taylan789/MobilyaCAD/actions/runs/46600643544) SUCCESS. Deployment log confirms pages_build_version=92b5e38faed800e99ab770047357ef250f017333 and https://taylan789.github.io/MobilyaCAD/.
+- **Known limits:** This is a domain import/audit regression, not the frontend-owned full project JSON raw-text parser, browser file transfer, CSV adapter, viewport performance baseline or CNC validation. Existing lint warnings and the 1.7 MiB JS chunk advisory remain; viewport p95/memory are NOT MEASURED.
+- **Parallel ownership:** No frontend/**, adapter/benchmark-owned files, workflow, secret/setting, helper-agent branch or main files were changed. UI-owned DOM-293 / INT-003 remain separate; no Integration/Performance specialist branch was found and its job remains skipped, so INT-002/PERF-001 and QA-003 remain specialist-blocked.
+- **AI Developer:** [#46569111577](https://github.com/Taylan789/MobilyaCAD/actions/runs/46569111577) remains failed before product work on OpenRouter free-tier daily HTTP 429 (limit 50, remaining 0; reset 2 December 2026 03:00 TRT). No rerun, paid fallback or credential/setting change.
+- **Next:** DOM-296 (UI-owned) — implement project JSON v2 raw-text duplicate-key preflight; keep project v1 compatibility and unknown v2 envelope metadata, and preserve active project state on rejection.
