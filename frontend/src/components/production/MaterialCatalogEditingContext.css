@@ -1,0 +1,49 @@
+/* UI-MATERIAL-CATALOG-EDIT-CONTEXT-001 — visually connect the active material form to its real source record. */
+.mc-material-card.mc-material-card--editing {
+  position: relative;
+  z-index: 1;
+  border-top-color: #9fc5dc;
+  border-right-color: #9fc5dc;
+  border-bottom-color: #9fc5dc;
+  outline: 2px solid rgba(145, 184, 209, .72);
+  outline-offset: -2px;
+  background: linear-gradient(145deg, rgba(43, 64, 76, .98), rgba(25, 42, 52, .98));
+  box-shadow: inset 0 0 0 1px rgba(145, 184, 209, .18);
+}
+
+.mc-material-card.mc-material-card--editing:hover {
+  border-top-color: #b4d3e4;
+  border-right-color: #b4d3e4;
+  border-bottom-color: #b4d3e4;
+  background: linear-gradient(145deg, rgba(47, 70, 83, .99), rgba(27, 45, 56, .99));
+}
+
+.mc-material-library__editor.mc-material-library__editor--editing {
+  border-color: rgba(145, 184, 209, .58);
+  box-shadow: inset 2px 0 #91b8d1, 0 9px 24px rgba(0, 0, 0, .12);
+}
+
+.mc-material-library__editor.mc-material-library__editor--editing .mc-material-library__editor-heading {
+  border-bottom-color: rgba(145, 184, 209, .36);
+}
+
+@media (forced-colors: active) {
+  .mc-material-card.mc-material-card--editing {
+    border-top-color: Highlight;
+    border-right-color: Highlight;
+    border-bottom-color: Highlight;
+    outline: 2px solid Highlight;
+    background: Canvas;
+    box-shadow: none;
+  }
+
+  .mc-material-library__editor.mc-material-library__editor--editing {
+    border-color: Highlight;
+    background: Canvas;
+    box-shadow: inset 2px 0 Highlight;
+  }
+
+  .mc-material-library__editor.mc-material-library__editor--editing .mc-material-library__editor-heading {
+    border-bottom-color: CanvasText;
+  }
+}
