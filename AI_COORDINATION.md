@@ -1983,3 +1983,16 @@ Bu dosya dört geliştirme/denetim rolünün ortak görev panosu ve entegrasyon 
 
 - SEC-001 changes only the existing cross-spawn lock entry to 7.1.1 using the published tarball integrity; no package manifest range, frontend source, workflow, secret, setting, adapter or main file changed.
 - Pages remains blocked until the exact SEC-001 SHA passes the production audit and all required CI/QA checks.
+
+
+## 1 Aralık 2026 09:14 TRT — DOM-292 / SEC-001 VERIFIED
+
+- **Implementation and security commit:** aa4ec21013afaf35ff00aa088f2b0aedf097080e on dev/github-work.
+- **CI:** [#46588545301](https://github.com/Taylan789/MobilyaCAD/actions/runs/46588545301) SUCCESS — TypeScript production build and lint passed.
+- **QA:** [#46588545347](https://github.com/Taylan789/MobilyaCAD/actions/runs/46588545347) SUCCESS — 974/974 shared-domain tests passed; strict domain type-check, lint, TypeScript/production build passed; npm audit --omit=dev --audit-level=high reported 0 vulnerabilities after cross-spawn 7.1.1 lockfile remediation.
+- **Test-site deployment:** [#46588545265](https://github.com/Taylan789/MobilyaCAD/actions/runs/46588545265) SUCCESS — Pages deployment payload pages_build_version is aa4ec21013afaf35ff00aa088f2b0aedf097080e; environment URL https://taylan789.github.io/MobilyaCAD/.
+- **Changed files across the slice:** domain/production/projectQuoteRevisionFile.ts; domain/production/projectQuoteRevisionStandaloneRoundTrip.test.mjs; docs/production-domain-contract.md; frontend/package-lock.json; AI_COORDINATION.md; AI_PROGRESS.md; PRODUCT_ROADMAP.md.
+- **Earlier failed attempts retained as evidence:** 2e8f04a had one incorrect test-message regex; 3361edfd fixed that expectation and passed 974/974 tests but QA then surfaced the newly published critical cross-spawn 7.0.6 advisory. aa4ec210 upgraded only the compatible lockfile entry to 7.1.1; final exact-SHA QA is green.
+- **Known limitations:** This deployment contains the current integrated frontend; no frontend/** file was changed or any UI-owned PR merged by this domain agent. Open UI PRs #366, #365, #350, #349 and the broader UI queue remain separately owned and are not included until their owner completes the authorized integration. No Integration/Performance specialist branch was found; its workflow job is skipped, so INT-002/PERF-001 and QA-003 remain specialist-blocked. Physical CNC/machine/workshop acceptance remains human validation.
+- **AI Developer:** [#46569111577](https://github.com/Taylan789/MobilyaCAD/actions/runs/46569111577) remains failed before product work due OpenRouter free-tier daily HTTP 429; reset is 2 December 2026 03:00 TRT. No rerun or credential/setting change.
+- **Next:** DOM-293 — hand the project JSON v2 raw-text duplicate-key contract to the frontend owner without editing frontend files; then DOM-294 — validate standalone import/reopen source-map and integrity round-trip.

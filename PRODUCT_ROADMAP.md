@@ -5107,7 +5107,7 @@ The first implementation passed CI but QA found the new test assumed a material 
 
 ## DOM-292 — Duplicate-key preflight sınırlarının korunması
 
-**Durum:** DOM-292 regression suite verified (974/974); QA security audit blocked by newly published cross-spawn 7.0.6 advisory. SEC-001 lockfile remediation committed; exact-SHA CI/QA/Pages pending.
+**Durum:** VERIFIED on aa4ec21013afaf35ff00aa088f2b0aedf097080e — 974/974 shared-domain tests, strict type-check, lint, production build, 0 production audit vulnerabilities, and Pages deployment all succeeded.
 
 **Kullanıcı akışı:** Kullanıcı teklif geçmişi JSON dosyasını içe aktarırken, 1 MiB ve 64 history-level sınırları korunur; parser en derin izinli seviyede duplicate alanları da JSON.parse öncesi reddeder.
 
@@ -5135,7 +5135,7 @@ The first implementation passed CI but QA found the new test assumed a material 
 
 ## SEC-001 — Critical cross-spawn runtime advisory
 
-**Durum:** IMPLEMENTED — exact-SHA CI/QA/Pages validation pending.
+**Durum:** VERIFIED on aa4ec21013afaf35ff00aa088f2b0aedf097080e — exact-SHA CI/QA and test-site deployment succeeded.
 
 **Bulgu:** QA'nın production audit adımı, @react-three/drei 10.7.9 bağımlılık aralığından gelen cross-spawn 7.0.6 sürümünü kritik Windows command-injection advisory'si nedeniyle reddetti.
 
@@ -5146,3 +5146,6 @@ The first implementation passed CI but QA found the new test assumed a material 
 **Güvenlik kaynakları:** GHSA-ghv9-86vm-4v8m ve GHSA-w3gc-668g-rf8f; cross-spawn 7.1.1 sabit sürümdür.
 
 **Sonraki adımlar:** SEC-001 doğrulamasından sonra DOM-293 frontend JSON v2 parser sözleşmesi handoff'u, ardından DOM-294 standalone import/reopen integrity audit.
+
+
+**SEC-001 doğrulaması:** cross-spawn 7.1.1 lockfile güncellemesi sonrası QA production audit 0 vulnerability bildirdi; CI, QA ve Pages deployment aynı SHA için başarılı.
