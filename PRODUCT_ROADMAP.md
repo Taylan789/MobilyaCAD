@@ -5566,7 +5566,9 @@ Sonraki adım: DOM-296 — frontend sahibinin project JSON v2 raw-text duplicate
 
 ## DOM-311 — Teklif fiyat ve işçilik/operasyon tarife giriş güvenliği
 
-Durum: IMPLEMENTED — exact-SHA CI / QA / Pages doğrulaması bekleniyor.
+Durum: VERIFIED AND DEPLOYED — [commit 2234e0c](https://github.com/Taylan789/MobilyaCAD/commit/2234e0cbce3640d03cab55d22a6c801bd2a4a582); [CI #46752620233](https://github.com/Taylan789/MobilyaCAD/actions/runs/46752620233), [QA #46752620157](https://github.com/Taylan789/MobilyaCAD/actions/runs/46752620157), [Pages #46752620062](https://github.com/Taylan789/MobilyaCAD/actions/runs/46752620062) SUCCESS.
+
+Exact-SHA QA: 676/676 frontend unit + 1022/1022 shared-domain tests; strict shared-domain TypeScript; lint 36 warnings / 0 errors; production build; production-only audit 0 vulnerabilities. Pages deploy log exact pages_build_version=2234e0cbce3640d03cab55d22a6c801bd2a4a582 doğrular; test sitesi https://taylan789.github.io/MobilyaCAD/.
 
 Kullanıcı akışı: Domain teklif hesaplayıcıları UI dışında veya doğrudan çağrıldığında da tüketim fiyat tablosu, işçilik kullanım satırları ve tarife kataloğunu güvenli kopya üzerinden doğrular. Hatalı JavaScript nesnesi ya da bozuk dizi getter çalıştırmadan reddedilir; kısmi parasal toplam gösterilmez.
 

@@ -1,3 +1,15 @@
+## 2 Aralık 2026 00:48 TRT — DOM-311 VERIFIED AND DEPLOYED
+
+- **Base HEAD:** `9f1318b87df7d9b2514e3139cb090f3e000eac4e`. **Implementation commit:** [2234e0cbce3640d03cab55d22a6c801bd2a4a582](https://github.com/Taylan789/MobilyaCAD/commit/2234e0cbce3640d03cab55d22a6c801bd2a4a582).
+- **Teslimat:** Doğrudan tüketim fiyat tablosu, işçilik kullanım satırları ve işçilik/operasyon tarife listeleri ortak descriptor tabanlı dense-list kopyasına alındı. Accessor/getter, sparse/accessor indeks, özel prototype, bilinmeyen alan ve Proxy reflection hataları hesaplama öncesinde reddedilir; bozuk girdiden kısmi parasal toplam çıkmaz. Her liste için 100.000 satır üst sınırı vardır.
+- **Değişen dosyalar:** `domain/production/projectPricedConsumption.ts`, `domain/production/projectPricedConsumption.test.mjs`, `domain/production/projectLaborOperationPricing.ts`, `domain/production/projectLaborOperationPricing.test.mjs`, `docs/production-domain-contract.md`, `AI_COORDINATION.md`, `PRODUCT_ROADMAP.md`.
+- **Exact-SHA CI:** [#46752620233](https://github.com/Taylan789/MobilyaCAD/actions/runs/46752620233) SUCCESS — production TypeScript/build and lint.
+- **Exact-SHA QA:** [#46752620157](https://github.com/Taylan789/MobilyaCAD/actions/runs/46752620157) SUCCESS — 676/676 frontend unit + 1022/1022 shared-domain tests; strict shared-domain TypeScript, lint 36 warnings / 0 errors, production build, production-only audit 0 vulnerabilities.
+- **Pages / test site:** [#46752620062](https://github.com/Taylan789/MobilyaCAD/actions/runs/46752620062) SUCCESS; deploy log confirms exact `pages_build_version=2234e0cbce3640d03cab55d22a6c801bd2a4a582` and https://taylan789.github.io/MobilyaCAD/.
+- **Bilinen sınırlar:** Bu domain-only dilim frontend görünümünü değiştirmez. CSV/browser adapter round-trip ve viewport p95/scene-update/bellek ölçümleri NOT MEASURED; CNC/makine ve fiziksel atölye kabulü yapılmadı.
+- **AI Developer:** [#46569111577](https://github.com/Taylan789/MobilyaCAD/actions/runs/46569111577) OpenRouter free-model günlük kotası 50/50 nedeniyle HTTP 429 ile başarısız. Reset 2 Aralık 2026 03:00 TRT olduğundan bu turda rerun yapılmadı; ücretli fallback, secret veya workflow ayarı değiştirilmedi. Integration/Performance specialist branch bulunmadı ve specialist job skipped; INT-002/PERF-001 specialist-owned, QA-003 adapter kanıtını bekliyor.
+- **Sonraki görev:** DOM-312 — doğrudan teklif ek maliyet/quote adjustment girişlerinin ve cost-line doğrulama sınırlarının çapraz denetimi.
+
 ## 1 Aralık 2026 17:20 TRT — DOM-304 VERIFIED; INCLUDED IN CURRENT TEST SITE
 
 - **Base HEAD:** `147f51831b5935a77db56c7b55a1b24d3f1c88dc`. **Implementation/test commit:** [a2bf0f17056c070b1fde3ee6631a415c0856d6ff](https://github.com/Taylan789/MobilyaCAD/commit/a2bf0f17056c070b1fde3ee6631a415c0856d6ff).
