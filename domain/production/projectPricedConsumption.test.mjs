@@ -544,3 +544,62 @@ test("directional edge-band missing price issues retain the edge and reject unit
   assert.deepEqual(issue.availableUnits, ["mm"]);
   assert.match(issue.description, /üst kenar/);
 });
+
+
+
+test("direct fiyat tablosu accessor, sparse array ve Proxy girdilerini kısmi toplam üretmeden reddeder", () => {
+  const report = createReport();
+  let getterCalls = 0;
+  const accessorPrice = price("material", "mdf-18", "m2", 1250);
+  Object.defineProperty(accessorPrice, "unitPriceMinor", {
+    enumerable: true,
+    configurable: true,
+    get() {
+      getterCalls += 1;
+      return 1250;
+    }
+  });
+
+  const accessorSummary = calculateProjectPricedConsumptionSummary(report, [accessorPrice]);
+  assert.equal(accessorSummary.status, "blocked");
+  assert.equal(accessorSummary.costSummary, null);
+  assert.deepEqual(accessorSummary.linePartSources, []);
+  assert.deepEqual(accessorSummary.lineHardwareSources, []);
+  assert.equal(getterCalls, 0);
+
+  const sparsePrices = [];
+  sparsePrices.length = 1;
+  const sparseSummary = calculateProjectPricedConsumptionSummary(report, sparsePrices);
+  assert.equal(sparseSummary.status, "blocked");
+  assert.equal(sparseSummary.costSummary, null);
+
+  const proxyRow = new Proxy(price("material", "mdf-18", "m2", 1250), {
+    ownKeys() {
+      throw new Error("price row reflection failed");
+    }
+  });
+  let proxyRowSummary;
+  assert.doesNotThrow(() => {
+    proxyRowSummary = calculateProjectPricedConsumptionSummary(report, [proxyRow]);
+  });
+  assert.equal(proxyRowSummary.status, "blocked");
+  assert.equal(proxyRowSummary.costSummary, null);
+
+  const proxyTable = new Proxy([price("material", "mdf-18", "m2", 1250)], {
+    ownKeys() {
+      throw new Error("price table reflection failed");
+    }
+  });
+  let proxyTableSummary;
+  assert.doesNotThrow(() => {
+    proxyTableSummary = calculateProjectPricedConsumptionSummary(report, proxyTable);
+  });
+  assert.equal(proxyTableSummary.status, "blocked");
+  assert.equal(proxyTableSummary.costSummary, null);
+
+  const oversizedPrices = new Array(100_001);
+  const oversizedSummary = calculateProjectPricedConsumptionSummary(report, oversizedPrices);
+  assert.equal(oversizedSummary.status, "blocked");
+  assert.equal(oversizedSummary.costSummary, null);
+  assert.match(oversizedSummary.diagnostics[0], /100000/);
+});

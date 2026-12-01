@@ -4,6 +4,7 @@ import {
   type ProjectCostLine,
   type ProjectCostSummary
 } from "./projectCostSummary.ts";
+import { copyDenseDataRecordList } from "./descriptorSafeInput.ts";
 
 export type ProjectLaborOperationCategory = "labor" | "operation";
 export type ProjectDurationUnit = "min" | "h";
@@ -59,11 +60,7 @@ const timeUnits = new Set<ProjectDurationUnit>(["min", "h"]);
 const usageKeys = new Set(["id", "category", "description", "duration", "unit", "tariffId"]);
 const tariffKeys = new Set(["tariffId", "category", "unit", "unitPriceMinor", "currencyCode", "sourceReference"]);
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function requireText(value: unknown, label: string, maxLength: number): string {
+ function requireText(value: unknown, label: string, maxLength: number): string {
   if (typeof value !== "string" || value.trim() === "" || value.trim() !== value || value.length > maxLength) {
     throw new Error(label + " boş olmayan, kenar boşluğu içermeyen ve en fazla " + maxLength + " karakterlik metin olmalıdır.");
   }
@@ -103,10 +100,10 @@ function requireDuration(value: unknown, label: string): number {
 
 function validateUsages(value: unknown): ValidatedUsage[] {
   if (!Array.isArray(value)) throw new Error("İşçilik/operasyon kullanım satırları bir liste olmalıdır.");
+  const rows = copyDenseDataRecordList(value, "İşçilik/operasyon kullanım satırları", usageKeys, 100_000);
   const seen = new Set<string>();
-  return value.map((raw, index) => {
+  return rows.map((raw, index) => {
     const label = "İşçilik/operasyon satırının " + (index + 1) + ". satırı";
-    if (!isRecord(raw)) throw new Error(label + " geçerli bir nesne olmalıdır.");
     for (const key of Object.keys(raw)) {
       if (!usageKeys.has(key)) throw new Error(label + " desteklenmeyen alan içeriyor: " + key + ".");
     }
@@ -126,10 +123,10 @@ function validateUsages(value: unknown): ValidatedUsage[] {
 
 function validateTariffs(value: unknown): Map<string, ValidatedTariff> {
   if (!Array.isArray(value)) throw new Error("İşçilik/operasyon tarife tablosu bir liste olmalıdır.");
+  const rows = copyDenseDataRecordList(value, "İşçilik/operasyon tarife tablosu", tariffKeys, 100_000);
   const tariffs = new Map<string, ValidatedTariff>();
-  for (const [index, raw] of value.entries()) {
+  for (const [index, raw] of rows.entries()) {
     const label = "Tarife tablosunun " + (index + 1) + ". satırı";
-    if (!isRecord(raw)) throw new Error(label + " geçerli bir nesne olmalıdır.");
     for (const key of Object.keys(raw)) {
       if (!tariffKeys.has(key)) throw new Error(label + " desteklenmeyen alan içeriyor: " + key + ".");
     }

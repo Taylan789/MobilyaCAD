@@ -125,3 +125,75 @@ test("açık sıfır tarife fiyatı geçerlidir ancak varsayılmaz", () => {
   assert.equal(summary.lines[0].unitPriceMinor, 0);
   assert.equal(summary.lines[0].sourceReference, "approved-free-work:v1");
 });
+
+
+
+test("doğrudan işçilik ve tarife listeleri accessor, sparse array ve Proxy girdilerini atomik reddeder", () => {
+  let usageGetterCalls = 0;
+  const accessorUsage = usage();
+  Object.defineProperty(accessorUsage, "duration", {
+    enumerable: true,
+    configurable: true,
+    get() {
+      usageGetterCalls += 1;
+      return 1.5;
+    }
+  });
+  const accessorUsageSummary = calculateProjectLaborOperationPricingSummary([accessorUsage], [tariff()]);
+  assert.equal(accessorUsageSummary.status, "blocked");
+  assert.equal(accessorUsageSummary.costSummary, null);
+  assert.deepEqual(accessorUsageSummary.lines, []);
+  assert.equal(usageGetterCalls, 0);
+
+  let tariffGetterCalls = 0;
+  const accessorTariff = tariff();
+  Object.defineProperty(accessorTariff, "unitPriceMinor", {
+    enumerable: true,
+    configurable: true,
+    get() {
+      tariffGetterCalls += 1;
+      return 2400;
+    }
+  });
+  const accessorTariffSummary = calculateProjectLaborOperationPricingSummary([usage()], [accessorTariff]);
+  assert.equal(accessorTariffSummary.status, "blocked");
+  assert.equal(accessorTariffSummary.costSummary, null);
+  assert.deepEqual(accessorTariffSummary.lines, []);
+  assert.equal(tariffGetterCalls, 0);
+
+  const sparseUsages = [];
+  sparseUsages.length = 1;
+  const sparseUsageSummary = calculateProjectLaborOperationPricingSummary(sparseUsages, [tariff()]);
+  assert.equal(sparseUsageSummary.status, "blocked");
+  assert.equal(sparseUsageSummary.costSummary, null);
+
+  const proxyUsageRow = new Proxy(usage(), {
+    ownKeys() {
+      throw new Error("work item reflection failed");
+    }
+  });
+  let proxyUsageSummary;
+  assert.doesNotThrow(() => {
+    proxyUsageSummary = calculateProjectLaborOperationPricingSummary([proxyUsageRow], [tariff()]);
+  });
+  assert.equal(proxyUsageSummary.status, "blocked");
+  assert.equal(proxyUsageSummary.costSummary, null);
+
+  const proxyTariffs = new Proxy([tariff()], {
+    ownKeys() {
+      throw new Error("tariff table reflection failed");
+    }
+  });
+  let proxyTariffSummary;
+  assert.doesNotThrow(() => {
+    proxyTariffSummary = calculateProjectLaborOperationPricingSummary([usage()], proxyTariffs);
+  });
+  assert.equal(proxyTariffSummary.status, "blocked");
+  assert.equal(proxyTariffSummary.costSummary, null);
+
+  const oversizedUsages = new Array(100_001);
+  const oversizedSummary = calculateProjectLaborOperationPricingSummary(oversizedUsages, [tariff()]);
+  assert.equal(oversizedSummary.status, "blocked");
+  assert.equal(oversizedSummary.costSummary, null);
+  assert.match(oversizedSummary.diagnostics[0], /100000/);
+});

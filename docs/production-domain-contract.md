@@ -2748,3 +2748,16 @@ Kaynak: `domain/production/bodyPanelMaterials.ts`.
 - sourcePartIds varsa standart, yoğun, ek özelliksiz 1–10.000 elemanlı bir dizi olmalı; her öğe own data descriptor üzerinden okunur. Getter, sparse/ek özellikli dizi, özel prototype ve Proxy reflection hataları fail-closed reddedilir.
 - Mevcut ondalıklı BOM miktarı, özgün birim, hardwareId+unit gruplaması, mobilya/Part bağlantısı ve kaynak referansı korunur. Fiyat, stok, montaj veya CNC operasyonu türetilmez; fiziksel üretim doğrulaması bu kapsamda değildir.
 - Bu sınır doğrudan BOM özet/iz API'lerini korur. Teklif snapshot'ının bounded JSON kaynak kopyası ayrı bir koruma katmanı olarak kalır.
+
+
+
+## DOM-311 — Doğrudan teklif fiyat ve işçilik/operasyon tarife giriş sınırları
+
+Kaynaklar: domain/production/projectPricedConsumption.ts ve domain/production/projectLaborOperationPricing.ts.
+
+- calculateProjectPricedConsumptionSummary doğrudan çağrıldığında tüketim fiyat tablosunu; calculateProjectLaborOperationPricingSummary doğrudan çağrıldığında workItems ve tariffTable dizilerini hesaplamadan önce ortak copyDenseDataRecordList sınırından geçirir.
+- Listeler standart, yoğun ve ek özelliksiz diziler olmalı; en fazla 100.000 satır kabul edilir. Satırlar yalnızca ilgili validator'ın allowlist alanlarını own enumerable data property olarak taşıyabilir; düz JSON veya null-prototype nesne dışında prototype kabul edilmez.
+- Accessor alan/indeksleri, inherited/custom prototype, sembol ve ek alanlar, sparse diziler ve Proxy reflection trap hataları getter çalıştırılmadan güvenli blocked sonucuna çevrilir. Bozuk liste hiçbir kısmi parasal toplam veya maliyet satırı açığa çıkarmaz.
+- Non-array girişler için mevcut Türkçe tanı metinleri korunur. Fiyatın para birimi ve kaynak referansı, süre/fiyat hassasiyeti, açık sıfır fiyat, özgün birim, kategori eşleşmesi ve eksik tarife davranışları değişmez; dakika-saat veya para birimi dönüşümü yapılmaz.
+- Teklif snapshot API'sinin mevcut bounded JSON kopyası korunur; bu görev doğrudan domain hesaplayıcılarını da aynı güvenli liste sınırına taşır.
+- Fiyat, tarife, kur, işçilik süresi, fire veya makine standardı varsayılmaz. UI, JSON/CSV adapter, CNC ve fiziksel atölye kabulü bu domain-only dilimin kapsamı değildir.

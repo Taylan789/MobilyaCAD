@@ -5561,3 +5561,37 @@ Sonraki adım: DOM-296 — frontend sahibinin project JSON v2 raw-text duplicate
 - Ara SHA ac781a9c QA diagnostic mismatch nedeniyle yayımlanmadı; düzeltme commit'i eski diagnostic sözleşmesini korudu.
 - 10/10 checklist delta: hardware BOM giriş sınırı ve test kapsamı iyileşti; CAD Core, UX, viewport performansı ve fiziksel CNC doğrulaması bu dilimde ölçülmedi/değişmedi.
 - Sonraki iş DOM-311: doğrudan teklif fiyat tablosu ve işçilik/operasyon tarife input sınırları.
+
+
+
+## DOM-311 — Teklif fiyat ve işçilik/operasyon tarife giriş güvenliği
+
+Durum: IMPLEMENTED — exact-SHA CI / QA / Pages doğrulaması bekleniyor.
+
+Kullanıcı akışı: Domain teklif hesaplayıcıları UI dışında veya doğrudan çağrıldığında da tüketim fiyat tablosu, işçilik kullanım satırları ve tarife kataloğunu güvenli kopya üzerinden doğrular. Hatalı JavaScript nesnesi ya da bozuk dizi getter çalıştırmadan reddedilir; kısmi parasal toplam gösterilmez.
+
+Kabul kriterleri:
+- Fiyat, work-item ve tarife dizileri standart, yoğun, ek özelliksiz ve en fazla 100.000 satırdır.
+- Satır nesneleri yalnızca allowlist alanlarını own enumerable data property olarak taşıyan düz JSON/null-prototype nesnelerdir.
+- Accessor getter, sparse/accessor indeks, inherited/custom prototype, sembol/ek alan ve Proxy reflection hataları çalıştırılmadan blocked + costSummary: null üretir.
+- Bozuk bir satırdan önce geçerli satır bulunsa bile kısmi maliyet satırı/toplamı dışarı verilmez.
+- Mevcut malzeme/donanım/kenar bandı fiyatı, para birimi, kaynak referansı, süre hassasiyeti, min/h birimleri, kategori ve açık sıfır fiyat davranışı değişmez.
+- Non-array input tanı metinleri geriye uyumludur; varsayılan fiyat, kur veya süre türetilmez.
+
+10/10 checklist delta:
+- Güvenilirlik / veri bütünlüğü: doğrudan fiyat, work-item ve tarife listelerinde descriptor tabanlı güvenli kopya ve all-or-nothing hata yolu.
+- Üretim / maliyet: mevcut miktar, birim, fiyat, currency ve kaynak provenance hesapları korunur; yeni fiyat varsayımı yoktur.
+- CAD Core / UX: değişmedi; frontend dışı domain dilimi.
+- Performans: viewport p95, scene-update ve bellek NOT MEASURED; 100.000 kayıt üst sınırı yalnızca giriş güvenliği içindir.
+- Üretim kabulü: CNC/makine ve fiziksel atölye doğrulaması yapılmadı.
+
+Bilinen sınırlar: JSON v2/UI save-load entegrasyonu ayrı UI-owned INT-003 kapsamındadır; CSV/browser adapter round-trip ve profiling specialist-owned INT-002/PERF-001 kapsamındadır.
+
+Sonraki küçük görevler:
+1. DOM-312: doğrudan teklif ek maliyet/quote adjustment girişlerinin ve mevcut cost-line doğrulamasının erişim/limit sözleşmesini çapraz denetle.
+2. INT-003 (UI-owned): JSON v2 project-file save/reopen ve edge-band catalogue/material override persistence.
+3. INT-002 (specialist-owned): JSON/CSV adapter round-trip, geometri ve quantity sadakati; adapter dosyalarına dokunma.
+4. PERF-001 (specialist-owned): viewport p95, scene-update ve bellek için tekrarlanabilir baseline.
+5. QA-003 (read-only): INT-002 kanıtı tamamlandığında exact-SHA uçtan uca export uzlaştırması.
+
+İnsan doğrulaması: CNC postprocessor, makine koordinatı ve fiziksel atölye kabulü bu dilimde üretilmedi/doğrulanmadı.

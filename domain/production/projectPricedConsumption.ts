@@ -15,6 +15,7 @@ import {
   type ProjectCostSummary
 } from "./projectCostSummary.ts";
 import { calculateProjectMaterialYieldSummary } from "./projectMaterialYield.ts";
+import { copyDenseDataRecordList } from "./descriptorSafeInput.ts";
 
 export interface ProjectConsumptionPriceInput {
   resourceType: "material" | "hardware" | "edge-banding";
@@ -133,8 +134,9 @@ function validatePriceTable(value: unknown): Map<string, ProjectConsumptionPrice
     throw new Error("Proje fiyat tablosu bir liste olmalıdır.");
   }
 
+  const rows = copyDenseDataRecordList(value, "Proje fiyat tablosu", allowedPriceKeys, 100_000);
   const prices = new Map<string, ProjectConsumptionPriceInput>();
-  for (const [index, rawPrice] of value.entries()) {
+  for (const [index, rawPrice] of rows.entries()) {
     const label = "Fiyat tablosunun " + (index + 1) + ". satırı";
     if (!isRecord(rawPrice)) {
       throw new Error(label + " geçerli bir nesne olmalıdır.");
