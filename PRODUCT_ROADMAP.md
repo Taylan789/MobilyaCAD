@@ -5340,7 +5340,7 @@ Sonraki adım: DOM-296 — frontend sahibinin project JSON v2 raw-text duplicate
 
 ## DOM-303 — Kenar bandı tüketim JSON v1 duplicate-key import koruması
 
-**Durum:** IMPLEMENTED — exact-SHA CI, QA ve test-site deployment doğrulaması bekleniyor. Base HEAD: `deec5e7fe7ace044984cdb29a308c1e4bde4fd55`.
+**Durum:** VERIFIED AND DEPLOYED — [implementation commit 4c92e177](https://github.com/Taylan789/MobilyaCAD/commit/4c92e17781842cd51c143939c0b9d478f580f5c5); CI [#46659711641](https://github.com/Taylan789/MobilyaCAD/actions/runs/46659711641), QA [#46659710887](https://github.com/Taylan789/MobilyaCAD/actions/runs/46659710887) and Pages [#46659710865](https://github.com/Taylan789/MobilyaCAD/actions/runs/46659710865) SUCCESS. QA 652/652 frontend + 993/993 domain; DOM-303 #143–145; strict TypeScript, lint 36 warnings/0 errors, production build, production-only audit 0 vulnerabilities; exact pages_build_version matches implementation SHA.
 
 **Kullanıcı akışı:** Kullanıcı, yönsel kenar bandı katalog kimliği, açık mm/m birimi, fiziksel mm uzunluğu ve Part/mobilya kaynak kimliklerini içeren standalone JSON v1 özetini içe aktarır. Aynı nesnede yinelenen literal veya escape çözümlemesiyle eşdeğer alan adı varsa dosya son-değer-kazanır davranışına bırakılmadan reddedilir.
 

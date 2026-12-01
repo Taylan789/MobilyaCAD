@@ -1,3 +1,17 @@
+## 1 Aralık 2026 16:42 TRT — DOM-303 VERIFIED AND DEPLOYED
+
+- **Base HEAD:** `deec5e7fe7ace044984cdb29a308c1e4bde4fd55`. **Implementation commit:** [4c92e17781842cd51c143939c0b9d478f580f5c5](https://github.com/Taylan789/MobilyaCAD/commit/4c92e17781842cd51c143939c0b9d478f580f5c5).
+- **Delivery:** `parseProjectEdgeBandingConsumptionFile` now runs the shared 64-frame decoded duplicate-key preflight after the existing 5,000,000-character guard and before `JSON.parse`. Duplicate envelope, escaped-equivalent envelope, nested units and group keys return `blocked` with `file: null` and `groups: null`; repeated field names in separate directional group objects remain valid.
+- **Regression evidence:** DOM-303 tests #143–145 passed: duplicate keys fail closed without partial groups; sibling-group key reuse remains valid; the 5 MB guard runs before scanning. Existing mm/m arithmetic, 0.1 mm / 4-decimal rounding, directional grouping, canonical order and Part/furniture provenance remain unchanged.
+- **Changed files:** `domain/production/projectEdgeBandingConsumptionFile.ts`, `domain/production/projectEdgeBandingConsumptionFile.test.mjs`, `docs/production-domain-contract.md`, `AI_COORDINATION.md`, `PRODUCT_ROADMAP.md`.
+- **Exact-SHA CI:** [#46659711641](https://github.com/Taylan789/MobilyaCAD/actions/runs/46659711641) SUCCESS — production TypeScript/build and lint.
+- **Exact-SHA QA:** [#46659710887](https://github.com/Taylan789/MobilyaCAD/actions/runs/46659710887) SUCCESS — 652/652 frontend + 993/993 domain tests; DOM-303 #143–145; strict shared-domain TypeScript; lint 36 warnings / 0 errors; production build; production-only audit 0 vulnerabilities.
+- **Exact-SHA Pages:** [#46659710865](https://github.com/Taylan789/MobilyaCAD/actions/runs/46659710865) SUCCESS; deployment log confirms `pages_build_version=4c92e17781842cd51c143939c0b9d478f580f5c5` and https://taylan789.github.io/MobilyaCAD/.
+- **AI Developer:** [#46569111577](https://github.com/Taylan789/MobilyaCAD/actions/runs/46569111577) failed before product work on OpenRouter free-model daily HTTP 429 (50/50, remaining 0; reset 2 December 2026 03:00 TRT). Logs inspected; no rerun because the reset had not yet occurred; no paid fallback or secret/setting change.
+- **Parallel ownership:** no `agent/integration-performance-*` branch found and specialist workflow job remains disabled/skipped; INT-002/PERF-001 remain specialist-owned and QA-003 remains blocked on adapter evidence. UI-owned INT-003 PR #206 remains separate. No `frontend/**`, adapter/benchmark-owned, workflow, secret/setting or `main` changes.
+- **Known limits:** CSV/browser adapter round-trip and viewport p95/memory remain NOT MEASURED; CNC/machine and physical workshop acceptance require manufacturer/operator validation. Existing 36 lint warnings and >500 KB bundle warning remain.
+- **Next:** DOM-304 — audit standalone edge-band JSON v1 import round-trip and malformed provenance boundaries after duplicate-key protection; keep INT-002/PERF-001, QA-003 and UI-owned DOM-296 isolated.
+
 ## 29 Kasım 2026 09:42 TRT — DOM-247 VERIFIED
 
 - **Base HEAD:** `51afea8c448395b0babd4736008c0fdf744c3de0`. **Implementation/test commit:** [9e8770391c73ec204eb17efd7bf0b3332d245dd3](https://github.com/Taylan789/MobilyaCAD/commit/9e8770391c73ec204eb17efd7bf0b3332d245dd3).
