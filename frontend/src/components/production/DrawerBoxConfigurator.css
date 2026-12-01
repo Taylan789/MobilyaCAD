@@ -423,3 +423,74 @@
     color: CanvasText;
   }
 }
+
+
+/* UI-DRAWER-CONFIG-COVERAGE-RAIL-001 — show the live configured/expected drawer count as a native accessible coverage rail. */
+.cad-drawer-configurator > .cad-production-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.cad-drawer-configurator > .cad-production-summary > span {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.cad-drawer-configurator > .cad-production-summary > strong {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.cad-drawer-configurator .cad-drawer-config-progress {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 5px;
+  grid-column: 1 / -1;
+  grid-row: 2;
+  appearance: none;
+  -webkit-appearance: none;
+  overflow: hidden;
+  border: 0;
+  border-radius: 999px;
+  background: #111b22;
+  color: #8eafc3;
+  accent-color: #8eafc3;
+}
+
+.cad-drawer-configurator .cad-drawer-config-progress::-webkit-progress-bar {
+  border-radius: 999px;
+  background: #111b22;
+}
+
+.cad-drawer-configurator .cad-drawer-config-progress::-webkit-progress-value {
+  border-radius: 999px;
+  background: linear-gradient(90deg, #5c8198, #a7c6d9);
+}
+
+.cad-drawer-configurator .cad-drawer-config-progress::-moz-progress-bar {
+  border-radius: 999px;
+  background: linear-gradient(90deg, #5c8198, #a7c6d9);
+}
+
+@media (forced-colors: active) {
+  .cad-drawer-configurator .cad-drawer-config-progress {
+    appearance: auto;
+    -webkit-appearance: auto;
+    border: 1px solid CanvasText;
+    background: Canvas;
+    color: Highlight;
+    accent-color: Highlight;
+  }
+
+  .cad-drawer-configurator .cad-drawer-config-progress::-webkit-progress-bar {
+    background: Canvas;
+  }
+
+  .cad-drawer-configurator .cad-drawer-config-progress::-webkit-progress-value,
+  .cad-drawer-configurator .cad-drawer-config-progress::-moz-progress-bar {
+    background: Highlight;
+  }
+}

@@ -339,6 +339,17 @@ export function DrawerBoxConfigurator({
       <div className="cad-production-summary">
         <span>Tanımlı çekmece adedi</span>
         <strong>{configuredCount} / {expectedDrawerCount}</strong>
+        {expectedDrawerCount > 0 && (
+          <progress
+            className="cad-drawer-config-progress"
+            value={configuredCount}
+            max={expectedDrawerCount}
+            aria-label="Tanımlı çekmece adedi"
+            aria-valuetext={configuredCount + " / " + expectedDrawerCount + " adet"}
+          >
+            {configuredCount} / {expectedDrawerCount}
+          </progress>
+        )}
       </div>
 
       <p className="cad-drawer-config-note">
