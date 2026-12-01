@@ -235,3 +235,56 @@
     border-top: 1px solid rgba(116, 151, 173, .25);
   }
 }
+
+
+/* UI-PRODUCTION-MATERIAL-PROVENANCE-STACK-001 — keep full material identity and usage counts readable in medium production docks. */
+@container production-materials (max-width: 760px) {
+  .mc-production__materials .mc-production__material code {
+    overflow: visible;
+    overflow-wrap: anywhere;
+    text-overflow: clip;
+    white-space: normal;
+    line-height: 1.35;
+  }
+
+  .mc-production__materials .mc-production__material-foot {
+    justify-self: start;
+    max-width: 100%;
+    overflow: visible;
+    overflow-wrap: anywhere;
+    text-align: left;
+    text-overflow: clip;
+    white-space: normal;
+    line-height: 1.35;
+  }
+}
+
+@container production-materials (min-width: 641px) and (max-width: 760px) {
+  .mc-production__materials .mc-production__material {
+    grid-template-areas:
+      "identity stats"
+      "code code"
+      "foot foot";
+    grid-template-rows: auto auto auto;
+  }
+
+  .mc-production__materials .mc-production__material code {
+    margin-inline-start: 31px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mc-production__materials .mc-production__material code,
+  .mc-production__materials .mc-production__material-foot {
+    scroll-behavior: auto;
+    transition: none;
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .mc-production__materials .mc-production__material code,
+  .mc-production__materials .mc-production__material-foot {
+    color: CanvasText;
+  }
+}
