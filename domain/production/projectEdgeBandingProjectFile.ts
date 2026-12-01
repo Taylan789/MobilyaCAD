@@ -208,7 +208,7 @@ function resultStatus(assignments: readonly ProjectEdgeBandingFileAssignment[]):
 /**
  * Reads the edge-band extension from a project envelope without changing unrelated fields.
  * JSON v1 accepts whole-Part assignments only; JSON v2 also accepts directional overrides.
- * Geometry/Part existence checks remain the production aggregator's responsibility.
+ * Geometry, Part existence and optional edge-band catalogue membership checks remain the production aggregator's responsibility.
  */
 export function readProjectEdgeBandingAssignmentsFromProjectFile(
   projectValue: unknown

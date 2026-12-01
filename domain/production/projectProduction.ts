@@ -33,6 +33,8 @@ export interface CabinetProjectProductionRequest {
   panelCutouts?: readonly unknown[];
   /** Optional user-supplied hardware BOM rows; no specifications are inferred. */
   hardwareItems?: readonly unknown[];
+  /** Optional explicit edge-band catalogue used to resolve assignment IDs; it carries no price or machine assumptions. */
+  edgeBandingCatalog?: readonly unknown[];
   /** Optional one-resource-per-Part edge-band assignment; all banded edges on that Part share it. */
   edgeBandingAssignments?: readonly unknown[];
 }
@@ -76,7 +78,13 @@ export interface ProjectHardwareItem {
 }
 
 
-/** Explicit catalogue identity and price unit for one Part or one directional edge. */
+/** User-supplied edge-band catalogue identity; no price, thickness or supplier data is inferred. */
+export interface ProjectEdgeBandingCatalogEntry {
+  id: string;
+  name: string;
+}
+
+/** Explicit catalogue identity and consumption unit for one Part or one directional edge. */
 export interface ProjectEdgeBandingAssignment {
   partId: string;
   /** Omitted for the legacy whole-Part default; explicit values override that fallback. */
@@ -270,6 +278,27 @@ function readProjectEdgeBandingAssignment(value: unknown, index: number): Projec
   return { partId, edgeBandingId, unit: entry.unit, ...(edge === undefined ? {} : { edge: edge as ProjectEdgeBandingEdge }) };
 }
 
+function readProjectEdgeBandingCatalogEntry(value: unknown, index: number): ProjectEdgeBandingCatalogEntry {
+  const entry = requireRecord(value, "Proje kenar bandı kataloğunun " + (index + 1) + ". kaydı");
+  const allowed = ["id", "name"];
+  const unknownKey = Object.keys(entry).find((key) => !allowed.includes(key));
+  if (unknownKey !== undefined) {
+    throw createSafeValidationError("Kenar bandı katalog kaydında desteklenmeyen alan: " + unknownKey + ".");
+  }
+  const readText = (raw: unknown, label: string): string => {
+    if (typeof raw !== "string" || raw.trim() === "" || raw.trim() !== raw) {
+      throw createSafeValidationError(label + " boş olmayan ve kenar boşluğu içermeyen bir metin olmalıdır.");
+    }
+    return raw;
+  };
+  const id = readText(entry.id, "Kenar bandı katalog kimliği");
+  if (!edgeBandingIdPattern.test(id)) {
+    throw createSafeValidationError("Kenar bandı katalog kimliği geçersiz: " + id + ".");
+  }
+  const name = readText(entry.name, id + " kenar bandı katalog adı");
+  return { id, name };
+}
+
 function partHasBandedEdge(part: ProjectProductionPart, edge: ProjectEdgeBandingEdge): boolean {
   return part.edgeBanding[edge] || (part.panelGeometry?.cutouts.some((opening: PanelCutoutGeometryResult["cutouts"][number]) => opening.edgeBanding[edge]) ?? false);
 }
@@ -456,6 +485,8 @@ function calculateCabinetProjectProductionWithDiagnosticsInternal(
     addProjectError("Proje panel açıklığı istekleri bir liste olmalıdır.");
   } else if (value.hardwareItems !== undefined && !Array.isArray(value.hardwareItems)) {
     addProjectError("Proje donanım kalemleri bir liste olmalıdır.");
+  } else if (value.edgeBandingCatalog !== undefined && !Array.isArray(value.edgeBandingCatalog)) {
+    addProjectError("Proje kenar bandı kataloğu bir liste olmalıdır.");
   } else if (value.edgeBandingAssignments !== undefined && !Array.isArray(value.edgeBandingAssignments)) {
     addProjectError("Proje kenar bandı atamaları bir liste olmalıdır.");
   }
@@ -789,6 +820,30 @@ function calculateCabinetProjectProductionWithDiagnosticsInternal(
     return panelGeometry === undefined ? part : { ...part, panelGeometry };
   });
   const productionPartById = new Map(productionParts.map((part) => [part.id, part] as const));
+  const edgeBandingCatalogProvided = value.edgeBandingCatalog !== undefined;
+  const edgeBandingCatalogById = new Map<string, ProjectEdgeBandingCatalogEntry>();
+  let edgeBandingCatalogValid = true;
+  if (edgeBandingCatalogProvided) {
+    const catalogRequests = value.edgeBandingCatalog as readonly unknown[];
+    if (catalogRequests.length > 10000) {
+      edgeBandingCatalogValid = false;
+      addBlocked(null, null, "invalid-edge-banding", "Kenar bandı kataloğu en fazla 10.000 kayıt içerebilir.");
+    } else {
+      for (const [index, rawEntry] of catalogRequests.entries()) {
+        try {
+          const entry = readProjectEdgeBandingCatalogEntry(rawEntry, index);
+          if (edgeBandingCatalogById.has(entry.id)) {
+            throw createSafeValidationError("Kenar bandı katalog kimliği yineleniyor: " + entry.id + ".");
+          }
+          edgeBandingCatalogById.set(entry.id, entry);
+        } catch (error) {
+          edgeBandingCatalogValid = false;
+          addBlocked(null, null, "invalid-edge-banding",
+            safeThrownMessage(error, "Kenar bandı katalog kaydı güvenli biçimde doğrulanamadı."));
+        }
+      }
+    }
+  }
   const edgeBandingRequests = (value.edgeBandingAssignments ?? []) as readonly unknown[];
   const edgeBandingAssignments: ProjectEdgeBandingAssignment[] = [];
   const seenLegacyEdgeBandingPartIds = new Set<string>();
@@ -809,6 +864,12 @@ function calculateCabinetProjectProductionWithDiagnosticsInternal(
       continue;
     }
     const family = familyByFurnitureId.get(part.furnitureId) ?? null;
+    if (edgeBandingCatalogProvided && edgeBandingCatalogValid &&
+        !edgeBandingCatalogById.has(assignment.edgeBandingId)) {
+      addBlocked(part.furnitureId, family, "invalid-edge-banding",
+        assignment.edgeBandingId + " kenar bandı katalog kimliği proje kataloğunda bulunamadı.");
+      continue;
+    }
     if (assignment.edge === undefined) {
       if (!partHasBandedEdges(part)) {
         addBlocked(part.furnitureId, family, "invalid-edge-banding",
@@ -880,6 +941,9 @@ function calculateCabinetProjectProductionWithDiagnosticsInternal(
   }
   if (canCalculate && hardwareItems.length > 0) {
     exportBlockers.push("Açık donanım BOM satırları mevcut; JSON v1/CSV dışa aktarıcısı hardwareItems alanını kayıpsız destekleyene kadar dışa aktarım kapalıdır.");
+  }
+  if (canCalculate && edgeBandingAssignments.length > 0 && !edgeBandingCatalogProvided) {
+    exportBlockers.push("Kenar bandı katalog listesi verilmedi; edgeBandingId referansları doğrulanmadı.");
   }
   if (canCalculate && edgeBandingAssignments.length > 0) {
     exportBlockers.push("Kenar bandı katalog atamaları mevcut; JSON v1/CSV dışa aktarıcısı edgeBandingMaterialId, edgeBandingUnit ve edgeBandingByEdge alanlarını kayıpsız destekleyene kadar dışa aktarım kapalıdır.");

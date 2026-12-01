@@ -959,7 +959,7 @@ Kaynak test: domain/production/projectBathroomVanityPanelPricing.test.mjs.
 - Domain API: `readProjectEdgeBandingAssignmentsFromProjectFile` ve `updateProjectEdgeBandingAssignmentsInProjectFile`; `edgeBandingAssignments` alanını MobilyaCAD proje zarfında okur/yazar, diğer proje alanlarını korur ve kaynak nesneyi mutate etmez.
 - JSON v1 yalnızca legacy Part-level `partId/edgeBandingId/unit` atamalarını round-trip yapar. Yönsel `edge` alanı v1'de desteklenmez ve unknown-field blocker ile reddedilir; otomatik migrasyon yapılmaz.
 - JSON v2, kararlı `projectId` zorunluluğu ile legacy default atama ve `top/bottom/left/right` override'larını birlikte korur. Atama anahtarı Part+edge (legacy default için Part) olup duplicate kayıtlar blocked/null döner.
-- Unknown alan, invalid Part ID/katalog ID/unit/direction, bozuk envelope, unsupported version ve 10000 kayıt sınırı fail-closed doğrulanır. Geometri, Part existence ve gerçekten bantlı edge kontrolü hâlâ `calculateCabinetProjectProductionWithDiagnostics` sorumluluğundadır.
+- Unknown alan, invalid Part ID/katalog ID/unit/direction, bozuk envelope, unsupported version ve 10000 kayıt sınırı fail-closed doğrulanır. Geometri, Part existence, gerçekten bantlı edge ve sağlanan edge-band catalogue membership kontrolleri `calculateCabinetProjectProductionWithDiagnostics` sorumluluğundadır.
 - Kabul testleri v1/v2 JSON round-trip, v1 directional blocker, v2 default+override, empty extension, duplicate/invalid/unknown fields, projectId/version ve input immutability koşullarını kapsar. Frontend proje parser/adapter entegrasyonu ayrı sahiplikte; bu domain API tek başına UI/CSV export blocker'ını kaldırmaz.
 
 
@@ -2704,3 +2704,15 @@ Kaynak: `domain/production/projectEdgeBandingProjectFile.ts`.
 - Güncelleme proje zarfının own data alanlarını güvenli biçimde kopyalar; bilinmeyen vendor metadata korunur ve own `__proto__` JSON alanı olarak kalır. Kaynak proje değiştirilmez.
 - JSON v1 whole-Part ve JSON v2 yönsel `top/bottom/left/right` sözleşmesi, mm/m birimleri, 10.000 kayıt sınırı ve mevcut Part/katalog kimliği biçimleri değişmez. Gerçek Part varlığı/geometri eşlemesi yine üretim agregatörünün sorumluluğundadır.
 - Bu domain accessor sertleştirmesi browser file-picker, frontend project JSON raw-text parser, CSV adapter, CNC veya fiziksel üretim kabulünü tamamlamaz.
+
+
+## DOM-306 — Proje kenar bandı atamalarında katalog referansı uzlaştırması
+
+Kaynak: `domain/production/projectProduction.ts`.
+
+- Proje üretim isteği isteğe bağlı `edgeBandingCatalog: { id, name }[]` alır. Katalog kimliği mevcut edge-band ID biçimine uymalı, ad boş olmayan ve trim edilmiş bir metin olmalı, kimlikler benzersiz olmalıdır; katalog en fazla 10.000 kayıt içerebilir.
+- Katalog verildiğinde her `edgeBandingAssignments[].edgeBandingId` aynı katalogdaki bir kimliğe çözülmelidir. Eksik Part veya katalog referansı, yinelenen katalog kimliği ve bozuk kayıt tüm proje raporunu `blocked` / `result: null` yapar; kısmi parça listesi verilmez.
+- Katalog verilmediğinde önceki domain çağrıları geriye uyumlu olarak hesaplanabilir; ancak atama kimliklerinin katalog üyeliği doğrulanmadığı ayrı bir export blocker olarak bildirilir. JSON v1/CSV adapter blocker'ı da korunur.
+- Katalog yalnızca kararlı kimlik ve görünen ad taşır. Fiyat, kalınlık, tedarikçi, renk, fire, rulo payı veya makine standardı üretilmez. Atama birimi her satırda açık `mm` / `m` olarak kalır.
+- Proje JSON object helper yalnızca uzantı biçimini doğrular. UI project-file consumer, edge-band kataloğunu açıkça saklayıp yüklemeli ve aynı proje üretim isteğinde `edgeBandingCatalog` ile `edgeBandingAssignments` alanlarını birlikte vermelidir. Mevcut frontend `materials` kataloğu yalnızca panel malzemesidir; edge-band kataloğu olarak kullanılamaz.
+- Kabul testleri: geçerli katalog eşleşmesi; eksik Part; bilinmeyen katalog ID; yinelenen katalog ID/çakışan etiket; katalogsuz legacy çağrının export-blocked kalması. Bu dilim CNC/postprocessor veya fiziksel atölye doğrulaması değildir.

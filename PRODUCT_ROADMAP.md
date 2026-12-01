@@ -5421,6 +5421,35 @@ Sonraki adım: DOM-296 — frontend sahibinin project JSON v2 raw-text duplicate
 ### Sıradaki 3–5 küçük görev
 1. **DOM-296 (UI-owned):** project JSON v1/v2 browser raw-text parser'ında shared duplicate-key preflight ve failed-import immutability.
 2. **DOM-298 (domain):** DOM-296 entegrasyonu sonrası project-v2 16 MiB/64-level guard ve hedef proje state immutability cross-testleri.
-3. **DOM-306 (domain):** edge-band assignment Part/catalog reference reconciliation'ı project production aggregator sınırında denetle; desteklenmeyen referansları fail-closed kapsa.
+3. **UI-owned project-file consumer:** edge-band kataloğunu açıkça sakla/yükle ve `edgeBandingCatalog` ile `edgeBandingAssignments` alanlarını birlikte domain agregatörüne ver; ardından DOM-307 JSON save/reopen uzlaştırması.
+4. **INT-002 / QA-003 (specialist + QA):** JSON/CSV geometry + quantity adapter round-trip kanıtı; specialist branch/job etkinleşmeden adapter dosyalarına dokunma.
+5. **PERF-001 (specialist-owned):** viewport p95, scene-update ve memory baseline'ını tekrarlanabilir şekilde ölç; ölçülmemiş değerleri NOT MEASURED tut.
+
+
+## DOM-306 — Proje üretim agregatöründe kenar bandı katalog referansları
+
+**Durum:** IMPLEMENTED — exact-SHA CI/QA/Pages verification pending. This domain contract does not claim that the UI project-file consumer or live catalogue persistence is complete.
+
+**Kullanıcı akışı:** Proje üretim hesabı, açık kenar bandı atamalarını kullanıcı kataloğundaki kararlı kimliklerle doğrular. Her atama gerçek bir üretim Part'ına ve gerçekten bantlı bir dış/iç kenara bağlanır; katalog kimliği de aynı proje kataloğunda bulunur.
+
+**Kabul kriterleri:**
+- İsteğe bağlı `edgeBandingCatalog` yalnızca `{ id, name }` kayıtlarını kabul eder; ID biçimi doğrulanır, ad zorunlu ve trim edilmiş olur, ID tekrarları ve 10.000 üzeri katalog kayıtları reddedilir.
+- Katalog verildiğinde bilinmeyen `edgeBandingId` fail-closed bloklanır. Bilinmeyen Part, bantlanmayan yön ve duplicate Part+edge kontrolleri korunur; herhangi bir hata `result: null` üretir.
+- Katalog verilmemiş legacy çağrılar hesaplanabilir kalır; fakat katalog üyeliği doğrulanmadığı açık export blocker olarak raporlanır. Var olan JSON v1/CSV edge-band alanı blocker'ı kaldırılmaz.
+- Atama birimi `mm` / `m` açık kalır. Katalogda fiyat, kalınlık, tedarikçi, renk, fire veya CNC standardı uydurulmaz.
+
+**10/10 checklist delta:**
+- **Güvenilirlik / veri bütünlüğü:** açık edge-band ID referansları sağlanan katalogla uzlaştırılır; unknown/duplicate references tüm proje üretim sonucunu atomik olarak bloklar.
+- **Üretim verisi:** Part kimliği, gerçek banded-edge kontrolü, açık birim ve mevcut tüketim hesabı değişmez.
+- **CAD Core / UX:** bu domain-only dilimde değişmedi.
+- **Performans:** viewport p95, scene-update ve bellek NOT MEASURED.
+- **Üretim kabulü:** CNC/makine ve fiziksel atölye doğrulaması yapılmadı; bu görev makine çıktısı üretmez.
+
+**Bilinen sınırlar:** Mevcut frontend malzeme kataloğu yalnızca panel malzemelerini tanımlar; edge-band kataloğu henüz project JSON consumer'a bağlanmamıştır. `projectEdgeBandingProjectFile.ts` yalnızca assignment uzantısını okur/yazar ve katalog saklamaz. UI-owned consumer, explicit edge-band catalog persistence and domain request integration, DOM-296 raw-text project import, DOM-298 cross-boundary project-v2 guards, specialist-owned INT-002/PERF-001 and QA-003 remain separate.
+
+### Sıradaki 3–5 küçük görev
+1. **DOM-296 (UI-owned):** project JSON v1/v2 browser raw-text parser'ında shared duplicate-key preflight ve failed-import immutability.
+2. **DOM-298 (domain):** DOM-296 entegrasyonu sonrası project-v2 16 MiB/64-level guard ve hedef proje state immutability cross-testleri.
+3. **UI-owned edge-band catalog consumer:** explicit catalog'ı project JSON v2'de sakla/yükle ve domain aggregator'a assignments ile birlikte geçir; mevcut v1 dosyaları geriye uyumlu kalmalı.
 4. **INT-002 / QA-003 (specialist + QA):** JSON/CSV geometry + quantity adapter round-trip kanıtı; specialist branch/job etkinleşmeden adapter dosyalarına dokunma.
 5. **PERF-001 (specialist-owned):** viewport p95, scene-update ve memory baseline'ını tekrarlanabilir şekilde ölç; ölçülmemiş değerleri NOT MEASURED tut.

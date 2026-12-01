@@ -2697,3 +2697,90 @@ test("DOM-243 late project iteration failures discard accumulated parts and pres
   assert.equal(registeredReport.firstError, registeredMessage);
   assert.equal(registeredReport.result, null);
 });
+
+
+test("DOM-306 explicit edge-band catalogue resolves stable IDs without changing the assignment unit", () => {
+  const request = createRequest("cab-dom306-catalog");
+  request.profile.edgeBandingByGroup.top.top = true;
+
+  const report = calculateCabinetProjectProductionWithDiagnostics({
+    schemaVersion: 1,
+    furniture: [request],
+    edgeBandingCatalog: [{ id: "pvc-white", name: "PVC Beyaz" }],
+    edgeBandingAssignments: [{
+      partId: "cab-dom306-catalog-top",
+      edge: "top",
+      edgeBandingId: "pvc-white",
+      unit: "m"
+    }]
+  });
+
+  assert.equal(report.status, "ready");
+  assert.equal(report.result?.parts.find((part) => part.id === "cab-dom306-catalog-top")
+    ?.edgeBandingByEdge?.top?.edgeBandingId, "pvc-white");
+  assert.equal(report.result?.parts.find((part) => part.id === "cab-dom306-catalog-top")
+    ?.edgeBandingByEdge?.top?.unit, "m");
+  assert.equal(report.canExport, false);
+});
+
+test("DOM-306 unknown Part and unknown edge-band catalogue references block the complete project", () => {
+  const request = createRequest("cab-dom306-reference");
+  request.profile.edgeBandingByGroup.top.top = true;
+
+  const report = calculateCabinetProjectProductionWithDiagnostics({
+    schemaVersion: 1,
+    furniture: [request],
+    edgeBandingCatalog: [{ id: "pvc-known", name: "PVC Bilinen" }],
+    edgeBandingAssignments: [
+      { partId: "missing-part", edge: "top", edgeBandingId: "pvc-known", unit: "mm" },
+      { partId: "cab-dom306-reference-top", edge: "top", edgeBandingId: "pvc-missing", unit: "m" }
+    ]
+  });
+
+  assert.equal(report.status, "blocked");
+  assert.equal(report.result, null);
+  assert.equal(report.blockedFurniture.some((item) =>
+    item.code === "invalid-edge-banding" && /missing-part.*proje üretim parçasında bulunamadı/.test(item.message)
+  ), true);
+  assert.equal(report.blockedFurniture.some((item) =>
+    item.code === "invalid-edge-banding" && /pvc-missing.*proje kataloğunda bulunamadı/.test(item.message)
+  ), true);
+});
+
+test("DOM-306 duplicate edge-band catalogue IDs are rejected even when labels differ", () => {
+  const report = calculateCabinetProjectProductionWithDiagnostics({
+    schemaVersion: 1,
+    furniture: [createRequest("cab-dom306-duplicate-catalog")],
+    edgeBandingCatalog: [
+      { id: "pvc-duplicate", name: "PVC Beyaz" },
+      { id: "pvc-duplicate", name: "PVC Siyah" }
+    ]
+  });
+
+  assert.equal(report.status, "blocked");
+  assert.equal(report.result, null);
+  assert.equal(report.blockedFurniture.some((item) =>
+    item.code === "invalid-edge-banding" && /katalog kimliği yineleniyor: pvc-duplicate/.test(item.message)
+  ), true);
+});
+
+test("DOM-306 legacy edge-band assignments without a catalogue remain calculable but explicitly non-exportable", () => {
+  const request = createRequest("cab-dom306-legacy");
+  request.profile.edgeBandingByGroup.top.top = true;
+
+  const report = calculateCabinetProjectProductionWithDiagnostics({
+    schemaVersion: 1,
+    furniture: [request],
+    edgeBandingAssignments: [{
+      partId: "cab-dom306-legacy-top",
+      edge: "top",
+      edgeBandingId: "pvc-legacy",
+      unit: "mm"
+    }]
+  });
+
+  assert.equal(report.status, "ready");
+  assert.ok(report.result);
+  assert.equal(report.canExport, false);
+  assert.ok(report.exportBlockers.some((message) => /katalog listesi verilmedi.*referansları doğrulanmadı/.test(message)));
+});
