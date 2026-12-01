@@ -3689,13 +3689,13 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Next:** DOM-296 (UI-owned) — implement project JSON v2 raw-text duplicate-key preflight; keep project v1 compatibility and unknown v2 envelope metadata, and preserve active project state on rejection.
 
 
-## 1 Aralık 2026 11:57 TRT — DOM-297 SHARED JSON PREFLIGHT (Actions pending)
+## 1 Aralık 2026 11:57 TRT — DOM-297 SHARED JSON PREFLIGHT (VERIFIED AND DEPLOYED)
 
 - **Base HEAD:** `80d4b1da70ef0be5b4905925a55191974c2e5797` on `dev/github-work`.
-- **Commit SHA:** GitHub commit sonucu alındıktan ve exact-SHA kontrolleri görüldükten sonra sonraki progress güncellemesinde kaydedilecek.
+- **Implementation commit SHA:** [dbf230534a52470a3959d30a652b3b8cb0576095](https://github.com/Taylan789/MobilyaCAD/commit/dbf230534a52470a3959d30a652b3b8cb0576095).
 - **Teslimat:** Çağıranın verdiği nesting budget ile çalışan ortak, non-recursive raw-JSON duplicate-key preflight eklendi; standalone quote-history JSON v1 parser'ı bunu 65 frame (dış dosya zarfı + mevcut 64 history seviyesi) ile kullanıyor.
 - **Eklenen testler:** decoded literal/escaped duplicate; nested array; sibling object scope; string literal; açık derinlik sınırı; malformed input ve primitive root.
 - **Değişen dosyalar:** `domain/production/jsonDuplicateKeyPreflight.ts`, `domain/production/jsonDuplicateKeyPreflight.test.mjs`, `domain/production/projectQuoteRevisionFile.ts`, `docs/production-domain-contract.md`, `AI_COORDINATION.md`, `PRODUCT_ROADMAP.md`, `AI_PROGRESS.md`.
-- **Otomatik doğrulama:** exact-SHA CI, QA ve Pages bekleniyor. Önceki HEAD `80d4b1da70ef0be5b4905925a55191974c2e5797` için kontroller SUCCESS idi; bu, yeni commit'i doğrulamaz.
+- **Exact-SHA CI:** [#46612834830](https://github.com/Taylan789/MobilyaCAD/actions/runs/46612834830) SUCCESS — production TypeScript build ve lint geçti.\n- **Exact-SHA QA:** [#46612834839](https://github.com/Taylan789/MobilyaCAD/actions/runs/46612834839) SUCCESS — 644/644 unit + 981/981 shared-domain tests; yeni helper'ın 5 test grubu dahil; strict shared-domain TypeScript, lint (36 warnings / 0 errors), production build ve production-only audit (0 vulnerabilities) geçti.\n- **Exact-SHA Pages:** [#46612834761](https://github.com/Taylan789/MobilyaCAD/actions/runs/46612834761) SUCCESS — deployment log confirms pages_build_version `dbf230534a52470a3959d30a652b3b8cb0576095` at https://taylan789.github.io/MobilyaCAD/.
 - **Bilinen sınırlar:** UI-owned project JSON v1/v2 raw-text entegrasyonu dahil değil; browser file transfer, CSV adapter fidelity, viewport p95/memory ve fiziksel CNC/atölye kabulü doğrulanmadı. Specialist branch yok; specialist workflow job disabled.
 - **Sonraki adım:** DOM-296 UI sahibi ortak yardımcıyı JSON.parse öncesi tüketir; ardından DOM-298 domain regression project-v2 preflight ve mevcut 16 MiB/64-level atomikliğini doğrular.

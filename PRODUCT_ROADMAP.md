@@ -5200,7 +5200,7 @@ Sonraki adım: DOM-296 — frontend sahibinin project JSON v2 raw-text duplicate
 
 ## DOM-297 — Paylaşılan JSON duplicate-key preflight
 
-**Durum:** IMPLEMENTED — exact-SHA CI, QA ve Pages sonuçları bekleniyor.
+**Durum:** VERIFIED AND DEPLOYED — [commit dbf230534a52470a3959d30a652b3b8cb0576095](https://github.com/Taylan789/MobilyaCAD/commit/dbf230534a52470a3959d30a652b3b8cb0576095); CI [#46612834830](https://github.com/Taylan789/MobilyaCAD/actions/runs/46612834830), QA [#46612834839](https://github.com/Taylan789/MobilyaCAD/actions/runs/46612834839), Pages [#46612834761](https://github.com/Taylan789/MobilyaCAD/actions/runs/46612834761) SUCCESS. QA: 644/644 unit + 981/981 domain tests; strict TypeScript, lint 36 warnings/0 errors, production build and production-only audit 0 vulnerabilities; Pages deployed exact SHA to https://taylan789.github.io/MobilyaCAD/.
 
 **Kullanıcı akışı:** Project JSON v1/v2 dosyası veya standalone quote-history JSON v1 dosyası parse edilmeden önce aynı nesne içinde iki kez kullanılan, JSON escape'leri çözüldüğünde aynı olan anahtarlar tespit edilir.
 
