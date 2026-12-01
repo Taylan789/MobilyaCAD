@@ -772,7 +772,7 @@ Kanıtı bulunmayan ölçüm **NOT MEASURED** kalır; checklist tamamlanmadan ü
 
 | ID | Sahip | Durum / kabul kriteri | Bağımlılık |
 |---|---|---|---|
-| DOM-290 | Ürün Geliştirme | IMPLEMENTED — standalone history import strict file/history/revision schema and unknown-key rejection; target immutability; exact-SHA checks pending | DOM-289 |
+| DOM-290 | Ürün Geliştirme | VERIFIED AND DEPLOYED — [commit c39a421](https://github.com/Taylan789/MobilyaCAD/commit/c39a421713d626da5a44b4d4952e35ab93cdc994); CI #46569908221, QA #46569908096, Pages #46569908100 all SUCCESS; 630 frontend + 972 domain tests | DOM-289 |
 | DOM-291 | Ürün Geliştirme | PLANNED — reject duplicate JSON object keys before standalone history parsing to prevent cross-parser ambiguity | DOM-290 |
 | INT-003 | Arayüz Tasarımı | UI-owned — complete JSON v2 project startup/new/save/open envelope integration only on the frontend branch; keep PR [#206](https://github.com/Taylan789/MobilyaCAD/pull/206) isolated | DOM-151/DOM-152 domain contract |
 | INT-002 / PERF-001 | Entegrasyon/Performans | BLOCKED — adapter round-trip and measured 2D/3D baseline require the isolated specialist job/branch; do not edit specialist-owned files | Specialist job/branch |
@@ -5065,12 +5065,13 @@ The first implementation passed CI but QA found the new test assumed a material 
 
 ## DOM-290 — Standalone history JSON import'ta strict schema ve hedef proje atomikliği
 
-**Durum:** IMPLEMENTED — exact-SHA CI/QA/Pages verification pending.
+**Durum:** VERIFIED AND DEPLOYED — implementation/test commit [c39a421713d626da5a44b4d4952e35ab93cdc994](https://github.com/Taylan789/MobilyaCAD/commit/c39a421713d626da5a44b4d4952e35ab93cdc994); CI [#46569908221](https://github.com/Taylan789/MobilyaCAD/actions/runs/46569908221), QA [#46569908096](https://github.com/Taylan789/MobilyaCAD/actions/runs/46569908096), Pages [#46569908100](https://github.com/Taylan789/MobilyaCAD/actions/runs/46569908100) SUCCESS.
 
 - **Kullanıcı akışı:** Kullanıcı ayrı teklif revizyon geçmişi JSON v1 dosyasını, henüz history içermeyen project JSON v2 projesine aktarır. Dosyanın file/history/revision şeması veya alanları desteklenmiyorsa import hiçbir metadata'yı değiştirmeden reddedilmelidir.
-- **Kabul kriterleri:** Unsupported file schema v2, unknown file-envelope key, unsupported history schema v2, unsupported revision schema v2 ve unknown revision key senaryolarında standalone parser ve project import blocked döner; history ve project null kalır.
+- **Kabul kriterleri karşılandı:** Unsupported file schema v2, unknown file-envelope key, unsupported history schema v2, unsupported revision schema v2 ve unknown revision key senaryolarında standalone parser ve project import blocked döner; history ve project null kalır.
 - **Atomiklik / metadata:** Her hata senaryosunda hedef proje JSON'u değişmez; metadata, vendorExtension, own __proto__ verisi ve gerçek prototype korunur; history alanı eklenmez.
-- **Geriye uyumluluk:** Geçerli schema v1 dosyaları ve versionless legacy history mevcut validator sözleşmesini korur; schema migrasyonu veya unknown-field kırpma yapılmaz.
-- **10/10 checklist delta:** Güvenilirlik ve import/export alanında standalone file → history validator → empty project-v2 import zincirinin strict sürüm/alan reddi otomatik kapsama eklenir. CAD geometri/transform ve görünür UX bu dilimde değişmez; viewport p95/bellek NOT MEASURED; CNC/atölye kabulü operatör/üretici doğrulaması gerektirir.
+- **QA kanıtı:** 630/630 frontend + 972/972 domain tests; DOM-290 test #606 passed; strict shared-domain TypeScript; lint 36 warnings / 0 errors; production build; production-only audit 0 vulnerabilities.
+- **Pages:** exact pages_build_version c39a421713d626da5a44b4d4952e35ab93cdc994 deployed at https://taylan789.github.io/MobilyaCAD/.
+- **10/10 checklist delta:** Güvenilirlik ve import/export alanında standalone file → history validator → empty project-v2 import zincirinin strict sürüm/alan reddi otomatik kapsama eklendi. CAD geometri/transform ve görünür UX bu dilimde değişmedi; viewport p95/bellek NOT MEASURED; CNC/atölye kabulü operatör/üretici doğrulaması gerektirir.
 - **Bilinen sınırlar:** Bu test domain parser/import API'sini doğrular; browser file picker/download, filesystem persistence ve CSV adapter fidelity'yi kanıtlamaz. CNC standardı, fiyat veya malzeme varsayımı eklenmez.
 - **Sonraki görev:** DOM-291 — duplicate JSON object key'leri JSON.parse öncesi reddet; aynı dosyanın farklı parser'larda farklı yorumlanmasını önle.
