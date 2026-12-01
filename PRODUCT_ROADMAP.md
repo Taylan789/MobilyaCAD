@@ -5428,7 +5428,7 @@ Sonraki adım: DOM-296 — frontend sahibinin project JSON v2 raw-text duplicate
 
 ## DOM-306 — Proje üretim agregatöründe kenar bandı katalog referansları
 
-**Durum:** IMPLEMENTED — exact-SHA CI/QA/Pages verification pending. This domain contract does not claim that the UI project-file consumer or live catalogue persistence is complete.
+**Durum:** VERIFIED AND DEPLOYED — implementation [commit 78f3f35](https://github.com/Taylan789/MobilyaCAD/commit/78f3f35f66b05c0948d3e370e5b173aac9b7d067); CI [#46695735153](https://github.com/Taylan789/MobilyaCAD/actions/runs/46695735153), QA [#46695735294](https://github.com/Taylan789/MobilyaCAD/actions/runs/46695735294), Pages [#46695735374](https://github.com/Taylan789/MobilyaCAD/actions/runs/46695735374) SUCCESS. QA: 662/662 unit + 1004/1004 shared-domain tests; strict TypeScript, lint 36 warnings/0 errors, production build and audit 0 vulnerabilities; exact Pages SHA deployed. This domain contract does not claim that the UI project-file consumer or live catalogue persistence is complete.
 
 **Kullanıcı akışı:** Proje üretim hesabı, açık kenar bandı atamalarını kullanıcı kataloğundaki kararlı kimliklerle doğrular. Her atama gerçek bir üretim Part'ına ve gerçekten bantlı bir dış/iç kenara bağlanır; katalog kimliği de aynı proje kataloğunda bulunur.
 
