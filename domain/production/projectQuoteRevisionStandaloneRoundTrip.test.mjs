@@ -1425,8 +1425,11 @@ test("DOM-292 duplicate-key preflight respects the 1 MiB file and 64-level histo
 test("DOM-294 standalone import and project-v2 reopen preserve source-map and source-integrity audits", () => {
   const mixedHistory = structuredClone(sourceHistory);
   delete mixedHistory.revisions[0].sourceIntegrityVersion;
+  const validatedMixedHistory = validateProjectQuoteRevisionHistory(mixedHistory);
+  assert.equal(validatedMixedHistory.status, "ready", validatedMixedHistory.diagnostics.join(" | "));
+  assert.ok(validatedMixedHistory.history);
 
-  const sourceMapBefore = calculateProjectQuoteRevisionSourceMapAudit(mixedHistory);
+  const sourceMapBefore = calculateProjectQuoteRevisionSourceMapAudit(validatedMixedHistory.history);
   assert.equal(sourceMapBefore.status, "ready", sourceMapBefore.diagnostics.join(" | "));
   assert.ok(sourceMapBefore.audit);
   assert.equal(sourceMapBefore.audit.revisionCount, 2);
@@ -1437,7 +1440,7 @@ test("DOM-294 standalone import and project-v2 reopen preserve source-map and so
   assert.ok(sourceMapBefore.audit.totals.lineCount > 0);
   assert.ok(sourceMapBefore.audit.totals.sourceReferenceLineCount > 0);
 
-  const integrityBefore = calculateProjectQuoteRevisionSourceIntegrityAudit(mixedHistory);
+  const integrityBefore = calculateProjectQuoteRevisionSourceIntegrityAudit(validatedMixedHistory.history);
   assert.equal(integrityBefore.status, "ready", integrityBefore.diagnostics.join(" | "));
   assert.ok(integrityBefore.audit);
   assert.equal(integrityBefore.audit.strictRevisionCount, 1);
@@ -1447,13 +1450,13 @@ test("DOM-294 standalone import and project-v2 reopen preserve source-map and so
     [null, 1]
   );
 
-  const exported = serializeProjectQuoteRevisionHistoryFile(mixedHistory);
+  const exported = serializeProjectQuoteRevisionHistoryFile(validatedMixedHistory.history);
   assert.equal(exported.status, "ready", exported.diagnostics.join(" | "));
   assert.ok(exported.json);
   const parsed = parseProjectQuoteRevisionHistoryFile(exported.json);
   assert.equal(parsed.status, "ready", parsed.diagnostics.join(" | "));
   assert.ok(parsed.history);
-  assert.deepEqual(parsed.history, mixedHistory);
+  assert.deepEqual(parsed.history, validatedMixedHistory.history);
 
   const emptyProject = {
     format: "MobilyaCAD",

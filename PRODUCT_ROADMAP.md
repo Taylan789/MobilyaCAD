@@ -5163,7 +5163,7 @@ The domain standalone quote-history v1 parser now provides a tested duplicate-de
 
 A mixed legacy/strict quote-history regression now compares source-map and source-integrity audit snapshots before standalone JSON v1 serialization and after import into an empty project JSON v2 envelope followed by JSON save/reopen. It also verifies legacy marker absence, strict marker preservation, source references, immutable target input and unknown vendor metadata preservation.
 
-**Acceptance criteria:** both audit APIs return ready; revision order and `sourceIntegrityVersion` values remain `[null, 1]`; source-map totals and revision details are unchanged; strict/legacy counts remain 1/1; failed or partial import is never accepted. Exact-SHA CI, QA, production build and Pages evidence must be recorded before marking the slice verified.
+**Acceptance criteria:** both audit APIs return ready; revision order and `sourceIntegrityVersion` values remain `[null, 1]`; source-map totals and revision details are unchanged; strict/legacy counts remain 1/1; failed or partial import is never accepted. Initial exact-SHA CI [#46591980711](https://github.com/Taylan789/MobilyaCAD/actions/runs/46591980711) passed, but QA [#46591980869](https://github.com/Taylan789/MobilyaCAD/actions/runs/46591980869) exposed a test-fixture expectation mismatch (the validator adds root schemaVersion 1); the test now compares the normalized validated history. Pages build [#46591980726](https://github.com/Taylan789/MobilyaCAD/actions/runs/46591980726) succeeded but its CI/QA gate correctly prevented deployment. The corrected commit must pass exact-SHA CI, QA, production build and Pages before the slice is marked verified.
 
 ### 10/10 checklist delta
 
