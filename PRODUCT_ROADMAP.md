@@ -5219,7 +5219,7 @@ Sonraki adım: DOM-296 — frontend sahibinin project JSON v2 raw-text duplicate
 5. **DOM-298 (domain):** UI consumer integration sonrasında project-v2 import sınırında shared preflight, 16 MiB/64-level resource guard ve immutable target-state testlerini çapraz doğrula.
 
 
-## 1 Aralık 2026 12:24 TRT — DOM-299: kaynak eşleme JSON import güvenliği (IMPLEMENTED; Actions pending)
+## 1 Aralık 2026 12:34 TRT — DOM-299: kaynak eşleme JSON import güvenliği (VERIFIED AND DEPLOYED — [commit 477a1f4a0a76000bea048831dac307c930987a13](https://github.com/Taylan789/MobilyaCAD/commit/477a1f4a0a76000bea048831dac307c930987a13))
 
 **Kullanıcı akışı:** Kullanıcı, teklif revizyonları arasındaki provenance-only source-map comparison JSON v1 dosyasını içe aktarır. Aynı JSON nesnesinde yinelenen anahtar varsa dosya doğrulayıcıya tekilleştirilmiş değer olarak ulaşmamalı; import fail-closed kalmalıdır.
 
@@ -5232,7 +5232,9 @@ Sonraki adım: DOM-296 — frontend sahibinin project JSON v2 raw-text duplicate
 
 **Otomatik test kapsamı:** valid serialize/parse round-trip ve freeze; literal/escaped envelope duplicate; nested duplicate; en derin kabul edilen scanner frame; sibling-scope tekrarları; malformed JSON; UTF-8 1 MiB sınırı.
 
-**10/10 checklist delta:** Güvenilirlik / import-export: standalone source-map comparison parser'ındaki duplicate-key parser differential riski kapatıldı (exact-SHA Actions sonucu bekleniyor). CAD Core/UX ve viewport performansı bu dilimde değişmedi. CNC/makine/atölye doğrulaması bu JSON güvenlik diliminin kapsamı değildir.
+**Exact-SHA Actions:** CI [#46617593427](https://github.com/Taylan789/MobilyaCAD/actions/runs/46617593427) SUCCESS; QA [#46617593449](https://github.com/Taylan789/MobilyaCAD/actions/runs/46617593449) SUCCESS — 644/644 frontend + 986/986 domain, DOM-299 test #666–670, strict domain TypeScript, lint 36 warnings/0 errors, production build ve audit 0 vulnerabilities; Pages [#46617593444](https://github.com/Taylan789/MobilyaCAD/actions/runs/46617593444) SUCCESS ve exact `pages_build_version=477a1f4a0a76000bea048831dac307c930987a13` ile https://taylan789.github.io/MobilyaCAD/ adresine dağıtıldı.
+
+**10/10 checklist delta:** Güvenilirlik / import-export: standalone source-map comparison parser'ındaki duplicate-key parser differential riski exact-SHA CI/QA ile doğrulandı ve test sitesine dağıtıldı. CAD Core/UX ve viewport performansı bu dilimde değişmedi. CNC/makine/atölye doğrulaması bu JSON güvenlik diliminin kapsamı değildir.
 
 **Bilinen sınırlar:** Bu, domain standalone source-map comparison JSON v1 parser'ıdır; frontend project JSON v1/v2 browser raw-text yükleyicisi DOM-296 UI sahibindedir. Project-v2 16 MiB/64-level + target immutability çapraz doğrulaması DOM-298 için UI tüketimi beklenir. CSV adapter round-trip ve viewport p95/memory ölçülmedi.
 
