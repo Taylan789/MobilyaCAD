@@ -3563,3 +3563,16 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **AI Developer:** [run #46546494956](https://github.com/Taylan789/MobilyaCAD/actions/runs/46546494956) failed before product work on OpenRouter free-tier HTTP 429; its response header resets at 2 December 2026 03:00 TRT. No rerun, paid fallback or credential/setting change.
 - **Parallel ownership:** no frontend, adapter/benchmark-owned files, workflow, secret/setting, helper-agent branch or main file changed. The Integration/Performance job remains disabled and no specialist branch exists; INT-002/PERF-001 and QA-003 remain blocked. UI-owned INT-003 remains separate.
 - **Next:** DOM-290 — strict standalone history JSON import schema/key rejection with target-project immutability.
+
+
+## 1 Aralık 2026 06:32 TRT — DOM-289 VERIFIED / DOM-290 IMPLEMENTED
+
+- **Base HEAD:** 15d8abb519565019e2606afefa1f14a669110b95 on dev/github-work.
+- **DOM-289 verification:** CI [#46562478495](https://github.com/Taylan789/MobilyaCAD/actions/runs/46562478495) SUCCESS; QA [#46562478510](https://github.com/Taylan789/MobilyaCAD/actions/runs/46562478510) SUCCESS — 630/630 frontend + 971/971 domain tests, strict shared-domain TypeScript, lint 36 warnings/0 errors, production build, production-only audit 0 vulnerabilities; Pages [#46562478482](https://github.com/Taylan789/MobilyaCAD/actions/runs/46562478482) SUCCESS and exact pages_build_version 15d8abb519565019e2606afefa1f14a669110b95 deployed.
+- **DOM-290 delivery:** Added one integration regression covering five malformed standalone history JSON inputs: unsupported file schema v2, unknown envelope key, unsupported history schema v2, unsupported revision schema v2 and unknown revision key. Each case must block both parser and project import, return null history/project, and preserve the empty target project's serialized JSON, metadata, vendor extension, own __proto__ data and actual prototype.
+- **Changed files:** domain/production/projectQuoteRevisionProjectFile.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md, AI_PROGRESS.md.
+- **Checks for new commit:** exact-SHA CI/QA/Pages pending. The regression has not yet been run by Actions; no successful test or deployment is claimed.
+- **Known limits:** This locks the existing domain parser/import contract; no runtime arithmetic or frontend behavior changed. Browser file transfer, filesystem persistence, CSV adapter fidelity, viewport p95/memory, nesting/kerf, CNC compatibility and physical workshop acceptance remain unverified.
+- **AI Developer:** run [#46569111577](https://github.com/Taylan789/MobilyaCAD/actions/runs/46569111577) failed before product work on OpenRouter free-model daily HTTP 429 (limit 50, remaining 0; reset 2 December 2026 03:00 TRT). No rerun, paid fallback, credential or workflow-setting change.
+- **Parallel ownership:** UI PR [#364](https://github.com/Taylan789/MobilyaCAD/pull/364) remains separate; no frontend files changed. Integration/Performance job is disabled and no specialist branch/PR is verified; INT-002/PERF-001 and QA-003 remain blocked on adapter evidence. No helper branch or main file changed.
+- **Next:** DOM-291 — reject duplicate JSON object keys before standalone history JSON parsing to prevent parser differential ambiguity.

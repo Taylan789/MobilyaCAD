@@ -772,13 +772,13 @@ Kanıtı bulunmayan ölçüm **NOT MEASURED** kalır; checklist tamamlanmadan ü
 
 | ID | Sahip | Durum / kabul kriteri | Bağımlılık |
 |---|---|---|---|
-| DOM-161 | Ürün Geliştirme | VERIFIED — [commit 279067c7](https://github.com/Taylan789/MobilyaCAD/commit/279067c73135e19e36392be76f0fb2ca75e206cc); CI #45563745096, QA #45563745095, Pages #45563745097 successful; 277 frontend + 754 domain tests; exact-SHA test site deployed | DOM-160 |
-| INT-003 | Arayüz Tasarımı | OPEN DRAFT [PR #206](https://github.com/Taylan789/MobilyaCAD/pull/206) — editor startup/new/save/open must retain v2 envelope and unknown metadata before merge | DOM-151/DOM-152 domain contract |
-| DOM-153 | Ürün Geliştirme | PLANNED after INT-003 — append → save → reopen → append preserves revision chain and immutable pricing snapshots | INT-003 |
-| INT-001 | Arayüz + Ürün | READY — connect canonical production report to editor and block unsupported geometry export; exact-SHA round-trip/export-block tests | Production-domain contract |
-| INT-002 / PERF-001 | Entegrasyon/Performans | READY but specialist execution not verified — adapter round-trip plus measured 2D/3D baseline on isolated branch; do not duplicate owner files | Isolated specialist job/branch |
+| DOM-290 | Ürün Geliştirme | IMPLEMENTED — standalone history import strict file/history/revision schema and unknown-key rejection; target immutability; exact-SHA checks pending | DOM-289 |
+| DOM-291 | Ürün Geliştirme | PLANNED — reject duplicate JSON object keys before standalone history parsing to prevent cross-parser ambiguity | DOM-290 |
+| INT-003 | Arayüz Tasarımı | UI-owned — complete JSON v2 project startup/new/save/open envelope integration only on the frontend branch; keep PR [#206](https://github.com/Taylan789/MobilyaCAD/pull/206) isolated | DOM-151/DOM-152 domain contract |
+| INT-002 / PERF-001 | Entegrasyon/Performans | BLOCKED — adapter round-trip and measured 2D/3D baseline require the isolated specialist job/branch; do not edit specialist-owned files | Specialist job/branch |
+| QA-003 | Kalite Denetimi | BLOCKED — wait for exact-SHA INT-001/INT-002 adapter and end-to-end export evidence | INT-001 + INT-002 |
 
-QA-003 remains blocked until INT-001 and INT-002 evidence exists. The Integration/Performance workflow job is currently disabled; no specialist branch or PR is verified, so no agent delivery is claimed.
+The Integration/Performance workflow job remains disabled and no specialist branch or PR is verified. UI-owned work remains isolated; no domain agent claims those tasks.
 
 ## DOM-115 — Blocked mixed-family provenance reconciliation (VERIFIED 22 November 2026)
 
@@ -5055,12 +5055,22 @@ The first implementation passed CI but QA found the new test assumed a material 
 
 ## DOM-289 — Project JSON v2 restore'da quote-history şema ve revision alanlarını fail-closed doğrulama
 
+**Durum:** VERIFIED AND DEPLOYED — implementation [aac3028884e08be23a3187e9d9e1188710cff8e2](https://github.com/Taylan789/MobilyaCAD/commit/aac3028884e08be23a3187e9d9e1188710cff8e2); descendant HEAD [15d8abb519565019e2606afefa1f14a669110b95](https://github.com/Taylan789/MobilyaCAD/commit/15d8abb519565019e2606afefa1f14a669110b95), CI [#46562478495](https://github.com/Taylan789/MobilyaCAD/actions/runs/46562478495), QA [#46562478510](https://github.com/Taylan789/MobilyaCAD/actions/runs/46562478510), Pages [#46562478482](https://github.com/Taylan789/MobilyaCAD/actions/runs/46562478482) SUCCESS.
+
+- History schema v2, revision schema v2 and unknown revision key all fail closed at project-v2 restore; read + append return blocked/null and leave input unchanged.
+- Versionless legacy history remains readable. Unknown project metadata and own JSON __proto__ data remain intact; no prototype pollution.
+- QA on exact descendant HEAD: 630/630 frontend + 971/971 domain tests; strict shared-domain TypeScript; lint 36 warnings / 0 errors; production build; production-only audit 0 vulnerabilities.
+- Pages log confirms exact pages_build_version=15d8abb519565019e2606afefa1f14a669110b95 at https://taylan789.github.io/MobilyaCAD/.
+- Browser file transfer, filesystem persistence, CSV adapter fidelity, viewport p95/memory, nesting/kerf, CNC compatibility and physical workshop acceptance remain unverified.
+
+## DOM-290 — Standalone history JSON import'ta strict schema ve hedef proje atomikliği
+
 **Durum:** IMPLEMENTED — exact-SHA CI/QA/Pages verification pending.
 
-- **Kullanıcı akışı:** Kullanıcı teklif revizyonları içeren project JSON v2 dosyasını kaydedip yeniden açar; restore edilmiş geçmişin şema sürümü veya revision alanları bozuksa geçmiş okunmamalı ve yeni revision append edilmemelidir.
-- **Kabul kriterleri:** History schema v2, revision schema v2 ve unknown revision key ayrı test senaryolarında read + append için blocked ve null sonuç verir; hiçbir kısmi geçmiş üretilmez.
-- **Geriye uyumluluk:** Schema v1 desteklenir; versionless legacy history mevcut validator davranışına uygun biçimde okunabilir kalır.
-- **Veri bütünlüğü:** Hata yollarında JSON byte-stable; metadata, vendorExtension ve own __proto__ alanı korunur; prototype pollution oluşmaz.
-- **10/10 checklist delta:** Teklif geçmişi restore güvenilirliğinde unsupported schema / unknown key fail-closed davranışı otomatik test kapsamına alınır. Browser file picker/download, CSV adapter fidelity, viewport p95/bellek, nesting/kerf ve fiziksel CNC kabulü bu dilimle ölçülmez.
-- **Bağımlılıklar/risk:** Yeni revision schema sürümü ancak açık migrasyon/validator ve fixture testleriyle eklenmelidir; bilinmeyen revision alanı sessizce düşürülmez. Domain validator mevcut strict allowlist davranışını korur.
-- **Sonraki görev:** DOM-290 — aynı strict sürüm/anahtar doğrulamasını standalone history JSON import sınırında, target immutability ile doğrula.
+- **Kullanıcı akışı:** Kullanıcı ayrı teklif revizyon geçmişi JSON v1 dosyasını, henüz history içermeyen project JSON v2 projesine aktarır. Dosyanın file/history/revision şeması veya alanları desteklenmiyorsa import hiçbir metadata'yı değiştirmeden reddedilmelidir.
+- **Kabul kriterleri:** Unsupported file schema v2, unknown file-envelope key, unsupported history schema v2, unsupported revision schema v2 ve unknown revision key senaryolarında standalone parser ve project import blocked döner; history ve project null kalır.
+- **Atomiklik / metadata:** Her hata senaryosunda hedef proje JSON'u değişmez; metadata, vendorExtension, own __proto__ verisi ve gerçek prototype korunur; history alanı eklenmez.
+- **Geriye uyumluluk:** Geçerli schema v1 dosyaları ve versionless legacy history mevcut validator sözleşmesini korur; schema migrasyonu veya unknown-field kırpma yapılmaz.
+- **10/10 checklist delta:** Güvenilirlik ve import/export alanında standalone file → history validator → empty project-v2 import zincirinin strict sürüm/alan reddi otomatik kapsama eklenir. CAD geometri/transform ve görünür UX bu dilimde değişmez; viewport p95/bellek NOT MEASURED; CNC/atölye kabulü operatör/üretici doğrulaması gerektirir.
+- **Bilinen sınırlar:** Bu test domain parser/import API'sini doğrular; browser file picker/download, filesystem persistence ve CSV adapter fidelity'yi kanıtlamaz. CNC standardı, fiyat veya malzeme varsayımı eklenmez.
+- **Sonraki görev:** DOM-291 — duplicate JSON object key'leri JSON.parse öncesi reddet; aynı dosyanın farklı parser'larda farklı yorumlanmasını önle.

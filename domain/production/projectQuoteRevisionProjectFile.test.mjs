@@ -493,6 +493,89 @@ test("DOM-289 project JSON v2 restore rejects unsupported history/revision schem
 });
 
 
+test("DOM-290 standalone history import rejects unsupported versions and unknown keys atomically", () => {
+  const sourceProject = createV2Project();
+  const sourceAppend = appendProjectQuoteRevisionToProjectFile(sourceProject, createRevision({
+    revisionId: "dom-290-r1",
+    createdAt: "2026-12-01T06:00:00+03:00"
+  }));
+  assert.equal(sourceAppend.status, "ready", sourceAppend.diagnostics.join(" | "));
+  assert.ok(sourceAppend.history);
+
+  const standalone = serializeProjectQuoteRevisionHistoryFile(sourceAppend.history);
+  assert.equal(standalone.status, "ready", standalone.diagnostics.join(" | "));
+  assert.ok(standalone.json);
+  const validFile = JSON.parse(standalone.json);
+  const malformedCases = [
+    {
+      name: "unsupported standalone file schema version",
+      diagnostic: /Desteklenmeyen teklif revizyon geçmişi dosya sürümü/,
+      mutate(file) { file.schemaVersion = 2; }
+    },
+    {
+      name: "unknown standalone envelope field",
+      diagnostic: /desteklenmeyen alan: futureEnvelopeField/,
+      mutate(file) { file.futureEnvelopeField = { producer: "future-module:v1" }; }
+    },
+    {
+      name: "unsupported embedded history schema version",
+      diagnostic: /desteklenen şema sürümünü kullanmalıdır/,
+      mutate(file) { file.history.schemaVersion = 2; }
+    },
+    {
+      name: "unsupported embedded revision schema version",
+      diagnostic: /desteklenen revizyon şemasını kullanmalıdır/,
+      mutate(file) { file.history.revisions[0].schemaVersion = 2; }
+    },
+    {
+      name: "unknown embedded revision field",
+      diagnostic: /desteklenmeyen alan içeriyor: futureRevisionField/,
+      mutate(file) { file.history.revisions[0].futureRevisionField = { producer: "future-module:v1" }; }
+    }
+  ];
+
+  for (const malformedCase of malformedCases) {
+    const malformedFile = structuredClone(validFile);
+    malformedCase.mutate(malformedFile);
+    const malformedJson = JSON.stringify(malformedFile);
+
+    const parsed = parseProjectQuoteRevisionHistoryFile(malformedJson);
+    assert.equal(parsed.status, "blocked", malformedCase.name);
+    assert.equal(parsed.history, null, malformedCase.name);
+    assert.match(parsed.diagnostics.join(" | "), malformedCase.diagnostic, malformedCase.name);
+
+    const target = createV2Project({
+      metadata: { owner: "workshop", custom: { label: "preserve" } },
+      vendorExtension: { name: "custom", version: 5 }
+    });
+    Object.defineProperty(target, "__proto__", {
+      value: { envelopeMarker: "dom-290-preserved" },
+      enumerable: true,
+      configurable: true,
+      writable: true
+    });
+    const targetBefore = JSON.stringify(target);
+
+    const imported = importProjectQuoteRevisionHistoryFileIntoProject(target, malformedJson);
+    assert.equal(imported.status, "blocked", malformedCase.name);
+    assert.equal(imported.project, null, malformedCase.name);
+    assert.equal(imported.history, null, malformedCase.name);
+    assert.match(imported.diagnostics.join(" | "), malformedCase.diagnostic, malformedCase.name);
+    assert.equal(JSON.stringify(target), targetBefore, malformedCase.name);
+    assert.equal(Object.hasOwn(target, PROJECT_QUOTE_REVISION_HISTORY_FIELD), false, malformedCase.name);
+    assert.deepEqual(target.metadata, { owner: "workshop", custom: { label: "preserve" } });
+    assert.deepEqual(target.vendorExtension, { name: "custom", version: 5 });
+
+    const prototypeData = Object.getOwnPropertyDescriptor(target, "__proto__");
+    assert.ok(prototypeData);
+    assert.equal("value" in prototypeData, true);
+    assert.deepEqual(prototypeData.value, { envelopeMarker: "dom-290-preserved" });
+    assert.equal(Object.getPrototypeOf(target), Object.prototype);
+    assert.equal(({}).envelopeMarker, undefined);
+  }
+});
+
+
 test("v2 kararlı projectId olmadan ve desteklenmeyen proje sürümleriyle kullanılamaz", () => {
   const missingId = readProjectQuoteRevisionHistoryFromProjectFile(createV2Project({
     projectId: undefined
