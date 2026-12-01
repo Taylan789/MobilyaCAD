@@ -33,8 +33,7 @@ test("orthographic presets disclose the signed world axis used by the camera rig
   for (const [axis, label, orientation, icon, description] of presets) {
     const button = cameraButton(axis);
     assert.ok(button.includes(`aria-label="${label} görünüş"`));
-    assert.ok(button.includes(`aria-description="${description}"`));
-    assert.ok(button.includes(`title="${label} görünüş · ${axis}"`));
+        assert.ok(button.includes(`title="${label} görünüş · ${axis}"`));
     assert.ok(button.includes(`onClick={() => selectCameraView("${orientation}")}`));
     assert.ok(button.includes(`<${icon} aria-hidden="true" />`));
     assert.ok(button.includes(`className="cad-viewport-camera-tools__axis" aria-hidden="true">${axis}</small>`));

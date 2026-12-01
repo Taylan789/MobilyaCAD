@@ -666,7 +666,6 @@ export default function Scene3D({
           type="button"
           className={activeView === "top" ? "is-active" : ""}
           aria-label="Üst görünüş"
-          aria-description="Kamera +Y eksenine bakar"
           aria-pressed={activeView === "top"}
           title="Üst görünüş · Y+"
           data-view-axis="Y+"
@@ -680,7 +679,6 @@ export default function Scene3D({
           type="button"
           className={activeView === "front" ? "is-active" : ""}
           aria-label="Ön görünüş"
-          aria-description="Kamera +Z eksenine bakar"
           aria-pressed={activeView === "front"}
           title="Ön görünüş · Z+"
           data-view-axis="Z+"
@@ -694,7 +692,6 @@ export default function Scene3D({
           type="button"
           className={activeView === "back" ? "is-active" : ""}
           aria-label="Arka görünüş"
-          aria-description="Kamera -Z eksenine bakar"
           aria-pressed={activeView === "back"}
           title="Arka görünüş · Z-"
           data-view-axis="Z-"
@@ -708,7 +705,6 @@ export default function Scene3D({
           type="button"
           className={activeView === "left" ? "is-active" : ""}
           aria-label="Sol görünüş"
-          aria-description="Kamera -X eksenine bakar"
           aria-pressed={activeView === "left"}
           title="Sol görünüş · X-"
           data-view-axis="X-"
@@ -722,7 +718,6 @@ export default function Scene3D({
           type="button"
           className={activeView === "right" ? "is-active" : ""}
           aria-label="Sağ görünüş"
-          aria-description="Kamera +X eksenine bakar"
           aria-pressed={activeView === "right"}
           title="Sağ görünüş · X+"
           data-view-axis="X+"
