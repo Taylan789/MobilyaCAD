@@ -291,3 +291,41 @@
     letter-spacing: .09em;
   }
 }
+
+/* UI-VIEWPORT-SELECTION-HIERARCHY-001 — connect the selected Part to its owning furniture in the live viewport HUD. */
+@container viewport-hud (max-width: 360px) {
+  .cad-viewport-selection-readout[data-selection-kind="part"] .cad-viewport-selection-readout__parent {
+    box-sizing: border-box;
+    margin-left: 2px;
+    padding: 4px 6px 0 8px;
+    border-top-color: rgba(195, 148, 112, .3);
+    border-left: 2px solid rgba(195, 148, 112, .62);
+    border-radius: 0 0 0 3px;
+    background: linear-gradient(90deg, rgba(195, 148, 112, .075), transparent 78%);
+    color: #d8b79c;
+  }
+
+  .cad-viewport-selection-readout[data-selection-kind="part"] .cad-viewport-selection-readout__parent::before {
+    color: #c39470;
+  }
+}
+
+@container viewport-hud (max-width: 224px) {
+  .cad-viewport-selection-readout[data-selection-kind="part"] .cad-viewport-selection-readout__parent {
+    margin-left: 1px;
+    padding: 3px 5px 0 7px;
+  }
+}
+
+@media (forced-colors: active) {
+  .cad-viewport-selection-readout[data-selection-kind="part"] .cad-viewport-selection-readout__parent {
+    color: CanvasText;
+    border-top-color: CanvasText;
+    border-left-color: Highlight;
+    background: Canvas;
+  }
+
+  .cad-viewport-selection-readout[data-selection-kind="part"] .cad-viewport-selection-readout__parent::before {
+    color: CanvasText;
+  }
+}
