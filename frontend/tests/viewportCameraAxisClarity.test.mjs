@@ -23,17 +23,18 @@ function cameraButton(axis) {
 
 test("orthographic presets disclose the signed world axis used by the camera rig", () => {
   const presets = [
-    ["Y+", "Üst", "top", "PanelTop"],
-    ["Z+", "Ön", "front", "PanelBottom"],
-    ["Z-", "Arka", "back", "Square"],
-    ["X-", "Sol", "left", "PanelLeft"],
-    ["X+", "Sağ", "right", "PanelRight"],
+    ["Y+", "Üst", "top", "PanelTop", "Kamera +Y eksenine bakar"],
+    ["Z+", "Ön", "front", "PanelBottom", "Kamera +Z eksenine bakar"],
+    ["Z-", "Arka", "back", "Square", "Kamera -Z eksenine bakar"],
+    ["X-", "Sol", "left", "PanelLeft", "Kamera -X eksenine bakar"],
+    ["X+", "Sağ", "right", "PanelRight", "Kamera +X eksenine bakar"],
   ];
 
-  for (const [axis, label, orientation, icon] of presets) {
+  for (const [axis, label, orientation, icon, description] of presets) {
     const button = cameraButton(axis);
     assert.ok(button.includes(`aria-label="${label} görünüş"`));
-    assert.ok(button.includes(`aria-description="Kamera ${axis} eksenine bakar"`) || button.includes(`aria-description="Kamera +Y eksenine bakar"`) || button.includes(`aria-description="Kamera -Z eksenine bakar"`) || button.includes(`aria-description="Kamera -X eksenine bakar"`));
+    assert.ok(button.includes(`aria-description="${description}"`));
+    assert.ok(button.includes(`title="${label} görünüş · ${axis}"`));
     assert.ok(button.includes(`onClick={() => selectCameraView("${orientation}")}`));
     assert.ok(button.includes(`<${icon} aria-hidden="true" />`));
     assert.ok(button.includes(`className="cad-viewport-camera-tools__axis" aria-hidden="true">${axis}</small>`));
@@ -54,9 +55,9 @@ test("side presets use distinct panel icons while the perspective command remain
   assert.match(scene, /aria-pressed=\{activeView === "perspective"\}/);
 });
 
-test("axis chips stay out of compact camera rails and respect accessibility modes", () => {
+test("axis chips compact without disappearing from the source contract and respect accessibility modes", () => {
   assert.match(styles, /UI-CAMERA-AXIS-CLARITY-001/);
-  assert.match(styles, /@container cad-viewport \(max-width: 900px\)[\s\S]*?\.cad-viewport-camera-tools__axis\s*\{[^}]*display:\s*none/s);
+  assert.match(styles, /@container cad-viewport \(max-width: 900px\)[\s\S]*?\.cad-viewport-camera-tools__axis\s*\{[^}]*visibility:\s*hidden/s);
   assert.match(styles, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.cad-viewport-camera-tools__axis[\s\S]*?transition:\s*none/s);
   assert.match(styles, /@media \(forced-colors: active\)[\s\S]*?\.cad-viewport-camera-tools__axis[\s\S]*?CanvasText/s);
 });
