@@ -872,3 +872,139 @@
     color: CanvasText;
   }
 }
+
+
+/* UI-MATERIAL-CATALOG-SCOPE-DISCLOSURE-001 — keep catalogue capability limits available without occupying the initial inventory workspace. */
+.mc-material-library__notice {
+  display: block;
+  min-width: 0;
+  margin: 0 0 14px;
+  padding: 0;
+  overflow: hidden;
+}
+
+.mc-material-library__notice > summary {
+  display: flex;
+  min-width: 0;
+  min-height: 40px;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 10px;
+  color: #c2d0d8;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.mc-material-library__notice > summary::-webkit-details-marker {
+  display: none;
+}
+
+.mc-material-library__notice > summary > svg:first-child {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+  margin: 0;
+  color: var(--mcl-steel);
+}
+
+.mc-material-library__notice-copy {
+  display: grid;
+  min-width: 0;
+  flex: 1 1 auto;
+  gap: 2px;
+}
+
+.mc-material-library__notice-copy strong {
+  color: #dce7ed;
+  font-size: 9px;
+  font-weight: 720;
+  letter-spacing: .035em;
+}
+
+.mc-material-library__notice-copy small {
+  min-width: 0;
+  overflow: hidden;
+  color: #91a5b1;
+  font-size: 8px;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+}
+
+.mc-material-library__notice > summary > svg:last-child {
+  width: 13px;
+  height: 13px;
+  flex: 0 0 auto;
+  margin: 0 1px 0 auto;
+  color: #8ea6b5;
+  transition: transform 140ms ease;
+}
+
+.mc-material-library__notice[open] > summary {
+  border-bottom: 1px solid rgba(145, 180, 202, .15);
+  background: rgba(145, 180, 202, .045);
+}
+
+.mc-material-library__notice[open] > summary > svg:last-child {
+  transform: rotate(180deg);
+}
+
+.mc-material-library__notice > summary:focus-visible {
+  outline: 2px solid #a9c7d8;
+  outline-offset: -3px;
+}
+
+.mc-material-library__notice > p {
+  margin: 0;
+  padding: 8px 10px 10px 33px;
+  color: #a9b8c1;
+  font-size: 9px;
+  line-height: 1.55;
+}
+
+@container material-catalog (max-width: 420px) {
+  .mc-material-library__notice > summary {
+    min-height: 42px;
+    align-items: flex-start;
+    padding: 9px;
+  }
+
+  .mc-material-library__notice > summary > svg:first-child {
+    margin-top: 1px;
+  }
+
+  .mc-material-library__notice > p {
+    padding: 8px 9px 10px 32px;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mc-material-library__notice > summary > svg:last-child {
+    transition: none;
+    transform: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .mc-material-library__notice {
+    border-color: CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+
+  .mc-material-library__notice > summary,
+  .mc-material-library__notice-copy strong,
+  .mc-material-library__notice-copy small,
+  .mc-material-library__notice > p {
+    color: CanvasText;
+  }
+
+  .mc-material-library__notice[open] > summary {
+    border-bottom-color: CanvasText;
+  }
+
+  .mc-material-library__notice > summary:focus-visible {
+    outline-color: Highlight;
+  }
+}
