@@ -288,3 +288,19 @@
     color: CanvasText;
   }
 }
+
+
+/* UI-PRODUCTION-MATERIAL-REGISTER-NARROW-DOCK-001 — keep live material metrics legible in narrow production docks. */
+@container production-materials (min-width: 361px) and (max-width: 480px) {
+  .mc-production__materials .mc-production__material-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 8px;
+  }
+
+  .mc-production__materials .mc-production__material-stats > div:nth-child(3) {
+    grid-column: 1 / -1;
+    padding: 6px 0 0;
+    border: 0;
+    border-top: 1px solid rgba(116, 151, 173, .25);
+  }
+}
