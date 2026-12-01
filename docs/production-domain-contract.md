@@ -2733,9 +2733,9 @@ Kaynak: `domain/production/projectProduction.ts`.
 
 Kaynak: `domain/production/bodyPanelMaterials.ts`.
 
-- Gövde panel malzeme kataloğu en fazla 10.000 yoğun kayıt kabul eder. Kayıtlar yalnızca own enumerable data-property alanları `id`, `name`, `category`, `thicknessesMm` ve `unit` taşıyabilir; düz JSON veya null-prototype nesne kabul edilir.
+- Gövde panel malzeme kataloğu en fazla 10.000 yoğun kayıt kabul eder. Kayıtlar yalnızca own enumerable data-property alanları `id`, `name`, `category`, `thicknessesMm` ve `unit` ile isteğe bağlı metin `decor` alanını taşıyabilir; düz JSON veya null-prototype nesne kabul edilir. `decor` yalnızca insan tarafından verilen etiket bilgisidir.
 - Katalog satır dizisinde sparse/accessor indeks, sembol/ek alan, özel prototip ve Proxy reflection hatası reddedilir. Alanlar descriptor üzerinden kopyalanır; getter çalıştırılmaz.
 - Her malzemenin `thicknessesMm` dizisi ayrıca en fazla 10.000 yoğun own-data indeks içermelidir. Sparse/accessor/özel prototipli dizi, yinelenen, sıfır, negatif veya sonlu olmayan kalınlık reddedilir.
-- `panelMaterialOverrides` yalnızca yedi bilinen panel grubunun own enumerable data-property alanlarını kabul eder. Accessor, symbol, özel prototip ve Proxy reflection hataları güvenli doğrulama hatası üretir; getter çalıştırılmaz.
+- `decor` alanı metin değilse reddedilir; dekor değeri fiyat, renk veya tedarikçi standardına dönüştürülmez. `panelMaterialOverrides` yalnızca yedi bilinen panel grubunun own enumerable data-property alanlarını kabul eder. Accessor, symbol, özel prototip ve Proxy reflection hataları güvenli doğrulama hatası üretir; getter çalıştırılmaz.
 - Hatalı katalog veya override, herhangi bir malzeme ataması çözülmeden reddedilir. Legacy `undefined` override ve katalog kimliği olmayan serbest metin Part davranışı korunur; varsayılan malzeme/kalınlık, fiyat, tedarikçi, fire veya CNC standardı eklenmez.
 - Ölçü birimi mm, Part quantity ve mevcut gövde panel grup eşlemesi değişmez. Bu dilim yalnızca domain veri sınırını sertleştirir; frontend JSON/CSV adapter entegrasyonu ve fiziksel üretim kabulü değildir.

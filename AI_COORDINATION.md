@@ -2090,3 +2090,11 @@ Bu dosya dört geliştirme/denetim rolünün ortak görev panosu ve entegrasyon 
 - Regex düzeltildi: 0–9 dışındaki geçerli sıralı indeksler yeniden kabul edilir; sparse/accessor/ek alan denetimleri korunur.
 - İlk Pages run [#46726711741](https://github.com/Taylan789/MobilyaCAD/actions/runs/46726711741) QA kapısında FAILURE ile durdu; hatalı SHA yayımlanmadı.
 - Düzeltme commit'i sonrası CI/QA/Pages yeni SHA üzerinde yeniden doğrulanacaktır. Testler değiştirilmedi veya zayıflatılmadı.
+
+
+### DOM-309 QA düzeltmesi 2 — 1 Aralık 2026 22:34 TRT
+
+- [QA #46726951238](https://github.com/Taylan789/MobilyaCAD/actions/runs/46726951238) 667/668 frontend testinde bir uyumluluk vakası buldu: gerçek frontend `MaterialCatalogEntry` isteğe bağlı metin `decor` alanını taşıyor; ilk domain allowlist bunu dışarıda bırakmıştı.
+- Domain sözleşmesi `decor?: string` olarak eşitlendi; değer yalnızca doğrulanıp hesap dışında bırakılır. Non-string decor reddedilir; fiyat/renk/tedarikçi çıkarımı yapılmaz.
+- Yeni domain testi optional decor uyumluluğunu ve non-string reddini kapsar. Frontend dosyaları değiştirilmedi.
+- Düzeltme sonrası exact-SHA CI/QA/Pages yeniden bekleniyor.

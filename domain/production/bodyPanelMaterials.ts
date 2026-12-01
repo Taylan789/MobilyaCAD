@@ -28,6 +28,8 @@ export interface BodyPanelMaterialCatalogEntry {
   id: string;
   name: string;
   category: "panel";
+  /** Optional human-readable decor label; no colour or supplier standard is inferred. */
+  decor?: string;
   thicknessesMm: readonly number[];
   unit: "mm";
 }
@@ -41,7 +43,7 @@ export interface BodyPanelMaterialPart {
 }
 
 const materialIdPattern = /^[a-z0-9][a-z0-9._-]{0,63}$/;
-const bodyPanelMaterialCatalogKeys = new Set(["id", "name", "category", "thicknessesMm", "unit"]);
+const bodyPanelMaterialCatalogKeys = new Set(["id", "name", "category", "decor", "thicknessesMm", "unit"]);
 const maxBodyPanelMaterialCatalogEntries = 10_000;
 const maxBodyPanelThicknessEntries = 10_000;
 
@@ -260,6 +262,9 @@ function normalizeMaterialCatalog(
     }
     if (entry.category !== "panel" || entry.unit !== "mm") {
       throw createSafeValidationError(`${id} yalnızca mm birimli panel malzemesi olabilir.`);
+    }
+    if (entry.decor !== undefined && typeof entry.decor !== "string") {
+      throw createSafeValidationError(`${id} dekor etiketi metin olmalıdır.`);
     }
 
     const thicknessesMm = copyDenseBodyPanelThicknesses(entry.thicknessesMm, id);

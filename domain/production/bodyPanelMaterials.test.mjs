@@ -349,3 +349,18 @@ test("null-prototype panel malzeme katalog ve override kayıtları desteklenir",
   assert.equal(resolved[0].materialId, "mdf-8");
   assert.equal(resolved[0].material, "MDF Lam 8");
 });
+
+
+test("panel malzeme kataloğu isteğe bağlı dekor metnini kabul eder ve yanlış türü reddeder", () => {
+  assert.doesNotThrow(() => resolveBodyPanelMaterialAssignments(
+    [part("cab-top", "top", 18)],
+    {},
+    [{ ...materials[0], decor: "Mat Beyaz" }]
+  ));
+
+  assert.throws(() => resolveBodyPanelMaterialAssignments(
+    [part("cab-top", "top", 18)],
+    {},
+    [{ ...materials[0], decor: { label: "Mat Beyaz" } }]
+  ), /dekor etiketi metin olmalıdır/);
+});
