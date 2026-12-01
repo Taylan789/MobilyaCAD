@@ -76,3 +76,62 @@ test("serializer blocks provenance beyond 10,000 IDs and parser blocks 5 MB inpu
   assert.equal(serializeProjectEdgeBandingConsumptionFile([tooMany]).status, "blocked");
   assert.equal(parseProjectEdgeBandingConsumptionFile(" ".repeat(5_000_001)).status, "blocked");
 });
+
+
+test("DOM-303 rejects duplicate decoded JSON keys before parsing and returns no partial groups", () => {
+  const serialized = serializeProjectEdgeBandingConsumptionFile(groups());
+  assert.equal(serialized.status, "ready");
+  assert.ok(serialized.json);
+
+  const duplicateEnvelope = serialized.json.replace(
+    '"schemaVersion":1',
+    '"schemaVersion":1,"schemaVersion":1'
+  );
+  const duplicateEscapedEnvelope = serialized.json.replace(
+    '"schemaVersion":1',
+    '"schemaVersion":1,"\\u0073chemaVersion":1'
+  );
+  const duplicateNestedUnits = serialized.json.replace(
+    '"totalLengthMm":"mm"',
+    '"totalLengthMm":"mm","totalLengthMm":"cm"'
+  );
+  const duplicateNestedGroup = serialized.json.replace(
+    '"totalLengthMm":400',
+    '"totalLengthMm":400,"totalLengthMm":400'
+  );
+
+  for (const value of [
+    duplicateEnvelope,
+    duplicateEscapedEnvelope,
+    duplicateNestedUnits,
+    duplicateNestedGroup
+  ]) {
+    const parsed = parseProjectEdgeBandingConsumptionFile(value);
+    assert.equal(parsed.status, "blocked");
+    assert.equal(parsed.file, null);
+    assert.equal(parsed.groups, null);
+    assert.deepEqual(parsed.diagnostics, [
+      "Kenar bandı dosyası yinelenen JSON nesne anahtarı içeriyor."
+    ]);
+  }
+});
+
+test("DOM-303 allows repeated field names in separate directional group objects", () => {
+  const serialized = serializeProjectEdgeBandingConsumptionFile(groups());
+  assert.equal(serialized.status, "ready");
+  assert.ok(serialized.json);
+
+  const parsed = parseProjectEdgeBandingConsumptionFile(serialized.json);
+  assert.equal(parsed.status, "ready");
+  assert.deepEqual(parsed.groups, groups());
+  assert.ok((parsed.groups?.length ?? 0) > 1);
+});
+
+test("DOM-303 keeps the 5 MB character guard ahead of duplicate-key scanning", () => {
+  const oversizedDuplicate = '{"schemaVersion":1,"schemaVersion":1}' + " ".repeat(5_000_001);
+  const parsed = parseProjectEdgeBandingConsumptionFile(oversizedDuplicate);
+  assert.equal(parsed.status, "blocked");
+  assert.equal(parsed.file, null);
+  assert.equal(parsed.groups, null);
+  assert.deepEqual(parsed.diagnostics, ["Kenar bandı JSON girdisi 5 MB sınırını aşıyor."]);
+});

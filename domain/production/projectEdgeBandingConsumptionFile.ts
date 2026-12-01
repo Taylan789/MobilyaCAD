@@ -1,4 +1,5 @@
 import type { ProjectEdgeBandingConsumptionSummary } from "./projectMaterialSummary.ts";
+import { preflightJsonDuplicateObjectKeys } from "./jsonDuplicateKeyPreflight.ts";
 
 export const PROJECT_EDGE_BANDING_CONSUMPTION_FILE_TYPE = "mobilyacad-edge-banding-consumption-summary" as const;
 export const PROJECT_EDGE_BANDING_CONSUMPTION_FILE_UNITS = Object.freeze({ totalLengthMm: "mm", totalQuantity: "group.unit" } as const);
@@ -21,6 +22,7 @@ const groupKeys = new Set(["edgeBandingId", "unit", "edge", "partLineCount", "to
 const edges = ["top", "bottom", "left", "right"] as const;
 const bandIdPattern = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 const maxJsonLength = 5_000_000, maxGroups = 1_000, maxIds = 10_000;
+const EDGE_BANDING_CONSUMPTION_JSON_SCAN_MAX_DEPTH = 64;
 type Edge = typeof edges[number];
 
 function isRecord(value: unknown): value is Record<string, unknown> { return typeof value === "object" && value !== null && !Array.isArray(value); }
@@ -114,6 +116,9 @@ export function serializeProjectEdgeBandingConsumptionFile(groups: readonly Proj
 export function parseProjectEdgeBandingConsumptionFile(input: unknown): ProjectEdgeBandingConsumptionFileParseResult {
   if (typeof input !== "string") return failParse("JSON girdi metin olmalıdır.");
   if (input.length > maxJsonLength) return failParse("Kenar bandı JSON girdisi 5 MB sınırını aşıyor.");
+  if (preflightJsonDuplicateObjectKeys(input, EDGE_BANDING_CONSUMPTION_JSON_SCAN_MAX_DEPTH) === "duplicate") {
+    return failParse("Kenar bandı dosyası yinelenen JSON nesne anahtarı içeriyor.");
+  }
   let value: unknown;
   try { value = JSON.parse(input); } catch { return failParse("Kenar bandı girdisi geçerli JSON değil."); }
   try {

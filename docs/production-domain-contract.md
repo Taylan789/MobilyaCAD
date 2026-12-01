@@ -2672,3 +2672,15 @@ Kaynak: domain/production/projectMaterialSummaryFile.ts.
 - Ayrı malzeme grubu nesnelerinde material, materialId, thicknessMm gibi alanların tekrarlanması geçerlidir; her nesnenin anahtar kümesi bağımsızdır.
 - JSON v1 zarfı, birim etiketleri, katalog kimliği, Part provenance, quantity, alan/hacim ve yönsel kenar bantlama kontrolleri değişmez. Serializer davranışı ve 5 MB karakter sınırı korunur.
 - Bu domain parser koruması frontend dosya yükleme akışını, CSV adapter round-trip'i veya CNC/atölye doğrulamasını tamamlamaz.
+
+
+## DOM-303 — Kenar bandı tüketim JSON v1 duplicate-key güvenliği
+
+Kaynak: `domain/production/projectEdgeBandingConsumptionFile.ts`.
+
+- `parseProjectEdgeBandingConsumptionFile`, mevcut 5.000.000 karakterlik JSON boyut sınırını uyguladıktan sonra ortak `preflightJsonDuplicateObjectKeys` yardımcısını `JSON.parse` öncesinde çağırır.
+- Aynı nesne kapsamındaki literal veya JSON escape çözümlemesi sonrası eşit zarf, birim veya grup anahtarları `blocked` döndürür; `file` ve `groups` null kalır. Hiçbir kısmi yönsel tüketim grubu sunulmaz.
+- Tarama bütçesi 64 frame'dir; yalnızca duplicate-key ön taraması içindir ve yeni bir şema derinliği/dosya boyutu politikası değildir. `inconclusive` tarama mevcut `JSON.parse` ve schema doğrulamasına bırakılır.
+- Ayrı yönsel grup nesnelerinde `edgeBandingId`, `unit`, `totalLengthMm`, `partIds` ve diğer ortak alanların tekrarlanması geçerlidir; anahtar kapsamı nesne başına ayrıdır.
+- Mevcut mm/m dönüşümü, 0.1 mm ve 4 ondalık yuvarlama, yön, katalog kimliği, Part/mobilya provenance, kanonik grup sırası ve 5 MB karakter sınırı değişmez. Serializer davranışı aynıdır.
+- Bu koruma standalone JSON v1 parser'ı içindir; frontend file-picker/CSV adapter round-trip, fiyat/rulo hesabı, CNC postprocessor veya fiziksel atölye kabulünü tamamlamaz.
