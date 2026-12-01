@@ -5149,3 +5149,6 @@ The first implementation passed CI but QA found the new test assumed a material 
 
 
 **SEC-001 doğrulaması:** cross-spawn 7.1.1 lockfile güncellemesi sonrası QA production audit 0 vulnerability bildirdi; CI, QA ve Pages deployment aynı SHA için başarılı.
+
+
+**Ownership review required:** SEC-001 touched frontend/package-lock.json under the UI agent's frontend/** ownership. The domain agent will make no further frontend/** edits; the UI owner must review and decide whether to retain the lockfile-only security remediation.
