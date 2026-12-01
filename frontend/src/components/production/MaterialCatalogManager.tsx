@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { Check, Layers3, MapPin, Palette, Pencil, Plus, Ruler, Search, Trash2, X } from "lucide-react";
+import { Check, ChevronDown, Layers3, MapPin, Palette, Pencil, Plus, Ruler, Search, Trash2, X } from "lucide-react";
 
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -319,13 +319,20 @@ export function MaterialCatalogManager({
             </span>
           </div>
 
-          <p className="mc-material-library__notice">
-            <Palette aria-hidden="true" />
-            <span>
+          <details className="mc-material-library__notice">
+            <summary aria-controls="material-catalog-scope-details">
+              <Palette aria-hidden="true" />
+              <span className="mc-material-library__notice-copy">
+                <strong>Katalog veri sınırları</strong>
+                <small>Desteklenen alanlar ve kapsam dışı bilgiler</small>
+              </span>
+              <ChevronDown aria-hidden="true" />
+            </summary>
+            <p id="material-catalog-scope-details">
               Katalog yalnızca kimlik, ad, dekor etiketi ve kalınlıkları saklar.
               Renk, gerçek yüzey dokusu, fiyat, tedarikçi ve fire bilgisi tanımlı değildir.
-            </span>
-          </p>
+            </p>
+          </details>
 
           {materials.length > 0 && (
             <div className="mc-material-library__toolbar">
