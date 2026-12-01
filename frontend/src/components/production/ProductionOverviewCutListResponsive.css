@@ -104,3 +104,29 @@
     outline-color: Highlight;
   }
 }
+
+/* UI-PRODUCTION-CUTLIST-MEDIUM-DOCK-001 — preserve the parent-focus action without compressing real cut metadata in medium-width production docks. */
+@container production-cut-list (min-width: 721px) and (max-width: 900px) {
+  .mc-production-studio .mc-production__cut-row {
+    gap: 8px;
+  }
+
+  .mc-production-studio .mc-production__cut-focus {
+    width: 32px;
+    min-width: 32px;
+    padding-inline: 0;
+  }
+
+  .mc-production-studio .mc-production__cut-focus > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    clip-path: inset(50%);
+  }
+}
+
