@@ -2606,3 +2606,10 @@ The domain implementation in `domain/production/projectQuoteRevisionFile.ts` is 
 - Required UI-owned acceptance: raw-text duplicate tests (literal and escaped key spellings), valid repeated keys across distinct object scopes, v1 and v2 round-trips, unknown-envelope metadata preservation, and failed-import immutability.
 
 **Ownership:** `frontend/**` belongs to Arayüz Tasarımı. This is a domain-to-UI contract handoff only; no frontend implementation or browser file-picker/download behavior is claimed by this commit.
+## DOM-295 — Duplicate-key import atomikliği mevcut boş geçmiş ve audit temeli üzerinde
+
+- Hedef project JSON v2 zarfı, aynı projectId ile açıkça mevcut fakat boş bir quoteRevisionHistory (schema v1, sıfır revision) taşıyabilir. Bu durum standalone history import için geçerli boş hedeftir.
+- Import öncesi readProjectQuoteRevisionHistoryFromProjectFile, calculateProjectQuoteRevisionSourceMapAudit ve calculateProjectQuoteRevisionSourceIntegrityAudit ile boş geçmişin mevcut doğrulanmış audit temeli alınır.
+- Standalone history JSON envelope'unda yinelenen decoded anahtar varsa import blocked, project: null, history: null döndürür. Hedef proje JSON'u, mevcut boş geçmiş, metadata/vendor alanları ve prototype verisi değişmez.
+- Import sonrasında history yeniden okunur; source-map ve source-integrity audit sonuçları, import öncesi immutable audit snapshot'larıyla birebir eşit kalır.
+- Bu domain testi browser file picker, frontend project-file parser veya CSV adapter round-trip doğrulaması değildir; tam proje JSON raw-text duplicate-key preflight frontend sahibinin DOM-293 görevidir.

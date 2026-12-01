@@ -1502,3 +1502,88 @@ test("DOM-294 standalone import and project-v2 reopen preserve source-map and so
   assert.ok(integrityAfter.audit);
   assert.deepEqual(integrityAfter.audit, integrityBefore.audit);
 });
+test("DOM-295 blocked duplicate-key import preserves an existing empty history and its source audits", () => {
+  const exported = serializeProjectQuoteRevisionHistoryFile(sourceHistory);
+  assert.equal(exported.status, "ready", exported.diagnostics.join(" | "));
+  assert.ok(exported.json);
+
+  const duplicateJson = exported.json.replace(
+    '"schemaVersion":1',
+    '"schemaVersion":1,"schemaVersion":1'
+  );
+  assert.notEqual(duplicateJson, exported.json);
+
+  const targetProject = {
+    format: "MobilyaCAD",
+    formatVersion: 2,
+    projectId,
+    room: { width: 4000, length: 5000, height: 2800, unit: "mm" },
+    furniture: [],
+    materials: [],
+    quoteRevisionHistory: {
+      schemaVersion: 1,
+      projectId,
+      revisions: []
+    },
+    metadata: { retainedByImport: "DOM-295" },
+    vendorExtension: { name: "workshop-extension", version: 1 }
+  };
+  Object.defineProperty(targetProject, "__proto__", {
+    value: { envelopeMarker: "preserved" },
+    enumerable: true,
+    configurable: true,
+    writable: true
+  });
+
+  const targetBeforeImport = JSON.stringify(targetProject);
+  const targetPrototype = Object.getPrototypeOf(targetProject);
+  const historyBefore = readProjectQuoteRevisionHistoryFromProjectFile(targetProject);
+  assert.equal(historyBefore.status, "empty", historyBefore.diagnostics.join(" | "));
+  assert.ok(historyBefore.history);
+  assert.equal(historyBefore.history.revisions.length, 0);
+
+  const sourceMapBefore = calculateProjectQuoteRevisionSourceMapAudit(historyBefore.history);
+  assert.equal(sourceMapBefore.status, "empty", sourceMapBefore.diagnostics.join(" | "));
+  assert.ok(sourceMapBefore.audit);
+  assert.equal(sourceMapBefore.audit.revisionCount, 0);
+  assert.deepEqual(sourceMapBefore.audit.revisions, []);
+
+  const integrityBefore = calculateProjectQuoteRevisionSourceIntegrityAudit(historyBefore.history);
+  assert.equal(integrityBefore.status, "empty", integrityBefore.diagnostics.join(" | "));
+  assert.ok(integrityBefore.audit);
+  assert.equal(integrityBefore.audit.revisionCount, 0);
+  assert.equal(integrityBefore.audit.strictRevisionCount, 0);
+  assert.equal(integrityBefore.audit.legacyRevisionCount, 0);
+
+  const imported = importProjectQuoteRevisionHistoryFileIntoProject(targetProject, duplicateJson);
+  assert.equal(imported.status, "blocked");
+  assert.equal(imported.project, null);
+  assert.equal(imported.history, null);
+  assert.match(imported.diagnostics.join(" | "), /yinelenen JSON nesne anahtarı/);
+
+  assert.equal(JSON.stringify(targetProject), targetBeforeImport);
+  assert.equal(Object.getPrototypeOf(targetProject), targetPrototype);
+  assert.equal(Object.hasOwn(targetProject, "quoteRevisionHistory"), true);
+  assert.deepEqual(targetProject.quoteRevisionHistory, {
+    schemaVersion: 1,
+    projectId,
+    revisions: []
+  });
+  assert.deepEqual(
+    Object.getOwnPropertyDescriptor(targetProject, "__proto__")?.value,
+    { envelopeMarker: "preserved" }
+  );
+
+  const historyAfter = readProjectQuoteRevisionHistoryFromProjectFile(targetProject);
+  assert.equal(historyAfter.status, "empty", historyAfter.diagnostics.join(" | "));
+  assert.ok(historyAfter.history);
+  assert.deepEqual(historyAfter.history, historyBefore.history);
+
+  const sourceMapAfter = calculateProjectQuoteRevisionSourceMapAudit(historyAfter.history);
+  assert.equal(sourceMapAfter.status, "empty", sourceMapAfter.diagnostics.join(" | "));
+  assert.deepEqual(sourceMapAfter.audit, sourceMapBefore.audit);
+
+  const integrityAfter = calculateProjectQuoteRevisionSourceIntegrityAudit(historyAfter.history);
+  assert.equal(integrityAfter.status, "empty", integrityAfter.diagnostics.join(" | "));
+  assert.deepEqual(integrityAfter.audit, integrityBefore.audit);
+});

@@ -5174,8 +5174,24 @@ A mixed legacy/strict quote-history regression now compares source-map and sourc
 
 ### Next 3–5 small tasks
 
-1. **DOM-295:** verify a blocked duplicate-key standalone import leaves the target project and its pre-existing source-map/source-integrity audit basis unchanged.
+1. **DOM-295:** duplicate-key import against an existing empty project-v2 history is implemented; exact-SHA CI/QA/Pages evidence is pending.
 2. **DOM-296 (UI-owned):** implement the DOM-293 raw-text duplicate-key preflight in the project JSON v2 browser load path; preserve JSON v1 and unknown envelope metadata.
 3. **INT-002 (specialist-owned):** JSON/CSV adapter geometry and quantity round-trip; remain blocked until the isolated specialist job/branch and evidence exist.
 4. **PERF-001 (specialist-owned):** establish reproducible viewport p95, scene-update and memory baselines; remain **NOT MEASURED** until measured.
 5. **QA-003:** end-to-end export/data-flow audit after UI and specialist adapter evidence; do not substitute domain-only tests for browser/adapter validation.
+
+
+## DOM-295 — Mevcut boş teklif geçmişine duplicate-key import girişiminde atomiklik
+
+Kullanıcı akışı: Kullanıcı, project JSON v2 dosyasında önceden oluşturulmuş boş teklif geçmişi varken standalone quote-history JSON dosyasını içe aktarır. Dosya aynı JSON nesnesinde yinelenen anahtar içeriyorsa import reddedilmeli; mevcut proje ve audit temeli aynı kalmalıdır.
+
+Kabul kriterleri:
+- Hedefteki boş history, readProjectQuoteRevisionHistoryFromProjectFile ile empty ve sıfır revision olarak okunur.
+- Import öncesi source-map ve source-integrity audit'leri empty, sıfır revision ve geçerli immutable audit sonuçları üretir.
+- Duplicate-key standalone JSON import'u blocked / project: null / history: null döndürür.
+- Hedef proje JSON'u, boş quoteRevisionHistory, metadata, vendor extension ve own __proto__ verisi/prototype'u byte-for-byte veya descriptor düzeyinde değişmeden kalır.
+- Import sonrası history tekrar okunur; source-map ve source-integrity audit snapshot'ları import öncesiyle birebir aynıdır.
+
+Durum: IMPLEMENTED — exact-SHA CI/QA/Pages sonuçları henüz bu commit için doğrulanmadı.
+
+Sonraki adım: DOM-296 — frontend sahibinin project JSON v2 raw-text duplicate-key preflight'ini mevcut browser load akışına eklemesi. JSON v1 uyumluluğu ve bilinmeyen v2 metadata korunmalı; başarısız import aktif projeyi değiştirmemeli.

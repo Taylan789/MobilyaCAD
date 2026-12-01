@@ -3672,3 +3672,14 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Known limits:** this remains a domain test + UI contract handoff, not a frontend implementation. Browser file transfer, CSV adapter fidelity, viewport p95/memory, nesting/kerf and physical CNC/workshop acceptance remain unverified.
 - **Exact-SHA CI:** [#46592315905](https://github.com/Taylan789/MobilyaCAD/actions/runs/46592315905) SUCCESS. **Exact-SHA QA:** [#46592315705](https://github.com/Taylan789/MobilyaCAD/actions/runs/46592315705) SUCCESS — 639/639 frontend unit tests + 975/975 shared-domain tests; DOM-294 regression #669 passed; strict shared-domain TypeScript, lint, TypeScript/production build and production-only audit (0 vulnerabilities) passed. **Exact-SHA Pages:** [#46592315713](https://github.com/Taylan789/MobilyaCAD/actions/runs/46592315713) SUCCESS; deployment log confirms `pages_build_version=4929d0d5ed1aaa9ea1f64d7c1ac335259929bb8c` and https://taylan789.github.io/MobilyaCAD/.
 - **Next:** DOM-295 — verify duplicate-key blocked import is atomic against a target project with an existing empty quote-history envelope and unchanged source-map/source-integrity audit basis.
+
+
+## 1 Aralık 2026 10:39 TRT — DOM-295 IMPLEMENTED (exact-SHA validation pending)
+
+- Base HEAD: 6319507fe5960547dc1713c6db785be3afd4442a on dev/github-work; branch and target blob SHAs were re-read immediately before the write.
+- Delivery: Added a domain regression proving that a duplicate-key standalone history file is rejected when the target project already contains a valid empty quote-history envelope. The test compares pre/post project JSON, prototype and history, and proves source-map/source-integrity audit snapshots remain identical.
+- Changed files: domain/production/projectQuoteRevisionStandaloneRoundTrip.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md, AI_PROGRESS.md.
+- Exact-SHA CI / QA / Pages: pending; no test or deployment success is claimed yet.
+- Known limits: This is a domain import/audit regression, not the frontend-owned full project JSON raw-text parser, browser file transfer, CSV adapter, viewport performance baseline or CNC validation.
+- Parallel ownership: No frontend/**, adapter/benchmark-owned files, workflow, secret/setting, helper-agent branch or main files were changed. UI-owned DOM-293 / INT-003 remain separate; no Integration/Performance specialist branch was found, so INT-002/PERF-001 and QA-003 remain specialist-blocked.
+- Next: DOM-296 (UI-owned) — implement project JSON v2 raw-text duplicate-key preflight; keep project v1 compatibility and unknown v2 envelope metadata, and preserve active project state on rejection.
