@@ -1021,3 +1021,51 @@
     font-size: 7px;
   }
 }
+
+
+/* UI-CAMERA-AXIS-CLARITY-001 — expose the real signed world axis behind each orthographic camera preset. */
+.cad-viewport-camera-tools__axis {
+  display: inline-flex;
+  min-width: 17px;
+  height: 15px;
+  align-items: center;
+  justify-content: center;
+  padding-inline: 3px;
+  color: #9fb5c4;
+  background: rgba(9, 17, 23, .38);
+  border: 1px solid rgba(116, 151, 173, .28);
+  border-radius: 3px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 7px;
+  font-weight: 760;
+  line-height: 1;
+  letter-spacing: -.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.cad-viewport-camera-tools button.is-active .cad-viewport-camera-tools__axis {
+  color: #edf6fb;
+  background: rgba(107, 155, 187, .2);
+  border-color: rgba(151, 190, 213, .58);
+}
+
+@container cad-viewport (max-width: 900px) {
+  .cad-viewport-camera-tools__axis {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cad-viewport-camera-tools__axis {
+    transition: none;
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .cad-viewport-camera-tools__axis {
+    color: CanvasText;
+    background: Canvas;
+    border-color: CanvasText;
+  }
+}
