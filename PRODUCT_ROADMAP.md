@@ -5489,7 +5489,7 @@ Sonraki adım: DOM-296 — frontend sahibinin project JSON v2 raw-text duplicate
 
 ## DOM-309 — Gövde panel malzeme kataloğu güvenli veri sınırı
 
-**Durum:** üçüncü QA tanı uyumluluğu düzeltmesi committed — exact-SHA CI/QA/Pages rerun pending.
+**Durum:** VERIFIED AND DEPLOYED — [implementation e5f1d28](https://github.com/Taylan789/MobilyaCAD/commit/e5f1d28794ed6302a84049210b73847e8b488087); [CI #46727621701](https://github.com/Taylan789/MobilyaCAD/actions/runs/46727621701), [QA #46727621780](https://github.com/Taylan789/MobilyaCAD/actions/runs/46727621780), [Pages #46727621674](https://github.com/Taylan789/MobilyaCAD/actions/runs/46727621674) SUCCESS.
 
 **Kullanıcı akışı:** Gövde panel malzeme ataması hesaplanırken panel kataloğu, her malzemenin kalınlık listesi ve panel-grup override nesnesi güvenli biçimde doğrulanır. Hatalı girişler getter çalıştırmadan reddedilir; geçerli legacy serbest metin ve null-prototype JSON kayıtları korunur.
 
@@ -5509,5 +5509,9 @@ Sonraki adım: DOM-296 — frontend sahibinin project JSON v2 raw-text duplicate
 - **CAD Core / UX:** domain-only dilim; frontend davranışı değişmedi.
 - **Performans:** viewport p95, scene-update ve bellek NOT MEASURED.
 - **Üretim kabulü:** CNC/makine ve fiziksel atölye doğrulaması yapılmadı.
+
+**Exact-SHA doğrulaması:** 668/668 frontend + 1015/1015 shared-domain test; strict shared-domain TypeScript; lint 36 warnings / 0 errors; production build; production-only audit 0 vulnerabilities. Pages deploy log exact `pages_build_version=e5f1d28794ed6302a84049210b73847e8b488087` doğrular; test sitesi https://taylan789.github.io/MobilyaCAD/.
+
+**QA düzeltmeleri:** İlk denemelerde multi-index regex, frontend `decor` uyumluluğu ve duplicate-thickness tanı metni sorunları Actions loglarıyla bulundu ve düzeltildi. Testler silinmedi/zayıflatılmadı; başarısız ara SHA'lar deploy edilmedi.
 
 **Sonraki küçük dilim:** DOM-310 — quote/hardware BOM catalogue input boundaries; UI, adapter ve specialist-owned test alanlarından bağımsız kal.
