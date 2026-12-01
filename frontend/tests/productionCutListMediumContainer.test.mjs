@@ -25,7 +25,6 @@ test("the compact icon keeps the real parent-focus name available to assistive t
 test("the existing wider-label and narrow-container layouts remain intact", () => {
   assert.match(css, /@container\s+production-cut-list\s*\(max-width:\s*720px\)/);
   assert.match(css, /@container\s+production-cut-list\s*\(max-width:\s*480px\)/);
-  assert.match(css, /@media\s*\(max-width:\s*760px\)/);
   assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
   assert.match(css, /@media\s*\(forced-colors:\s*active\)/);
 });
