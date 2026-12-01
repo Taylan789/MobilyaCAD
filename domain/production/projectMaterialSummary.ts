@@ -206,6 +206,15 @@ function copyDenseArrayValues(value: unknown, label: string, maximum: number): u
 function copyHardwareBomItems(project: Record<string, unknown>): Record<string, unknown>[] {
   const value = readOwnDataProperty(project, "hardwareItems", "Proje donanım kalemleri");
   if (value === undefined) return [];
+  try {
+    if (!Array.isArray(value)) {
+      throw new Error("Proje donanım kalemleri bir liste olmalıdır.");
+    }
+  } catch (error) {
+    throw error instanceof Error
+      ? error
+      : new Error("Proje donanım kalemleri güvenli biçimde incelenemedi.");
+  }
 
   const rows = copyDenseDataRecordList(
     value,
@@ -918,7 +927,7 @@ export function calculateProjectHardwareConsumptionSummary(
 
   const groups = new Map<string, HardwareAccumulator>();
   const seenHardwareItemIds = new Set<string>();
-  for (const [index, item] of hardwareItems.entries()) {
+  for (const item of hardwareItems) {
     const id = requireIdentifier(item.id, "Donanım kalemi kimliği");
     const furnitureId = requireIdentifier(item.furnitureId, id + " mobilya kimliği");
     const hardwareId = requireIdentifier(item.hardwareId, id + " donanım kimliği");

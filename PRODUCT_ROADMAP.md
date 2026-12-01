@@ -5519,7 +5519,7 @@ Sonraki adım: DOM-296 — frontend sahibinin project JSON v2 raw-text duplicate
 
 ## DOM-310 — Doğrudan donanım BOM giriş güvenliği
 
-**Durum:** IMPLEMENTATION COMMITTED — exact-SHA CI/QA/Pages doğrulaması bekleniyor.
+**Durum:** QA CORRECTION REQUIRED — CI geçti; QA mevcut non-array input hata metni uyumsuzluğu buldu; Pages verify gate ara SHA'yı yayımlamadı.
 
 **Kullanıcı akışı:** Proje üretim raporundaki donanım BOM satırları özet veya iz API'sine verildiğinde, hesaplama motoru satırları güvenli bir veri kopyasına alır. Bozuk JavaScript nesneleri değer okuması/getter çalıştırması olmadan reddedilir; geçerli BOM satırlarının miktarı ve kaynağı aynen korunur.
 
@@ -5542,3 +5542,12 @@ Sonraki adım: DOM-296 — frontend sahibinin project JSON v2 raw-text duplicate
 **Bilinen sınırlar:** direct quote price-table / labor-tariff validators ayrı DOM-311 işidir; CSV/browser adapter round-trip ve specialist-owned INT-002/PERF-001 kapsam dışıdır.
 
 **Sonraki küçük dilim:** DOM-311 — direct quote price-table and labor-tariff input validators audit; accessor/proxy/sparse-array safety with existing pricing semantics preserved.
+
+
+### DOM-310 QA düzeltmesi — 1 Aralık 2026 23:38 TRT
+
+- Exact-SHA CI [#46739739357](https://github.com/Taylan789/MobilyaCAD/actions/runs/46739739357) geçti.
+- Exact-SHA QA [#46739739374](https://github.com/Taylan789/MobilyaCAD/actions/runs/46739739374) shared-domain testlerinde 1019/1020 gösterdi. Yeni DOM-310 testlerinin tamamı geçti; tek hata eski non-array hardwareItems diagnostic sözleşmesiydi.
+- Pages [#46739739355](https://github.com/Taylan789/MobilyaCAD/actions/runs/46739739355) exact-SHA CI/QA kapısında durdu; ara sürüm yayımlanmadı.
+- Düzeltme: non-array koleksiyon için eski “Proje donanım kalemleri bir liste olmalıdır.” mesajı korunur; hardwareItems döngüsünde kullanılmayan indeks kaldırılır.
+- DOM-310, yeni SHA'nın tüm kontrolleri tamamlanana kadar VERIFIED sayılmaz.
