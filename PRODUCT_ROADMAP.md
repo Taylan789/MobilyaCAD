@@ -5035,7 +5035,7 @@ The first implementation passed CI but QA found the new test assumed a material 
 
 ## DOM-288 — Project JSON v2 restore sınırında bozuk teklif geçmişini reddetme
 
-**Durum:** IMPLEMENTED — exact-SHA CI/QA/Pages verification pending.
+**Durum:** VERIFIED AND DEPLOYED — implementation/test commit [2cbfdcb](https://github.com/Taylan789/MobilyaCAD/commit/2cbfdcb886847aad067d1e3eac26b650e7230630); CI [#46556304746](https://github.com/Taylan789/MobilyaCAD/actions/runs/46556304746), QA [#46556304740](https://github.com/Taylan789/MobilyaCAD/actions/runs/46556304740), Pages [#46556304739](https://github.com/Taylan789/MobilyaCAD/actions/runs/46556304739) SUCCESS; exact pages_build_version=2cbfdcb886847aad067d1e3eac26b650e7230630.
 
 **Kullanıcı akışı:** Kullanıcı iki teklif revizyonu içeren project JSON v2 dosyasını kaydeder ve yeniden açar. Restore edilmiş geçmiş bozuksa MobilyaCAD yeni revizyon eklememeli veya geçmişi sessizce onarmış gibi göstermemelidir.
 
@@ -5048,6 +5048,6 @@ The first implementation passed CI but QA found the new test assumed a material 
 
 **10/10 checklist delta:** Veri güvenilirliği / fail-closed restore / geriye uyumluluk ve unknown-envelope metadata koruması otomatik teste bağlanır. Browser file transfer, CSV adapter fidelity, viewport p95/bellek, nesting/kerf ve fiziksel CNC kabulü bu dilimle ölçülmez.
 
-**Doğrulama:** Exact-SHA CI, QA ve Pages sonuçları commit sonrası bekleniyor; henüz başarı iddiası yok.
+**Doğrulama:** QA 627/627 frontend + 970/970 domain; DOM-288 test #604 geçti; strict shared-domain TypeScript, lint 36 warnings/0 errors, production build ve production-only audit 0 vulnerabilities. Pages deployment log exact SHA'yı https://taylan789.github.io/MobilyaCAD/ adresinde doğruladı.
 
 **Sonraki işler:** DOM-289 unknown history schema/revision-key rejection; UI-owned INT-003 ayrı frontend dalında; specialist-owned INT-002/PERF-001 ve QA-003 adapter/performance kanıtı bekliyor.

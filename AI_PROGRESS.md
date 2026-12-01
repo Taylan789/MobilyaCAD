@@ -3537,15 +3537,16 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Next:** DOM-288 — reject malformed duplicate-ID quote history at the project-v2 restore boundary before append while preserving unknown envelope metadata and the original JSON atomically.
 
 
-## 1 Aralık 2026 04:45 TRT — DOM-288 IMPLEMENTED (exact-SHA verification pending)
+## 1 Aralık 2026 04:45 TRT — DOM-288 VERIFIED AND DEPLOYED
 
-- **Base HEAD:** `44b5a7fb0bdf5e1e57cfa5d54786cca8d9f34b20` on `dev/github-work`.
-- **Delivery:** Project JSON v2 save/reopen sonrası yinelenen `revisionId` ve kopuk `previousRevisionId` zincirinin read/append sınırında fail-closed reddini doğrulayan regresyon eklendi. Hata sonuçları `blocked`, `history/project: null`; kaynak JSON değişmez.
-- **Unknown metadata:** `metadata`, `vendorExtension` ve own JSON `__proto__` verisi restore edilmiş bozuk zarf üzerinde korunur; gerçek prototype zincirine veri sızmaz.
+- **Base HEAD:** `2cbfdcb886847aad067d1e3eac26b650e7230630`; **implementation/test commit:** [`2cbfdcb886847aad067d1e3eac26b650e7230630`](https://github.com/Taylan789/MobilyaCAD/commit/2cbfdcb886847aad067d1e3eac26b650e7230630) on `dev/github-work`.
+- **Delivery:** Project JSON v2 save/reopen sonrası duplicate `revisionId` ve kopuk `previousRevisionId` zincirleri read/append sınırında fail-closed reddedildi. Her iki yol `blocked`, history/project null; restore edilmiş JSON byte-for-byte değişmedi.
+- **Unknown metadata:** `metadata`, `vendorExtension` ve own JSON `__proto__` alanı korundu; nesnenin gerçek prototype zinciri değişmedi ve prototype pollution oluşmadı.
 - **Changed files:** `domain/production/projectQuoteRevisionProjectFile.test.mjs`, `docs/production-domain-contract.md`, `AI_COORDINATION.md`, `PRODUCT_ROADMAP.md`, `AI_PROGRESS.md`.
-- **Implementation/test commit SHA:** pending GitHub commit object creation; it will be recorded with exact-SHA workflow evidence after this commit is created.
-- **Baseline exact HEAD validation:** CI [#46552618870](https://github.com/Taylan789/MobilyaCAD/actions/runs/46552618870) SUCCESS; QA [#46552618882](https://github.com/Taylan789/MobilyaCAD/actions/runs/46552618882) SUCCESS; Pages [#46552618827](https://github.com/Taylan789/MobilyaCAD/actions/runs/46552618827) SUCCESS, deployment log confirms `pages_build_version=44b5a7fb0bdf5e1e57cfa5d54786cca8d9f34b20` at https://taylan789.github.io/MobilyaCAD/.
-- **AI Developer:** run [#46546494956](https://github.com/Taylan789/MobilyaCAD/actions/runs/46546494956) failed before product work with OpenRouter free-model HTTP 429 (daily limit 50, remaining 0); no rerun was attempted because the quota was already exhausted. No paid fallback, credential, secret or workflow setting was changed.
+- **CI:** [#46556304746](https://github.com/Taylan789/MobilyaCAD/actions/runs/46556304746) SUCCESS — TypeScript/production build and lint passed.
+- **QA:** [#46556304740](https://github.com/Taylan789/MobilyaCAD/actions/runs/46556304740) SUCCESS — 627/627 frontend tests + 970/970 shared-domain tests; DOM-288 test #604 passed; strict shared-domain TypeScript passed; lint 36 warnings / 0 errors; production build passed; production-only audit found 0 vulnerabilities.
+- **Pages:** [#46556304739](https://github.com/Taylan789/MobilyaCAD/actions/runs/46556304739) SUCCESS. Deployment log confirms exact `pages_build_version=2cbfdcb886847aad067d1e3eac26b650e7230630` at https://taylan789.github.io/MobilyaCAD/.
+- **AI Developer:** run [#46546494956](https://github.com/Taylan789/MobilyaCAD/actions/runs/46546494956) failed before product work with OpenRouter free-model HTTP 429 (daily limit 50, remaining 0); no rerun, paid fallback, credential, secret or workflow-setting change.
 - **Parallel ownership:** `dev/assistant-visual-design` exists and remains untouched; no `agent/integration-performance-*` branch exists and its workflow job is disabled (`if: false`). UI-owned INT-003 and specialist-owned INT-002/PERF-001 remain separate; QA-003 stays blocked on specialist adapter evidence. No frontend, adapter/benchmark, workflow, secret/setting, helper branch or `main` file changed.
-- **Known limits:** Browser file picker/download, filesystem persistence, CSV adapter fidelity, nesting/kerf, viewport p95/memory, CNC compatibility and physical workshop acceptance remain unverified. Existing lint warnings and production chunk-size warning remain; no dependency/security policy changes were made.
+- **Known limits:** Browser file picker/download, filesystem persistence, CSV adapter fidelity, nesting/kerf, viewport p95/memory, CNC compatibility and physical workshop acceptance remain unverified. Existing lint warnings and production chunk-size warning remain.
 - **Next:** DOM-289 — fail closed on unsupported quote-history schema versions and unknown revision fields after project-v2 restore, while preserving unrelated project-envelope metadata.
