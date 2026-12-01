@@ -5391,6 +5391,36 @@ Sonraki adım: DOM-296 — frontend sahibinin project JSON v2 raw-text duplicate
 ### Sıradaki 3–5 küçük görev
 1. **DOM-296 (UI-owned):** project JSON v1/v2 browser raw-text parser'ında shared duplicate-key preflight; unknown v2 metadata ve başarısız import atomikliği korunmalı.
 2. **DOM-298 (domain):** DOM-296 entegrasyonu sonrasında project-v2 16 MiB/64-level resource guard ve hedef proje state immutability çapraz testleri.
-3. **DOM-305 (domain):** kalan edge-band project-file JSON import yüzeylerinde duplicate-key preflight, strict provenance ve atomic rejection denetimi.
+3. **DOM-305 (domain):** project JSON edge-band assignment extension accessor/proxy güvenliğini ve bozuk mevcut uzantının atomik reddini doğrula; raw-text duplicate-key taraması UI-owned DOM-296 sınırında kalır.
+4. **INT-002 / QA-003 (specialist + QA):** JSON/CSV geometry + quantity adapter round-trip kanıtı; specialist branch/job etkinleşmeden adapter dosyalarına dokunma.
+5. **PERF-001 (specialist-owned):** viewport p95, scene-update ve memory baseline'ını tekrarlanabilir şekilde ölç; ölçülmemiş değerleri NOT MEASURED tut.
+
+
+## DOM-305 — Proje JSON kenar bandı atama uzantısı güvenli nesne sınırı
+
+**Durum:** IMPLEMENTED — exact-SHA CI/QA/Pages validation pending.
+
+**Kullanıcı akışı:** Proje JSON v1/v2 yükleme sonrasında domain, kenar bandı atama uzantısını okur veya kullanıcı düzenlemesini mevcut proje zarfına yazar. Bozuk/accessor tabanlı veri, kısmi atama listesi üretmeden ve mevcut geçersiz uzantıyı sessizce ezmeden reddedilir.
+
+**Kabul kriterleri:**
+- Proje zarfı ve atama satırlarında accessor getter çalıştırılmaz; inherited, symbol, non-enumerable veya düz JSON dışı nesneler reddedilir.
+- Proxy reflection trap hataları dışarı fırlamaz; okuma/güncelleme blocked/null döner.
+- Bozuk kayıt içeren mevcut uzantı geçerli yeni listeyle sessizce üzerine yazılamaz; kaynak proje değişmeden kalır.
+- Güncelleme bilinmeyen vendor metadata ve own `__proto__` alanını korur; JSON v1/v2, mm/m, yön ve kayıt sınırları değişmez.
+- Duplicate-key taraması ham metin gerektirir. Bu object-level API bunu iddia etmez; UI-owned DOM-296 raw-text parser ve standalone DOM-303 parser sorumluluğu korunur.
+
+**10/10 checklist delta:**
+- **Güvenilirlik / veri bütünlüğü:** edge-band project extension accessor/proxy kaynaklı kısmi okuma ve malformed-overwrite riskleri test kapsamına alındı.
+- **Üretim verisi:** Part ID, katalog kimliği, mm/m, yön ve quantity hesapları değiştirilmedi.
+- **CAD Core / UX:** bu domain-only dilimde değişmedi.
+- **Performans:** viewport p95, scene-update ve bellek NOT MEASURED.
+- **Üretim kabulü:** CNC/makine ve fiziksel atölye doğrulaması bu object-boundary diliminin kapsamı değildir.
+
+**Bilinen sınırlar:** Raw project JSON duplicate-key preflight UI-owned DOM-296; project-v2 resource/target-state cross-test DOM-298; adapter round-trip INT-002/QA-003; viewport performance PERF-001 ayrı görevlerdir.
+
+### Sıradaki 3–5 küçük görev
+1. **DOM-296 (UI-owned):** project JSON v1/v2 browser raw-text parser'ında shared duplicate-key preflight ve failed-import immutability.
+2. **DOM-298 (domain):** DOM-296 entegrasyonu sonrası project-v2 16 MiB/64-level guard ve hedef proje state immutability cross-testleri.
+3. **DOM-306 (domain):** edge-band assignment Part/catalog reference reconciliation'ı project production aggregator sınırında denetle; desteklenmeyen referansları fail-closed kapsa.
 4. **INT-002 / QA-003 (specialist + QA):** JSON/CSV geometry + quantity adapter round-trip kanıtı; specialist branch/job etkinleşmeden adapter dosyalarına dokunma.
 5. **PERF-001 (specialist-owned):** viewport p95, scene-update ve memory baseline'ını tekrarlanabilir şekilde ölç; ölçülmemiş değerleri NOT MEASURED tut.

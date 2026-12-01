@@ -164,3 +164,112 @@ test("v2 requires stable projectId; unknown project versions and malformed JSON 
     "blocked"
   );
 });
+
+
+test("DOM-305 blocks project-envelope accessors without executing them", () => {
+  let getterCalls = 0;
+  const unsafeProject = createV2Project();
+  Object.defineProperty(unsafeProject, "format", {
+    configurable: true,
+    enumerable: true,
+    get() {
+      getterCalls += 1;
+      return "MobilyaCAD";
+    }
+  });
+
+  const read = readProjectEdgeBandingAssignmentsFromProjectFile(unsafeProject);
+  assert.equal(read.status, "blocked");
+  assert.equal(read.assignments, null);
+  assert.match(read.diagnostics.join(" "), /own enumerable data property/);
+
+  const write = updateProjectEdgeBandingAssignmentsInProjectFile(unsafeProject, []);
+  assertBlocked(write, /own enumerable data property/);
+  assert.equal(getterCalls, 0);
+});
+
+test("DOM-305 blocks assignment accessors atomically without executing them", () => {
+  let getterCalls = 0;
+  const unsafeAssignment = {
+    edgeBandingId: "pvc-top",
+    unit: "mm"
+  };
+  Object.defineProperty(unsafeAssignment, "partId", {
+    configurable: true,
+    enumerable: true,
+    get() {
+      getterCalls += 1;
+      return "part-top";
+    }
+  });
+
+  const read = readProjectEdgeBandingAssignmentsFromProjectFile(
+    createV2Project({ edgeBandingAssignments: [unsafeAssignment] })
+  );
+  assert.equal(read.status, "blocked");
+  assert.equal(read.assignments, null);
+
+  const write = updateProjectEdgeBandingAssignmentsInProjectFile(
+    createV2Project(),
+    [unsafeAssignment]
+  );
+  assertBlocked(write, /own enumerable data property/);
+  assert.equal(getterCalls, 0);
+});
+
+test("DOM-305 contains project and assignment reflection-trap failures", () => {
+  const projectProxy = new Proxy(createV2Project(), {
+    getOwnPropertyDescriptor(target, key) {
+      if (key === "format") throw new Error("project descriptor trap failed");
+      return Reflect.getOwnPropertyDescriptor(target, key);
+    }
+  });
+  const projectRead = readProjectEdgeBandingAssignmentsFromProjectFile(projectProxy);
+  assert.equal(projectRead.status, "blocked");
+  assert.equal(projectRead.assignments, null);
+  assert.match(projectRead.diagnostics.join(" "), /project descriptor trap failed/);
+  assertBlocked(updateProjectEdgeBandingAssignmentsInProjectFile(projectProxy, []), /project descriptor trap failed/);
+
+  const assignmentProxy = new Proxy(
+    { partId: "part-top", edgeBandingId: "pvc-top", unit: "mm" },
+    {
+      getOwnPropertyDescriptor(target, key) {
+        if (key === "partId") throw new Error("assignment descriptor trap failed");
+        return Reflect.getOwnPropertyDescriptor(target, key);
+      }
+    }
+  );
+  const assignmentRead = readProjectEdgeBandingAssignmentsFromProjectFile(
+    createV2Project({ edgeBandingAssignments: [assignmentProxy] })
+  );
+  assert.equal(assignmentRead.status, "blocked");
+  assert.equal(assignmentRead.assignments, null);
+  assert.match(assignmentRead.diagnostics.join(" "), /assignment descriptor trap failed/);
+});
+
+test("DOM-305 malformed saved assignments cannot be silently overwritten", () => {
+  const malformed = createV2Project({
+    edgeBandingAssignments: [
+      { partId: "part-top", edgeBandingId: "PVC TOP", unit: "mm" }
+    ]
+  });
+  const originalAssignments = malformed.edgeBandingAssignments;
+  const write = updateProjectEdgeBandingAssignmentsInProjectFile(malformed, [
+    { partId: "part-top", edgeBandingId: "pvc-valid", unit: "mm" }
+  ]);
+  assertBlocked(write, /katalog kimliği geçersiz/);
+  assert.strictEqual(malformed.edgeBandingAssignments, originalAssignments);
+});
+
+test("DOM-305 update preserves own __proto__ vendor metadata as JSON data", () => {
+  const vendorMetadata = JSON.parse('{"__proto__":{"marker":"preserved"}}');
+  const original = createV2Project({ vendorMetadata });
+  const write = updateProjectEdgeBandingAssignmentsInProjectFile(original, [
+    { partId: "part-top", edgeBandingId: "pvc-top", unit: "mm" }
+  ]);
+  assert.equal(write.status, "ready");
+  assert.ok(write.project);
+  assert.equal(Object.prototype.hasOwnProperty.call(write.project.vendorMetadata, "__proto__"), true);
+  assert.deepEqual(write.project.vendorMetadata["__proto__"], { marker: "preserved" });
+  assert.equal(Object.prototype.hasOwnProperty.call(original, "edgeBandingAssignments"), false);
+});

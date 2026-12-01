@@ -2692,3 +2692,15 @@ Kaynak: `domain/production/projectEdgeBandingConsumptionFile.ts`.
 - Import regresyonları, serializer'dan üretilmiş geçerli bir dosyanın son yönsel grubunu bozarak miktar-mm/m uyuşmazlığı, 0,1 mm hassasiyet ihlali, satır/adet uyuşmazlığı, kenar sayısı, sırasız/tekrarlı kimlik, geçersiz yön ve katalog kimliği durumlarını parser sınırında sınar.
 - Bozuk son grup veya kanonik olmayan grup sırası blocked döndürür; file ve groups null kalır. Önceki geçerli gruplar kısmi sonuç olarak dışarı verilmez.
 - Geçerli aynı Part'in farklı yönsel gruplarda bulunması, boş özet round-trip'i, mm/m dönüşümü ve mevcut yuvarlama sözleşmesi korunur. Bu görev hesap motoru, fiyat/fire/rulo tahmini veya CNC/makine çıktısı eklemez.
+
+
+## DOM-305 — Proje JSON içindeki kenar bandı atama uzantısı güvenli nesne sınırı
+
+Kaynak: `domain/production/projectEdgeBandingProjectFile.ts`.
+
+- Bu modül ham JSON metni değil, uygulamanın zaten parse ettiği proje nesnesini alır. Bu nedenle duplicate-key tespiti bu API'de mümkün değildir; ham metin taraması `JSON.parse` öncesinde UI-owned DOM-296 project-file loader sınırında kalır. Standalone yönsel tüketim JSON v1 için duplicate-key preflight DOM-303 parser'ında uygulanır.
+- Proje zarfı ve atama kayıtları yalnızca düz JSON nesnesi, own enumerable data property ve yoğun JSON dizisi olarak kabul edilir. Accessor, inherited alan, symbol/non-enumerable alan ve reflection trap hatası çalıştırılmadan/kaçırılmadan `blocked` döndürür.
+- Okuma ve güncelleme all-or-nothing davranır: bozuk atama listesi `assignments: null`; bozuk mevcut uzantının üzerine yeni veri yazma girişimi `project: null` ile reddedilir.
+- Güncelleme proje zarfının own data alanlarını güvenli biçimde kopyalar; bilinmeyen vendor metadata korunur ve own `__proto__` JSON alanı olarak kalır. Kaynak proje değiştirilmez.
+- JSON v1 whole-Part ve JSON v2 yönsel `top/bottom/left/right` sözleşmesi, mm/m birimleri, 10.000 kayıt sınırı ve mevcut Part/katalog kimliği biçimleri değişmez. Gerçek Part varlığı/geometri eşlemesi yine üretim agregatörünün sorumluluğundadır.
+- Bu domain accessor sertleştirmesi browser file-picker, frontend project JSON raw-text parser, CSV adapter, CNC veya fiziksel üretim kabulünü tamamlamaz.
