@@ -229,3 +229,30 @@
     outline-color: Highlight;
   }
 }
+
+/* UI-PRODUCTION-DIAGNOSTICS-BOUNDED-RAIL-001 — keep long real diagnostic lists inside the disclosure instead of pushing the production report out of view. */
+.mc-production__diagnostic-details > ul {
+  max-height: min(40vh, 320px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 8px;
+  scrollbar-gutter: stable;
+  scrollbar-color: #587487 #111d25;
+  scrollbar-width: thin;
+}
+
+.mc-production__diagnostic-details > ul > li {
+  scroll-margin-block: 8px;
+}
+
+@media (max-height: 700px) and (min-width: 761px) {
+  .mc-production__diagnostic-details > ul {
+    max-height: min(32vh, 224px);
+  }
+}
+
+@media (forced-colors: active) {
+  .mc-production__diagnostic-details > ul {
+    scrollbar-color: auto;
+  }
+}
