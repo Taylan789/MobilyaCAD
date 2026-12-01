@@ -130,3 +130,59 @@
   }
 }
 
+/* UI-PRODUCTION-CUTLIST-SELECTION-CONTEXT-001 — link the live CAD selection to its matching cut-list rows in the bottom production dock. */
+.mc-production-tab .mc-production__cut-row {
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+
+.mc-production-tab .mc-production__cut-row.is-selected {
+  border-color: #8ba9ba;
+  background: linear-gradient(100deg, rgba(145, 180, 202, .2), rgba(237, 243, 246, .96) 72%);
+  box-shadow: inset 3px 0 0 #648ba3;
+}
+
+.mc-production-tab .mc-production__cut-row.is-selected .mc-production__cut-main > strong {
+  color: #243e4d;
+}
+
+.mc-production-tab .mc-production__cut-row.is-selected .mc-production__cut-side > b {
+  color: #315f78;
+}
+
+.mc-production-tab .mc-production__cut-row.is-selected .mc-production__cut-focus {
+  color: #274d63;
+  border-color: #8aa9ba;
+  background: #dce8ee;
+}
+
+.mc-production-tab .mc-production__cut-row.is-selected .mc-production__cut-focus:hover {
+  border-color: #648ba3;
+  background: #cbdde7;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mc-production-tab .mc-production__cut-row,
+  .mc-production-tab .mc-production__cut-focus {
+    transition: none;
+    transform: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .mc-production-tab .mc-production__cut-row.is-selected {
+    border-color: Highlight;
+    background: Canvas;
+    box-shadow: inset 3px 0 0 Highlight;
+  }
+
+  .mc-production-tab .mc-production__cut-row.is-selected .mc-production__cut-main > strong,
+  .mc-production-tab .mc-production__cut-row.is-selected .mc-production__cut-side > b,
+  .mc-production-tab .mc-production__cut-row.is-selected .mc-production__cut-focus {
+    color: CanvasText;
+  }
+
+  .mc-production-tab .mc-production__cut-row.is-selected .mc-production__cut-focus {
+    border-color: Highlight;
+    background: Canvas;
+  }
+}
