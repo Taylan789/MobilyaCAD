@@ -2684,3 +2684,11 @@ Kaynak: `domain/production/projectEdgeBandingConsumptionFile.ts`.
 - Ayrı yönsel grup nesnelerinde `edgeBandingId`, `unit`, `totalLengthMm`, `partIds` ve diğer ortak alanların tekrarlanması geçerlidir; anahtar kapsamı nesne başına ayrıdır.
 - Mevcut mm/m dönüşümü, 0.1 mm ve 4 ondalık yuvarlama, yön, katalog kimliği, Part/mobilya provenance, kanonik grup sırası ve 5 MB karakter sınırı değişmez. Serializer davranışı aynıdır.
 - Bu koruma standalone JSON v1 parser'ı içindir; frontend file-picker/CSV adapter round-trip, fiyat/rulo hesabı, CNC postprocessor veya fiziksel atölye kabulünü tamamlamaz.
+
+
+## DOM-304 — Yönsel kenar bandı JSON v1 import provenance sınırları
+
+- parseProjectEdgeBandingConsumptionFile mevcut şema doğrulamasında Part satır sayısı / Part kimliği adedi, kenar sayısı alt sınırı, benzersiz ve kanonik sıralı Part/mobilya kimlikleri, katalog kimliği, yön, fiziksel mm uzunluğu ve açık mm/m miktarını birlikte doğrular.
+- Import regresyonları, serializer'dan üretilmiş geçerli bir dosyanın son yönsel grubunu bozarak miktar-mm/m uyuşmazlığı, 0,1 mm hassasiyet ihlali, satır/adet uyuşmazlığı, kenar sayısı, sırasız/tekrarlı kimlik, geçersiz yön ve katalog kimliği durumlarını parser sınırında sınar.
+- Bozuk son grup veya kanonik olmayan grup sırası blocked döndürür; file ve groups null kalır. Önceki geçerli gruplar kısmi sonuç olarak dışarı verilmez.
+- Geçerli aynı Part'in farklı yönsel gruplarda bulunması, boş özet round-trip'i, mm/m dönüşümü ve mevcut yuvarlama sözleşmesi korunur. Bu görev hesap motoru, fiyat/fire/rulo tahmini veya CNC/makine çıktısı eklemez.

@@ -135,3 +135,54 @@ test("DOM-303 keeps the 5 MB character guard ahead of duplicate-key scanning", (
   assert.equal(parsed.groups, null);
   assert.deepEqual(parsed.diagnostics, ["Kenar bandı JSON girdisi 5 MB sınırını aşıyor."]);
 });
+
+
+test("DOM-304 blocks malformed imported directional provenance atomically", () => {
+  const serialized = serializeProjectEdgeBandingConsumptionFile(groups());
+  assert.equal(serialized.status, "ready");
+  assert.ok(serialized.json);
+  const valid = JSON.parse(serialized.json);
+  const groupIndex = valid.groups.findIndex((group) => group.edgeBandingId === "pvc-top");
+  assert.ok(groupIndex >= 0);
+  const sourceGroup = valid.groups[groupIndex];
+
+  const malformedGroups = [
+    { ...sourceGroup, totalQuantity: sourceGroup.totalQuantity + 1 },
+    { ...sourceGroup, totalLengthMm: sourceGroup.totalLengthMm + 0.01 },
+    { ...sourceGroup, unit: "m" },
+    { ...sourceGroup, partLineCount: sourceGroup.partLineCount + 1 },
+    { ...sourceGroup, edgeCount: sourceGroup.partLineCount - 1 },
+    { ...sourceGroup, partIds: [...sourceGroup.partIds].reverse() },
+    { ...sourceGroup, partIds: [sourceGroup.partIds[0], sourceGroup.partIds[0]] },
+    { ...sourceGroup, furnitureIds: [...sourceGroup.furnitureIds].reverse() },
+    { ...sourceGroup, furnitureIds: [sourceGroup.furnitureIds[0], sourceGroup.furnitureIds[0]] },
+    { ...sourceGroup, edge: "front" },
+    { ...sourceGroup, edgeBandingId: "PVC TOP" }
+  ];
+
+  for (const malformedGroup of malformedGroups) {
+    const candidate = JSON.parse(serialized.json);
+    candidate.groups[groupIndex] = malformedGroup;
+    const parsed = parseProjectEdgeBandingConsumptionFile(JSON.stringify(candidate));
+    assert.equal(parsed.status, "blocked");
+    assert.equal(parsed.file, null);
+    assert.equal(parsed.groups, null);
+    assert.ok(parsed.diagnostics.length > 0);
+  }
+});
+
+test("DOM-304 rejects non-canonical group order without returning partial data", () => {
+  const serialized = serializeProjectEdgeBandingConsumptionFile(groups());
+  assert.equal(serialized.status, "ready");
+  assert.ok(serialized.json);
+  const candidate = JSON.parse(serialized.json);
+  candidate.groups.reverse();
+
+  const parsed = parseProjectEdgeBandingConsumptionFile(JSON.stringify(candidate));
+  assert.equal(parsed.status, "blocked");
+  assert.equal(parsed.file, null);
+  assert.equal(parsed.groups, null);
+  assert.deepEqual(parsed.diagnostics, [
+    "Kenar bandı grupları kanonik sırada olmalıdır."
+  ]);
+});

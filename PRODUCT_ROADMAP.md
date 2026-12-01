@@ -5362,6 +5362,35 @@ Sonraki adım: DOM-296 — frontend sahibinin project JSON v2 raw-text duplicate
 ### Sıradaki 3–5 küçük görev
 1. **DOM-296 (UI-owned):** shared preflight'i project JSON v1/v2 browser raw-text load yoluna bağla; unknown v2 metadata ve başarısız import atomikliğini koru.
 2. **DOM-298 (domain):** DOM-296 entegrasyonu sonrasında project-v2 16 MiB/64-level guard, duplicate preflight ve immutable target-state çapraz testlerini tamamla.
-3. **DOM-304 (domain):** standalone edge-band JSON v1 import round-trip ve malformed provenance sınırlarını duplicate-key koruması sonrasında denetle.
+3. **DOM-305 (domain):** audit remaining edge-band project-file JSON import surfaces for duplicate-key preflight, strict provenance and atomic rejection.
+4. **INT-002 / QA-003 (specialist + QA):** JSON/CSV geometry + quantity adapter round-trip kanıtı; specialist branch/job etkinleşmeden adapter dosyalarına dokunma.
+5. **PERF-001 (specialist-owned):** viewport p95, scene-update ve memory baseline'ını tekrarlanabilir şekilde ölç; ölçülmemiş değerleri NOT MEASURED tut.
+
+
+## DOM-304 — Yönsel kenar bandı JSON v1 import provenance doğrulaması
+
+**Durum:** IMPLEMENTED — parser'ın mevcut doğrulama davranışını koruyan iki yeni import-boundary regresyonu eklendi; exact-SHA CI/QA/Pages sonucu bekleniyor.
+
+**Kullanıcı akışı:** Kullanıcı yönsel kenar bandı tüketim JSON v1 dosyasını açar. Dosya şema olarak geçerli görünse bile miktar, fiziksel uzunluk, Part satır sayısı, kenar adedi, yön ve kaynak kimlikleri birbiriyle uyuşmuyorsa dosya kısmi veri üretmeden reddedilir.
+
+**Kabul kriterleri:**
+- mm/m miktarı, 0,1 mm hassasiyeti, Part satır sayısı, kenar adedi, Part/mobilya kimlik sırası ve benzersizliği, katalog kimliği ve yön için parser seviyesinde bozuk import testleri vardır.
+- Son grupta bozulma olsa dahi parser blocked + file null + groups null döndürür; önceki geçerli gruplar sızmaz.
+- Kanonik olmayan grup sırası reddedilir; geçerli aynı Part'in ayrı yönsel gruplarda bulunması ve mm/m round-trip'i korunur.
+- Hesaplama, miktar, fiyat/fire, CNC standardı ve frontend davranışı değiştirilmez.
+
+**10/10 checklist delta:**
+- **Güvenilirlik / import-export:** standalone edge-band JSON v1'in parser sınırında malformed provenance ve all-or-nothing rejection regresyonları otomatik kapsama alındı.
+- **Üretim verisi:** mevcut mm/m aritmetiği, 0,1 mm ve 4 ondalık yuvarlama, yönsel gruplama ve kaynak kimlikleri korunuyor.
+- **CAD Core / UX:** bu domain test/doğrulama diliminde değişmedi.
+- **Performans:** viewport p95, scene-update ve bellek NOT MEASURED.
+- **Üretim kabulü:** CNC/makine ve fiziksel atölye doğrulaması bu import testinin kapsamı değildir.
+
+**Bilinen sınırlar:** Browser file-picker ve CSV adapter round-trip, UI-owned DOM-296/INT-003, specialist-owned INT-002/PERF-001 ve QA-owned QA-003 ayrı görevlerdir.
+
+### Sıradaki 3–5 küçük görev
+1. **DOM-296 (UI-owned):** project JSON v1/v2 browser raw-text parser'ında shared duplicate-key preflight; unknown v2 metadata ve başarısız import atomikliği korunmalı.
+2. **DOM-298 (domain):** DOM-296 entegrasyonu sonrasında project-v2 16 MiB/64-level resource guard ve hedef proje state immutability çapraz testleri.
+3. **DOM-305 (domain):** kalan edge-band project-file JSON import yüzeylerinde duplicate-key preflight, strict provenance ve atomic rejection denetimi.
 4. **INT-002 / QA-003 (specialist + QA):** JSON/CSV geometry + quantity adapter round-trip kanıtı; specialist branch/job etkinleşmeden adapter dosyalarına dokunma.
 5. **PERF-001 (specialist-owned):** viewport p95, scene-update ve memory baseline'ını tekrarlanabilir şekilde ölç; ölçülmemiş değerleri NOT MEASURED tut.
