@@ -605,3 +605,117 @@ test("DOM-127b donanım BOM izi legacy projelerde boş ve geçersiz Part eşleş
   production.hardwareItems[0].sourcePartIds = ["missing-part-id"];
   assert.throws(() => calculateProjectHardwareBomTrace(production), /bulunamadı/);
 });
+
+
+test("DOM-310 hardwareItems accessor is rejected without invoking its getter", () => {
+  const production = createProject([createRequest("cab-dom310-root-accessor")]);
+  let getterCalls = 0;
+  Object.defineProperty(production, "hardwareItems", {
+    configurable: true,
+    enumerable: true,
+    get() {
+      getterCalls += 1;
+      return [];
+    }
+  });
+
+  assert.throws(
+    () => calculateProjectHardwareConsumptionSummary(production),
+    /own enumerable data property/
+  );
+  assert.equal(getterCalls, 0);
+});
+
+test("DOM-310 hardware BOM row accessors are rejected by both summary and trace", () => {
+  const production = createProject([createRequest("cab-dom310-row-accessor")]);
+  let getterCalls = 0;
+  const item = {
+    id: "bom-dom310-accessor",
+    furnitureId: "cab-dom310-row-accessor",
+    hardwareId: "hinge-110",
+    name: "Menteşe",
+    unit: "adet"
+  };
+  Object.defineProperty(item, "quantity", {
+    configurable: true,
+    enumerable: true,
+    get() {
+      getterCalls += 1;
+      return 1;
+    }
+  });
+  production.hardwareItems = [item];
+
+  assert.throws(
+    () => calculateProjectHardwareConsumptionSummary(production),
+    /own enumerable data property/
+  );
+  assert.throws(
+    () => calculateProjectHardwareBomTrace(production),
+    /own enumerable data property/
+  );
+  assert.equal(getterCalls, 0);
+});
+
+test("DOM-310 sparse hardware BOM arrays fail closed", () => {
+  const production = createProject([createRequest("cab-dom310-sparse")]);
+  const items = new Array(1);
+  production.hardwareItems = items;
+
+  assert.throws(
+    () => calculateProjectHardwareConsumptionSummary(production),
+    /yoğun ve ek özelliksiz/
+  );
+});
+
+test("DOM-310 nested sourcePartIds accessors are rejected without invocation", () => {
+  const production = createProject([createRequest("cab-dom310-nested-accessor")]);
+  const partId = production.parts[0].id;
+  let getterCalls = 0;
+  const sourcePartIds = [partId];
+  Object.defineProperty(sourcePartIds, "0", {
+    configurable: true,
+    enumerable: true,
+    get() {
+      getterCalls += 1;
+      return partId;
+    }
+  });
+  production.hardwareItems = [{
+    id: "bom-dom310-nested-accessor",
+    furnitureId: "cab-dom310-nested-accessor",
+    hardwareId: "hinge-110",
+    name: "Menteşe",
+    quantity: 1,
+    unit: "adet",
+    sourcePartIds
+  }];
+
+  assert.throws(
+    () => calculateProjectHardwareConsumptionSummary(production),
+    /own enumerable data property/
+  );
+  assert.equal(getterCalls, 0);
+});
+
+test("DOM-310 hardware BOM proxy reflection failures are contained", () => {
+  const production = createProject([createRequest("cab-dom310-proxy")]);
+  const item = {
+    id: "bom-dom310-proxy",
+    furnitureId: "cab-dom310-proxy",
+    hardwareId: "hinge-110",
+    name: "Menteşe",
+    quantity: 1,
+    unit: "adet"
+  };
+  production.hardwareItems = new Proxy([item], {
+    ownKeys() {
+      throw new Error("BOM reflection trap");
+    }
+  });
+
+  assert.throws(
+    () => calculateProjectHardwareConsumptionSummary(production),
+    /BOM reflection trap/
+  );
+});

@@ -2739,3 +2739,12 @@ Kaynak: `domain/production/bodyPanelMaterials.ts`.
 - `decor` alanı metin değilse reddedilir; dekor değeri fiyat, renk veya tedarikçi standardına dönüştürülmez. `panelMaterialOverrides` yalnızca yedi bilinen panel grubunun own enumerable data-property alanlarını kabul eder. Accessor, symbol, özel prototip ve Proxy reflection hataları güvenli doğrulama hatası üretir; getter çalıştırılmaz.
 - Hatalı katalog veya override, herhangi bir malzeme ataması çözülmeden reddedilir. Legacy `undefined` override ve katalog kimliği olmayan serbest metin Part davranışı korunur; varsayılan malzeme/kalınlık, fiyat, tedarikçi, fire veya CNC standardı eklenmez.
 - Ölçü birimi mm, Part quantity ve mevcut gövde panel grup eşlemesi değişmez. Bu dilim yalnızca domain veri sınırını sertleştirir; frontend JSON/CSV adapter entegrasyonu ve fiziksel üretim kabulü değildir.
+
+
+## DOM-310 — Donanım BOM giriş sınırı
+
+- calculateProjectHardwareConsumptionSummary ve calculateProjectHardwareBomTrace doğrudan çağrıldığında da hardwareItems kaynağını kopyalayıp doğrular; proje üzerindeki isteğe bağlı alan own enumerable data property olarak okunur.
+- BOM satır listesi standart, yoğun ve ek özelliksiz dizi olmalı; en fazla 100.000 satır kabul edilir. Satırlar yalnızca id, furnitureId, hardwareId, name, quantity, unit, sourceReference ve sourcePartIds alanlarını own enumerable data property olarak taşıyabilir.
+- sourcePartIds varsa standart, yoğun, ek özelliksiz 1–10.000 elemanlı bir dizi olmalı; her öğe own data descriptor üzerinden okunur. Getter, sparse/ek özellikli dizi, özel prototype ve Proxy reflection hataları fail-closed reddedilir.
+- Mevcut ondalıklı BOM miktarı, özgün birim, hardwareId+unit gruplaması, mobilya/Part bağlantısı ve kaynak referansı korunur. Fiyat, stok, montaj veya CNC operasyonu türetilmez; fiziksel üretim doğrulaması bu kapsamda değildir.
+- Bu sınır doğrudan BOM özet/iz API'lerini korur. Teklif snapshot'ının bounded JSON kaynak kopyası ayrı bir koruma katmanı olarak kalır.

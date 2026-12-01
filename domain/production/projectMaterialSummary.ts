@@ -1,11 +1,22 @@
 import type { CabinetProjectProductionResult, ProjectProductionPart } from "./projectProduction.ts";
 import { calculatePanelCutoutGeometry } from "./panelCutoutGeometry.ts";
 import { normalizeMaterialCatalogLabel } from "./materialIdentity.ts";
+import { copyDenseDataRecordList } from "./descriptorSafeInput.ts";
 
 const EDGE_KEYS = ["top", "bottom", "left", "right"] as const;
 type EdgeKey = (typeof EDGE_KEYS)[number];
 export type ProjectEdgeBandingEdge = EdgeKey;
 const materialIdPattern = /^[a-z0-9][a-z0-9._-]{0,63}$/;
+const hardwareBomItemKeys = new Set([
+  "id",
+  "furnitureId",
+  "hardwareId",
+  "name",
+  "quantity",
+  "unit",
+  "sourceReference",
+  "sourcePartIds"
+]);
 
 export interface ProjectEdgeBandingSummaryMm {
   /** Banded top/bottom edges, which run along part width. */
@@ -121,6 +132,99 @@ function requireIdentifier(value: unknown, label: string): string {
     throw new Error(label + " boş olmayan ve kenar boşluğu içermeyen bir metin olmalıdır.");
   }
   return value;
+}
+
+/** Reads only an own enumerable data property from a plain JSON-like record. */
+function readOwnDataProperty(value: unknown, key: string, label: string): unknown {
+  try {
+    const record = requireRecord(value, label);
+    const prototype = Object.getPrototypeOf(record);
+    if (prototype !== Object.prototype && prototype !== null) {
+      throw new Error(label + " düz JSON nesnesi olmalıdır.");
+    }
+    const descriptor = Object.getOwnPropertyDescriptor(record, key);
+    if (!descriptor) return undefined;
+    if (!descriptor.enumerable || !("value" in descriptor)) {
+      throw new Error(label + " own enumerable data property içermelidir.");
+    }
+    return descriptor.value;
+  } catch (error) {
+    throw error instanceof Error
+      ? error
+      : new Error(label + " güvenli biçimde incelenemedi.");
+  }
+}
+
+/** Copies a bounded, standard, dense array without invoking indexed getters or iterators. */
+function copyDenseArrayValues(value: unknown, label: string, maximum: number): unknown[] {
+  try {
+    if (!Array.isArray(value)) throw new Error(label + " bir liste olmalıdır.");
+    if (Object.getPrototypeOf(value) !== Array.prototype) {
+      throw new Error(label + " standart dizi olmalıdır.");
+    }
+    const lengthDescriptor = Object.getOwnPropertyDescriptor(value, "length");
+    const length = lengthDescriptor && "value" in lengthDescriptor
+      ? lengthDescriptor.value
+      : undefined;
+    if (
+      typeof length !== "number" ||
+      !Number.isSafeInteger(length) ||
+      length < 0 ||
+      length > maximum
+    ) {
+      throw new Error(label + " 0-" + maximum + " arası yoğun bir liste olmalıdır.");
+    }
+    const keys = Reflect.ownKeys(value);
+    if (keys.length !== length + 1) {
+      throw new Error(label + " dizileri yoğun ve ek özelliksiz olmalıdır.");
+    }
+    for (const key of keys) {
+      if (
+        key !== "length" &&
+        (typeof key !== "string" || !/^(0|[1-9]\d*)$/.test(key) || Number(key) >= length)
+      ) {
+        throw new Error(label + " dizileri yalnızca sıralı indeks içermelidir.");
+      }
+    }
+    const copied: unknown[] = [];
+    for (let index = 0; index < length; index += 1) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+      if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
+        throw new Error(label + " dizileri own enumerable data property içermelidir.");
+      }
+      copied.push(descriptor.value);
+    }
+    return copied;
+  } catch (error) {
+    throw error instanceof Error
+      ? error
+      : new Error(label + " güvenli biçimde incelenemedi.");
+  }
+}
+
+/** Copies the optional hardware BOM before either the grouped summary or trace reads it. */
+function copyHardwareBomItems(project: Record<string, unknown>): Record<string, unknown>[] {
+  const value = readOwnDataProperty(project, "hardwareItems", "Proje donanım kalemleri");
+  if (value === undefined) return [];
+
+  const rows = copyDenseDataRecordList(
+    value,
+    "Proje donanım kalemleri",
+    hardwareBomItemKeys,
+    100000
+  );
+  return rows.map((row, index) => {
+    if (row.sourcePartIds === undefined) return row;
+    const label = "Donanım BOM satırının " + (index + 1) + ". kaynak Part ID listesi";
+    const values = copyDenseArrayValues(row.sourcePartIds, label, 10000);
+    if (values.length === 0) {
+      throw new Error(label + " 1-10.000 arası öğe içermelidir.");
+    }
+    const sourcePartIds = values.map((partId, partIndex) =>
+      requireIdentifier(partId, label + " " + (partIndex + 1) + ". öğe")
+    );
+    return { ...row, sourcePartIds };
+  });
 }
 
 function requirePositiveMm(value: unknown, label: string): number {
@@ -385,8 +489,11 @@ export interface ProjectHardwareBomTraceRow {
 export function calculateProjectHardwareBomTrace(
   value: CabinetProjectProductionResult
 ): ProjectHardwareBomTraceRow[] {
-  if (calculateProjectHardwareConsumptionSummary(value).length === 0) return [];
-  const hardwareItems = value.hardwareItems ?? [];
+  const hardwareSummary = calculateProjectHardwareConsumptionSummary(value);
+  if (hardwareSummary.length === 0) return [];
+
+  const project = requireRecord(value, "Proje üretim sonucu");
+  const hardwareItems = copyHardwareBomItems(project);
   if (hardwareItems.some((item) => item.sourcePartIds !== undefined)) {
     // Validate linked Part quantities and dimensions before exposing their snapshots.
     calculateProjectMaterialConsumptionSummary(value);
@@ -394,7 +501,8 @@ export function calculateProjectHardwareBomTrace(
   const partsById = new Map<string, ProjectProductionPart>();
   for (const part of value.parts) partsById.set(part.id, part);
   return hardwareItems.map((item) => {
-    const sourceParts = item.sourcePartIds?.map((partId) => {
+    const sourcePartIds = item.sourcePartIds as string[] | undefined;
+    const sourceParts = sourcePartIds?.map((partId) => {
       const part = partsById.get(partId);
       if (part === undefined) {
         throw new Error(item.id + " donanım kaynak Part ID'si proje parça listesinde bulunamadı: " + partId + ".");
@@ -411,13 +519,13 @@ export function calculateProjectHardwareBomTrace(
       };
     });
     return {
-      bomRowId: item.id,
-      furnitureId: item.furnitureId,
-      hardwareId: item.hardwareId,
-      name: item.name,
-      bomQuantity: item.quantity,
-      unit: item.unit,
-      ...(item.sourceReference === undefined ? {} : { sourceReference: item.sourceReference }),
+      bomRowId: item.id as string,
+      furnitureId: item.furnitureId as string,
+      hardwareId: item.hardwareId as string,
+      name: item.name as string,
+      bomQuantity: item.quantity as number,
+      unit: item.unit as string,
+      ...(item.sourceReference === undefined ? {} : { sourceReference: item.sourceReference as string }),
       ...(sourceParts === undefined ? {} : { sourceParts })
     };
   });
@@ -762,57 +870,55 @@ export function calculateProjectHardwareConsumptionSummary(
   value: CabinetProjectProductionResult
 ): ProjectHardwareConsumptionSummary[] {
   const project = requireRecord(value, "Proje üretim sonucu");
-  if (project.schemaVersion !== 1) {
+  if (readOwnDataProperty(project, "schemaVersion", "Proje üretim sonucu") !== 1) {
     throw new Error("Desteklenmeyen proje üretim sonucu şema sürümü.");
   }
-  if (!Array.isArray(project.furniture)) {
-    throw new Error("Proje mobilya sonuçları bir liste olmalıdır.");
-  }
-  if (!Array.isArray(project.parts)) {
-    throw new Error("Proje üretim parçaları bir liste olmalıdır.");
-  }
+
+  const furnitureRows = copyDenseArrayValues(
+    readOwnDataProperty(project, "furniture", "Proje mobilya sonuçları"),
+    "Proje mobilya sonuçları",
+    100000
+  );
+  const partRows = copyDenseArrayValues(
+    readOwnDataProperty(project, "parts", "Proje üretim parçaları"),
+    "Proje üretim parçaları",
+    100000
+  );
 
   const furnitureIds = new Set<string>();
-  for (const [index, entry] of project.furniture.entries()) {
-    const furniture = requireRecord(entry, "Projenin " + (index + 1) + ". mobilya sonucu");
-    const furnitureId = requireIdentifier(furniture.furnitureId, "Proje mobilya kimliği");
+  for (const [index, entry] of furnitureRows.entries()) {
+    const furnitureId = requireIdentifier(
+      readOwnDataProperty(entry, "furnitureId", "Projenin " + (index + 1) + ". mobilya sonucu"),
+      "Proje mobilya kimliği"
+    );
     if (furnitureIds.has(furnitureId)) {
       throw new Error("Proje üretim sonucunda yinelenen mobilya kimliği: " + furnitureId + ".");
     }
     furnitureIds.add(furnitureId);
   }
 
-  if (project.hardwareItems === undefined) return [];
-  if (!Array.isArray(project.hardwareItems)) {
-    throw new Error("Proje donanım kalemleri bir liste olmalıdır.");
-  }
+  const hardwareItems = copyHardwareBomItems(project);
+  if (hardwareItems.length === 0) return [];
 
   let partById: Map<string, Record<string, unknown>> | null = null;
   const findProjectPart = (partId: string): Record<string, unknown> | undefined => {
     if (partById === null) {
       const indexedParts = new Map<string, Record<string, unknown>>();
-      for (const [partIndex, rawPart] of (project.parts as readonly unknown[]).entries()) {
-        const part = requireRecord(rawPart, "Projenin " + (partIndex + 1) + ". üretim parçası");
-        const id = requireIdentifier(part.id, "Proje Part kimliği");
+      for (const [partIndex, rawPart] of partRows.entries()) {
+        const label = "Projenin " + (partIndex + 1) + ". üretim parçası";
+        const id = requireIdentifier(readOwnDataProperty(rawPart, "id", label), "Proje Part kimliği");
         if (indexedParts.has(id)) throw new Error("Proje Part listesinde yinelenen kimlik: " + id + ".");
-        indexedParts.set(id, part);
+        const furnitureId = readOwnDataProperty(rawPart, "furnitureId", label);
+        indexedParts.set(id, { furnitureId });
       }
       partById = indexedParts;
     }
     return partById.get(partId);
   };
 
-
   const groups = new Map<string, HardwareAccumulator>();
   const seenHardwareItemIds = new Set<string>();
-  for (const [index, rawItem] of project.hardwareItems.entries()) {
-    const item = requireRecord(rawItem, "Projenin " + (index + 1) + ". donanım kalemi");
-    const allowedKeys = ["id", "furnitureId", "hardwareId", "name", "quantity", "unit", "sourceReference", "sourcePartIds"];
-    const unknownKey = Object.keys(item).find((key) => !allowedKeys.includes(key));
-    if (unknownKey !== undefined) {
-      throw new Error("Donanım kaleminde desteklenmeyen alan: " + unknownKey + ".");
-    }
-
+  for (const [index, item] of hardwareItems.entries()) {
     const id = requireIdentifier(item.id, "Donanım kalemi kimliği");
     const furnitureId = requireIdentifier(item.furnitureId, id + " mobilya kimliği");
     const hardwareId = requireIdentifier(item.hardwareId, id + " donanım kimliği");
@@ -826,22 +932,25 @@ export function calculateProjectHardwareConsumptionSummary(
     const sourceReference = item.sourceReference === undefined
       ? undefined
       : requireIdentifier(item.sourceReference, id + " kaynak referansı");
-    let sourcePartIds: string[] | undefined;
-    if (item.sourcePartIds !== undefined) {
-      if (!Array.isArray(item.sourcePartIds) || item.sourcePartIds.length === 0 || item.sourcePartIds.length > 10000) {
+    const sourcePartIds = item.sourcePartIds as string[] | undefined;
+    if (sourcePartIds !== undefined) {
+      if (sourcePartIds.length === 0 || sourcePartIds.length > 10000) {
         throw new Error(id + " donanım kaynak Part ID listesi 1-10.000 arası öğe içermelidir.");
       }
-      sourcePartIds = item.sourcePartIds.map((partId, partIndex) =>
-        requireIdentifier(partId, id + " kaynak Part ID " + (partIndex + 1))
-      );
-      if (sourcePartIds.some((partId, partIndex) => partIndex > 0 && sourcePartIds![partIndex - 1] >= partId)) {
+      if (sourcePartIds.some((partId, partIndex) =>
+        partIndex > 0 && sourcePartIds[partIndex - 1] >= partId
+      )) {
         throw new Error(id + " kaynak Part ID listesi sıralı ve benzersiz olmalıdır.");
       }
       for (const partId of sourcePartIds) {
         const part = findProjectPart(partId);
-        if (part === undefined) throw new Error(id + " donanım kaynak Part ID'si proje parça listesinde bulunamadı: " + partId + ".");
+        if (part === undefined) {
+          throw new Error(id + " donanım kaynak Part ID'si proje parça listesinde bulunamadı: " + partId + ".");
+        }
         const partFurnitureId = requireIdentifier(part.furnitureId, partId + " mobilya kimliği");
-        if (partFurnitureId !== furnitureId) throw new Error(id + " donanım kaynak Part ID'si farklı mobilyaya bağlı: " + partId + ".");
+        if (partFurnitureId !== furnitureId) {
+          throw new Error(id + " donanım kaynak Part ID'si farklı mobilyaya bağlı: " + partId + ".");
+        }
       }
     }
 
@@ -902,3 +1011,4 @@ export function calculateProjectHardwareConsumptionSummary(
       };
     });
 }
+

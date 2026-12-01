@@ -5515,3 +5515,30 @@ Sonraki adım: DOM-296 — frontend sahibinin project JSON v2 raw-text duplicate
 **QA düzeltmeleri:** İlk denemelerde multi-index regex, frontend `decor` uyumluluğu ve duplicate-thickness tanı metni sorunları Actions loglarıyla bulundu ve düzeltildi. Testler silinmedi/zayıflatılmadı; başarısız ara SHA'lar deploy edilmedi.
 
 **Sonraki küçük dilim:** DOM-310 — quote/hardware BOM catalogue input boundaries; UI, adapter ve specialist-owned test alanlarından bağımsız kal.
+
+
+## DOM-310 — Doğrudan donanım BOM giriş güvenliği
+
+**Durum:** IMPLEMENTATION COMMITTED — exact-SHA CI/QA/Pages doğrulaması bekleniyor.
+
+**Kullanıcı akışı:** Proje üretim raporundaki donanım BOM satırları özet veya iz API'sine verildiğinde, hesaplama motoru satırları güvenli bir veri kopyasına alır. Bozuk JavaScript nesneleri değer okuması/getter çalıştırması olmadan reddedilir; geçerli BOM satırlarının miktarı ve kaynağı aynen korunur.
+
+**Kabul kriterleri:**
+- Proje hardwareItems alanı own enumerable data property olmalı; accessor getter çalıştırılmaz.
+- BOM listesi standart, yoğun ve ek özelliksiz dizi; en fazla 100.000 satır.
+- Her BOM satırı yalnızca bilinen alanları own enumerable data property olarak taşımalı; custom prototype, sembol, accessor ve Proxy reflection hataları reddedilmeli.
+- sourcePartIds standart, yoğun ve ek özelliksiz 1–10.000 elemanlı dizi olmalı; indeks accessor'ları çalıştırılmamalı.
+- Geçersiz satır/koleksiyon kısmi özet veya iz üretmemeli.
+- Ondalıklı quantity, özgün unit, hardwareId+unit gruplaması, furniture/Part eşlemesi ve kaynak referansı değişmemeli.
+- Fiyat, stok, montaj veya CNC standardı türetilmemeli.
+
+**10/10 checklist delta:**
+- **Güvenilirlik:** doğrudan hardware BOM girişlerinde accessor/proxy/sparse-array regresyon kapsamı.
+- **Üretim verisi:** adet/miktar, özgün birim, Part bağlantısı ve kaynak izi korunur.
+- **CAD Core / UX:** değişmedi; domain-only dilim.
+- **Performans:** viewport p95, scene-update ve bellek NOT MEASURED.
+- **Üretim kabulü:** CNC/makine ve fiziksel atölye doğrulaması yapılmadı.
+
+**Bilinen sınırlar:** direct quote price-table / labor-tariff validators ayrı DOM-311 işidir; CSV/browser adapter round-trip ve specialist-owned INT-002/PERF-001 kapsam dışıdır.
+
+**Sonraki küçük dilim:** DOM-311 — direct quote price-table and labor-tariff input validators audit; accessor/proxy/sparse-array safety with existing pricing semantics preserved.
