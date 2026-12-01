@@ -5018,12 +5018,12 @@ The first implementation passed CI but QA found the new test assumed a material 
 
 ## DOM-287 — Project JSON v2 restore sonrası geçersiz teklif revizyonu eklemeyi engelleme
 
-**Durum:** IMPLEMENTED — exact-SHA CI/QA/Pages verification pending.
+**Durum:** VERIFIED AND DEPLOYED — implementation/test [1acc82da](https://github.com/Taylan789/MobilyaCAD/commit/1acc82da055070d25f83be94ba88cb7f81a3a8fe); CI [#46544740530](https://github.com/Taylan789/MobilyaCAD/actions/runs/46544740530) SUCCESS; descendant QA [#46544793494](https://github.com/Taylan789/MobilyaCAD/actions/runs/46544793494) SUCCESS (DOM-287 test #595; 623/623 frontend + 969/969 domain); Pages [#46544793491](https://github.com/Taylan789/MobilyaCAD/actions/runs/46544793491) SUCCESS, exact deployed SHA 3d1b4a7328d27b75165d3f7d15a4c9204f4317eb.
 
 **Kullanıcı akışı:** Kullanıcı quote-history JSON v1 dosyasını boş project JSON v2 zarfına aktarır, projeyi kaydedip yeniden açar ve yeni revizyon eklemeye çalışır. Tekrarlanan revision ID veya bozuk çoklu malzeme verim girdisi reddedilmelidir.
 
 **Kabul kriterleri:**
-- Geçmişte bulunan bir revision ID tekrar kullanıldığında append \`blocked\` döner; yeni proje ve geçmiş \`null\` olur.
+- Geçmişte bulunan bir revision ID tekrar kullanıldığında append `blocked` döner; yeni proje ve geçmiş `null` olur.
 - Çoklu malzeme/kalınlık yield snapshot'ındaki aralık dışı kullanıcı girdisi fail-closed reddedilir; kısmi sonuç üretilmez.
 - Import edilmiş ve restore edilmiş proje zarfı, önceki history/snapshot'lar, source-map ve source-integrity audit'leri değişmeden kalır.
 - Append API geçerli ve bozuk giriş snapshot'larını mutate etmez; iki hata yolu da aynı restore edilmiş başlangıç durumundan doğrulanır.

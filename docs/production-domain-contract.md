@@ -1615,13 +1615,13 @@ The existing revision comparison APIs accept any later revision pair, not only a
 
 ## DOM-175 — Immutable append sonrası mixed manifest uzlaştırması
 
-Kaynak test: \`domain/production/projectQuoteRevision.test.mjs\`.
+Kaynak test: `domain/production/projectQuoteRevision.test.mjs`.
 
-- Beş kayıtlı geçmişe sırasıyla manifest v2, legacy v1, manifest v2, legacy v1 ve manifest v2 revizyonları eklenir; \`appendProjectQuoteRevision\` ile önce bir manifest v2, ardından levha maliyet temeli olmayan bir strict revizyon eklenir.
-- Her append yeni immutable geçmiş üretir; önceki geçmiş ve ilk append sonucu sonraki append sırasında değişmez. Yeni sıra numarası ve \`previousRevisionId\` yalnızca doğrulanmış zincirden türetilir; yeni kayıt \`sourceIntegrityVersion: 1\` taşır.
+- Beş kayıtlı geçmişe sırasıyla manifest v2, legacy v1, manifest v2, legacy v1 ve manifest v2 revizyonları eklenir; `appendProjectQuoteRevision` ile önce bir manifest v2, ardından levha maliyet temeli olmayan bir strict revizyon eklenir.
+- Her append yeni immutable geçmiş üretir; önceki geçmiş ve ilk append sonucu sonraki append sırasında değişmez. Yeni sıra numarası ve `previousRevisionId` yalnızca doğrulanmış zincirden türetilir; yeni kayıt `sourceIntegrityVersion: 1` taşır.
 - Son geçmişin proje geneli audit toplamları 6 levha satın alma revizyonu, 4 manifest v2, 2 legacy, 8 manifest Part referansı / 5 benzersiz manifest Part kimliği ve tüm levha gruplarında 10 referans / 7 benzersiz Part kimliği olarak uzlaştırılır. Strict/legacy kaynak bütünlüğü denetimi 2 strict + 5 legacy revizyonu korur.
 - Manifest v2 ↔ v2, legacy v1 ↔ v2, v2 ↔ no-basis ve legacy ↔ no-basis çiftlerinde grup karşılaştırması, tam maliyet karşılaştırması ve kaynak haritası karşılaştırması aynı manifest kapsam sonucunu verir. Legacy veya no-basis tarafta Part listesi yoksa eklenen/çıkarılan Part uydurulmaz.
-- Yinelenen revisionId ile yapılan geçersiz append \`blocked\` + \`history: null\` döndürür; mevcut geçmişte kısmi değişiklik oluşmaz.
+- Yinelenen revisionId ile yapılan geçersiz append `blocked` + `history: null` döndürür; mevcut geçmişte kısmi değişiklik oluşmaz.
 - Bu test domain append/audit davranışını doğrular; kalıcı depolama transaction'ı, UI entegrasyonu, proje JSON v2 editör akışı veya fiziksel CNC doğrulaması iddia etmez. JSON v2 save/open entegrasyonu ayrı UI sahibi INT-003 kapsamındadır.
 
 
@@ -2550,7 +2550,7 @@ The first exact-SHA QA run identified a test-only missing import for parseProjec
 ## DOM-287 — Project JSON v2 restore sonrasında geçersiz teklif revizyonu eklemeyi atomik olarak engelleme
 
 - Geçmiş, standalone quote-history JSON v1 olarak doğrulanır; boş project JSON v2 zarfına aktarılır ve JSON stringify/parse ile yeniden açılır. Append işlemi yalnızca bu geri yüklenmiş proje zarfı üzerinden sınanır.
-- Geçmişte zaten bulunan \`revisionId\` tekrar kullanılırsa append \`blocked\` döner; \`project\` ve \`history\` alanları \`null\` kalır. Geçerli bir snapshot verilmiş olsa bile yinelenen kimlik yeni revizyon üretmez.
-- Birden fazla malzeme/kalınlık verim grubu içeren yeni snapshot'ta kullanıcı girdisi yüzde aralık dışına çıkarılırsa append yine \`blocked\` döner; kısmi proje veya geçmiş döndürülmez.
+- Geçmişte zaten bulunan `revisionId` tekrar kullanılırsa append `blocked` döner; `project` ve `history` alanları `null` kalır. Geçerli bir snapshot verilmiş olsa bile yinelenen kimlik yeni revizyon üretmez.
+- Birden fazla malzeme/kalınlık verim grubu içeren yeni snapshot'ta kullanıcı girdisi yüzde aralık dışına çıkarılırsa append yine `blocked` döner; kısmi proje veya geçmiş döndürülmez.
 - Her iki hata yolunda da import edilmiş proje, restore edilmiş proje zarfı, geçmiş, önceki snapshot'lar ve source-map/source-integrity audit kayıtları byte-stable JSON/nesne karşılaştırmasıyla değişmeden kalır. Girdi snapshot'ları da append tarafından mutate edilmez.
 - Bu dilim mevcut domain API'nin fail-closed davranışını regresyon testine bağlar; runtime hesaplama, fiyat, schema version, frontend veya adapter sözleşmesi değiştirilmez. Tarayıcı dosya aktarımı, CSV adapter, nesting/kerf, CNC/makine uyumluluğu ve fiziksel atölye kabulü kapsam dışıdır.
