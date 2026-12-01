@@ -194,3 +194,112 @@ test("empty production returns an empty summary and malformed production is bloc
   assert.equal(malformed.status, "blocked");
   assert.equal(malformed.totalNetAreaM2, null);
 });
+
+
+test("DOM-313 yield input arrays reject sparse/accessor indices without invoking getters", () => {
+  const production = createProductionResult([createPart("panel-a")]);
+  const sparse = new Array(1);
+  let getterCalls = 0;
+  const accessorIndex = new Array(1);
+  Object.defineProperty(accessorIndex, "0", {
+    enumerable: true,
+    configurable: true,
+    get() {
+      getterCalls += 1;
+      return { materialId: "mdf-18", thicknessMm: 18, yieldPercent: 80 };
+    }
+  });
+
+  for (const inputs of [sparse, accessorIndex]) {
+    const summary = calculateProjectMaterialYieldSummary(production, inputs);
+    assert.equal(summary.status, "blocked");
+    assert.equal(summary.lines.length, 0);
+    assert.equal(summary.totalNetAreaM2, null);
+    assert.equal(summary.totalGrossAreaM2, null);
+    assert.equal(summary.totalWasteAreaM2, null);
+  }
+  assert.equal(getterCalls, 0);
+});
+
+test("DOM-313 yield input list and row proxy reflection failures are contained", () => {
+  const production = createProductionResult([createPart("panel-a")]);
+  const validRow = { materialId: "mdf-18", thicknessMm: 18, yieldPercent: 80 };
+  const listProxy = new Proxy([validRow], {
+    ownKeys() {
+      throw new Error("list ownKeys trap");
+    }
+  });
+  const rowProxy = new Proxy(validRow, {
+    ownKeys() {
+      throw new Error("row ownKeys trap");
+    }
+  });
+  const prototypeProxy = new Proxy(validRow, {
+    getPrototypeOf() {
+      throw new Error("row prototype trap");
+    }
+  });
+
+  for (const inputs of [listProxy, [rowProxy], [prototypeProxy]]) {
+    const summary = calculateProjectMaterialYieldSummary(production, inputs);
+    assert.equal(summary.status, "blocked");
+    assert.equal(summary.lines.length, 0);
+    assert.equal(summary.totalGrossAreaM2, null);
+  }
+});
+
+test("DOM-313 yield inputs reject nested metadata and more than 10000 rows", () => {
+  const production = createProductionResult([createPart("panel-a")]);
+  const nestedMetadata = calculateProjectMaterialYieldSummary(production, [{
+    materialId: "mdf-18",
+    thicknessMm: 18,
+    yieldPercent: 80,
+    metadata: { nested: { value: true } }
+  }]);
+  const tooManyRows = Array.from({ length: 10001 }, () => ({
+    materialId: "mdf-18",
+    thicknessMm: 18,
+    yieldPercent: 80
+  }));
+  const oversized = calculateProjectMaterialYieldSummary(production, tooManyRows);
+
+  for (const summary of [nestedMetadata, oversized]) {
+    assert.equal(summary.status, "blocked");
+    assert.equal(summary.lines.length, 0);
+    assert.equal(summary.totalNetAreaM2, null);
+    assert.equal(summary.totalGrossAreaM2, null);
+    assert.equal(summary.totalWasteAreaM2, null);
+  }
+});
+
+test("DOM-313 explicit 0.1 mm thickness and integer quantity stay consistent", () => {
+  const summary = calculateProjectMaterialYieldSummary(
+    createProductionResult([createPart("panel-18-1", { thickness: 18.1, quantity: 3 })]),
+    [{ materialId: "mdf-18", thicknessMm: 18.1, yieldPercent: 80 }]
+  );
+
+  assert.equal(summary.status, "ready");
+  assert.equal(summary.lines[0].thicknessMm, 18.1);
+  assert.equal(summary.lines[0].netAreaM2, 3);
+  assert.equal(summary.lines[0].grossAreaM2, 3.75);
+  assert.equal(summary.lines[0].wasteAreaM2, 0.75);
+  assert.equal(summary.totalNetAreaM2, 3);
+  assert.equal(summary.totalGrossAreaM2, 3.75);
+  assert.equal(summary.totalWasteAreaM2, 0.75);
+});
+
+test("DOM-313 fractional and unsafe Part quantities block yield totals atomically", () => {
+  const productionQuantities = [1.5, Number.MAX_SAFE_INTEGER + 1];
+
+  for (const quantity of productionQuantities) {
+    const summary = calculateProjectMaterialYieldSummary(
+      createProductionResult([createPart("panel-invalid-quantity", { quantity })]),
+      [{ materialId: "mdf-18", thicknessMm: 18, yieldPercent: 80 }]
+    );
+    assert.equal(summary.status, "blocked");
+    assert.equal(summary.lines.length, 0);
+    assert.equal(summary.totalNetAreaM2, null);
+    assert.equal(summary.totalGrossAreaM2, null);
+    assert.equal(summary.totalWasteAreaM2, null);
+  }
+});
