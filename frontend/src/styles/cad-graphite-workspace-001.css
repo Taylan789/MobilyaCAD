@@ -797,3 +797,49 @@
     border-color: CanvasText !important;
   }
 }
+
+
+/* UI-SCENE-TREE-PARENT-CONTEXT-001 — reveal the owning furniture row when one of its real child Parts is selected. */
+@supports selector(.studio-tree-object:has(> .studio-tree-object-parts > .studio-tree-part.selected)) {
+  .cad-app .studio-tree-object:has(> .studio-tree-object-parts > .studio-tree-part.selected)
+    > .studio-tree-object-row
+    > .studio-tree-object-select:not(.selected) {
+    color: #e0ebf1 !important;
+    border-color: rgba(145, 180, 202, .58) !important;
+    background: linear-gradient(90deg, rgba(91, 127, 149, .2), #1d2b34 68%) !important;
+    box-shadow: inset 2px 0 0 #91b4ca, 0 0 0 1px rgba(145, 180, 202, .06) !important;
+  }
+
+  .cad-app .studio-tree-object:has(> .studio-tree-object-parts > .studio-tree-part.selected)
+    > .studio-tree-object-row
+    > .studio-tree-object-select:not(.selected) > span > strong {
+    color: #edf5f8 !important;
+  }
+
+  .cad-app .studio-tree-object:has(> .studio-tree-object-parts > .studio-tree-part.selected)
+    > .studio-tree-object-row
+    > .studio-tree-object-select:not(.selected) > span > small {
+    color: #a9c1ce !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .cad-app .studio-tree-object:has(> .studio-tree-object-parts > .studio-tree-part.selected)
+    > .studio-tree-object-row
+    > .studio-tree-object-select:not(.selected) {
+    color: CanvasText !important;
+    background: Canvas !important;
+    border-color: CanvasText !important;
+    border-inline-start: 2px solid Highlight !important;
+    box-shadow: none !important;
+  }
+
+  .cad-app .studio-tree-object:has(> .studio-tree-object-parts > .studio-tree-part.selected)
+    > .studio-tree-object-row
+    > .studio-tree-object-select:not(.selected) > span > strong,
+  .cad-app .studio-tree-object:has(> .studio-tree-object-parts > .studio-tree-part.selected)
+    > .studio-tree-object-row
+    > .studio-tree-object-select:not(.selected) > span > small {
+    color: CanvasText !important;
+  }
+}
