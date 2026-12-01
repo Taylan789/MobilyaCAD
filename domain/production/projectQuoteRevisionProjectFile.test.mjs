@@ -340,6 +340,92 @@ test("bozuk veya desteklenmeyen geçmişte kısmi proje sonucu döndürülmez", 
   assert.equal(append.project, null);
 });
 
+test("DOM-288 project JSON v2 restore rejects duplicate IDs and broken revision chains before append while preserving unknown envelope metadata", () => {
+  const originalProject = createV2Project({
+    metadata: {
+      owner: "workshop",
+      nested: { label: "keep", flags: ["alpha", "beta"] }
+    },
+    vendorExtension: { name: "custom", version: 3 }
+  });
+  Object.defineProperty(originalProject, "__proto__", {
+    value: { envelopeMarker: "preserved" },
+    enumerable: true,
+    configurable: true,
+    writable: true
+  });
+  const originalProjectJson = JSON.stringify(originalProject);
+
+  const first = appendProjectQuoteRevisionToProjectFile(originalProject, createRevision({
+    revisionId: "dom-288-r1",
+    createdAt: "2026-12-01T00:30:00+03:00"
+  }));
+  assert.equal(first.status, "ready", first.diagnostics.join(" | "));
+  assert.ok(first.project);
+  const firstProjectJson = JSON.stringify(first.project);
+
+  const second = appendProjectQuoteRevisionToProjectFile(first.project, createRevision({
+    revisionId: "dom-288-r2",
+    createdAt: "2026-12-01T01:30:00+03:00"
+  }));
+  assert.equal(second.status, "ready", second.diagnostics.join(" | "));
+  assert.ok(second.project);
+  assert.equal(JSON.stringify(originalProject), originalProjectJson);
+  assert.equal(JSON.stringify(first.project), firstProjectJson);
+
+  const savedProjectJson = JSON.stringify(second.project);
+  const malformedCases = [
+    {
+      name: "duplicate revision ID",
+      diagnostic: /revisionId değerleri benzersiz/,
+      mutate(history) {
+        history.revisions[1].revisionId = history.revisions[0].revisionId;
+      }
+    },
+    {
+      name: "broken previous revision link",
+      diagnostic: /previousRevisionId alanı önceki kayıtla kesintisiz/,
+      mutate(history) {
+        history.revisions[1].previousRevisionId = "missing-revision";
+      }
+    }
+  ];
+
+  for (const malformedCase of malformedCases) {
+    const restored = JSON.parse(savedProjectJson);
+    malformedCase.mutate(restored[PROJECT_QUOTE_REVISION_HISTORY_FIELD]);
+    const restoredBefore = JSON.stringify(restored);
+
+    const read = readProjectQuoteRevisionHistoryFromProjectFile(restored);
+    assert.equal(read.status, "blocked", malformedCase.name);
+    assert.equal(read.history, null, malformedCase.name);
+    assert.match(read.diagnostics.join(" | "), malformedCase.diagnostic, malformedCase.name);
+
+    const append = appendProjectQuoteRevisionToProjectFile(restored, createRevision({
+      revisionId: "dom-288-r3",
+      createdAt: "2026-12-01T02:30:00+03:00"
+    }));
+    assert.equal(append.status, "blocked", malformedCase.name);
+    assert.equal(append.project, null, malformedCase.name);
+    assert.equal(append.history, null, malformedCase.name);
+    assert.match(append.diagnostics.join(" | "), malformedCase.diagnostic, malformedCase.name);
+
+    assert.equal(JSON.stringify(restored), restoredBefore, malformedCase.name);
+    assert.deepEqual(restored.metadata, {
+      owner: "workshop",
+      nested: { label: "keep", flags: ["alpha", "beta"] }
+    });
+    assert.deepEqual(restored.vendorExtension, { name: "custom", version: 3 });
+    const prototypeData = Object.getOwnPropertyDescriptor(restored, "__proto__");
+    assert.ok(prototypeData);
+    assert.equal("value" in prototypeData, true);
+    assert.deepEqual(prototypeData.value, { envelopeMarker: "preserved" });
+    assert.equal(Object.getPrototypeOf(restored), Object.prototype);
+  }
+
+  assert.equal(({}).envelopeMarker, undefined);
+});
+
 test("v2 kararlı projectId olmadan ve desteklenmeyen proje sürümleriyle kullanılamaz", () => {
   const missingId = readProjectQuoteRevisionHistoryFromProjectFile(createV2Project({
     projectId: undefined

@@ -4972,7 +4972,7 @@ The first implementation passed CI but QA found the new test assumed a material 
 
 ### Sonraki 3–5 küçük görev
 
-1. **DOM-288:** project-v2 restore sınırında bozuk/duplicate-ID geçmişi append öncesinde reddet; bilinmeyen zarf metadata alanlarını ve orijinal JSON'u değiştirme.
+1. **DOM-289:** restore sınırında desteklenmeyen quote-history schema sürümü ve unknown revision alanlarını fail-closed reddet; proje seviyesindeki bilinmeyen metadata'yı koru.
 2. **UI-owned INT-003:** editör başlangıç/yeni/kaydet/aç ve görünür verim özeti entegrasyonu ayrı frontend dalında kalır.
 3. **Specialist-owned INT-002 / PERF-001:** JSON/CSV adapter round-trip ve tekrarlanabilir viewport p95/bellek baseline; specialist job disabled, branch yok.
 4. **QA-003:** specialist adapter exact-SHA ve uçtan uca export kanıtı gelene kadar BLOCKED.
@@ -5031,3 +5031,23 @@ The first implementation passed CI but QA found the new test assumed a material 
 **10/10 checklist delta:** Project save/reopen sonrası quote append bütünlüğü, duplicate kimlik reddi, çoklu grup yield doğrulaması ve hata halinde atomiklik otomatik kapsama alınır. Browser dosya aktarımı, CSV adapter fidelity, viewport p95/bellek ve fiziksel CNC kabulü ölçülmez.
 
 **Sonraki adım:** DOM-288 — restore sınırında duplicate-ID / bozuk history reddi ve unknown project-envelope metadata kayıpsızlığını doğrula. UI-owned INT-003, specialist-owned INT-002/PERF-001 ve QA-003 sahiplik sınırları korunur.
+
+
+## DOM-288 — Project JSON v2 restore sınırında bozuk teklif geçmişini reddetme
+
+**Durum:** IMPLEMENTED — exact-SHA CI/QA/Pages verification pending.
+
+**Kullanıcı akışı:** Kullanıcı iki teklif revizyonu içeren project JSON v2 dosyasını kaydeder ve yeniden açar. Restore edilmiş geçmiş bozuksa MobilyaCAD yeni revizyon eklememeli veya geçmişi sessizce onarmış gibi göstermemelidir.
+
+**Kabul kriterleri:**
+- Yinelenen `revisionId` ve kopuk `previousRevisionId` zinciri restore sonrasında ayrı ayrı `blocked` olarak raporlanır; history `null` kalır.
+- Bozuk geçmiş üzerinde append girişimi `blocked` döner; project/history `null` olur ve kısmi çıktı üretilmez.
+- Read ve append işlemleri restore edilmiş kaynak JSON'u değiştirmez.
+- Bilinmeyen `metadata` / `vendorExtension` alanları ve own JSON `__proto__` verisi byte-stable korunur; prototype pollution oluşmaz.
+- Mevcut domain validator ve JSON v1/v2 sözleşmeleri değiştirilmez; bu dilim yalnızca restore-boundary regresyon kanıtı ekler.
+
+**10/10 checklist delta:** Veri güvenilirliği / fail-closed restore / geriye uyumluluk ve unknown-envelope metadata koruması otomatik teste bağlanır. Browser file transfer, CSV adapter fidelity, viewport p95/bellek, nesting/kerf ve fiziksel CNC kabulü bu dilimle ölçülmez.
+
+**Doğrulama:** Exact-SHA CI, QA ve Pages sonuçları commit sonrası bekleniyor; henüz başarı iddiası yok.
+
+**Sonraki işler:** DOM-289 unknown history schema/revision-key rejection; UI-owned INT-003 ayrı frontend dalında; specialist-owned INT-002/PERF-001 ve QA-003 adapter/performance kanıtı bekliyor.

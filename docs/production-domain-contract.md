@@ -2554,3 +2554,13 @@ The first exact-SHA QA run identified a test-only missing import for parseProjec
 - Birden fazla malzeme/kalınlık verim grubu içeren yeni snapshot'ta kullanıcı girdisi yüzde aralık dışına çıkarılırsa append yine `blocked` döner; kısmi proje veya geçmiş döndürülmez.
 - Her iki hata yolunda da import edilmiş proje, restore edilmiş proje zarfı, geçmiş, önceki snapshot'lar ve source-map/source-integrity audit kayıtları byte-stable JSON/nesne karşılaştırmasıyla değişmeden kalır. Girdi snapshot'ları da append tarafından mutate edilmez.
 - Bu dilim mevcut domain API'nin fail-closed davranışını regresyon testine bağlar; runtime hesaplama, fiyat, schema version, frontend veya adapter sözleşmesi değiştirilmez. Tarayıcı dosya aktarımı, CSV adapter, nesting/kerf, CNC/makine uyumluluğu ve fiziksel atölye kabulü kapsam dışıdır.
+
+
+## DOM-288 — Project JSON v2 restore sınırında bozuk teklif geçmişini reddetme
+
+- İki geçerli teklif revizyonu project JSON v2 zarfına append edilir, JSON olarak kaydedilip tekrar parse edilerek gerçek save/reopen sınırı taklit edilir.
+- Restore edilmiş geçmişte yinelenen `revisionId` ve kopuk `previousRevisionId` zinciri ayrı ayrı `readProjectQuoteRevisionHistoryFromProjectFile` tarafından `blocked` olarak reddedilir; geçmiş sonucu `null` kalır.
+- Aynı bozuk zarf üzerinde yeni revizyon append girişimi de `blocked` döner; yeni `project` ve `history` sonuçları `null` olur. Kısmi geçmiş veya onarılmış gibi görünen kayıt üretilmez.
+- Her iki bozuk durumda da orijinal restore edilmiş JSON byte-for-byte değişmeden kalır. Bilinmeyen `metadata` ve `vendorExtension` alanları ile own JSON `__proto__` verisi korunur; nesnenin gerçek prototype zinciri değiştirilmez.
+- Mevcut domain validator zaten benzersiz revision kimliği ve kesintisiz revision numarası/previous-link zinciri şartlarını uygular; bu dilim üretim hesabı, fiyat, şema sürümü veya API değiştirmeden project-v2 restore sınırındaki regresyon kanıtını genişletir.
+- Bu otomatik test JSON stringify/parse ve domain API davranışını doğrular; tarayıcı dosya seçici/indirme, yerel dosya sistemi kalıcılığı, CSV adapter, nesting/kerf, CNC/makine uyumluluğu ve fiziksel atölye kabulü kapsam dışıdır.
