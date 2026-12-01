@@ -5484,4 +5484,27 @@ Sonraki adım: DOM-296 — frontend sahibinin project JSON v2 raw-text duplicate
 4. **INT-002 / QA-003 (specialist + QA):** JSON/CSV geometry + quantity adapter round-trip; specialist branch/job etkinleşmeden adapter dosyalarına dokunma.
 5. **PERF-001 (specialist-owned):** tekrarlanabilir viewport p95, scene-update ve bellek baseline'ı; ölçülmemiş değerler NOT MEASURED.
 
-**Sonraki bağımsız domain adayı:** diğer açık katalog/BOM girişlerinin accessor-safe ve all-or-nothing sınırlarını taramak; frontend, adapter ve specialist-owned dosyalara geçmemek.
+**Sonraki bağımsız domain adayı:** DOM-310 — quote/hardware BOM katalog girdilerinin accessor-safe, proxy-safe ve all-or-nothing sınırlarını denetle; frontend, adapter ve specialist-owned dosyalara geçme.
+
+
+## DOM-309 — Gövde panel malzeme kataloğu güvenli veri sınırı
+
+**Durum:** IMPLEMENTED — exact-SHA CI/QA/Pages verification pending.
+
+**Kullanıcı akışı:** Gövde panel malzeme ataması hesaplanırken panel kataloğu, her malzemenin kalınlık listesi ve panel-grup override nesnesi güvenli biçimde doğrulanır. Hatalı girişler getter çalıştırmadan reddedilir; geçerli legacy serbest metin ve null-prototype JSON kayıtları korunur.
+
+**Kabul kriterleri:**
+- Katalog listesi ve her satır yalnızca own enumerable data-property alanları taşır; sparse/accessor slot, symbol, özel prototip, desteklenmeyen anahtar ve Proxy reflection hatası reddedilir.
+- Katalog ve kalınlık listeleri ayrı ayrı en fazla 10.000 kayıt içerir; kalınlıklar pozitif, sonlu ve benzersiz mm değerleridir.
+- Override nesnesi yalnızca yedi bilinen gövde panel grubunun own enumerable data-property alanlarını kabul eder.
+- Getter hiçbir kabul/red yolunda çalıştırılmaz; bozuk katalog/override kısmi Part/malzeme çözümü oluşturmaz.
+- Legacy `undefined` override, katalog kimliği olmayan serbest metin Part ve mevcut malzeme/kalınlık eşlemesi korunur.
+
+**10/10 checklist delta:**
+- **Güvenilirlik / veri bütünlüğü:** gövde panel kataloğu ve override sınırları için accessor/proxy/sparse-array regresyon kapsamı eklendi.
+- **Üretim:** mm, quantity, malzeme kimliği ve mevcut Part geometri hesapları değiştirilmedi.
+- **CAD Core / UX:** domain-only dilim; frontend davranışı değişmedi.
+- **Performans:** viewport p95, scene-update ve bellek NOT MEASURED.
+- **Üretim kabulü:** CNC/makine ve fiziksel atölye doğrulaması yapılmadı.
+
+**Sonraki küçük dilim:** DOM-310 — quote/hardware BOM catalogue input boundaries; UI, adapter ve specialist-owned test alanlarından bağımsız kal.

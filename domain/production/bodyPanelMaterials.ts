@@ -8,6 +8,7 @@
  */
 
 import { createSafeValidationError } from "./safeThrownMessage.ts";
+import { copyDenseDataRecordList } from "./descriptorSafeInput.ts";
 
 export const BODY_PANEL_GROUPS = [
   "leftSide",
@@ -40,6 +41,9 @@ export interface BodyPanelMaterialPart {
 }
 
 const materialIdPattern = /^[a-z0-9][a-z0-9._-]{0,63}$/;
+const bodyPanelMaterialCatalogKeys = new Set(["id", "name", "category", "thicknessesMm", "unit"]);
+const maxBodyPanelMaterialCatalogEntries = 10_000;
+const maxBodyPanelThicknessEntries = 10_000;
 
 const partKeyToGroup: Readonly<Record<string, BodyPanelGroup>> = {
   "left-side": "leftSide",
@@ -86,16 +90,134 @@ export function getBodyPanelGroupFromPartId(
 }
 
 /** Missing data is valid for legacy project files; malformed supplied data is not. */
+function inspectBodyPanelInput<T>(read: () => T, label: string): T {
+  try {
+    return read();
+  } catch {
+    throw createSafeValidationError(label + " güvenli biçimde incelenemedi.");
+  }
+}
+
+function copyBodyPanelMaterialOverrideRecord(value: unknown): Record<string, unknown> {
+  const label = "Gövde panel malzeme atamaları";
+  if (
+    typeof value !== "object" ||
+    value === null ||
+    inspectBodyPanelInput(() => Array.isArray(value), label)
+  ) {
+    throw createSafeValidationError(label + " bir nesne olmalıdır.");
+  }
+
+  const prototype = inspectBodyPanelInput(() => Object.getPrototypeOf(value), label);
+  if (prototype !== Object.prototype && prototype !== null) {
+    throw createSafeValidationError(label + " düz JSON nesnesi olmalıdır.");
+  }
+
+  const copied = Object.create(null) as Record<string, unknown>;
+  const keys = inspectBodyPanelInput(() => Reflect.ownKeys(value), label);
+  for (const key of keys) {
+    if (typeof key !== "string") {
+      throw createSafeValidationError(label + " sembol anahtarı içeremez.");
+    }
+    if (!isBodyPanelGroup(key)) {
+      throw createSafeValidationError(`Desteklenmeyen gövde panel grubu: ${key}.`);
+    }
+
+    const descriptor = inspectBodyPanelInput(
+      () => Object.getOwnPropertyDescriptor(value, key),
+      label
+    );
+    if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
+      throw createSafeValidationError(label + " own enumerable data property içermelidir.");
+    }
+
+    Object.defineProperty(copied, key, {
+      value: descriptor.value,
+      enumerable: true,
+      configurable: true,
+      writable: true
+    });
+  }
+
+  return copied;
+}
+
+function copyDenseBodyPanelThicknesses(value: unknown, materialId: string): number[] {
+  const label = materialId + " panel kalınlıkları";
+  if (!inspectBodyPanelInput(() => Array.isArray(value), label)) {
+    throw createSafeValidationError(label + " bir liste olmalıdır.");
+  }
+
+  const input = value as unknown[];
+  if (inspectBodyPanelInput(() => Object.getPrototypeOf(input), label) !== Array.prototype) {
+    throw createSafeValidationError(label + " standart bir liste olmalıdır.");
+  }
+
+  const lengthDescriptor = inspectBodyPanelInput(
+    () => Object.getOwnPropertyDescriptor(input, "length"),
+    label
+  );
+  if (
+    !lengthDescriptor ||
+    !("value" in lengthDescriptor) ||
+    typeof lengthDescriptor.value !== "number" ||
+    !Number.isSafeInteger(lengthDescriptor.value) ||
+    lengthDescriptor.value < 0 ||
+    lengthDescriptor.value > maxBodyPanelThicknessEntries
+  ) {
+    throw createSafeValidationError(label + " en fazla 10.000 kayıt içerebilir.");
+  }
+
+  const length = lengthDescriptor.value;
+  const keys = inspectBodyPanelInput(() => Reflect.ownKeys(input), label);
+  if (keys.length !== length + 1) {
+    throw createSafeValidationError(label + " yoğun ve ek özelliksiz olmalıdır.");
+  }
+  for (const key of keys) {
+    if (key === "length") continue;
+    if (
+      typeof key !== "string" ||
+      !/^(0|[1-9]\\d*)$/.test(key) ||
+      Number(key) >= length
+    ) {
+      throw createSafeValidationError(label + " yalnızca sıralı indeks içermelidir.");
+    }
+  }
+
+  const copied: number[] = [];
+  const seen = new Set<number>();
+  for (let index = 0; index < length; index += 1) {
+    const descriptor = inspectBodyPanelInput(
+      () => Object.getOwnPropertyDescriptor(input, String(index)),
+      label
+    );
+    if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
+      throw createSafeValidationError(label + " own enumerable data property içermelidir.");
+    }
+
+    const thickness = descriptor.value;
+    if (typeof thickness !== "number" || !Number.isFinite(thickness) || thickness <= 0) {
+      throw createSafeValidationError(label + " sıfırdan büyük ve sonlu mm değerleri olmalıdır.");
+    }
+    if (seen.has(thickness)) {
+      throw createSafeValidationError(label + " yinelenen kalınlık içeremez.");
+    }
+    seen.add(thickness);
+    copied.push(thickness);
+  }
+
+  return copied;
+}
+
+/** Missing data is valid for legacy project files; malformed supplied data is not. */
 export function validateBodyPanelMaterialOverrides(
   value: unknown
 ): BodyPanelMaterialOverrides {
   if (value === undefined) return {};
-  if (!isRecord(value)) {
-    throw createSafeValidationError("Gövde panel malzeme atamaları bir nesne olmalıdır.");
-  }
+  const entries = copyBodyPanelMaterialOverrideRecord(value);
 
   const normalized: BodyPanelMaterialOverrides = {};
-  for (const [group, materialId] of Object.entries(value)) {
+  for (const [group, materialId] of Object.entries(entries)) {
     if (!isBodyPanelGroup(group)) {
       throw createSafeValidationError(`Desteklenmeyen gövde panel grubu: ${group}.`);
     }
@@ -111,19 +233,25 @@ export function validateBodyPanelMaterialOverrides(
 function normalizeMaterialCatalog(
   value: unknown
 ): Map<string, { id: string; name: string; thicknessesMm: number[] }> {
-  if (!Array.isArray(value)) {
-    throw createSafeValidationError("Panel malzeme kataloğu bir liste olmalıdır.");
+  let entries: Record<string, unknown>[];
+  try {
+    entries = copyDenseDataRecordList(
+      value,
+      "Panel malzeme kataloğu",
+      bodyPanelMaterialCatalogKeys,
+      maxBodyPanelMaterialCatalogEntries
+    );
+  } catch (error) {
+    if (error instanceof Error && error.message.startsWith("Panel malzeme kataloğu")) {
+      throw error;
+    }
+    throw createSafeValidationError("Panel malzeme kataloğu güvenli biçimde incelenemedi.");
   }
 
   const catalog = new Map<string, { id: string; name: string; thicknessesMm: number[] }>();
-  for (const [index, entry] of value.entries()) {
-    if (!isRecord(entry)) {
-      throw createSafeValidationError(`Panel malzeme kataloğunun ${index + 1}. kaydı geçersiz.`);
-    }
-
+  for (const [index, entry] of entries.entries()) {
     const id = entry.id;
     const name = entry.name;
-    const thicknesses = entry.thicknessesMm;
     if (!isMaterialId(id)) {
       throw createSafeValidationError(`Panel malzeme kataloğunun ${index + 1}. kimliği geçersiz.`);
     }
@@ -133,21 +261,10 @@ function normalizeMaterialCatalog(
     if (entry.category !== "panel" || entry.unit !== "mm") {
       throw createSafeValidationError(`${id} yalnızca mm birimli panel malzemesi olabilir.`);
     }
-    if (!Array.isArray(thicknesses) || thicknesses.length === 0) {
-      throw createSafeValidationError(`${id} için en az bir panel kalınlığı tanımlanmalıdır.`);
-    }
 
-    const seenThicknesses = new Set<number>();
-    const thicknessesMm: number[] = [];
-    for (const thickness of thicknesses) {
-      if (typeof thickness !== "number" || !Number.isFinite(thickness) || thickness <= 0) {
-        throw createSafeValidationError(`${id} kalınlıkları sıfırdan büyük ve sonlu mm değerleri olmalıdır.`);
-      }
-      if (seenThicknesses.has(thickness)) {
-        throw createSafeValidationError(`${id} için yinelenen panel kalınlığı bulundu.`);
-      }
-      seenThicknesses.add(thickness);
-      thicknessesMm.push(thickness);
+    const thicknessesMm = copyDenseBodyPanelThicknesses(entry.thicknessesMm, id);
+    if (thicknessesMm.length === 0) {
+      throw createSafeValidationError(`${id} için en az bir panel kalınlığı tanımlanmalıdır.`);
     }
 
     if (catalog.has(id)) {
