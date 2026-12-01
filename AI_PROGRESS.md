@@ -3550,3 +3550,16 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Parallel ownership:** `dev/assistant-visual-design` exists and remains untouched; no `agent/integration-performance-*` branch exists and its workflow job is disabled (`if: false`). UI-owned INT-003 and specialist-owned INT-002/PERF-001 remain separate; QA-003 stays blocked on specialist adapter evidence. No frontend, adapter/benchmark, workflow, secret/setting, helper branch or `main` file changed.
 - **Known limits:** Browser file picker/download, filesystem persistence, CSV adapter fidelity, nesting/kerf, viewport p95/memory, CNC compatibility and physical workshop acceptance remain unverified. Existing lint warnings and production chunk-size warning remain.
 - **Next:** DOM-289 — fail closed on unsupported quote-history schema versions and unknown revision fields after project-v2 restore, while preserving unrelated project-envelope metadata.
+
+
+## 1 Aralık 2026 05:28 TRT — DOM-289 IMPLEMENTED (exact-SHA validation pending)
+
+- **Base HEAD:** a319c5cbcd41fabb93ba3afaab9e81af5ddad2f9; implementation/test commit: aac3028884e08be23a3187e9d9e1188710cff8e2.
+- **Delivery:** Added three project JSON v2 restore regressions: unsupported history schema v2, unsupported revision schema v2 and unknown revision key. Both read and append must return blocked/null without changing the restored JSON.
+- **Compatibility:** Added an explicit assertion that versionless legacy quote history remains readable; unrelated project metadata and own __proto__ data are preserved.
+- **Changed files:** domain/production/projectQuoteRevisionProjectFile.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md, AI_PROGRESS.md.
+- **Exact-SHA CI/QA/Pages:** pending; no successful test or deployment is claimed yet.
+- **Known limits:** This validates the domain restore API and JSON stringify/parse, not browser file transfer, CSV adapter fidelity, filesystem persistence, nesting/kerf, viewport p95/memory, CNC compatibility or physical workshop safety. No machine standard or supplier value is inferred.
+- **AI Developer:** [run #46546494956](https://github.com/Taylan789/MobilyaCAD/actions/runs/46546494956) failed before product work on OpenRouter free-tier HTTP 429; its response header resets at 2 December 2026 03:00 TRT. No rerun, paid fallback or credential/setting change.
+- **Parallel ownership:** no frontend, adapter/benchmark-owned files, workflow, secret/setting, helper-agent branch or main file changed. The Integration/Performance job remains disabled and no specialist branch exists; INT-002/PERF-001 and QA-003 remain blocked. UI-owned INT-003 remains separate.
+- **Next:** DOM-290 — strict standalone history JSON import schema/key rejection with target-project immutability.
