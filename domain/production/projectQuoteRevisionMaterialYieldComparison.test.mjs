@@ -1126,3 +1126,125 @@ test("DOM-286: project JSON v2 restored history accepts a new multi-material yie
   assert.equal(parsedComparison.status, "ready", parsedComparison.diagnostics.join("; "));
   assert.deepEqual(parsedComparison.comparison, comparison);
 });
+
+
+test("DOM-287: restored project-v2 history rejects duplicate and malformed yield appends atomically", () => {
+  const projectId = "dom-287-project-v2";
+  const groups = [
+    {
+      furnitureId: "dom-287-mdf-cabinet",
+      materialId: "mdf",
+      material: "MDF Lam",
+      thicknessMm: 18
+    },
+    {
+      furnitureId: "dom-287-birch-cabinet",
+      materialId: "birch",
+      material: "Birch Panel",
+      thicknessMm: 15
+    }
+  ];
+  const validSnapshot = createYieldQuoteSnapshot(groups, [
+    { materialId: "mdf", thicknessMm: 18, yieldPercent: 80 },
+    { materialId: "birch", thicknessMm: 15, yieldPercent: 75 }
+  ], "dom-287");
+
+  const first = appendProjectQuoteRevision({
+    schemaVersion: 1,
+    projectId,
+    revisions: []
+  }, {
+    revisionId: "dom-287-r1",
+    createdAt: "2026-12-01T02:00:00Z",
+    pricingSnapshot: validSnapshot
+  });
+  assert.equal(first.status, "ready", first.diagnostics.join("; "));
+  assert.ok(first.history);
+
+  const historyFile = serializeProjectQuoteRevisionHistoryFile(first.history);
+  assert.equal(historyFile.status, "ready", historyFile.diagnostics.join("; "));
+  assert.ok(historyFile.json);
+
+  const emptyProjectV2 = {
+    format: "MobilyaCAD",
+    formatVersion: 2,
+    projectId,
+    room: { width: 4000, length: 5000, height: 2800, unit: "mm" },
+    furniture: [],
+    materials: [
+      { id: "mdf", name: "MDF Lam", category: "panel", thicknessesMm: [18], unit: "mm" },
+      { id: "birch", name: "Birch Panel", category: "panel", thicknessesMm: [15], unit: "mm" }
+    ]
+  };
+  const imported = importProjectQuoteRevisionHistoryFileIntoProject(emptyProjectV2, historyFile.json);
+  assert.equal(imported.status, "ready", imported.diagnostics.join("; "));
+  assert.ok(imported.project);
+
+  const restoredProject = JSON.parse(JSON.stringify(imported.project));
+  const restored = readProjectQuoteRevisionHistoryFromProjectFile(restoredProject);
+  assert.equal(restored.status, "ready", restored.diagnostics.join("; "));
+  assert.ok(restored.history);
+  assert.deepEqual(restored.history, first.history);
+
+  const sourceMapBefore = calculateProjectQuoteRevisionSourceMapAudit(restored.history);
+  const sourceIntegrityBefore = calculateProjectQuoteRevisionSourceIntegrityAudit(restored.history);
+  assert.equal(sourceMapBefore.status, "ready", sourceMapBefore.diagnostics.join("; "));
+  assert.equal(sourceIntegrityBefore.status, "ready", sourceIntegrityBefore.diagnostics.join("; "));
+  assert.ok(sourceMapBefore.audit);
+  assert.ok(sourceIntegrityBefore.audit);
+
+  const importedProjectJson = JSON.stringify(imported.project);
+  const restoredProjectJson = JSON.stringify(restoredProject);
+  const restoredHistoryJson = JSON.stringify(restored.history);
+  const priorSnapshotsJson = JSON.stringify(
+    restored.history.revisions.map(revision => revision.pricingSnapshot)
+  );
+  const validSnapshotJson = JSON.stringify(validSnapshot);
+
+  const duplicateRevision = appendProjectQuoteRevisionToProjectFile(restoredProject, {
+    revisionId: "dom-287-r1",
+    createdAt: "2026-12-01T03:00:00Z",
+    pricingSnapshot: validSnapshot
+  });
+  assert.equal(duplicateRevision.status, "blocked");
+  assert.equal(duplicateRevision.project, null);
+  assert.equal(duplicateRevision.history, null);
+  assert.match(duplicateRevision.diagnostics.join("; "), /revisionId|benzersiz/i);
+
+  const malformedSnapshot = structuredClone(validSnapshot);
+  const malformedYield = malformedSnapshot.materialCostBasis?.materialYield;
+  assert.ok(malformedYield);
+  assert.ok(malformedYield.inputs.length > 1);
+  malformedYield.inputs[0].yieldPercent = 101;
+  const malformedSnapshotJson = JSON.stringify(malformedSnapshot);
+
+  const invalidYieldRevision = appendProjectQuoteRevisionToProjectFile(restoredProject, {
+    revisionId: "dom-287-r2",
+    createdAt: "2026-12-01T04:00:00Z",
+    pricingSnapshot: malformedSnapshot
+  });
+  assert.equal(invalidYieldRevision.status, "blocked");
+  assert.equal(invalidYieldRevision.project, null);
+  assert.equal(invalidYieldRevision.history, null);
+  assert.ok(invalidYieldRevision.diagnostics.length > 0);
+  assert.match(invalidYieldRevision.diagnostics.join("; "), /yield|verim|malzeme|snapshot|özet/i);
+
+  assert.equal(JSON.stringify(imported.project), importedProjectJson);
+  assert.equal(JSON.stringify(restoredProject), restoredProjectJson);
+  assert.equal(JSON.stringify(restored.history), restoredHistoryJson);
+  assert.equal(
+    JSON.stringify(restored.history.revisions.map(revision => revision.pricingSnapshot)),
+    priorSnapshotsJson
+  );
+  assert.equal(JSON.stringify(validSnapshot), validSnapshotJson);
+  assert.equal(JSON.stringify(malformedSnapshot), malformedSnapshotJson);
+
+  const sourceMapAfter = calculateProjectQuoteRevisionSourceMapAudit(restored.history);
+  const sourceIntegrityAfter = calculateProjectQuoteRevisionSourceIntegrityAudit(restored.history);
+  assert.equal(sourceMapAfter.status, "ready", sourceMapAfter.diagnostics.join("; "));
+  assert.equal(sourceIntegrityAfter.status, "ready", sourceIntegrityAfter.diagnostics.join("; "));
+  assert.deepEqual(sourceMapAfter.audit, sourceMapBefore.audit);
+  assert.deepEqual(sourceIntegrityAfter.audit, sourceIntegrityBefore.audit);
+  assert.ok(Object.isFrozen(restored.history));
+  assert.ok(Object.isFrozen(restored.history.revisions[0].pricingSnapshot));
+});

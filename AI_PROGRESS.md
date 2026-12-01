@@ -3520,3 +3520,16 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Pages:** [#46539541201](https://github.com/Taylan789/MobilyaCAD/actions/runs/46539541201) SUCCESS; exact pages_build_version=9922755aae968ab2efc60e7288f9aa705ddaca5f at https://taylan789.github.io/MobilyaCAD/.
 - **Known limits:** Build still reports its existing large-chunk warning; lint has 36 warnings and 0 errors. No viewport p95/memory, browser file-transfer, CSV adapter, nesting/kerf, CNC or physical workshop validation is claimed.
 - **Next:** DOM-287 — fail-closed duplicate revision ID and malformed multi-material yield append after project-v2 restore, proving original project/history/snapshots/audits remain unchanged.
+
+
+## 1 Aralık 2026 03:19 TRT — DOM-287 IMPLEMENTED (exact-SHA validation pending)
+
+- **Base HEAD:** \`94ee6adc7140271e7e7f4003a3e8316c47797ee5\` on \`dev/github-work\`; no active CI, QA, Pages deployment or AI Developer job was present before this slice.
+- **Delivery:** Added a restored project JSON v2 regression for duplicate revision IDs and malformed multi-material yield appends. Both failures must return \`blocked\` with \`project: null\` and \`history: null\`.
+- **Atomicity:** The imported/restored project, prior history and pricing snapshots, source-map/source-integrity audits, valid input snapshot and malformed input snapshot are compared before/after both rejected append attempts; no partial state or input mutation is allowed.
+- **Changed files:** \`domain/production/projectQuoteRevisionMaterialYieldComparison.test.mjs\`, \`docs/production-domain-contract.md\`, \`AI_COORDINATION.md\`, \`AI_PROGRESS.md\`, \`PRODUCT_ROADMAP.md\`.
+- **Exact-SHA CI/QA/Pages:** pending; no test or deployment success is claimed in this entry.
+- **Known limits:** This is domain API/JSON restore validation, not browser file transfer, filesystem persistence, CSV adapter fidelity, nesting/kerf, viewport p95/memory, CNC compatibility or physical workshop acceptance.
+- **Ownership:** No \`frontend/**\`, adapter/benchmark-owned files, workflows, secrets/settings, helper-agent branches or \`main\` files changed. UI-owned INT-003 and specialist-owned INT-002/PERF-001 remain isolated; QA-003 remains blocked on adapter evidence.
+- **AI Developer:** previous run [#46423646327](https://github.com/Taylan789/MobilyaCAD/actions/runs/46423646327) failed before product work on OpenRouter free-tier HTTP 429; the documented daily reset at 03:00 TRT has passed. A safe failed-job rerun will be attempted after this domain commit is published.
+- **Next:** DOM-288 — reject a malformed duplicate-ID history at the project-v2 restore boundary before append, while preserving unknown envelope metadata and the original JSON atomically.

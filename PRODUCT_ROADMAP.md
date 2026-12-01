@@ -4972,7 +4972,7 @@ The first implementation passed CI but QA found the new test assumed a material 
 
 ### Sonraki 3–5 küçük görev
 
-1. **DOM-286:** project JSON v2 restore sonrasında yeni çoklu malzeme verim revizyonu ekle; önceki Part/grup snapshot'larını değiştirmeden append, audit ve non-adjacent comparison zincirini doğrula.
+1. **DOM-288:** project-v2 restore sınırında bozuk/duplicate-ID geçmişi append öncesinde reddet; bilinmeyen zarf metadata alanlarını ve orijinal JSON'u değiştirme.
 2. **UI-owned INT-003:** editör başlangıç/yeni/kaydet/aç ve görünür verim özeti entegrasyonu ayrı frontend dalında kalır.
 3. **Specialist-owned INT-002 / PERF-001:** JSON/CSV adapter round-trip ve tekrarlanabilir viewport p95/bellek baseline; specialist job disabled, branch yok.
 4. **QA-003:** specialist adapter exact-SHA ve uçtan uca export kanıtı gelene kadar BLOCKED.
@@ -5014,3 +5014,20 @@ The first implementation passed CI but QA found the new test assumed a material 
 
 **Sonraki adım:** DOM-287 — restored project v2 üzerinde duplicate revision ID ve malformed yield append'in fail-closed/null davranışını ve kaynak proje/history immutability'sini doğrula. UI-owned INT-003, specialist-owned INT-002/PERF-001 ve QA-003 sahiplik/kanıt sınırları korunur.
 
+
+
+## DOM-287 — Project JSON v2 restore sonrası geçersiz teklif revizyonu eklemeyi engelleme
+
+**Durum:** IMPLEMENTED — exact-SHA CI/QA/Pages verification pending.
+
+**Kullanıcı akışı:** Kullanıcı quote-history JSON v1 dosyasını boş project JSON v2 zarfına aktarır, projeyi kaydedip yeniden açar ve yeni revizyon eklemeye çalışır. Tekrarlanan revision ID veya bozuk çoklu malzeme verim girdisi reddedilmelidir.
+
+**Kabul kriterleri:**
+- Geçmişte bulunan bir revision ID tekrar kullanıldığında append \`blocked\` döner; yeni proje ve geçmiş \`null\` olur.
+- Çoklu malzeme/kalınlık yield snapshot'ındaki aralık dışı kullanıcı girdisi fail-closed reddedilir; kısmi sonuç üretilmez.
+- Import edilmiş ve restore edilmiş proje zarfı, önceki history/snapshot'lar, source-map ve source-integrity audit'leri değişmeden kalır.
+- Append API geçerli ve bozuk giriş snapshot'larını mutate etmez; iki hata yolu da aynı restore edilmiş başlangıç durumundan doğrulanır.
+
+**10/10 checklist delta:** Project save/reopen sonrası quote append bütünlüğü, duplicate kimlik reddi, çoklu grup yield doğrulaması ve hata halinde atomiklik otomatik kapsama alınır. Browser dosya aktarımı, CSV adapter fidelity, viewport p95/bellek ve fiziksel CNC kabulü ölçülmez.
+
+**Sonraki adım:** DOM-288 — restore sınırında duplicate-ID / bozuk history reddi ve unknown project-envelope metadata kayıpsızlığını doğrula. UI-owned INT-003, specialist-owned INT-002/PERF-001 ve QA-003 sahiplik sınırları korunur.

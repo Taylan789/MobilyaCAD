@@ -2545,3 +2545,12 @@ The first exact-SHA QA run identified a test-only missing import for parseProjec
 
 **DOM-286 exact-SHA validation:** CI [#46539541150](https://github.com/Taylan789/MobilyaCAD/actions/runs/46539541150) SUCCESS; QA [#46539541183](https://github.com/Taylan789/MobilyaCAD/actions/runs/46539541183) SUCCESS — 620/620 frontend tests + 968/968 domain tests (DOM-286 test #594 passed), strict shared-domain type-check, lint 36 warnings / 0 errors, production TypeScript/Vite build, production-only audit 0 vulnerabilities. Pages [#46539541201](https://github.com/Taylan789/MobilyaCAD/actions/runs/46539541201) SUCCESS; exact pages_build_version=9922755aae968ab2efc60e7288f9aa705ddaca5f deployed to https://taylan789.github.io/MobilyaCAD/. The preceding failed QA attempt was corrected by importing the existing history parser; no production code/schema change was required.
 
+
+
+## DOM-287 — Project JSON v2 restore sonrasında geçersiz teklif revizyonu eklemeyi atomik olarak engelleme
+
+- Geçmiş, standalone quote-history JSON v1 olarak doğrulanır; boş project JSON v2 zarfına aktarılır ve JSON stringify/parse ile yeniden açılır. Append işlemi yalnızca bu geri yüklenmiş proje zarfı üzerinden sınanır.
+- Geçmişte zaten bulunan \`revisionId\` tekrar kullanılırsa append \`blocked\` döner; \`project\` ve \`history\` alanları \`null\` kalır. Geçerli bir snapshot verilmiş olsa bile yinelenen kimlik yeni revizyon üretmez.
+- Birden fazla malzeme/kalınlık verim grubu içeren yeni snapshot'ta kullanıcı girdisi yüzde aralık dışına çıkarılırsa append yine \`blocked\` döner; kısmi proje veya geçmiş döndürülmez.
+- Her iki hata yolunda da import edilmiş proje, restore edilmiş proje zarfı, geçmiş, önceki snapshot'lar ve source-map/source-integrity audit kayıtları byte-stable JSON/nesne karşılaştırmasıyla değişmeden kalır. Girdi snapshot'ları da append tarafından mutate edilmez.
+- Bu dilim mevcut domain API'nin fail-closed davranışını regresyon testine bağlar; runtime hesaplama, fiyat, schema version, frontend veya adapter sözleşmesi değiştirilmez. Tarayıcı dosya aktarımı, CSV adapter, nesting/kerf, CNC/makine uyumluluğu ve fiziksel atölye kabulü kapsam dışıdır.
