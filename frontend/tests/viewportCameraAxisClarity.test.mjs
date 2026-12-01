@@ -10,6 +10,10 @@ const styles = readFileSync(
   new URL("../src/components/viewport/ViewportCameraWorkbench.css", import.meta.url),
   "utf8",
 );
+const instrumentStyles = readFileSync(
+  new URL("../src/components/viewport/ViewportCameraAxisInstrument.css", import.meta.url),
+  "utf8",
+);
 
 function cameraButton(axis) {
   const marker = `data-view-axis="${axis}"`;
@@ -59,4 +63,22 @@ test("axis chips compact without disappearing from the source contract and respe
   assert.match(styles, /@container cad-viewport \(max-width: 900px\)[\s\S]*?\.cad-viewport-camera-tools__axis\s*\{[^}]*visibility:\s*hidden/s);
   assert.match(styles, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.cad-viewport-camera-tools__axis[\s\S]*?transition:\s*none/s);
   assert.match(styles, /@media \(forced-colors: active\)[\s\S]*?\.cad-viewport-camera-tools__axis[\s\S]*?CanvasText/s);
+});
+
+test("medium desktop canvases restore compact signed-axis chips after the base toolbar collapse", () => {
+  assert.ok(
+    scene.indexOf('import "./ViewportCameraWorkbench.css";') <
+      scene.indexOf('import "./ViewportCameraAxisInstrument.css";'),
+  );
+  assert.match(
+    instrumentStyles,
+    /@container cad-viewport \(min-width: 641px\) and \(max-width: 900px\)/,
+  );
+  assert.match(instrumentStyles, /\.cad-viewport-camera-tools__axis\s*\{[^}]*visibility:\s*visible/s);
+  assert.match(instrumentStyles, /min-width:\s*13px/);
+  assert.match(instrumentStyles, /button\[data-view-axis\^="X"\].*?\.cad-viewport-camera-tools__axis/s);
+  assert.match(instrumentStyles, /button\[data-view-axis\^="Y"\].*?\.cad-viewport-camera-tools__axis/s);
+  assert.match(instrumentStyles, /button\[data-view-axis\^="Z"\].*?\.cad-viewport-camera-tools__axis/s);
+  assert.match(instrumentStyles, /@media \(prefers-reduced-motion: reduce\)/);
+  assert.match(instrumentStyles, /@media \(forced-colors: active\)/);
 });

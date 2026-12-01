@@ -19,6 +19,7 @@ import { calculatePlacementIssues } from "../../engine/placementValidation";
 import { calculatePerspectiveFitDistance } from "./cameraFraming";
 import "./ViewportCameraControls.css";
 import "./ViewportCameraWorkbench.css";
+import "./ViewportCameraAxisInstrument.css";
 import "./ViewportSelectionReadout.css";
 
 interface Scene3DProps {
