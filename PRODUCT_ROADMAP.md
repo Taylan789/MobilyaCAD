@@ -5079,11 +5079,11 @@ The first implementation passed CI but QA found the new test assumed a material 
 
 ## DOM-291 — Standalone quote-history JSON duplicate-key reddi
 
-**Durum:** IMPLEMENTED — exact-SHA CI/QA/Pages validation pending.
+**Durum:** VERIFIED AND DEPLOYED — implementation/test [7d63d2610eeff4c1fbcd57c26e76c1b2420ada30](https://github.com/Taylan789/MobilyaCAD/commit/7d63d2610eeff4c1fbcd57c26e76c1b2420ada30); CI [#46575642607](https://github.com/Taylan789/MobilyaCAD/actions/runs/46575642607), QA [#46575642566](https://github.com/Taylan789/MobilyaCAD/actions/runs/46575642566), Pages [#46575642580](https://github.com/Taylan789/MobilyaCAD/actions/runs/46575642580) SUCCESS.
 
 **Kullanıcı akışı:** Kullanıcı teklif revizyon geçmişi JSON v1 dosyasını projeye aktarır. Aynı JSON nesnesinde aynı alan iki kez bulunuyorsa farklı parser'ların farklı değer seçmesini önlemek için dosya içe aktarılmadan reddedilir.
 
-**Kabul kriterleri:**
+**Kabul kriterleri — tamamlandı:**
 - JSON.parse öncesi tarama, root envelope, history, revision ve array içindeki iç içe nesnelerde duplicate decoded key'i yakalar.
 - projectId ve \\u0070rojectId gibi farklı escape yazımları aynı anahtar sayılır.
 - Aynı anahtarın farklı sibling nesnelerde (envelope/history/revision) bulunması geçerli kalır; string değer içindeki anahtar benzeri metin false positive üretmez.
@@ -5091,11 +5091,13 @@ The first implementation passed CI but QA found the new test assumed a material 
 - Hedef proje JSON'u, metadata, vendor extension, own __proto__ verisi ve gerçek prototype değişmeden kalır.
 - Mevcut 1 MiB UTF-8 dosya sınırı, 64-level history validator ve schema v1 geriye uyumluluğu korunur.
 
-**10/10 checklist delta:** Import/export güvenilirliğinde duplicate-key parser differential riski domain seviyesinde otomatik kapsama alınır. CAD geometri/transform, frontend UX, viewport p95/memory ve fiziksel CNC kabulü bu dilimle ölçülmez.
+**Otomatik doğrulama:** QA 635/635 frontend + 973/973 domain; DOM-291 test #667 geçti; strict shared-domain TypeScript ve production build başarılı; lint 36 warnings / 0 errors; production-only audit 0 vulnerabilities. Pages deployment log exact build SHA'yı doğruladı: https://taylan789.github.io/MobilyaCAD/.
+
+**10/10 checklist delta:** Import/export güvenilirliğinde duplicate-key parser differential riski domain seviyesinde otomatik kapsama alındı. CAD geometri/transform, frontend UX, viewport p95/memory ve fiziksel CNC kabulü bu dilimle ölçülmedi.
 
 **Değişen dosyalar:** domain/production/projectQuoteRevisionFile.ts, domain/production/projectQuoteRevisionStandaloneRoundTrip.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, AI_PROGRESS.md, PRODUCT_ROADMAP.md.
 
-**Bilinen sınırlar:** Bu tarama yalnızca standalone quote-history parser'ına uygulanır; frontend project-file parser ve browser file transfer davranışı ayrı sahiplik/entegrasyon işidir. CNC/makine standardı veya fiziksel üretim onayı değildir.
+**Bilinen sınırlar:** Bu tarama yalnızca standalone quote-history parser'ına uygulanır; frontend project-file parser ve browser file transfer davranışı ayrı sahiplik/entegrasyon işidir. npm ci tam bağımlılık ağacında 4 moderate advisory raporladı; production-only audit 0 bulgu verdi. CNC/makine standardı veya fiziksel üretim onayı değildir.
 
 **Sonraki 3 küçük görev:**
 1. DOM-292 — 1 MiB ve 64-level sınırlarının duplicate-key preflight ile birlikte atomik kaldığını sınamak.

@@ -3581,15 +3581,18 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Next:** DOM-291 — reject duplicate JSON object keys before standalone history JSON parsing to prevent parser differential ambiguity.
 
 
-## 1 Aralık 2026 07:22 TRT — DOM-291 IMPLEMENTED (exact-SHA validation pending)
+## 1 Aralık 2026 07:22 TRT — DOM-291 VERIFIED AND DEPLOYED
 
 - **Base HEAD:** e828f2c396e179dbf4cc85a914656192815e3698 on dev/github-work.
+- **Implementation/test commit:** [7d63d2610eeff4c1fbcd57c26e76c1b2420ada30](https://github.com/Taylan789/MobilyaCAD/commit/7d63d2610eeff4c1fbcd57c26e76c1b2420ada30).
 - **Delivery:** Added a bounded, iterative duplicate-object-key preflight to the standalone quote-history JSON parser. It compares decoded JSON member names (including escaped spellings), scopes keys per object, and leaves complete JSON grammar/schema validation to the existing JSON.parse and history validator.
 - **Regression coverage:** Top-level duplicate, nested history duplicate, duplicate revision key inside an array, escaped-equivalent duplicate key, valid repeated names across sibling objects, key-like text inside a string, and fail-closed project import with unchanged metadata/vendor extension/own __proto__/prototype.
-- **Changed files:** domain/production/projectQuoteRevisionFile.ts, domain/production/projectQuoteRevisionStandaloneRoundTrip.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md, AI_PROGRESS.md.
-- **Implementation/test commit:** created in this commit; exact SHA and CI evidence will be recorded after Actions complete.
-- **Exact-SHA CI/QA/Pages:** pending; no successful test or deployment is claimed yet.
-- **Known limits:** Existing 1 MiB standalone file and 64-level history validation limits remain; scanner only preflights duplicate keys. Frontend project-file parsing, browser file transfer, CSV adapter fidelity, viewport p95/memory, CNC/machine compatibility and physical workshop acceptance are not certified by this slice.
-- **AI Developer:** run #46569111577 failed before product work on OpenRouter free-model daily HTTP 429 (50/50, remaining 0; reset 2 December 2026 03:00 TRT). No rerun, paid fallback or credential/setting change.
+- **CI:** [#46575642607](https://github.com/Taylan789/MobilyaCAD/actions/runs/46575642607) SUCCESS — TypeScript/production build and lint completed.
+- **QA:** [#46575642566](https://github.com/Taylan789/MobilyaCAD/actions/runs/46575642566) SUCCESS — 635/635 frontend + 973/973 domain tests; DOM-291 test #667 passed; strict shared-domain TypeScript; lint 36 warnings / 0 errors; production build; production-only audit 0 vulnerabilities.
+- **Pages:** [#46575642580](https://github.com/Taylan789/MobilyaCAD/actions/runs/46575642580) SUCCESS; deployment log confirms exact pages_build_version=7d63d2610eeff4c1fbcd57c26e76c1b2420ada30 at https://taylan789.github.io/MobilyaCAD/.
+- **Changed files:** domain/production/projectQuoteRevisionFile.ts, domain/production/projectQuoteRevisionStandaloneRoundTrip.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, AI_PROGRESS.md, PRODUCT_ROADMAP.md.
+- **10/10 checklist delta:** Import/export reliability now automatically rejects duplicate JSON object keys before standalone history parsing, including escaped-equivalent keys, while preserving valid sibling-object key reuse and atomic target-project behavior.
+- **Known limits:** The scanner only preflights duplicate keys; JSON.parse and the history validator remain the full grammar/schema authorities. Existing 1 MiB standalone file and 64-level history validation limits remain. Frontend project-file parsing, browser file transfer, CSV adapter fidelity, viewport p95/memory, CNC/machine compatibility and physical workshop acceptance are not certified by this slice. npm ci reports 4 moderate dependency advisories; the production-only audit reports 0 vulnerabilities.
+- **AI Developer:** run [#46569111577](https://github.com/Taylan789/MobilyaCAD/actions/runs/46569111577) failed before product work on OpenRouter free-model daily HTTP 429 (50/50, remaining 0; reset 2 December 2026 03:00 TRT). No rerun, paid fallback or credential/setting change.
 - **Parallel ownership:** No frontend/**, adapter/benchmark-owned files, workflow, secret/setting, helper-agent branch or main file changed. The Integration/Performance workflow job remains disabled and no specialist branch/PR is verified; INT-002/PERF-001 and QA-003 remain specialist-blocked. UI-owned frontend PRs remain separate.
 - **Next:** DOM-292 — exercise duplicate-key preflight resource/depth boundaries without relaxing the existing 1 MiB file and 64-level history limits.
