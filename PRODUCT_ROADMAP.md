@@ -5107,7 +5107,7 @@ The first implementation passed CI but QA found the new test assumed a material 
 
 ## DOM-292 — Duplicate-key preflight sınırlarının korunması
 
-**Durum:** IMPLEMENTED — CI passed; first QA exposed a test-only diagnostic regex mismatch; correction committed and exact-SHA revalidation pending.
+**Durum:** DOM-292 regression suite verified (974/974); QA security audit blocked by newly published cross-spawn 7.0.6 advisory. SEC-001 lockfile remediation committed; exact-SHA CI/QA/Pages pending.
 
 **Kullanıcı akışı:** Kullanıcı teklif geçmişi JSON dosyasını içe aktarırken, 1 MiB ve 64 history-level sınırları korunur; parser en derin izinli seviyede duplicate alanları da JSON.parse öncesi reddeder.
 
@@ -5131,3 +5131,18 @@ The first implementation passed CI but QA found the new test assumed a material 
 
 
 **İlk Actions sonucu:** CI #46587740479 başarılı; QA #46587740470 yalnızca DOM-292 testinin mevcut tanı metniyle regex beklentisi arasındaki uyumsuzluk nedeniyle başarısız oldu (973/974 domain testi geçti). Pages #46587740472 aynı SHA için QA başarısız olduğundan dağıtımı doğru biçimde engelledi. Düzeltme yalnızca test beklentisini mevcut tanı metnine hizalar; üretim davranışı veya test kapsamı gevşetilmez.
+
+
+## SEC-001 — Critical cross-spawn runtime advisory
+
+**Durum:** IMPLEMENTED — exact-SHA CI/QA/Pages validation pending.
+
+**Bulgu:** QA'nın production audit adımı, @react-three/drei 10.7.9 bağımlılık aralığından gelen cross-spawn 7.0.6 sürümünü kritik Windows command-injection advisory'si nedeniyle reddetti.
+
+**Düzeltme:** Var olan tüm cross-spawn aralıkları 7.1.1'i kabul ediyor. Yalnızca frontend/package-lock.json içindeki cross-spawn tarball sürümü ve npm integrity değeri 7.1.1'e güncellendi; package.json sürüm aralıkları, diğer bağımlılıklar ve workflow ayarları değiştirilmedi.
+
+**Kabul kriterleri:** npm ci lockfile'ı değiştirmeden kurulmalı; npm audit --omit=dev --audit-level=high temiz olmalı; shared-domain 974 test, type-check, lint, production build ve exact-SHA Pages gate başarılı olmalı.
+
+**Güvenlik kaynakları:** GHSA-ghv9-86vm-4v8m ve GHSA-w3gc-668g-rf8f; cross-spawn 7.1.1 sabit sürümdür.
+
+**Sonraki adımlar:** SEC-001 doğrulamasından sonra DOM-293 frontend JSON v2 parser sözleşmesi handoff'u, ardından DOM-294 standalone import/reopen integrity audit.

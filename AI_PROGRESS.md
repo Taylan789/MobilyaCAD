@@ -3618,3 +3618,12 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - Pages [#46587740472](https://github.com/Taylan789/MobilyaCAD/actions/runs/46587740472) correctly failed its exact-SHA CI/QA gate and did not deploy the unverified commit.
 - Correction: align the test regex with the existing diagnostic text. No assertion is removed, no production behavior is weakened, and the 64-level / 1 MiB boundaries remain unchanged.
 - Corrected-SHA CI/QA/Pages are pending; do not claim deployment until the exact SHA passes all gates.
+
+
+## 1 Aralık 2026 09:12 TRT — SEC-001 cross-spawn runtime advisory remediation
+
+- Corrected DOM-292 SHA 3361edfd9fde31b1c57c9877a1e732d403acf7f9: CI passed; all 974 shared-domain tests passed, strict domain type-check passed, lint passed and production build passed.
+- QA #46588016687 then failed only at the production dependency audit: cross-spawn 7.0.6 is flagged critical by GHSA-ghv9-86vm-4v8m; the package is in the runtime dependency graph through @react-three/drei 10.7.9 (declared range ^7.0.3).
+- The published fixes are in cross-spawn 7.1.1 for the current Windows command-injection advisories. Existing dependency ranges already accept 7.1.1, so this patch updates only the exact package-lock entry and verified npm integrity; package.json and unrelated dependencies remain unchanged.
+- Pages #46588016686 correctly blocked deployment because the exact SHA failed the QA security audit. No test-site update is claimed.
+- SEC-001 exact-SHA CI/QA/Pages are pending for this lockfile-only remediation.
