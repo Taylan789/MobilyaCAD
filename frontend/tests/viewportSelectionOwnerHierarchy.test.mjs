@@ -27,7 +27,7 @@ test("the narrowest viewport HUD keeps the owner label inside its compact rail",
   assert.match(feature, /@container viewport-hud \(max-width: 224px\)/);
   assert.match(feature, /margin-left: 1px/);
   assert.match(feature, /padding: 3px 5px 0 7px/);
-  assert.match(styles, /@container viewport-hud \\(max-width: 270px\\)[\\s\\S]*?\\.cad-viewport-selection-readout__parent\\s*\\{[^}]*max-width:\\s*100%/s);
+  assert.match(styles, /@container viewport-hud \(max-width: 270px\)[\s\S]*?\.cad-viewport-selection-readout__parent\s*\{[^}]*max-width:\s*100%/s);
 });
 
 test("forced-colors mode replaces decorative owner accents with system colors", () => {
