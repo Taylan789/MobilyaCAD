@@ -1245,3 +1245,91 @@ test("DOM-269: non-empty stock-sheet Part ownership compares added, removed, mov
   assert.equal(duplicateComparison.status, "blocked");
   assert.equal(duplicateComparison.comparison, null);
 });
+
+
+test("DOM-291 standalone history JSON rejects duplicate object keys before parsing and preserves the target project", () => {
+  const exported = serializeProjectQuoteRevisionHistoryFile(sourceHistory);
+  assert.equal(exported.status, "ready", exported.diagnostics.join(" | "));
+  assert.ok(exported.json);
+
+  // The same member names in separate envelope/history/revision objects are valid.
+  const validSiblingObjects = parseProjectQuoteRevisionHistoryFile(exported.json);
+  assert.equal(validSiblingObjects.status, "ready", validSiblingObjects.diagnostics.join(" | "));
+  assert.ok(validSiblingObjects.history);
+
+  const duplicateCases = [
+    {
+      name: "top-level envelope key",
+      json: exported.json.replace(
+        '"schemaVersion":1',
+        '"schemaVersion":1,"schemaVersion":1'
+      )
+    },
+    {
+      name: "nested history key",
+      json: exported.json.replace(
+        '"history":{"schemaVersion":1',
+        '"history":{"schemaVersion":1,"schemaVersion":1'
+      )
+    },
+    {
+      name: "revision key inside an array entry",
+      json: exported.json.replace(
+        '"revisionId":"quote-r1"',
+        '"revisionId":"quote-r1","revisionId":"quote-r1"'
+      )
+    },
+    {
+      name: "escaped spelling of an existing decoded key",
+      json: exported.json.replace(
+        '"projectId":"dom-082-project"',
+        '"projectId":"dom-082-project","\\u0070rojectId":"dom-082-project"'
+      )
+    }
+  ];
+
+  const targetProject = {
+    format: "MobilyaCAD",
+    formatVersion: 2,
+    projectId,
+    metadata: { owner: "workshop", nested: { keep: true } },
+    vendorExtension: { name: "custom", version: 1 }
+  };
+  Object.defineProperty(targetProject, "__proto__", {
+    value: { marker: "preserved" },
+    enumerable: true,
+    configurable: true,
+    writable: true
+  });
+  const originalProjectJson = JSON.stringify(targetProject);
+  const originalPrototype = Object.getPrototypeOf(targetProject);
+
+  for (const duplicateCase of duplicateCases) {
+    assert.notEqual(duplicateCase.json, exported.json, duplicateCase.name);
+    const parsed = parseProjectQuoteRevisionHistoryFile(duplicateCase.json);
+    assert.equal(parsed.status, "blocked", duplicateCase.name);
+    assert.equal(parsed.history, null, duplicateCase.name);
+    assert.match(parsed.diagnostics.join(" "), /yinelenen JSON nesne anahtarı/, duplicateCase.name);
+
+    const imported = importProjectQuoteRevisionHistoryFileIntoProject(targetProject, duplicateCase.json);
+    assert.equal(imported.status, "blocked", duplicateCase.name);
+    assert.equal(imported.project, null, duplicateCase.name);
+    assert.equal(imported.history, null, duplicateCase.name);
+    assert.match(imported.diagnostics.join(" "), /yinelenen JSON nesne anahtarı/, duplicateCase.name);
+    assert.equal(JSON.stringify(targetProject), originalProjectJson, duplicateCase.name);
+    assert.equal(Object.getPrototypeOf(targetProject), originalPrototype, duplicateCase.name);
+    assert.equal(
+      Object.prototype.hasOwnProperty.call(targetProject, "quoteRevisionHistory"),
+      false,
+      duplicateCase.name
+    );
+  }
+
+  const keyLikeText = exported.json.replace(
+    "Dolap montaj işçiliği",
+    'Dolap montaj işçiliği, \\"projectId\\":\\"text-only\\"'
+  );
+  assert.notEqual(keyLikeText, exported.json);
+  const textOnly = parseProjectQuoteRevisionHistoryFile(keyLikeText);
+  assert.equal(textOnly.status, "ready", textOnly.diagnostics.join(" | "));
+});

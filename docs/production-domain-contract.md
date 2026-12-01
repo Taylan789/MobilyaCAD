@@ -2574,3 +2574,12 @@ The first exact-SHA QA run identified a test-only missing import for parseProjec
 - Her hata yolunda restore edilmiş JSON byte-stable kalır; proje seviyesindeki metadata, vendorExtension ve own __proto__ JSON verisi korunur, prototype zinciri değiştirilmez.
 - quoteRevisionHistory.schemaVersion alanı bulunmayan legacy geçmiş mevcut validator davranışı gereği okunabilir kalır; desteklenen sürüm 1 ve geriye uyumluluk sessizce kırılmaz.
 - Mevcut validator zaten history/revision anahtarlarını allowlist ile sınırlar ve revision schema v1'i zorunlu tutar; bu dilim yeni runtime kuralı eklemeden project-v2 restore regresyon kanıtını genişletir. Browser dosya aktarımı, CSV adapter, nesting/kerf, CNC/makine standardı ve fiziksel atölye kabulü kapsam dışıdır.
+
+
+## Standalone teklif geçmişi JSON — duplicate object key güvenliği
+
+- parseProjectQuoteRevisionHistoryFile, dosyanın mevcut 1 MiB UTF-8 sınırını geçtikten sonra JSON metnini JSON.parse öncesi doğrusal bir tarayıcıdan geçirir. Tarayıcı her nesne kapsamı için ayrı anahtar kümesi tutar; aynı decoded anahtar aynı nesnede ikinci kez görülürse parse blocked ve history null döner.
+- JSON string escape'leri anahtar karşılaştırmasından önce çözülür. Örneğin projectId ve \\u0070rojectId aynı anahtar sayılır; aynı alan adının envelope, history ve farklı revision nesnelerinde tekrar kullanılması geçerlidir.
+- Tarayıcı yalnızca duplicate-key preflight yapar. JSON sözdiziminin tamamını yine JSON.parse, schema/alan/chain doğruluğunu validateProjectQuoteRevisionHistory denetler. Böylece JSON'un son anahtar değerini sessizce seçen parser farklılıkları import'a taşınmaz.
+- Duplicate-key reddi standalone project import'a aynen yansır: project ve history null kalır; hedef proje, metadata, vendor extension ve own __proto__ verisi değiştirilmez.
+- Bu sözleşme yalnızca standalone quote-history JSON domain parser'ı içindir; frontend project-file parser/adapter veya browser dosya aktarımının duplicate-key davranışı bu değişiklikle onaylanmış sayılmaz.

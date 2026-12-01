@@ -3579,3 +3579,17 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **AI Developer:** run [#46569111577](https://github.com/Taylan789/MobilyaCAD/actions/runs/46569111577) failed before product work on OpenRouter free-model daily HTTP 429 (limit 50, remaining 0; reset 2 December 2026 03:00 TRT). No rerun, paid fallback, credential or workflow-setting change.
 - **Parallel ownership:** UI PR [#364](https://github.com/Taylan789/MobilyaCAD/pull/364) remains open and separate; no frontend files changed or merged. Integration/Performance job is disabled and no specialist branch/PR is verified; INT-002/PERF-001 and QA-003 remain blocked on adapter evidence.
 - **Next:** DOM-291 — reject duplicate JSON object keys before standalone history JSON parsing to prevent parser differential ambiguity.
+
+
+## 1 Aralık 2026 07:22 TRT — DOM-291 IMPLEMENTED (exact-SHA validation pending)
+
+- **Base HEAD:** e828f2c396e179dbf4cc85a914656192815e3698 on dev/github-work.
+- **Delivery:** Added a bounded, iterative duplicate-object-key preflight to the standalone quote-history JSON parser. It compares decoded JSON member names (including escaped spellings), scopes keys per object, and leaves complete JSON grammar/schema validation to the existing JSON.parse and history validator.
+- **Regression coverage:** Top-level duplicate, nested history duplicate, duplicate revision key inside an array, escaped-equivalent duplicate key, valid repeated names across sibling objects, key-like text inside a string, and fail-closed project import with unchanged metadata/vendor extension/own __proto__/prototype.
+- **Changed files:** domain/production/projectQuoteRevisionFile.ts, domain/production/projectQuoteRevisionStandaloneRoundTrip.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md, AI_PROGRESS.md.
+- **Implementation/test commit:** created in this commit; exact SHA and CI evidence will be recorded after Actions complete.
+- **Exact-SHA CI/QA/Pages:** pending; no successful test or deployment is claimed yet.
+- **Known limits:** Existing 1 MiB standalone file and 64-level history validation limits remain; scanner only preflights duplicate keys. Frontend project-file parsing, browser file transfer, CSV adapter fidelity, viewport p95/memory, CNC/machine compatibility and physical workshop acceptance are not certified by this slice.
+- **AI Developer:** run #46569111577 failed before product work on OpenRouter free-model daily HTTP 429 (50/50, remaining 0; reset 2 December 2026 03:00 TRT). No rerun, paid fallback or credential/setting change.
+- **Parallel ownership:** No frontend/**, adapter/benchmark-owned files, workflow, secret/setting, helper-agent branch or main file changed. The Integration/Performance workflow job remains disabled and no specialist branch/PR is verified; INT-002/PERF-001 and QA-003 remain specialist-blocked. UI-owned frontend PRs remain separate.
+- **Next:** DOM-292 — exercise duplicate-key preflight resource/depth boundaries without relaxing the existing 1 MiB file and 64-level history limits.

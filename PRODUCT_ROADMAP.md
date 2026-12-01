@@ -5075,3 +5075,29 @@ The first implementation passed CI but QA found the new test assumed a material 
 - **10/10 checklist delta:** Güvenilirlik ve import/export alanında standalone file → history validator → empty project-v2 import zincirinin strict sürüm/alan reddi otomatik kapsama eklendi. CAD geometri/transform ve görünür UX bu dilimde değişmedi; viewport p95/bellek NOT MEASURED; CNC/atölye kabulü operatör/üretici doğrulaması gerektirir.
 - **Bilinen sınırlar:** Bu test domain parser/import API'sini doğrular; browser file picker/download, filesystem persistence ve CSV adapter fidelity'yi kanıtlamaz. CNC standardı, fiyat veya malzeme varsayımı eklenmez.
 - **Sonraki görev:** DOM-291 — duplicate JSON object key'leri JSON.parse öncesi reddet; aynı dosyanın farklı parser'larda farklı yorumlanmasını önle.
+
+
+## DOM-291 — Standalone quote-history JSON duplicate-key reddi
+
+**Durum:** IMPLEMENTED — exact-SHA CI/QA/Pages validation pending.
+
+**Kullanıcı akışı:** Kullanıcı teklif revizyon geçmişi JSON v1 dosyasını projeye aktarır. Aynı JSON nesnesinde aynı alan iki kez bulunuyorsa farklı parser'ların farklı değer seçmesini önlemek için dosya içe aktarılmadan reddedilir.
+
+**Kabul kriterleri:**
+- JSON.parse öncesi tarama, root envelope, history, revision ve array içindeki iç içe nesnelerde duplicate decoded key'i yakalar.
+- projectId ve \\u0070rojectId gibi farklı escape yazımları aynı anahtar sayılır.
+- Aynı anahtarın farklı sibling nesnelerde (envelope/history/revision) bulunması geçerli kalır; string değer içindeki anahtar benzeri metin false positive üretmez.
+- Duplicate dosyada standalone parser blocked + history: null; project import blocked + project/history: null döndürür.
+- Hedef proje JSON'u, metadata, vendor extension, own __proto__ verisi ve gerçek prototype değişmeden kalır.
+- Mevcut 1 MiB UTF-8 dosya sınırı, 64-level history validator ve schema v1 geriye uyumluluğu korunur.
+
+**10/10 checklist delta:** Import/export güvenilirliğinde duplicate-key parser differential riski domain seviyesinde otomatik kapsama alınır. CAD geometri/transform, frontend UX, viewport p95/memory ve fiziksel CNC kabulü bu dilimle ölçülmez.
+
+**Değişen dosyalar:** domain/production/projectQuoteRevisionFile.ts, domain/production/projectQuoteRevisionStandaloneRoundTrip.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, AI_PROGRESS.md, PRODUCT_ROADMAP.md.
+
+**Bilinen sınırlar:** Bu tarama yalnızca standalone quote-history parser'ına uygulanır; frontend project-file parser ve browser file transfer davranışı ayrı sahiplik/entegrasyon işidir. CNC/makine standardı veya fiziksel üretim onayı değildir.
+
+**Sonraki 3 küçük görev:**
+1. DOM-292 — 1 MiB ve 64-level sınırlarının duplicate-key preflight ile birlikte atomik kaldığını sınamak.
+2. DOM-293 — frontend sahibine project JSON v2 raw-text duplicate-key sözleşmesini ve mevcut adapter parser sınırını devretmek; frontend dosyalarına dokunmamak.
+3. DOM-294 — standalone quote-history import sonrası source-map/integrity audit round-trip'ini duplicate-key bloklanmasıyla çapraz doğrulamak.
