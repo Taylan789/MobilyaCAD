@@ -5244,3 +5244,34 @@ Sonraki adım: DOM-296 — frontend sahibinin project JSON v2 raw-text duplicate
 3. INT-002 (specialist-owned): JSON/CSV adapter geometry + quantity round-trip kanıtı.
 4. PERF-001 (specialist-owned): viewport p95, scene-update ve memory baseline'ı ölç.
 5. QA-003 (QA-owned): UI + adapter kanıtı sonrası exact-SHA uçtan uca export/data-flow reconciliation.
+
+
+## DOM-300 — Teklif karşılaştırma JSON v1-v5 duplicate-key güvenliği
+
+**Durum:** IMPLEMENTED — exact-SHA CI/QA/Pages doğrulaması bekleniyor. Bu görev, standalone teklif revizyonu karşılaştırma dosyalarının parser-differential riskini kapatır; UI veya adapter sahipliğine girmez.
+
+**Kullanıcı akışı:** Kullanıcı teklif revizyonları arasındaki karşılaştırmayı JSON dosyası olarak içe aktarır. Aynı nesne içinde literal veya JSON escape çözümlemesi sonrası aynı olan anahtarlar varsa dosya, `JSON.parse` son-değer davranışıyla sessizce normalize edilmeden reddedilir.
+
+**Kabul kriterleri:**
+- Var olan 1 MiB UTF-8 byte guard duplicate-key taramasından önce çalışır.
+- Zarf, comparison ve nested alanlardaki decoded duplicate anahtarlar `blocked` döndürür; `file` ve `comparison` null kalır.
+- Aynı anahtarın bağımsız sibling object kapsamlarında bulunması geçerlidir.
+- JSON v1-v5 sürümleri, fiyat/miktar/para birimi/line reconciliation kontrolleri ve serializer round-trip davranışı korunur.
+- Malformed JSON yine `JSON.parse` tarafından reddedilir; duplicate preflight JSON grameri veya şema doğrulamasının yerine geçmez.
+
+**Otomatik test kapsamı:** literal envelope duplicate, escaped-equivalent envelope duplicate, nested comparison duplicate, geçerli sibling-scope tekrarları ve malformed JSON. Tamamlanma yalnızca exact-SHA GitHub Actions kanıtıyla işaretlenecektir.
+
+**10/10 checklist delta:**
+- **Güvenilirlik / import-export:** standalone quote-comparison JSON v1-v5 duplicate-key parser differential riski için otomatik regresyon kapsamı eklendi.
+- **CAD Core / UX:** bu domain-only dilimde değişmedi.
+- **Performans:** viewport p95, scene-update ve bellek hâlâ NOT MEASURED.
+- **Üretim:** miktar, fiyat, para birimi, malzeme ve üretim hesapları değiştirilmedi; CNC/makine veya fiziksel atölye doğrulaması iddia edilmez.
+
+**Bilinen sınırlar:** DOM-296 project JSON browser raw-text entegrasyonu UI sahibindedir; DOM-298, UI tüketimi sonrası project-v2 16 MiB/64-level ve hedef proje atomikliği çapraz testidir. INT-002/PERF-001 specialist-owned, QA-003 bu kanıtları bekler.
+
+### Sıradaki 3–5 küçük görev
+1. **DOM-296 (UI-owned):** shared preflight'i project JSON v1/v2 browser raw-text load yoluna bağla; unknown v2 metadata ve başarısız import atomikliğini koru.
+2. **DOM-298 (domain):** DOM-296 sonrasında project-v2 16 MiB/64-level resource guard, duplicate preflight ve target-state immutability çapraz testlerini ekle.
+3. **INT-002 (specialist-owned):** JSON/CSV adapter geometry + quantity round-trip kanıtı; specialist branch/job etkinleşmeden adapter dosyalarına dokunma.
+4. **PERF-001 (specialist-owned):** viewport p95, scene-update ve memory baseline'ını tekrarlanabilir şekilde ölç.
+5. **QA-003 (QA-owned):** UI + specialist adapter kanıtı geldikten sonra exact-SHA uçtan uca export/data-flow reconciliation.

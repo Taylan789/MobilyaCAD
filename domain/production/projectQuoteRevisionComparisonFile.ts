@@ -1,3 +1,4 @@
+import { preflightJsonDuplicateObjectKeys } from "./jsonDuplicateKeyPreflight.ts";
 import { calculateProjectCostLineTotalMinor } from "./projectCostSummary.ts";
 import type {
   ProjectQuoteCostCategory,
@@ -21,6 +22,8 @@ export const PROJECT_QUOTE_REVISION_COMPARISON_FILE_TYPE = "mobilyacad-quote-rev
 
 export const PROJECT_QUOTE_REVISION_COMPARISON_FILE_MAX_BYTES = 1_048_576;
 export const PROJECT_QUOTE_REVISION_COMPARISON_MAX_LINE_CHANGES = 2_000;
+
+const PROJECT_QUOTE_REVISION_COMPARISON_JSON_SCAN_MAX_DEPTH = 64;
 
 export interface ProjectQuoteRevisionComparisonFile {
   fileType: typeof PROJECT_QUOTE_REVISION_COMPARISON_FILE_TYPE;
@@ -1201,6 +1204,11 @@ export function parseProjectQuoteRevisionComparisonFile(
   if (jsonValue.length > PROJECT_QUOTE_REVISION_COMPARISON_FILE_MAX_BYTES ||
     new TextEncoder().encode(jsonValue).byteLength > PROJECT_QUOTE_REVISION_COMPARISON_FILE_MAX_BYTES) {
     return blockedParse("Teklif karşılaştırma JSON dosyası 1 MiB sınırını aşamaz.");
+  }
+  // The supported v1-v5 comparison shape is fixed-depth; this is not a new format depth limit.
+  // Only a confirmed duplicate blocks here; inconclusive input still reaches JSON.parse and schema validation.
+  if (preflightJsonDuplicateObjectKeys(jsonValue, PROJECT_QUOTE_REVISION_COMPARISON_JSON_SCAN_MAX_DEPTH) === "duplicate") {
+    return blockedParse("Teklif karşılaştırma dosyası yinelenen JSON nesne anahtarı içeriyor.");
   }
   let parsed: unknown;
   try {

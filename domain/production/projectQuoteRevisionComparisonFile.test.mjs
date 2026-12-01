@@ -1529,3 +1529,45 @@ test("DOM-275: longer reopened history keeps endpoint-only manifests and determi
   assert.deepEqual(unchangedEndpoint.groupChanges, []);
   assert.deepEqual(unchangedEndpoint.partOwnershipManifest.from, unchangedEndpoint.partOwnershipManifest.to);
 });
+
+
+test("standalone quote comparison JSON rejects duplicate decoded object keys before parsing", () => {
+  const serialized = serializeProjectQuoteRevisionComparisonFile(readyComparisonResult());
+  assert.equal(serialized.status, "ready", serialized.diagnostics.join(" | "));
+  assert.ok(serialized.json);
+
+  // The fixture intentionally repeats property names in separate from/to object scopes.
+  const valid = parseProjectQuoteRevisionComparisonFile(serialized.json);
+  assert.equal(valid.status, "ready", valid.diagnostics.join(" | "));
+  assert.deepEqual(valid.comparison, readyComparisonResult().comparison);
+
+  const duplicateCases = [
+    ["literal envelope key", serialized.json.replace(
+      '"fileType":',
+      '"fileType":"unexpected","fileType":'
+    )],
+    ["escaped envelope key", serialized.json.replace(
+      '"fileType":',
+      '"fileType":"unexpected","fi\\u006ceType":'
+    )],
+    ["nested comparison key", serialized.json.replace(
+      '"comparison":{',
+      '"comparison":{"schemaVersion":1,'
+    )]
+  ];
+
+  for (const [label, duplicateJson] of duplicateCases) {
+    assert.notEqual(duplicateJson, serialized.json, label);
+    const parsed = parseProjectQuoteRevisionComparisonFile(duplicateJson);
+    assert.equal(parsed.status, "blocked", label);
+    assert.equal(parsed.file, null, label);
+    assert.equal(parsed.comparison, null, label);
+    assert.match(parsed.diagnostics[0], /yinelenen JSON nesne anahtarı/, label);
+  }
+
+  const malformed = parseProjectQuoteRevisionComparisonFile(serialized.json.slice(0, -1));
+  assert.equal(malformed.status, "blocked");
+  assert.equal(malformed.file, null);
+  assert.equal(malformed.comparison, null);
+  assert.match(malformed.diagnostics[0], /geçerli JSON/);
+});

@@ -2638,3 +2638,14 @@ Kaynak: `domain/production/projectQuoteRevisionSourceMapComparisonFile.ts`.
 - `clear` yalnızca tarama bütçesi içinde duplicate görülmediğini ifade eder. `inconclusive` başarı sayılmaz; JSON grameri yine `JSON.parse`, şema/manifest/snapshot bütünlüğü ise mevcut doğrulayıcılar tarafından denetlenir. Mevcut 50.000 node ve derinlik sınırları korunur.
 - Aynı alan adının `from` ve `to` gibi ayrı nesne kapsamlarında tekrar etmesi geçerlidir. Monetary comparison JSON/CSV sözleşmesi, fiyat, miktar veya toplam alanları bu provenance-only dosyaya eklenmez.
 - Bu koruma standalone source-map comparison JSON v1 içindir; frontend project JSON v1/v2 raw-text yükleyicisi (DOM-296), project-v2 16 MiB/64-level entegrasyon çapraz testi (DOM-298), CSV adapter ve browser file-transfer akışını tamamlamaz.
+
+
+## DOM-300 — Teklif karşılaştırma JSON v1-v5 duplicate-key güvenliği
+
+Kaynak: `domain/production/projectQuoteRevisionComparisonFile.ts`.
+
+- `parseProjectQuoteRevisionComparisonFile`, mevcut 1 MiB UTF-8 byte sınırını uyguladıktan sonra ortak `preflightJsonDuplicateObjectKeys` yardımcısını `JSON.parse` öncesinde çağırır.
+- Literal veya JSON escape çözümlemesi sonrası aynı olan zarf/iç karşılaştırma anahtarları `blocked` döndürür; `file` ve `comparison` null kalır. Böylece son-anahtar-kazanır parser davranışı teklif karşılaştırma şeması doğrulamasını atlayamaz.
+- Tarama bütçesi 64 nesne/dizi çerçevesidir. Desteklenen v1-v5 karşılaştırma yapısı sabit ve bu bütçenin altındadır; bu değer yeni bir dosya derinlik politikası değildir. Tarama `inconclusive` döndürürse mevcut `JSON.parse` ve şema doğrulaması aynen devam eder.
+- Aynı anahtarın `from`, `to`, satır ve manifest gibi ayrı nesne kapsamlarında tekrar kullanılması geçerlidir; her nesnenin kendi anahtar kümesi korunur.
+- JSON v1-v5 geriye uyumluluğu, 1 MiB limiti, satır/adet/para birimi/tutar kontrolleri ve serializer çıktısı değişmez. CSV adapter, browser file-picker ve CNC/atölye davranışı bu dilimin kapsamı değildir.
