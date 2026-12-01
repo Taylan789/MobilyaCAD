@@ -21,6 +21,7 @@ import type { TableConstructionPart, TableConstructionResult } from "./tableCons
 import type { WardrobeConstructionPart } from "./wardrobeConstruction.ts";
 
 const edgeBandingIdPattern = /^[a-z0-9][a-z0-9._-]{0,63}$/;
+const MAX_EDGE_BANDING_CATALOG_ENTRIES = 10000;
 const EDGE_KEYS = ["top", "bottom", "left", "right"] as const;
 export type ProjectEdgeBandingEdge = (typeof EDGE_KEYS)[number];
 
@@ -278,10 +279,60 @@ function readProjectEdgeBandingAssignment(value: unknown, index: number): Projec
   return { partId, edgeBandingId, unit: entry.unit, ...(edge === undefined ? {} : { edge: edge as ProjectEdgeBandingEdge }) };
 }
 
+function readProjectEdgeBandingCatalogRequests(value: unknown): unknown[] {
+  if (!Array.isArray(value)) {
+    throw createSafeValidationError("Proje kenar bandı kataloğu geçerli bir dizi olmalıdır.");
+  }
+  const lengthDescriptor = Object.getOwnPropertyDescriptor(value, "length");
+  const length = lengthDescriptor && "value" in lengthDescriptor ? lengthDescriptor.value : undefined;
+  if (typeof length !== "number" || !Number.isSafeInteger(length) || length < 0) {
+    throw createSafeValidationError("Proje kenar bandı kataloğu geçerli bir dizi olmalıdır.");
+  }
+  if (length > MAX_EDGE_BANDING_CATALOG_ENTRIES) {
+    throw createSafeValidationError("Kenar bandı kataloğu en fazla 10.000 kayıt içerebilir.");
+  }
+
+  const keys = Object.keys(value);
+  const ownNames = Object.getOwnPropertyNames(value);
+  if (keys.length !== length || ownNames.length !== length + 1 || Object.getOwnPropertySymbols(value).length !== 0) {
+    throw createSafeValidationError("Proje kenar bandı kataloğu yoğun ve yalnızca JSON veri alanları içermelidir.");
+  }
+
+  const entries: unknown[] = [];
+  for (let index = 0; index < length; index += 1) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+    if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
+      throw createSafeValidationError("Proje kenar bandı kataloğu yoğun ve yalnızca JSON veri alanları içermelidir.");
+    }
+    entries.push(descriptor.value);
+  }
+  return entries;
+}
+
 function readProjectEdgeBandingCatalogEntry(value: unknown, index: number): ProjectEdgeBandingCatalogEntry {
   const entry = requireRecord(value, "Proje kenar bandı kataloğunun " + (index + 1) + ". kaydı");
+  const prototype = Object.getPrototypeOf(entry);
+  if (prototype !== Object.prototype && prototype !== null) {
+    throw createSafeValidationError("Kenar bandı katalog kaydı düz JSON nesnesi olmalıdır.");
+  }
+
+  const keys = Object.keys(entry);
+  const ownNames = Object.getOwnPropertyNames(entry);
+  if (ownNames.length !== keys.length || Object.getOwnPropertySymbols(entry).length !== 0) {
+    throw createSafeValidationError("Kenar bandı katalog kaydı yalnızca JSON veri alanları içermelidir.");
+  }
+
+  const data = new Map<string, unknown>();
+  for (const key of keys) {
+    const descriptor = Object.getOwnPropertyDescriptor(entry, key);
+    if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
+      throw createSafeValidationError("Kenar bandı katalog kaydı yalnızca own enumerable data property içermelidir.");
+    }
+    data.set(key, descriptor.value);
+  }
+
   const allowed = ["id", "name"];
-  const unknownKey = Object.keys(entry).find((key) => !allowed.includes(key));
+  const unknownKey = keys.find((key) => !allowed.includes(key));
   if (unknownKey !== undefined) {
     throw createSafeValidationError("Kenar bandı katalog kaydında desteklenmeyen alan: " + unknownKey + ".");
   }
@@ -291,11 +342,11 @@ function readProjectEdgeBandingCatalogEntry(value: unknown, index: number): Proj
     }
     return raw;
   };
-  const id = readText(entry.id, "Kenar bandı katalog kimliği");
+  const id = readText(data.get("id"), "Kenar bandı katalog kimliği");
   if (!edgeBandingIdPattern.test(id)) {
     throw createSafeValidationError("Kenar bandı katalog kimliği geçersiz: " + id + ".");
   }
-  const name = readText(entry.name, id + " kenar bandı katalog adı");
+  const name = readText(data.get("name"), id + " kenar bandı katalog adı");
   return { id, name };
 }
 
@@ -824,14 +875,11 @@ function calculateCabinetProjectProductionWithDiagnosticsInternal(
   const edgeBandingCatalogById = new Map<string, ProjectEdgeBandingCatalogEntry>();
   let edgeBandingCatalogValid = true;
   if (edgeBandingCatalogProvided) {
-    const catalogRequests = value.edgeBandingCatalog as readonly unknown[];
-    if (catalogRequests.length > 10000) {
-      edgeBandingCatalogValid = false;
-      addBlocked(null, null, "invalid-edge-banding", "Kenar bandı kataloğu en fazla 10.000 kayıt içerebilir.");
-    } else {
-      for (const [index, rawEntry] of catalogRequests.entries()) {
+    try {
+      const catalogRequests = readProjectEdgeBandingCatalogRequests(value.edgeBandingCatalog);
+      for (let index = 0; index < catalogRequests.length; index += 1) {
         try {
-          const entry = readProjectEdgeBandingCatalogEntry(rawEntry, index);
+          const entry = readProjectEdgeBandingCatalogEntry(catalogRequests[index], index);
           if (edgeBandingCatalogById.has(entry.id)) {
             throw createSafeValidationError("Kenar bandı katalog kimliği yineleniyor: " + entry.id + ".");
           }
@@ -842,6 +890,10 @@ function calculateCabinetProjectProductionWithDiagnosticsInternal(
             safeThrownMessage(error, "Kenar bandı katalog kaydı güvenli biçimde doğrulanamadı."));
         }
       }
+    } catch (error) {
+      edgeBandingCatalogValid = false;
+      addBlocked(null, null, "invalid-edge-banding",
+        safeThrownMessage(error, "Kenar bandı kataloğu güvenli biçimde doğrulanamadı."));
     }
   }
   const edgeBandingRequests = (value.edgeBandingAssignments ?? []) as readonly unknown[];

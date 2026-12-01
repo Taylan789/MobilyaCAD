@@ -2784,3 +2784,124 @@ test("DOM-306 legacy edge-band assignments without a catalogue remain calculable
   assert.equal(report.canExport, false);
   assert.ok(report.exportBlockers.some((message) => /katalog listesi verilmedi.*referansları doğrulanmadı/.test(message)));
 });
+
+
+test("DOM-308 edge-band catalogue accessors are rejected without executing getters or exposing partial Parts", () => {
+  let idGetterCalls = 0;
+  let nameGetterCalls = 0;
+  const entry = Object.defineProperties({}, {
+    id: {
+      enumerable: true,
+      get() {
+        idGetterCalls += 1;
+        return "pvc-safe";
+      }
+    },
+    name: {
+      enumerable: true,
+      get() {
+        nameGetterCalls += 1;
+        return "PVC Güvenli";
+      }
+    }
+  });
+
+  const report = calculateCabinetProjectProductionWithDiagnostics({
+    schemaVersion: 1,
+    furniture: [createRequest("cab-dom308-accessor")],
+    edgeBandingCatalog: [entry]
+  });
+
+  assert.equal(idGetterCalls, 0);
+  assert.equal(nameGetterCalls, 0);
+  assert.equal(report.status, "blocked");
+  assert.equal(report.result, null);
+  assert.equal(report.blockedFurniture.some((item) => item.code === "invalid-edge-banding"), true);
+});
+
+test("DOM-308 edge-band catalogue rejects inherited, symbol and non-enumerable record fields", () => {
+  const inherited = Object.assign(Object.create({ vendor: "legacy" }), {
+    id: "pvc-inherited",
+    name: "PVC Inherited"
+  });
+  const symbolEntry = { id: "pvc-symbol", name: "PVC Symbol" };
+  Object.defineProperty(symbolEntry, Symbol("metadata"), { value: "hidden" });
+  const hiddenEntry = { id: "pvc-hidden", name: "PVC Hidden" };
+  Object.defineProperty(hiddenEntry, "metadata", { value: "hidden" });
+
+  const report = calculateCabinetProjectProductionWithDiagnostics({
+    schemaVersion: 1,
+    furniture: [createRequest("cab-dom308-record-shapes")],
+    edgeBandingCatalog: [inherited, symbolEntry, hiddenEntry]
+  });
+
+  assert.equal(report.status, "blocked");
+  assert.equal(report.result, null);
+  assert.equal(report.blockedFurniture.filter((item) => item.code === "invalid-edge-banding").length, 3);
+});
+
+test("DOM-308 edge-band catalogue arrays reject sparse and accessor slots without executing them", () => {
+  let getterCalls = 0;
+  const accessorCatalog = new Array(1);
+  Object.defineProperty(accessorCatalog, "0", {
+    enumerable: true,
+    get() {
+      getterCalls += 1;
+      return { id: "pvc-accessor-slot", name: "PVC Accessor Slot" };
+    }
+  });
+  const sparseCatalog = new Array(1);
+
+  for (const [id, catalog] of [
+    ["accessor-slot", accessorCatalog],
+    ["sparse-slot", sparseCatalog]
+  ]) {
+    const report = calculateCabinetProjectProductionWithDiagnostics({
+      schemaVersion: 1,
+      furniture: [createRequest("cab-dom308-array-" + id)],
+      edgeBandingCatalog: catalog
+    });
+    assert.equal(report.status, "blocked");
+    assert.equal(report.result, null);
+    assert.equal(report.blockedFurniture.some((item) => item.code === "invalid-edge-banding"), true);
+  }
+
+  assert.equal(getterCalls, 0);
+});
+
+test("DOM-308 edge-band catalogue proxy reflection failures are contained without partial Parts", () => {
+  const traps = { getPrototypeOf: 0, get: 0, ownKeys: 0, getOwnPropertyDescriptor: 0 };
+  const entry = new Proxy({ id: "pvc-proxy", name: "PVC Proxy" }, {
+    getPrototypeOf() {
+      traps.getPrototypeOf += 1;
+      throw new Error("opaque catalogue reflection failure");
+    },
+    get() {
+      traps.get += 1;
+      throw new Error("catalogue property access must not run");
+    },
+    ownKeys() {
+      traps.ownKeys += 1;
+      throw new Error("catalogue keys must not run after prototype failure");
+    },
+    getOwnPropertyDescriptor() {
+      traps.getOwnPropertyDescriptor += 1;
+      throw new Error("catalogue descriptors must not run after prototype failure");
+    }
+  });
+
+  const report = calculateCabinetProjectProductionWithDiagnostics({
+    schemaVersion: 1,
+    furniture: [createRequest("cab-dom308-proxy")],
+    edgeBandingCatalog: [entry]
+  });
+
+  assert.equal(report.status, "blocked");
+  assert.equal(report.result, null);
+  assert.deepEqual(traps, {
+    getPrototypeOf: 1,
+    get: 0,
+    ownKeys: 0,
+    getOwnPropertyDescriptor: 0
+  });
+});

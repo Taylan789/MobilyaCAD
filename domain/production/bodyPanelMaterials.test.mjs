@@ -225,3 +225,142 @@ test("Part adapter boş veya boşluklu mobilya kimliğini reddeder", () => {
     /mobilya\/parça kimliği eksik/
   );
 });
+
+
+test("panel malzeme kataloğu accessor alanlarını getter çalıştırmadan reddeder", () => {
+  const entry = { ...materials[0] };
+  let getterCalls = 0;
+  Object.defineProperty(entry, "id", {
+    enumerable: true,
+    get() {
+      getterCalls += 1;
+      return "mdf-18";
+    }
+  });
+
+  assert.throws(
+    () => resolveBodyPanelMaterialAssignments([part("cab-top", "top", 18)], {}, [entry]),
+    /own enumerable data property/
+  );
+  assert.equal(getterCalls, 0);
+});
+
+test("panel malzeme kataloğu sparse ve accessor kayıt dizilerini reddeder", () => {
+  const sparse = new Array(1);
+  assert.throws(
+    () => resolveBodyPanelMaterialAssignments([part("cab-top", "top", 18)], {}, sparse)
+  );
+
+  let getterCalls = 0;
+  const accessorRows = [materials[0]];
+  Object.defineProperty(accessorRows, "0", {
+    enumerable: true,
+    get() {
+      getterCalls += 1;
+      return materials[0];
+    }
+  });
+  assert.throws(
+    () => resolveBodyPanelMaterialAssignments([part("cab-top", "top", 18)], {}, accessorRows)
+  );
+  assert.equal(getterCalls, 0);
+});
+
+test("panel malzeme kalınlık dizileri sparse ve accessor slotları reddeder", () => {
+  const sparseThicknesses = new Array(1);
+  assert.throws(
+    () => resolveBodyPanelMaterialAssignments(
+      [part("cab-top", "top", 18)],
+      {},
+      [{ ...materials[0], thicknessesMm: sparseThicknesses }]
+    )
+  );
+
+  let getterCalls = 0;
+  const accessorThicknesses = [18];
+  Object.defineProperty(accessorThicknesses, "0", {
+    enumerable: true,
+    get() {
+      getterCalls += 1;
+      return 18;
+    }
+  });
+  assert.throws(
+    () => resolveBodyPanelMaterialAssignments(
+      [part("cab-top", "top", 18)],
+      {},
+      [{ ...materials[0], thicknessesMm: accessorThicknesses }]
+    ),
+    /own enumerable data property/
+  );
+  assert.equal(getterCalls, 0);
+});
+
+test("panel malzeme kataloğu proxy reflection trap hatalarını güvenli biçimde bloklar", () => {
+  const proxy = new Proxy([...materials], {
+    ownKeys() {
+      throw new Error("catalogue reflection trap");
+    }
+  });
+
+  assert.throws(
+    () => resolveBodyPanelMaterialAssignments([part("cab-top", "top", 18)], {}, proxy),
+    /güvenli biçimde incelenemedi/
+  );
+});
+
+test("gövde panel override accessor ve proxy alanlarını çalıştırmadan reddeder", () => {
+  let getterCalls = 0;
+  const accessorOverrides = {};
+  Object.defineProperty(accessorOverrides, "top", {
+    enumerable: true,
+    get() {
+      getterCalls += 1;
+      return "mdf-8";
+    }
+  });
+
+  assert.throws(
+    () => validateBodyPanelMaterialOverrides(accessorOverrides),
+    /own enumerable data property/
+  );
+  assert.equal(getterCalls, 0);
+
+  const proxyOverrides = new Proxy({ top: "mdf-8" }, {
+    ownKeys() {
+      throw new Error("override reflection trap");
+    }
+  });
+  assert.throws(
+    () => validateBodyPanelMaterialOverrides(proxyOverrides),
+    /güvenli biçimde incelenemedi/
+  );
+});
+
+test("null-prototype panel malzeme katalog ve override kayıtları desteklenir", () => {
+  const entry = Object.assign(Object.create(null), materials[0]);
+  const overrides = Object.assign(Object.create(null), { top: "mdf-8" });
+  const resolved = resolveBodyPanelMaterialAssignments(
+    [part("cab-top", "top", 8)],
+    overrides,
+    [entry, materials[1]]
+  );
+
+  assert.equal(resolved[0].materialId, "mdf-8");
+  assert.equal(resolved[0].material, "MDF Lam 8");
+});
+
+
+test("panel malzeme kataloğu isteğe bağlı dekor metnini kabul eder ve yanlış türü reddeder", () => {
+  assert.doesNotThrow(() => resolveBodyPanelMaterialAssignments(
+    [part("cab-top", "top", 18)],
+    {},
+    [{ ...materials[0], decor: "Mat Beyaz" }]
+  ));
+
+  assert.throws(() => resolveBodyPanelMaterialAssignments(
+    [part("cab-top", "top", 18)],
+    {},
+    [{ ...materials[0], decor: { label: "Mat Beyaz" } }]
+  ), /dekor etiketi metin olmalıdır/);
+});

@@ -5453,3 +5453,65 @@ Sonraki adım: DOM-296 — frontend sahibinin project JSON v2 raw-text duplicate
 3. **UI-owned edge-band catalog consumer:** explicit catalog'ı project JSON v2'de sakla/yükle ve domain aggregator'a assignments ile birlikte geçir; mevcut v1 dosyaları geriye uyumlu kalmalı.
 4. **INT-002 / QA-003 (specialist + QA):** JSON/CSV geometry + quantity adapter round-trip kanıtı; specialist branch/job etkinleşmeden adapter dosyalarına dokunma.
 5. **PERF-001 (specialist-owned):** viewport p95, scene-update ve memory baseline'ını tekrarlanabilir şekilde ölç; ölçülmemiş değerleri NOT MEASURED tut.
+
+
+## DOM-308 — Kenar bandı kataloğu güvenli veri sınırı
+
+**Durum:** VERIFIED AND DEPLOYED — implementation [commit 246ed873](https://github.com/Taylan789/MobilyaCAD/commit/246ed87364fbcfee6f17d613e18e8d1a9f33d26f); CI [#46720573401](https://github.com/Taylan789/MobilyaCAD/actions/runs/46720573401), QA [#46720573458](https://github.com/Taylan789/MobilyaCAD/actions/runs/46720573458), Pages [#46720573481](https://github.com/Taylan789/MobilyaCAD/actions/runs/46720573481) SUCCESS. QA: 668/668 frontend + 1008/1008 shared-domain tests; DOM-308 #394–397; strict shared-domain TypeScript, lint 36 warnings / 0 errors, production build and production-only audit 0 vulnerabilities; exact Pages SHA deployed.
+
+**Kullanıcı akışı:** Proje üretim hesabı, kullanıcı tarafından sağlanan kenar bandı kataloğunu hesap öncesinde doğrular. Katalog girdisi uygulama nesnesi, proxy veya bozuk dizi biçiminde gelirse getter çalıştırmadan ve kısmi parça listesi açığa çıkarmadan reddeder.
+
+**Kabul kriterleri:**
+- Katalog dizisi yoğun ve yalnızca own enumerable data-property index'leri içerir; sparse/accessor index, sembol ve ek alan reddedilir.
+- Katalog kaydı yalnızca düz JSON nesnesi veya null-prototype nesne; own enumerable data property alanları ve yalnızca `id` / `name` anahtarları kabul edilir.
+- Accessor getter çalışmaz; inherited, symbol, non-enumerable ve proxy reflection trap senaryoları `blocked` + `result: null` üretir.
+- Katalog kimliği/adı, benzersizlik, 10.000 kayıt sınırı, Part eşleşmesi, mm/m ve mevcut legacy export blocker davranışı korunur.
+- Geçersiz katalog hiçbir zaman önceden hesaplanan Part'ları kısmi sonuç olarak dışarı vermez.
+
+**10/10 checklist delta:**
+- **Güvenilirlik / veri bütünlüğü:** edge-band catalogue input sınırında accessor/proxy/sparse-array kaynaklı çalıştırma ve kısmi veri riski otomatik regresyonlarla kapatıldı.
+- **Üretim verisi:** Part/katalog kimliği, miktar, mm/m birimi ve geometri hesapları değiştirilmedi.
+- **CAD Core / UX:** bu domain-only dilimde değişmedi.
+- **Performans:** viewport p95, scene-update ve bellek NOT MEASURED.
+- **Üretim kabulü:** CNC/makine ve fiziksel atölye doğrulaması yapılmadı; bu görev makine çıktısı üretmez.
+
+**Bilinen sınırlar:** UI-owned DOM-296 raw-text project JSON parser ve edge-band catalogue persistence entegrasyonu; DOM-307 save/reopen reconciliation; DOM-298 project-v2 resource guard; specialist-owned INT-002/PERF-001 ve QA-003 ayrı kalır.
+
+### Sıradaki 3–5 küçük görev
+1. **DOM-296 (UI-owned):** project JSON v1/v2 raw-text parser duplicate-key preflight ve failed-import immutability.
+2. **UI-owned edge-band catalogue consumer:** JSON v2 save/load içinde açık kataloğu sakla/yükle ve domain agregatörüne `edgeBandingCatalog` + `edgeBandingAssignments` alanlarını birlikte ver; ardından DOM-307 save/reopen round-trip.
+3. **DOM-298 (domain):** DOM-296 entegrasyonundan sonra project-v2 16 MiB / 64-level guard ve hedef state immutability cross-testleri.
+4. **INT-002 / QA-003 (specialist + QA):** JSON/CSV geometry + quantity adapter round-trip; specialist branch/job etkinleşmeden adapter dosyalarına dokunma.
+5. **PERF-001 (specialist-owned):** tekrarlanabilir viewport p95, scene-update ve bellek baseline'ı; ölçülmemiş değerler NOT MEASURED.
+
+**Sonraki bağımsız domain adayı:** DOM-310 — quote/hardware BOM katalog girdilerinin accessor-safe, proxy-safe ve all-or-nothing sınırlarını denetle; frontend, adapter ve specialist-owned dosyalara geçme.
+
+
+## DOM-309 — Gövde panel malzeme kataloğu güvenli veri sınırı
+
+**Durum:** VERIFIED AND DEPLOYED — [implementation e5f1d28](https://github.com/Taylan789/MobilyaCAD/commit/e5f1d28794ed6302a84049210b73847e8b488087); [CI #46727621701](https://github.com/Taylan789/MobilyaCAD/actions/runs/46727621701), [QA #46727621780](https://github.com/Taylan789/MobilyaCAD/actions/runs/46727621780), [Pages #46727621674](https://github.com/Taylan789/MobilyaCAD/actions/runs/46727621674) SUCCESS.
+
+**Kullanıcı akışı:** Gövde panel malzeme ataması hesaplanırken panel kataloğu, her malzemenin kalınlık listesi ve panel-grup override nesnesi güvenli biçimde doğrulanır. Hatalı girişler getter çalıştırmadan reddedilir; geçerli legacy serbest metin ve null-prototype JSON kayıtları korunur.
+
+**Kabul kriterleri:**
+- Katalog listesi ve her satır yalnızca own enumerable data-property alanları taşır; sparse/accessor slot, symbol, özel prototip, desteklenmeyen anahtar ve Proxy reflection hatası reddedilir.
+- Katalog ve kalınlık listeleri ayrı ayrı en fazla 10.000 kayıt içerir; kalınlıklar pozitif, sonlu ve benzersiz mm değerleridir.
+- Override nesnesi yalnızca yedi bilinen gövde panel grubunun own enumerable data-property alanlarını kabul eder.
+- Getter hiçbir kabul/red yolunda çalıştırılmaz; bozuk katalog/override kısmi Part/malzeme çözümü oluşturmaz.
+- İlk QA geçişi çoklu kalınlık dizisi indeks regex'inde kaçış hatası buldu; üretim kodu düzeltildi, testler değiştirilmedi.
+- İkinci QA geçişi gerçek frontend katalog sözleşmesindeki isteğe bağlı `decor` alanının allowlist'te olmadığını buldu; domain tipi ve doğrulaması `decor?: string` ile hizalandı, değer hesaplamada kullanılmıyor.
+- Üçüncü QA geçişi yinelenen kalınlık hata metninin mevcut regresyon sözleşmesinden ayrıldığını buldu; yalnızca tanı metni geriye uyumlu hale getirildi.
+- Legacy `undefined` override, katalog kimliği olmayan serbest metin Part ve mevcut malzeme/kalınlık eşlemesi korunur.
+
+**10/10 checklist delta:**
+- **Güvenilirlik / veri bütünlüğü:** gövde panel kataloğu ve override sınırları için accessor/proxy/sparse-array regresyon kapsamı eklendi.
+- **Üretim:** mm, quantity, malzeme kimliği ve mevcut Part geometri hesapları değiştirilmedi.
+- **CAD Core / UX:** domain-only dilim; frontend davranışı değişmedi.
+- **Performans:** viewport p95, scene-update ve bellek NOT MEASURED.
+- **Üretim kabulü:** CNC/makine ve fiziksel atölye doğrulaması yapılmadı.
+
+**Exact-SHA doğrulaması:** 668/668 frontend + 1015/1015 shared-domain test; strict shared-domain TypeScript; lint 36 warnings / 0 errors; production build; production-only audit 0 vulnerabilities. Pages deploy log exact `pages_build_version=e5f1d28794ed6302a84049210b73847e8b488087` doğrular; test sitesi https://taylan789.github.io/MobilyaCAD/.
+
+**QA düzeltmeleri:** İlk denemelerde multi-index regex, frontend `decor` uyumluluğu ve duplicate-thickness tanı metni sorunları Actions loglarıyla bulundu ve düzeltildi. Testler silinmedi/zayıflatılmadı; başarısız ara SHA'lar deploy edilmedi.
+
+**Sonraki küçük dilim:** DOM-310 — quote/hardware BOM catalogue input boundaries; UI, adapter ve specialist-owned test alanlarından bağımsız kal.
