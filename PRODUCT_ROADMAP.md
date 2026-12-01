@@ -4972,7 +4972,7 @@ The first implementation passed CI but QA found the new test assumed a material 
 
 ### Sonraki 3–5 küçük görev
 
-1. **DOM-289:** restore sınırında desteklenmeyen quote-history schema sürümü ve unknown revision alanlarını fail-closed reddet; proje seviyesindeki bilinmeyen metadata'yı koru.
+1. **DOM-290:** standalone quote-history JSON import sınırında desteklenmeyen file/history schema sürümlerini ve unknown revision key'lerini atomik biçimde reddet; boş hedef projenin metadata'sını koru.
 2. **UI-owned INT-003:** editör başlangıç/yeni/kaydet/aç ve görünür verim özeti entegrasyonu ayrı frontend dalında kalır.
 3. **Specialist-owned INT-002 / PERF-001:** JSON/CSV adapter round-trip ve tekrarlanabilir viewport p95/bellek baseline; specialist job disabled, branch yok.
 4. **QA-003:** specialist adapter exact-SHA ve uçtan uca export kanıtı gelene kadar BLOCKED.
@@ -5051,3 +5051,16 @@ The first implementation passed CI but QA found the new test assumed a material 
 **Doğrulama:** QA 627/627 frontend + 970/970 domain; DOM-288 test #604 geçti; strict shared-domain TypeScript, lint 36 warnings/0 errors, production build ve production-only audit 0 vulnerabilities. Pages deployment log exact SHA'yı https://taylan789.github.io/MobilyaCAD/ adresinde doğruladı.
 
 **Sonraki işler:** DOM-289 unknown history schema/revision-key rejection; UI-owned INT-003 ayrı frontend dalında; specialist-owned INT-002/PERF-001 ve QA-003 adapter/performance kanıtı bekliyor.
+
+
+## DOM-289 — Project JSON v2 restore'da quote-history şema ve revision alanlarını fail-closed doğrulama
+
+**Durum:** IMPLEMENTED — exact-SHA CI/QA/Pages verification pending.
+
+- **Kullanıcı akışı:** Kullanıcı teklif revizyonları içeren project JSON v2 dosyasını kaydedip yeniden açar; restore edilmiş geçmişin şema sürümü veya revision alanları bozuksa geçmiş okunmamalı ve yeni revision append edilmemelidir.
+- **Kabul kriterleri:** History schema v2, revision schema v2 ve unknown revision key ayrı test senaryolarında read + append için blocked ve null sonuç verir; hiçbir kısmi geçmiş üretilmez.
+- **Geriye uyumluluk:** Schema v1 desteklenir; versionless legacy history mevcut validator davranışına uygun biçimde okunabilir kalır.
+- **Veri bütünlüğü:** Hata yollarında JSON byte-stable; metadata, vendorExtension ve own __proto__ alanı korunur; prototype pollution oluşmaz.
+- **10/10 checklist delta:** Teklif geçmişi restore güvenilirliğinde unsupported schema / unknown key fail-closed davranışı otomatik test kapsamına alınır. Browser file picker/download, CSV adapter fidelity, viewport p95/bellek, nesting/kerf ve fiziksel CNC kabulü bu dilimle ölçülmez.
+- **Bağımlılıklar/risk:** Yeni revision schema sürümü ancak açık migrasyon/validator ve fixture testleriyle eklenmelidir; bilinmeyen revision alanı sessizce düşürülmez. Domain validator mevcut strict allowlist davranışını korur.
+- **Sonraki görev:** DOM-290 — aynı strict sürüm/anahtar doğrulamasını standalone history JSON import sınırında, target immutability ile doğrula.
