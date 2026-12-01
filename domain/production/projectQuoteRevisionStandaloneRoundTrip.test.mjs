@@ -6,6 +6,7 @@ import { calculateCabinetProjectProductionWithDiagnostics } from "./projectProdu
 import { createProjectQuotePricingSnapshot } from "./projectQuotePricingSnapshot.ts";
 import { compareProjectQuoteRevisions, validateProjectQuoteRevisionHistory } from "./projectQuoteRevision.ts";
 import {
+  PROJECT_QUOTE_REVISION_HISTORY_FILE_MAX_BYTES,
   parseProjectQuoteRevisionHistoryFile,
   serializeProjectQuoteRevisionHistoryFile
 } from "./projectQuoteRevisionFile.ts";
@@ -1332,4 +1333,85 @@ test("DOM-291 standalone history JSON rejects duplicate object keys before parsi
   assert.notEqual(keyLikeText, exported.json);
   const textOnly = parseProjectQuoteRevisionHistoryFile(keyLikeText);
   assert.equal(textOnly.status, "ready", textOnly.diagnostics.join(" | "));
+});
+
+
+test("DOM-292 duplicate-key preflight respects the 1 MiB file and 64-level history boundaries", () => {
+  const exported = serializeProjectQuoteRevisionHistoryFile(sourceHistory);
+  assert.equal(exported.status, "ready", exported.diagnostics.join(" | "));
+  assert.ok(exported.json);
+
+  const maxBytes = PROJECT_QUOTE_REVISION_HISTORY_FILE_MAX_BYTES;
+  const utf8Bytes = (value) => new TextEncoder().encode(value).byteLength;
+  const padToBytes = (value, targetBytes) => {
+    const currentBytes = utf8Bytes(value);
+    assert.ok(currentBytes <= targetBytes);
+    return value + " ".repeat(targetBytes - currentBytes);
+  };
+
+  const validAtLimit = padToBytes(exported.json, maxBytes);
+  assert.equal(utf8Bytes(validAtLimit), maxBytes);
+  const exactLimitResult = parseProjectQuoteRevisionHistoryFile(validAtLimit);
+  assert.equal(exactLimitResult.status, "ready", exactLimitResult.diagnostics.join(" | "));
+  assert.ok(exactLimitResult.history);
+
+  // Put the duplicate at the end so the preflight must scan the large payload.
+  assert.ok(exported.json.endsWith("}}"));
+  const historyProjectId = JSON.parse(exported.json).history.projectId;
+  const duplicateAtEnd = exported.json.slice(0, -2) +
+    ',"projectId":' + JSON.stringify(historyProjectId) + "}}";
+  const duplicateAtLimit = padToBytes(duplicateAtEnd, maxBytes);
+  assert.equal(utf8Bytes(duplicateAtLimit), maxBytes);
+  const duplicateLimitResult = parseProjectQuoteRevisionHistoryFile(duplicateAtLimit);
+  assert.equal(duplicateLimitResult.status, "blocked");
+  assert.equal(duplicateLimitResult.history, null);
+  assert.match(duplicateLimitResult.diagnostics.join(" | "), /yinelenen JSON nesne anahtarı/);
+
+  // The byte limit is checked before scanning; one byte over is rejected by size.
+  const duplicateOverLimit = padToBytes(duplicateAtEnd, maxBytes + 1);
+  assert.equal(utf8Bytes(duplicateOverLimit), maxBytes + 1);
+  const overLimitResult = parseProjectQuoteRevisionHistoryFile(duplicateOverLimit);
+  assert.equal(overLimitResult.status, "blocked");
+  assert.equal(overLimitResult.history, null);
+  assert.match(overLimitResult.diagnostics.join(" | "), /1 MiB UTF-8/);
+  assert.doesNotMatch(overLimitResult.diagnostics.join(" | "), /yinelenen JSON nesne anahtarı/);
+
+  const nestedObjects = (levels, leaf) => {
+    let value = leaf;
+    for (let level = 1; level < levels; level += 1) {
+      value = '{"child":' + value + "}";
+    }
+    return value;
+  };
+  const withDepthProbe = (nestedValue) => {
+    assert.ok(exported.json.endsWith("}}"));
+    return exported.json.slice(0, -2) + ',"depthProbe":' + nestedValue + "}}";
+  };
+
+  // History root + 63 nested objects = the existing 64-level maximum.
+  const deepestDuplicate = withDepthProbe(
+    nestedObjects(63, '{"duplicate":1,"duplicate":2}')
+  );
+  const deepestDuplicateResult = parseProjectQuoteRevisionHistoryFile(deepestDuplicate);
+  assert.equal(deepestDuplicateResult.status, "blocked");
+  assert.equal(deepestDuplicateResult.history, null);
+  assert.match(deepestDuplicateResult.diagnostics.join(" | "), /yinelenen JSON nesne anahtarı/);
+
+  // The same maximum depth reaches schema validation instead of the depth guard.
+  const deepestWithoutDuplicate = withDepthProbe(
+    nestedObjects(63, '{"leaf":true}')
+  );
+  const deepestResult = parseProjectQuoteRevisionHistoryFile(deepestWithoutDuplicate);
+  assert.equal(deepestResult.status, "blocked");
+  assert.match(deepestResult.diagnostics.join(" | "), /desteklenmeyen alan: depthProbe/);
+  assert.doesNotMatch(deepestResult.diagnostics.join(" | "), /64 iç içe nesne\/dizi seviyesi/);
+
+  // History root + 64 nested objects = 65 levels and remains rejected.
+  const beyondDepthLimit = withDepthProbe(
+    nestedObjects(64, '{"leaf":true}')
+  );
+  const beyondDepthResult = parseProjectQuoteRevisionHistoryFile(beyondDepthLimit);
+  assert.equal(beyondDepthResult.status, "blocked");
+  assert.equal(beyondDepthResult.history, null);
+  assert.match(beyondDepthResult.diagnostics.join(" | "), /64 iç içe nesne\/dizi seviyesi/);
 });

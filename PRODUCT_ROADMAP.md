@@ -5103,3 +5103,28 @@ The first implementation passed CI but QA found the new test assumed a material 
 1. DOM-292 — 1 MiB ve 64-level sınırlarının duplicate-key preflight ile birlikte atomik kaldığını sınamak.
 2. DOM-293 — frontend sahibine project JSON v2 raw-text duplicate-key sözleşmesini ve mevcut adapter parser sınırını devretmek; frontend dosyalarına dokunmamak.
 3. DOM-294 — standalone quote-history import sonrası source-map/integrity audit round-trip'ini duplicate-key bloklanmasıyla çapraz doğrulamak.
+
+
+## DOM-292 — Duplicate-key preflight sınırlarının korunması
+
+**Durum:** IMPLEMENTED — exact-SHA CI/QA/Pages validation pending.
+
+**Kullanıcı akışı:** Kullanıcı teklif geçmişi JSON dosyasını içe aktarırken, 1 MiB ve 64 history-level sınırları korunur; parser en derin izinli seviyede duplicate alanları da JSON.parse öncesi reddeder.
+
+**Kabul kriterleri:**
+- Tam 1 MiB UTF-8 dosya kabul edilir; 1 MiB + 1 byte dosya boyut kontrolünde reddedilir.
+- Tam 1 MiB payload sonundaki duplicate decoded key yakalanır; boyut sınırını aşan duplicate payload boyut tanısıyla reddedilir.
+- History kökü dahil 64 nesne/dizi seviyesinde en derin duplicate key yakalanır.
+- 65 history seviyesindeki veri, mevcut 64-level validator sınırında blocked kalır.
+- Scanner bütçesi 65 frame'dir: bir dış dosya envelope'u + 64 history seviyesi. History validator veya dosya boyutu limiti yükseltilmez.
+
+**10/10 checklist delta:** Import/export güvenilirliği; tam dosya boyutu ve en derin history sınırlarında otomatik testle kapsandı. Geometri/viewport performansı ve fiziksel CNC kabulü bu dilimde ölçülmedi.
+
+**Değişen dosyalar:** domain/production/projectQuoteRevisionFile.ts, domain/production/projectQuoteRevisionStandaloneRoundTrip.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, AI_PROGRESS.md, PRODUCT_ROADMAP.md.
+
+**Bilinen sınırlar:** Domain parser doğrulaması frontend raw-text parser'ını veya browser file picker/download akışını onaylamaz. CSV adapter, nesting/kerf, viewport p95/memory ve CNC/makine standardı ayrı kanıt gerektirir.
+
+**Sonraki 3 küçük görev:**
+1. DOM-293 — frontend sahibine project JSON v2 raw-text duplicate-key sözleşmesini devret; frontend dosyalarına dokunma.
+2. DOM-294 — standalone quote-history import/reopen sonrası source-map ve integrity audit round-trip'ini çapraz doğrula.
+3. DOM-295 — standalone parser için 1 MiB/64-level/duplicate-key tanı önceliğini import sonuç sözleşmesinde belgeleyip test et.

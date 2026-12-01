@@ -3596,3 +3596,16 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **AI Developer:** run [#46569111577](https://github.com/Taylan789/MobilyaCAD/actions/runs/46569111577) failed before product work on OpenRouter free-model daily HTTP 429 (50/50, remaining 0; reset 2 December 2026 03:00 TRT). No rerun, paid fallback or credential/setting change.
 - **Parallel ownership:** No frontend/**, adapter/benchmark-owned files, workflow, secret/setting, helper-agent branch or main file changed. The Integration/Performance workflow job remains disabled and no specialist branch/PR is verified; INT-002/PERF-001 and QA-003 remain specialist-blocked. UI-owned frontend PRs remain separate.
 - **Next:** DOM-292 — exercise duplicate-key preflight resource/depth boundaries without relaxing the existing 1 MiB file and 64-level history limits.
+
+
+## 1 Aralık 2026 09:00 TRT — DOM-292 IMPLEMENTED (exact-SHA validation pending)
+
+- **Base HEAD:** a0e1c4fb2a31e69cae56dc2324005d10c79145f0 on dev/github-work.
+- **Delivery:** Duplicate-key scanner depth budget now accounts for the outer standalone-file envelope plus the unchanged 64 history levels (65 scanner frames). The history validator's 64-level limit is not increased.
+- **Regression coverage:** Exact 1 MiB valid UTF-8 input is accepted; a duplicate key near the end of an exact-1-MiB payload is rejected; 1 MiB + 1 byte is rejected by the size guard before duplicate scanning; a duplicate at the deepest allowed history level is caught; 65 history levels remain blocked.
+- **Changed files:** domain/production/projectQuoteRevisionFile.ts, domain/production/projectQuoteRevisionStandaloneRoundTrip.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, AI_PROGRESS.md, PRODUCT_ROADMAP.md.
+- **Exact-SHA CI/QA/Pages:** pending after commit; no successful result or new deployment is claimed in this entry.
+- **Known limits:** This verifies the standalone domain parser only. Frontend project-file parsing, browser file transfer, filesystem persistence, CSV adapter fidelity, nesting/kerf, viewport p95/memory, CNC/machine compatibility and physical workshop acceptance remain outside this slice.
+- **AI Developer:** run #46569111577 failed before product work on OpenRouter free-model daily HTTP 429 (50/50 requests; reset 2 December 2026 03:00 TRT). No rerun, paid fallback, credential or workflow-setting change.
+- **Parallel ownership:** no agent/integration-performance-* branch was found and the specialist workflow job was skipped; INT-002/PERF-001 and QA-003 remain blocked on specialist adapter evidence. UI-owned PRs remain separate and untouched. No frontend, adapter/benchmark, workflow, secret/setting, helper-agent branch or main file changed.
+- **Next:** DOM-293 — hand the frontend owner the raw-text duplicate-key contract for project JSON v2 without editing frontend files; then DOM-294 — cross-check standalone import/reopen source-map and integrity audits with duplicate-key rejection still fail-closed.

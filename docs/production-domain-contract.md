@@ -2583,3 +2583,11 @@ The first exact-SHA QA run identified a test-only missing import for parseProjec
 - Tarayıcı yalnızca duplicate-key preflight yapar. JSON sözdiziminin tamamını yine JSON.parse, schema/alan/chain doğruluğunu validateProjectQuoteRevisionHistory denetler. Böylece JSON'un son anahtar değerini sessizce seçen parser farklılıkları import'a taşınmaz.
 - Duplicate-key reddi standalone project import'a aynen yansır: project ve history null kalır; hedef proje, metadata, vendor extension ve own __proto__ verisi değiştirilmez.
 - Bu sözleşme yalnızca standalone quote-history JSON domain parser'ı içindir; frontend project-file parser/adapter veya browser dosya aktarımının duplicate-key davranışı bu değişiklikle onaylanmış sayılmaz.
+
+## DOM-292 — Duplicate-key preflight için dosya boyutu ve derinlik sınırları
+
+- Standalone quote-history JSON parser'ı tam 1 MiB UTF-8 girdiyi kabul eder; 1 MiB + 1 byte girdi, duplicate-key taraması başlamadan mevcut boyut tanısıyla reddedilir.
+- Tam 1 MiB sınırındaki büyük payload'ın sonundaki duplicate decoded object key de taranır ve history null ile fail-closed reddedilir.
+- History kökü dahil 64 nesne/dizi seviyesi için preflight, root file envelope'un ek çerçevesini hesaba katar; en derin izinli seviyedeki duplicate key JSON.parse öncesi yakalanır.
+- History kökü + 64 iç içe nesne (65 history seviyesi) mevcut validator'ın 64 seviye sınırında reddedilir. Tarayıcı derinlik bütçesi 65 frame olsa da history validator sınırı artırılmaz.
+- Bu sözleşme yalnızca standalone quote-history parser'ına aittir; frontend project JSON v2 raw-text parser'ı ve browser file transfer davranışı ayrıca doğrulanmalıdır.

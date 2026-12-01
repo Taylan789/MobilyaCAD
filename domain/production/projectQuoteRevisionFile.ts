@@ -100,9 +100,9 @@ function containsDuplicateJsonObjectKeys(json: string): boolean {
     skipWhitespace();
     const character = json[index];
     if (character === "{" || character === "[") {
-      // The quote-history validator independently rejects values deeper than
-      // its existing 64-level limit; stop scanning beyond that bounded depth.
-      if (frames.length >= 64) return false;
+      // The root file envelope adds one frame around the history value. Scan that
+      // wrapper plus the validator's unchanged 64 history levels.
+      if (frames.length >= 65) return false;
       index += 1;
       frames.push(character === "{"
         ? { kind: "object", state: "first", keys: new Set<string>() }

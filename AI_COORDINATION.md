@@ -1949,3 +1949,13 @@ Bu dosya dört geliştirme/denetim rolünün ortak görev panosu ve entegrasyon 
 - AI Developer run [#46569111577](https://github.com/Taylan789/MobilyaCAD/actions/runs/46569111577) failed before product work on OpenRouter free-model daily HTTP 429 (limit 50, remaining 0; reset 2 December 2026 03:00 TRT). No rerun, paid fallback, credential or workflow-setting change.
 - UI PR [#364](https://github.com/Taylan789/MobilyaCAD/pull/364) remains a separate open frontend-owned change; it was not merged or deployed by this domain agent. Integration/Performance job remains disabled and no specialist branch/PR is verified; INT-002/PERF-001 and QA-003 remain blocked on adapter evidence.
 - Next: DOM-291 — reject duplicate JSON object keys before standalone history JSON parsing to prevent parser differential ambiguity.
+
+
+## 1 Aralık 2026 09:00 TRT — DOM-292 IMPLEMENTED (exact-SHA validation pending)
+
+- DOM-292 domain slice is implemented on the base HEAD above; the scanner now budgets one envelope frame plus the unchanged 64 history levels.
+- Acceptance coverage: exact 1 MiB valid payload, exact-limit duplicate near EOF, 1 MiB + 1 byte early rejection, deepest allowed duplicate, and over-depth fail-closed rejection.
+- CI/QA/Pages for the new commit are pending; no result or deployment is claimed yet.
+- AI Developer run #46569111577 remains blocked by OpenRouter free-tier 429 until 2 December 2026 03:00 TRT; do not rerun before reset.
+- No Integration/Performance specialist branch was found; its workflow job was skipped. INT-002/PERF-001 and QA-003 remain specialist-blocked. UI PRs remain untouched; no frontend/adapter/workflow/main files changed.
+- Next: DOM-293 frontend contract handoff (frontend owner only), then DOM-294 standalone import/reopen audit round-trip.
