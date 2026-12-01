@@ -652,3 +652,148 @@
     box-shadow: none !important;
   }
 }
+
+
+/* UI-SCENE-TREE-CONTAINER-DENSITY-001 — fit the nested scene hierarchy to the live dock width. */
+.cad-app .studio-scene-tree {
+  width: 100%;
+  min-width: 0;
+  container-name: cad-scene-tree;
+  container-type: inline-size;
+}
+
+@container cad-scene-tree (min-width: 205px) and (max-width: 228px) {
+  .studio-tree-object-select {
+    gap: 6px !important;
+    padding-inline: 6px !important;
+  }
+
+  .studio-tree-object-select > span > strong {
+    font-size: 9px !important;
+  }
+
+  .studio-tree-material-line {
+    gap: 4px !important;
+  }
+
+  .studio-tree-part {
+    gap: 5px !important;
+    padding-inline: 6px !important;
+  }
+}
+
+@container cad-scene-tree (max-width: 204px) {
+  .studio-tree-object {
+    margin-block: 2px !important;
+  }
+
+  .studio-tree-object-row {
+    grid-template-columns: minmax(0, 1fr) 25px 25px !important;
+    gap: 2px !important;
+  }
+
+  .studio-tree-object-select {
+    min-width: 0 !important;
+    min-height: 44px !important;
+    gap: 5px !important;
+    padding: 5px !important;
+  }
+
+  .studio-tree-object-select > span {
+    min-width: 0 !important;
+    gap: 3px !important;
+  }
+
+  .studio-tree-object-select > span > strong {
+    max-width: 100% !important;
+    overflow-wrap: anywhere !important;
+    text-overflow: clip !important;
+    white-space: normal !important;
+  }
+
+  .studio-tree-object-select > span > small:first-of-type {
+    font-size: 7px !important;
+    letter-spacing: 0 !important;
+    white-space: nowrap !important;
+  }
+
+  .studio-tree-material-line {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    flex-wrap: wrap !important;
+    align-items: flex-start !important;
+    gap: 3px 4px !important;
+    overflow: visible !important;
+  }
+
+  .studio-tree-material-name {
+    min-width: 0 !important;
+    flex: 1 1 72px !important;
+    overflow-wrap: anywhere !important;
+    text-overflow: clip !important;
+    white-space: normal !important;
+  }
+
+  .studio-tree-material-source {
+    max-width: 100% !important;
+  }
+
+  .studio-tree-disclosure,
+  .studio-tree-visibility-toggle {
+    width: 25px !important;
+    height: 31px !important;
+  }
+
+  .studio-tree-object-parts {
+    margin-left: 10px !important;
+    padding-left: 7px !important;
+  }
+
+  .studio-tree-part {
+    min-width: 0 !important;
+    min-height: 34px !important;
+    gap: 4px !important;
+    padding: 4px 5px !important;
+  }
+
+  .studio-tree-part-copy {
+    min-width: 0 !important;
+    gap: 2px !important;
+  }
+
+  .studio-tree-part-name {
+    display: block !important;
+    max-width: 100% !important;
+    overflow-wrap: anywhere !important;
+    text-overflow: clip !important;
+    white-space: normal !important;
+  }
+
+  .studio-tree-part-material {
+    flex-wrap: wrap !important;
+    align-items: flex-start !important;
+    row-gap: 2px !important;
+  }
+
+  .studio-tree-material-inheritance {
+    flex: 0 1 auto !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cad-app .studio-tree-object-select,
+  .cad-app .studio-tree-part,
+  .cad-app .studio-tree-disclosure,
+  .cad-app .studio-tree-visibility-toggle {
+    transition: none !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .cad-app .studio-tree-object-select,
+  .cad-app .studio-tree-part,
+  .cad-app .studio-tree-disclosure,
+  .cad-app .studio-tree-visibility-toggle {
+    border-color: CanvasText !important;
+  }
+}
