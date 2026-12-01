@@ -321,6 +321,9 @@
   .cad-drawer-configurator .cad-drawer-config-grid {
     grid-template-columns: minmax(0, 1fr);
   }
+  .cad-drawer-configurator .cad-drawer-config-field-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .cad-drawer-configurator > .cad-production-summary {
     align-items: flex-start;
   }
@@ -385,7 +388,7 @@
 .cad-drawer-configurator .cad-drawer-config-field-grid {
   display: grid;
   min-width: 0;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
   gap: 7px;
 }
 
@@ -404,12 +407,6 @@
   font-size: 9px;
   font-weight: 650;
   line-height: 1.45;
-}
-
-@media (max-width: 560px) {
-  .cad-drawer-configurator .cad-drawer-config-field-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 @media (forced-colors: active) {
