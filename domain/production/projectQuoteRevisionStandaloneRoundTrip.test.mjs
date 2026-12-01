@@ -4,7 +4,12 @@ import test from "node:test";
 import { BODY_PANEL_GROUPS } from "./bodyPanelMaterials.ts";
 import { calculateCabinetProjectProductionWithDiagnostics } from "./projectProduction.ts";
 import { createProjectQuotePricingSnapshot } from "./projectQuotePricingSnapshot.ts";
-import { compareProjectQuoteRevisions, validateProjectQuoteRevisionHistory } from "./projectQuoteRevision.ts";
+import {
+  calculateProjectQuoteRevisionSourceIntegrityAudit,
+  calculateProjectQuoteRevisionSourceMapAudit,
+  compareProjectQuoteRevisions,
+  validateProjectQuoteRevisionHistory
+} from "./projectQuoteRevision.ts";
 import {
   PROJECT_QUOTE_REVISION_HISTORY_FILE_MAX_BYTES,
   parseProjectQuoteRevisionHistoryFile,
@@ -1414,4 +1419,83 @@ test("DOM-292 duplicate-key preflight respects the 1 MiB file and 64-level histo
   assert.equal(beyondDepthResult.status, "blocked");
   assert.equal(beyondDepthResult.history, null);
   assert.match(beyondDepthResult.diagnostics.join(" | "), /64 iç içe nesne\/dizi seviyesi/);
+});
+
+
+test("DOM-294 standalone import and project-v2 reopen preserve source-map and source-integrity audits", () => {
+  const mixedHistory = structuredClone(sourceHistory);
+  delete mixedHistory.revisions[0].sourceIntegrityVersion;
+
+  const sourceMapBefore = calculateProjectQuoteRevisionSourceMapAudit(mixedHistory);
+  assert.equal(sourceMapBefore.status, "ready", sourceMapBefore.diagnostics.join(" | "));
+  assert.ok(sourceMapBefore.audit);
+  assert.equal(sourceMapBefore.audit.revisionCount, 2);
+  assert.deepEqual(
+    sourceMapBefore.audit.revisions.map(revision => revision.sourceIntegrityVersion),
+    [null, 1]
+  );
+  assert.ok(sourceMapBefore.audit.totals.lineCount > 0);
+  assert.ok(sourceMapBefore.audit.totals.sourceReferenceLineCount > 0);
+
+  const integrityBefore = calculateProjectQuoteRevisionSourceIntegrityAudit(mixedHistory);
+  assert.equal(integrityBefore.status, "ready", integrityBefore.diagnostics.join(" | "));
+  assert.ok(integrityBefore.audit);
+  assert.equal(integrityBefore.audit.strictRevisionCount, 1);
+  assert.equal(integrityBefore.audit.legacyRevisionCount, 1);
+  assert.deepEqual(
+    integrityBefore.audit.revisions.map(revision => revision.sourceIntegrityVersion),
+    [null, 1]
+  );
+
+  const exported = serializeProjectQuoteRevisionHistoryFile(mixedHistory);
+  assert.equal(exported.status, "ready", exported.diagnostics.join(" | "));
+  assert.ok(exported.json);
+  const parsed = parseProjectQuoteRevisionHistoryFile(exported.json);
+  assert.equal(parsed.status, "ready", parsed.diagnostics.join(" | "));
+  assert.ok(parsed.history);
+  assert.deepEqual(parsed.history, mixedHistory);
+
+  const emptyProject = {
+    format: "MobilyaCAD",
+    formatVersion: 2,
+    projectId,
+    room: { width: 4000, length: 5000, height: 2800, unit: "mm" },
+    furniture: [],
+    materials: [],
+    metadata: { retainedByImport: "DOM-294" },
+    vendorExtension: { schemaVersion: "vendor-v1", retained: true }
+  };
+  const emptyProjectBeforeImport = JSON.stringify(emptyProject);
+  const imported = importProjectQuoteRevisionHistoryFileIntoProject(emptyProject, exported.json);
+  assert.equal(imported.status, "ready", imported.diagnostics.join(" | "));
+  assert.ok(imported.project);
+  assert.ok(imported.history);
+  assert.deepEqual(imported.history, parsed.history);
+  assert.equal(
+    JSON.stringify(emptyProject),
+    emptyProjectBeforeImport,
+    "standalone import must not mutate the target project"
+  );
+  assert.deepEqual(imported.project.metadata, emptyProject.metadata);
+  assert.deepEqual(imported.project.vendorExtension, emptyProject.vendorExtension);
+
+  const savedAndReopenedProject = JSON.parse(JSON.stringify(imported.project));
+  const reopened = readProjectQuoteRevisionHistoryFromProjectFile(savedAndReopenedProject);
+  assert.equal(reopened.status, "ready", reopened.diagnostics.join(" | "));
+  assert.ok(reopened.history);
+  assert.deepEqual(reopened.history, parsed.history);
+  assert.deepEqual(
+    reopened.history.revisions.map(revision => revision.sourceIntegrityVersion ?? null),
+    [null, 1]
+  );
+
+  const sourceMapAfter = calculateProjectQuoteRevisionSourceMapAudit(reopened.history);
+  assert.equal(sourceMapAfter.status, "ready", sourceMapAfter.diagnostics.join(" | "));
+  assert.ok(sourceMapAfter.audit);
+  assert.deepEqual(sourceMapAfter.audit, sourceMapBefore.audit);
+
+  const integrityAfter = calculateProjectQuoteRevisionSourceIntegrityAudit(reopened.history);
+  assert.equal(integrityAfter.status, "ready", integrityAfter.diagnostics.join(" | "));
+  assert.ok(integrityAfter.audit);
+  assert.deepEqual(integrityAfter.audit, integrityBefore.audit);
 });

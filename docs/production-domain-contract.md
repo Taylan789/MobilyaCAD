@@ -2591,3 +2591,18 @@ The first exact-SHA QA run identified a test-only missing import for parseProjec
 - History kökü dahil 64 nesne/dizi seviyesi için preflight, root file envelope'un ek çerçevesini hesaba katar; en derin izinli seviyedeki duplicate key JSON.parse öncesi yakalanır.
 - History kökü + 64 iç içe nesne (65 history seviyesi) mevcut validator'ın 64 seviye sınırında reddedilir. Tarayıcı derinlik bütçesi 65 frame olsa da history validator sınırı artırılmaz.
 - Bu sözleşme yalnızca standalone quote-history parser'ına aittir; frontend project JSON v2 raw-text parser'ı ve browser file transfer davranışı ayrıca doğrulanmalıdır.
+
+## DOM-293 — Frontend project JSON v2 raw-text duplicate-key handoff
+
+The domain implementation in `domain/production/projectQuoteRevisionFile.ts` is a reference for duplicate-key handling, but its standalone quote-history v1 parser is not the project-file parser. The UI owner must implement the equivalent preflight in the project JSON file-loading path, without changing this domain-owned file.
+
+- Read the complete file as raw text and scan it **before** calling `JSON.parse`; once parsed, duplicate object members may already have been collapsed.
+- Compare decoded JSON member names, so escaped spellings such as `projectId` and `\\u0070rojectId` count as the same key when they occur twice in the same object.
+- Keep a separate key set per object scope. The same member name in a sibling object or a nested object is valid and must not be treated as a duplicate in its parent.
+- The preflight detects duplicate members only. `JSON.parse` remains responsible for complete JSON grammar; the existing project schema validator remains responsible for MobilyaCAD format/version and field semantics.
+- On a duplicate or malformed file, return a clear blocked/error result before changing the active project. No partial furniture, materials, room dimensions, quote history or UI state may escape.
+- Preserve existing project JSON v1 compatibility and project JSON v2 envelope behavior, including `projectId`, `quoteRevisionHistory`, and unknown vendor/metadata fields that the project-file contract already preserves. Do not apply the standalone quote-history v1 allowlist to the entire project envelope.
+- Keep the project's existing file-size/depth resource policy. The standalone quote-history parser's 1 MiB / 64-level limits are specific to that file format and are **not** a new limit for the complete project JSON file.
+- Required UI-owned acceptance: raw-text duplicate tests (literal and escaped key spellings), valid repeated keys across distinct object scopes, v1 and v2 round-trips, unknown-envelope metadata preservation, and failed-import immutability.
+
+**Ownership:** `frontend/**` belongs to Arayüz Tasarımı. This is a domain-to-UI contract handoff only; no frontend implementation or browser file-picker/download behavior is claimed by this commit.

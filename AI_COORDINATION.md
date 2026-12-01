@@ -1366,6 +1366,10 @@ Bu dosya dört geliştirme/denetim rolünün ortak görev panosu ve entegrasyon 
 | DOM-241B | Register panel-cutout geometry validation errors and preserve project-report diagnostics without inspecting opaque thrown values | Ürün Geliştirme | VERIFIED — [commit 39a43243](https://github.com/Taylan789/MobilyaCAD/commit/39a432436f06283d6fb12ad292a6eda162f5933e); CI [#46197611338](https://github.com/Taylan789/MobilyaCAD/actions/runs/46197611338), QA [#46197611316](https://github.com/Taylan789/MobilyaCAD/actions/runs/46197611316), Pages [#46197611296](https://github.com/Taylan789/MobilyaCAD/actions/runs/46197611296) SUCCESS | QA 500/500 frontend + 907/907 domain; DOM-241B test #356; strict shared-domain TypeScript; lint 36 warnings/0 errors; production build; production-only audit 0 vulnerabilities; exact-SHA Pages deployment verified | DOM-242 |
 
 
+| DOM-293 | Frontend project JSON v2 raw-text duplicate-key preflight; preserve v1/v2 compatibility and unknown envelope metadata | Arayüz Tasarımı (frontend/**) | HANDOFF READY — domain contract documented in docs/production-domain-contract.md; no frontend implementation claimed | Scan raw text before JSON.parse; reject duplicate decoded keys per object scope; preserve project state on failure; test v1/v2 round-trip and unknown metadata | UI-owned implementation and exact-SHA tests |
+| DOM-294 | Verify mixed legacy/strict standalone quote-history source-map and source-integrity audits across JSON v1 export/import and project-v2 save/reopen | Ürün Geliştirme | IMPLEMENTED — exact-SHA CI/QA/Pages pending | Audit snapshots and strict/legacy markers remain equivalent after import/reopen; target project remains immutable; vendor metadata survives | DOM-295 — verify blocked standalone import leaves source-map/integrity audit basis and target project unchanged |
+
+
 ## 28 Kasım 2026 08:31 TRT — DOM-231 VERIFIED
 
 - **Implementation/test commit:** [97fdf95862f5c807a297ac54db9e3b66ec5ac0bf](https://github.com/Taylan789/MobilyaCAD/commit/97fdf95862f5c807a297ac54db9e3b66ec5ac0bf).

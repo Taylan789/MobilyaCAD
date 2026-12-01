@@ -5152,3 +5152,30 @@ The first implementation passed CI but QA found the new test assumed a material 
 
 
 **Ownership review required:** SEC-001 touched frontend/package-lock.json under the UI agent's frontend/** ownership. The domain agent will make no further frontend/** edits; the UI owner must review and decide whether to retain the lockfile-only security remediation.
+
+## 1 Aralık 2026 — Standalone history audit continuity and project-file handoff
+
+### DOM-293 — UI-owned project JSON v2 raw-text validation handoff
+
+The domain standalone quote-history v1 parser now provides a tested duplicate-decoded-key preflight with bounded input. The same protection is required in the frontend's complete project JSON v1/v2 raw-text load path, but that implementation belongs exclusively to the UI agent. The handoff is specified in `docs/production-domain-contract.md`; no frontend change is included here.
+
+### DOM-294 — Domain audit parity after standalone import/reopen
+
+A mixed legacy/strict quote-history regression now compares source-map and source-integrity audit snapshots before standalone JSON v1 serialization and after import into an empty project JSON v2 envelope followed by JSON save/reopen. It also verifies legacy marker absence, strict marker preservation, source references, immutable target input and unknown vendor metadata preservation.
+
+**Acceptance criteria:** both audit APIs return ready; revision order and `sourceIntegrityVersion` values remain `[null, 1]`; source-map totals and revision details are unchanged; strict/legacy counts remain 1/1; failed or partial import is never accepted. Exact-SHA CI, QA, production build and Pages evidence must be recorded before marking the slice verified.
+
+### 10/10 checklist delta
+
+- **Reliability / import-export:** mixed legacy/strict source-map and source-integrity audit continuity is covered across standalone history export/import and project-v2 save/reopen.
+- **CAD Core / UX:** unchanged in this domain-only slice; 2D/3D sync, snap, undo/redo and browser file-picker behavior are not newly verified.
+- **Performance:** viewport p95, scene-update and memory remain **NOT MEASURED**; existing bundle-size warning remains.
+- **Manufacturing:** no CNC coordinates, machine format, nesting/kerf optimization or physical workshop acceptance is claimed.
+
+### Next 3–5 small tasks
+
+1. **DOM-295:** verify a blocked duplicate-key standalone import leaves the target project and its pre-existing source-map/source-integrity audit basis unchanged.
+2. **DOM-296 (UI-owned):** implement the DOM-293 raw-text duplicate-key preflight in the project JSON v2 browser load path; preserve JSON v1 and unknown envelope metadata.
+3. **INT-002 (specialist-owned):** JSON/CSV adapter geometry and quantity round-trip; remain blocked until the isolated specialist job/branch and evidence exist.
+4. **PERF-001 (specialist-owned):** establish reproducible viewport p95, scene-update and memory baselines; remain **NOT MEASURED** until measured.
+5. **QA-003:** end-to-end export/data-flow audit after UI and specialist adapter evidence; do not substitute domain-only tests for browser/adapter validation.
