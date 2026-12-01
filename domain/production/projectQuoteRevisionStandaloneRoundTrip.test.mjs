@@ -1403,7 +1403,7 @@ test("DOM-292 duplicate-key preflight respects the 1 MiB file and 64-level histo
   );
   const deepestResult = parseProjectQuoteRevisionHistoryFile(deepestWithoutDuplicate);
   assert.equal(deepestResult.status, "blocked");
-  assert.match(deepestResult.diagnostics.join(" | "), /desteklenmeyen alan: depthProbe/);
+  assert.match(deepestResult.diagnostics.join(" | "), /desteklenmeyen alan içeriyor: depthProbe/);
   assert.doesNotMatch(deepestResult.diagnostics.join(" | "), /64 iç içe nesne\/dizi seviyesi/);
 
   // History root + 64 nested objects = 65 levels and remains rejected.

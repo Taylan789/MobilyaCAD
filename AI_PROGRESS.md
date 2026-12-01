@@ -3604,8 +3604,17 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Delivery:** Duplicate-key scanner depth budget now accounts for the outer standalone-file envelope plus the unchanged 64 history levels (65 scanner frames). The history validator's 64-level limit is not increased.
 - **Regression coverage:** Exact 1 MiB valid UTF-8 input is accepted; a duplicate key near the end of an exact-1-MiB payload is rejected; 1 MiB + 1 byte is rejected by the size guard before duplicate scanning; a duplicate at the deepest allowed history level is caught; 65 history levels remain blocked.
 - **Changed files:** domain/production/projectQuoteRevisionFile.ts, domain/production/projectQuoteRevisionStandaloneRoundTrip.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, AI_PROGRESS.md, PRODUCT_ROADMAP.md.
-- **Exact-SHA CI/QA/Pages:** pending after commit; no successful result or new deployment is claimed in this entry.
+- **Initial exact-SHA result:** CI #46587740479 SUCCESS; QA #46587740470 failed only on the DOM-292 diagnostic regex expectation (973/974 domain tests passed); Pages #46587740472 correctly blocked deployment. A test-only correction is now committed separately.
 - **Known limits:** This verifies the standalone domain parser only. Frontend project-file parsing, browser file transfer, filesystem persistence, CSV adapter fidelity, nesting/kerf, viewport p95/memory, CNC/machine compatibility and physical workshop acceptance remain outside this slice.
 - **AI Developer:** run #46569111577 failed before product work on OpenRouter free-model daily HTTP 429 (50/50 requests; reset 2 December 2026 03:00 TRT). No rerun, paid fallback, credential or workflow-setting change.
 - **Parallel ownership:** no agent/integration-performance-* branch was found and the specialist workflow job was skipped; INT-002/PERF-001 and QA-003 remain blocked on specialist adapter evidence. UI-owned PRs remain separate and untouched. No frontend, adapter/benchmark, workflow, secret/setting, helper-agent branch or main file changed.
 - **Next:** DOM-293 — hand the frontend owner the raw-text duplicate-key contract for project JSON v2 without editing frontend files; then DOM-294 — cross-check standalone import/reopen source-map and integrity audits with duplicate-key rejection still fail-closed.
+
+
+## 1 Aralık 2026 09:08 TRT — DOM-292 TEST EXPECTATION CORRECTION
+
+- Exact-SHA CI [#46587740479](https://github.com/Taylan789/MobilyaCAD/actions/runs/46587740479) SUCCESS.
+- Exact-SHA QA [#46587740470](https://github.com/Taylan789/MobilyaCAD/actions/runs/46587740470) FAILED at test #668 only: the assertion expected “desteklenmeyen alan: depthProbe”, while the validator's actual existing diagnostic is “desteklenmeyen alan içeriyor: depthProbe”. 973/974 shared-domain tests passed; no runtime behavior failed.
+- Pages [#46587740472](https://github.com/Taylan789/MobilyaCAD/actions/runs/46587740472) correctly failed its exact-SHA CI/QA gate and did not deploy the unverified commit.
+- Correction: align the test regex with the existing diagnostic text. No assertion is removed, no production behavior is weakened, and the 64-level / 1 MiB boundaries remain unchanged.
+- Corrected-SHA CI/QA/Pages are pending; do not claim deployment until the exact SHA passes all gates.

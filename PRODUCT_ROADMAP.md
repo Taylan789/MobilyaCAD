@@ -5107,7 +5107,7 @@ The first implementation passed CI but QA found the new test assumed a material 
 
 ## DOM-292 — Duplicate-key preflight sınırlarının korunması
 
-**Durum:** IMPLEMENTED — exact-SHA CI/QA/Pages validation pending.
+**Durum:** IMPLEMENTED — CI passed; first QA exposed a test-only diagnostic regex mismatch; correction committed and exact-SHA revalidation pending.
 
 **Kullanıcı akışı:** Kullanıcı teklif geçmişi JSON dosyasını içe aktarırken, 1 MiB ve 64 history-level sınırları korunur; parser en derin izinli seviyede duplicate alanları da JSON.parse öncesi reddeder.
 
@@ -5128,3 +5128,6 @@ The first implementation passed CI but QA found the new test assumed a material 
 1. DOM-293 — frontend sahibine project JSON v2 raw-text duplicate-key sözleşmesini devret; frontend dosyalarına dokunma.
 2. DOM-294 — standalone quote-history import/reopen sonrası source-map ve integrity audit round-trip'ini çapraz doğrula.
 3. DOM-295 — standalone parser için 1 MiB/64-level/duplicate-key tanı önceliğini import sonuç sözleşmesinde belgeleyip test et.
+
+
+**İlk Actions sonucu:** CI #46587740479 başarılı; QA #46587740470 yalnızca DOM-292 testinin mevcut tanı metniyle regex beklentisi arasındaki uyumsuzluk nedeniyle başarısız oldu (973/974 domain testi geçti). Pages #46587740472 aynı SHA için QA başarısız olduğundan dağıtımı doğru biçimde engelledi. Düzeltme yalnızca test beklentisini mevcut tanı metnine hizalar; üretim davranışı veya test kapsamı gevşetilmez.

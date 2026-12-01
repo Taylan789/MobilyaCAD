@@ -1959,3 +1959,15 @@ Bu dosya dört geliştirme/denetim rolünün ortak görev panosu ve entegrasyon 
 - AI Developer run #46569111577 remains blocked by OpenRouter free-tier 429 until 2 December 2026 03:00 TRT; do not rerun before reset.
 - No Integration/Performance specialist branch was found; its workflow job was skipped. INT-002/PERF-001 and QA-003 remain specialist-blocked. UI PRs remain untouched; no frontend/adapter/workflow/main files changed.
 - Next: DOM-293 frontend contract handoff (frontend owner only), then DOM-294 standalone import/reopen audit round-trip.
+
+
+## 1 Aralık 2026 09:08 TRT — DOM-292 TEST EXPECTATION CORRECTION
+
+- Exact-SHA CI [#46587740479](https://github.com/Taylan789/MobilyaCAD/actions/runs/46587740479) SUCCESS.
+- Exact-SHA QA [#46587740470](https://github.com/Taylan789/MobilyaCAD/actions/runs/46587740470) FAILED at test #668 only: the assertion expected “desteklenmeyen alan: depthProbe”, while the validator's actual existing diagnostic is “desteklenmeyen alan içeriyor: depthProbe”. 973/974 shared-domain tests passed; no runtime behavior failed.
+- Pages [#46587740472](https://github.com/Taylan789/MobilyaCAD/actions/runs/46587740472) correctly failed its exact-SHA CI/QA gate and did not deploy the unverified commit.
+- Correction: align the test regex with the existing diagnostic text. No assertion is removed, no production behavior is weakened, and the 64-level / 1 MiB boundaries remain unchanged.
+- Corrected-SHA CI/QA/Pages are pending; do not claim deployment until the exact SHA passes all gates.
+
+- Corrective commit updates only the domain regression assertion and status notes; frontend, adapter, workflow, settings and main remain untouched.
+- Next: wait for exact-SHA CI, QA and Pages results for the correction commit.
