@@ -2660,3 +2660,15 @@ Kaynak: `domain/production/projectSheetCutPlanFile.ts`.
 - Farklı grup nesnelerinde `materialId`, `sourcePartIds` gibi alanların tekrar etmesi geçerlidir; anahtar kümeleri nesne kapsamına özeldir.
 - JSON v1 legacy, v2 tam proje Part snapshot'ı ve v3 levha kaynağı provenance davranışı; mm, kerf, adet, yerleşim, freshness ve export kapıları değiştirilmez.
 - Bu dilim browser project JSON yükleyicisi (DOM-296), CSV adapter round-trip, CNC postprocessor veya fiziksel atölye kabulü değildir.
+
+
+## DOM-302 — Malzeme tüketim özeti JSON v1 duplicate-key güvenliği
+
+Kaynak: domain/production/projectMaterialSummaryFile.ts.
+
+- parseProjectMaterialConsumptionSummaryFile, mevcut 5.000.000 karakterlik JSON boyut kontrolünden sonra ortak preflightJsonDuplicateObjectKeys yardımcısını JSON.parse öncesinde çağırır.
+- Aynı nesne kapsamındaki literal veya JSON escape çözümlemesi sonrası eşit anahtarlar blocked döndürür; file ve materials null kalır. Zarf ve iç içe malzeme/kenar bantlama nesneleri aynı korumadan geçer.
+- Tarama için 64 frame kullanılır. Bu yalnızca duplicate-key ön tarama bütçesidir; yeni bir JSON şema derinliği veya dosya boyutu sınırı değildir. inconclusive sonuç mevcut JSON.parse ve doğrulayıcılara bırakılır.
+- Ayrı malzeme grubu nesnelerinde material, materialId, thicknessMm gibi alanların tekrarlanması geçerlidir; her nesnenin anahtar kümesi bağımsızdır.
+- JSON v1 zarfı, birim etiketleri, katalog kimliği, Part provenance, quantity, alan/hacim ve yönsel kenar bantlama kontrolleri değişmez. Serializer davranışı ve 5 MB karakter sınırı korunur.
+- Bu domain parser koruması frontend dosya yükleme akışını, CSV adapter round-trip'i veya CNC/atölye doğrulamasını tamamlamaz.

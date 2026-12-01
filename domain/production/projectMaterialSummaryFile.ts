@@ -1,4 +1,5 @@
 import type { ProjectMaterialConsumptionSummary } from "./projectMaterialSummary.ts";
+import { preflightJsonDuplicateObjectKeys } from "./jsonDuplicateKeyPreflight.ts";
 
 export const PROJECT_MATERIAL_CONSUMPTION_SUMMARY_FILE_TYPE = "mobilyacad-material-consumption-summary" as const;
 export const PROJECT_MATERIAL_CONSUMPTION_SUMMARY_FILE_UNITS = Object.freeze({
@@ -37,6 +38,7 @@ const summaryKeys = new Set([
 const edgeBandingKeys = new Set(["widthEdgesLengthMm", "lengthEdgesLengthMm", "totalLengthMm", "edgeCount"]);
 const materialIdPattern = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 const maxJsonLength = 5_000_000;
+const MATERIAL_CONSUMPTION_JSON_SCAN_MAX_DEPTH = 64;
 const maxMaterialGroups = 1_000;
 const maxPartIds = 10_000;
 
@@ -235,6 +237,10 @@ export function parseProjectMaterialConsumptionSummaryFile(
 ): ProjectMaterialConsumptionSummaryFileParseResult {
   if (typeof jsonValue !== "string") return blockedParse("Malzeme tüketim dosyası JSON metni olmalıdır.");
   if (jsonValue.length > maxJsonLength) return blockedParse("Malzeme tüketim JSON dosyası 5 MB sınırını aşıyor.");
+  // A bounded preflight catches duplicate decoded keys; inconclusive scans still use JSON.parse and the existing schema checks.
+  if (preflightJsonDuplicateObjectKeys(jsonValue, MATERIAL_CONSUMPTION_JSON_SCAN_MAX_DEPTH) === "duplicate") {
+    return blockedParse("Malzeme tüketim dosyası yinelenen JSON nesne anahtarı içeriyor.");
+  }
   let parsed: unknown;
   try {
     parsed = JSON.parse(jsonValue) as unknown;

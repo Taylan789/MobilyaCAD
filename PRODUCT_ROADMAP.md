@@ -24,7 +24,7 @@ Temel ilke: ekrandaki model, hesaplama motoru, kesim listesi ve dışa aktarıla
 | Malzeme kataloğu | UI CRUD; mobilya varsayılan materialId ve çekmece grubunda varsayılan + dört panel grubu override; domain gövde/kitaplık motorları altı gövde panel grubu için malzeme override'ını doğrular | Gövde panel override'ları henüz frontend JSON v1/CSV ve UI akışına bağlanmadı; fiyat, tedarikçi ve fire henüz yok |
 | Proje dosyası | Yerel JSON v1 indirme/yükleme; saf serializer/parser; round-trip ve eski v1 uyumluluk; JSON v2 envelope domain quoteRevisionHistory read/append/import, bilinmeyen metadata korunumu ve legacy history append/restore regresyonları (DOM-194 verified) | Editör startup/new/save/open entegrasyonu UI-owned INT-003; şema migrasyonu, otomatik kayıt ve kurtarma yok |
 | Teklif/maliyet | Kullanıcı fiyat tablosu malzeme tüketimini materialId + m2, donanımı hardwareId + özgün BOM birimi, kenar bandını edgeBandingId + açık mm/m birimi ile fiyatlandırır; hardware BOM üretici/katalog referansı `hardwareSourceReferences` alanında, donanım fiyat satırının isteğe bağlı `sourceReference` değeri ise exact hardware cost line ve revision cost-line snapshot'ta ayrı izlenir; kullanıcı girdili işçilik/operasyon tarifesi, tek para birimli birleşik teklif ve tarihli fiyat/tarife katalog snapshot'ı, opt-in net-consumption verim fiyatlaması ve nested material-cost-basis snapshot v3 ile revision doğrulaması vardır | Eksik donanım fiyatı teklif snapshot'ını bloklar; fiyat, para birimi veya kaynak referansı varsayılmaz. Frontend/UI ve JSON v1/CSV kalıcı revizyon geçmişi entegrasyonu ayrı sahibindedir; vergi, kur, iskonto, otomatik fire/kâr yüzdesi ve üretim onayı yok |
-| Test/CI | Latest verified domain slice: [DOM-294 4929d0d5](https://github.com/Taylan789/MobilyaCAD/commit/4929d0d5ed1aaa9ea1f64d7c1ac335259929bb8c); CI [#46592315905](https://github.com/Taylan789/MobilyaCAD/actions/runs/46592315905), QA [#46592315705](https://github.com/Taylan789/MobilyaCAD/actions/runs/46592315705) and Pages [#46592315713](https://github.com/Taylan789/MobilyaCAD/actions/runs/46592315713) SUCCESS for the exact same SHA. QA: 639/639 frontend + 975/975 domain; DOM-294 test #669; strict shared-domain TypeScript; lint; production build; production-only audit 0 vulnerabilities; exact pages_build_version deployed to https://taylan789.github.io/MobilyaCAD/ | Full dependency tree previously reported 4 moderate advisories; build warns about >500 KB chunks; viewport p95/memory remain NOT MEASURED. UI PR #335/#347/#348 and INT-003 #206 remain separate; specialist branch/job unavailable; CNC/machine acceptance requires operator/manufacturer validation. |
+| Test/CI | Latest verified domain slice: [DOM-301 51e1c307](https://github.com/Taylan789/MobilyaCAD/commit/51e1c30761b4e441d8b613bc09f8b8f8d2ab72a5); CI [#46636005847](https://github.com/Taylan789/MobilyaCAD/actions/runs/46636005847), QA [#46636005576](https://github.com/Taylan789/MobilyaCAD/actions/runs/46636005576) and Pages [#46636005825](https://github.com/Taylan789/MobilyaCAD/actions/runs/46636005825) SUCCESS for the same SHA. QA: 644/644 frontend + 988/988 domain; DOM-301 #811; strict shared-domain TypeScript, lint, production build and production-only audit (0 vulnerabilities); exact pages_build_version deployed to https://taylan789.github.io/MobilyaCAD/ | Full dependency tree previously reported 4 moderate advisories; Vite chunk-size warning (>500 KB) remains; viewport p95/memory NOT MEASURED. UI PRs and specialist-owned INT-002/PERF-001 remain separate; CNC/machine acceptance requires operator/manufacturer validation. |
 
 ### Bilinen mimari ve veri boşlukları
 
@@ -5302,5 +5302,37 @@ Sonraki adım: DOM-296 — frontend sahibinin project JSON v2 raw-text duplicate
 1. **DOM-296 (UI-owned):** shared preflight'i project JSON v1/v2 browser raw-text yükleme yoluna bağla; unknown v2 metadata ve başarısız import atomikliğini koru.
 2. **DOM-298 (domain):** DOM-296 entegrasyonu sonrasında project-v2 16 MiB/64-level guard, duplicate preflight ve immutable target-state çapraz testlerini tamamla.
 3. **DOM-302 (domain):** project material-consumption summary JSON v1 parser'ına duplicate-key preflight ekle; mevcut schema ve kaynak sınırlarını koru.
+4. **INT-002 / QA-003 (specialist + QA):** JSON/CSV geometry + quantity adapter round-trip kanıtı; specialist branch/job etkinleşmeden adapter dosyalarına dokunma.
+5. **PERF-001 (specialist-owned):** viewport p95, scene-update ve memory baseline'ını tekrarlanabilir şekilde ölç; ölçülmemiş değerleri NOT MEASURED tut.
+
+
+## DOM-302 — Malzeme tüketim özeti JSON v1 duplicate-key import koruması
+
+**Durum:** IMPLEMENTED — exact-SHA CI/QA/Pages validation pending.
+
+**Kullanıcı akışı:** Kullanıcı, malzeme bazında Part kimlikleri, adet, net panel alanı/hacmi ve yönsel kenar bantlama toplamlarını içeren JSON v1 özetini içe aktarır. Aynı JSON nesnesinde literal veya escape çözümlemesi sonrası yinelenen alan varsa dosya, JSON.parse son-değer davranışıyla sessizce normalize edilmeden reddedilir.
+
+**Teslimat:** parseProjectMaterialConsumptionSummaryFile, mevcut 5 MB karakter sınırından sonra ortak decoded duplicate-key preflight kullanır. Duplicate anahtarlar blocked / file:null / materials:null üretir. Scanner'ın 64 frame bütçesi yalnızca ön tarama sınırıdır; yeni şema derinliği veya boyut politikası değildir. inconclusive tarama, mevcut JSON.parse ve schema doğrulamasına bırakılır.
+
+**Kabul kriterleri:**
+- Literal zarf duplicate, escaped-equivalent zarf duplicate ve iç içe malzeme grubu duplicate alanları blocked/null üretir.
+- Aynı alan adlarının ayrı malzeme grubu nesnelerinde tekrarlanması geçerlidir.
+- JSON v1, mm/m2/m3 birimleri, katalog kimliği, Part kimlikleri, adet, alan/hacim ve kenar bantlama toplamı kontrolleri değişmez.
+- Mevcut 5 MB karakter sınırı duplicate taramasından önce çalışır; malformed JSON yine JSON.parse tarafından reddedilir.
+- Serializer round-trip ve eski katalog kimliği olmayan malzeme grubu uyumluluğu korunur.
+
+**10/10 checklist delta:**
+- **Güvenilirlik / import-export:** malzeme tüketim özeti JSON v1 için duplicate-key parser differential regresyonu eklendi.
+- **Üretim verisi:** quantity, mm, net alan/hacim, Part provenance ve edge-banding hesapları değiştirilmedi.
+- **CAD Core / UX:** bu domain-only dilimde değişmedi.
+- **Performans:** viewport p95, scene-update ve bellek NOT MEASURED.
+- **Üretim kabulü:** CNC/makine ve fiziksel atölye doğrulaması bu JSON parser diliminin kapsamı değildir.
+
+**Bilinen sınırlar:** UI-owned DOM-296 browser project JSON v1/v2 raw-text entegrasyonu, DOM-298 cross-boundary proje-v2 testleri, specialist-owned INT-002/PERF-001 ve QA-owned QA-003 ayrı kalır. CSV adapter sadakati ve viewport performans baseline'ı henüz doğrulanmamıştır.
+
+### Sıradaki 3–5 küçük görev
+1. **DOM-296 (UI-owned):** shared preflight'i project JSON v1/v2 browser raw-text load yoluna bağla; unknown v2 metadata ve başarısız import atomikliğini koru.
+2. **DOM-298 (domain):** DOM-296 entegrasyonu sonrasında project-v2 16 MiB/64-level resource guard, duplicate preflight ve immutable target-state çapraz testlerini tamamla.
+3. **DOM-303 (domain):** projectEdgeBandingConsumptionFile.ts standalone JSON v1 parser'ına duplicate-key preflight ekle; mevcut 5 MB karakter sınırını ve birim/Part provenance doğrulamasını koru.
 4. **INT-002 / QA-003 (specialist + QA):** JSON/CSV geometry + quantity adapter round-trip kanıtı; specialist branch/job etkinleşmeden adapter dosyalarına dokunma.
 5. **PERF-001 (specialist-owned):** viewport p95, scene-update ve memory baseline'ını tekrarlanabilir şekilde ölç; ölçülmemiş değerleri NOT MEASURED tut.

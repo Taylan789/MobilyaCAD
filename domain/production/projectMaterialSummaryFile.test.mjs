@@ -144,3 +144,59 @@ test("parser fails closed on malformed, unsupported, non-canonical and oversized
   assert.equal(parseProjectMaterialConsumptionSummaryFile(JSON.stringify(badUnits)).status, "blocked");
   assert.equal(parseProjectMaterialConsumptionSummaryFile("x".repeat(5_000_001)).status, "blocked");
 });
+
+
+test("DOM-302 rejects duplicate decoded JSON keys before parsing and returns no partial summary", () => {
+  const serialized = serializeProjectMaterialConsumptionSummaryFile(createSummary());
+  assert.equal(serialized.status, "ready");
+
+  const duplicateEnvelope = serialized.json.replace(
+    '"schemaVersion":1',
+    '"schemaVersion":1,"schemaVersion":1'
+  );
+  const duplicateEscapedEnvelope = serialized.json.replace(
+    '"schemaVersion":1',
+    '"schemaVersion":1,"\\u0073chemaVersion":1'
+  );
+  const duplicateNestedSummary = serialized.json.replace(
+    '"material":"MDF Lam"',
+    '"material":"MDF Lam","material":"Other"'
+  );
+
+  for (const value of [duplicateEnvelope, duplicateEscapedEnvelope, duplicateNestedSummary]) {
+    const parsed = parseProjectMaterialConsumptionSummaryFile(value);
+    assert.equal(parsed.status, "blocked");
+    assert.equal(parsed.file, null);
+    assert.equal(parsed.materials, null);
+    assert.deepEqual(parsed.diagnostics, [
+      "Malzeme tüketim dosyası yinelenen JSON nesne anahtarı içeriyor."
+    ]);
+  }
+});
+
+test("DOM-302 allows repeated field names in separate material-group objects", () => {
+  const first = createSummary()[0];
+  const second = {
+    material: "Oak",
+    materialId: "oak-18",
+    thicknessMm: 18,
+    partLineCount: 1,
+    totalQuantity: 1,
+    partIds: ["part-c"],
+    panelAreaM2: 0.2,
+    volumeM3: 0.0036,
+    edgeBanding: {
+      widthEdgesLengthMm: 0,
+      lengthEdgesLengthMm: 0,
+      totalLengthMm: 0,
+      edgeCount: 0
+    }
+  };
+
+  const serialized = serializeProjectMaterialConsumptionSummaryFile([first, second]);
+  assert.equal(serialized.status, "ready");
+  const parsed = parseProjectMaterialConsumptionSummaryFile(serialized.json);
+  assert.equal(parsed.status, "ready");
+  assert.deepEqual(parsed.materials.map((group) => group.material), ["MDF Lam", "Oak"]);
+  assert.deepEqual(parsed.materials.map((group) => group.materialId), ["mdf-18", "oak-18"]);
+});
