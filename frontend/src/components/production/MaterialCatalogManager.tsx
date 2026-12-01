@@ -17,6 +17,7 @@ import "./MaterialCatalogManagerEmptyState.css";
 import "./MaterialPanelThicknessSelector.css";
 import "./MaterialCatalogManagerContainerLayout.css";
 import "./MaterialCatalogUsageTrace.css";
+import "./MaterialCatalogEditingContext.css";
 
 interface MaterialCatalogManagerProps {
   materials: MaterialCatalogEntry[];
@@ -432,7 +433,11 @@ export function MaterialCatalogManager({
                 return (
                   <article
                     key={material.id}
-                    className={"mc-material-card" + (isReferenced ? " mc-material-card--used" : "")}
+                    className={
+                      "mc-material-card" +
+                      (isReferenced ? " mc-material-card--used" : "") +
+                      (editingId === material.id ? " mc-material-card--editing" : "")
+                    }
                   >
                     <div className="mc-material-card__sample">
                       <PanelSectionPreview
@@ -545,7 +550,12 @@ export function MaterialCatalogManager({
           )}
         </section>
 
-        <aside className="mc-material-library__editor">
+        <aside
+          className={
+            "mc-material-library__editor" +
+            (isEditing ? " mc-material-library__editor--editing" : "")
+          }
+        >
           <form id="material-catalog-form" tabIndex={-1} onSubmit={submitMaterial}>
             <div className="mc-material-library__editor-heading">
               <div>
