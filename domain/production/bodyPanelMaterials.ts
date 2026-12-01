@@ -177,7 +177,7 @@ function copyDenseBodyPanelThicknesses(value: unknown, materialId: string): numb
     if (key === "length") continue;
     if (
       typeof key !== "string" ||
-      !/^(0|[1-9]\\d*)$/.test(key) ||
+      !/^(0|[1-9]\d*)$/.test(key) ||
       Number(key) >= length
     ) {
       throw createSafeValidationError(label + " yalnızca sıralı indeks içermelidir.");

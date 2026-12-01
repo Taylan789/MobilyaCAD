@@ -5489,7 +5489,7 @@ Sonraki adım: DOM-296 — frontend sahibinin project JSON v2 raw-text duplicate
 
 ## DOM-309 — Gövde panel malzeme kataloğu güvenli veri sınırı
 
-**Durum:** IMPLEMENTED — exact-SHA CI/QA/Pages verification pending.
+**Durum:** QA correction committed — exact-SHA CI/QA/Pages rerun pending.
 
 **Kullanıcı akışı:** Gövde panel malzeme ataması hesaplanırken panel kataloğu, her malzemenin kalınlık listesi ve panel-grup override nesnesi güvenli biçimde doğrulanır. Hatalı girişler getter çalıştırmadan reddedilir; geçerli legacy serbest metin ve null-prototype JSON kayıtları korunur.
 
@@ -5498,6 +5498,7 @@ Sonraki adım: DOM-296 — frontend sahibinin project JSON v2 raw-text duplicate
 - Katalog ve kalınlık listeleri ayrı ayrı en fazla 10.000 kayıt içerir; kalınlıklar pozitif, sonlu ve benzersiz mm değerleridir.
 - Override nesnesi yalnızca yedi bilinen gövde panel grubunun own enumerable data-property alanlarını kabul eder.
 - Getter hiçbir kabul/red yolunda çalıştırılmaz; bozuk katalog/override kısmi Part/malzeme çözümü oluşturmaz.
+- İlk QA geçişi çoklu kalınlık dizisi indeks regex'inde kaçış hatası buldu; üretim kodu düzeltildi, testler değiştirilmedi ve yeni SHA yeniden doğrulanıyor.
 - Legacy `undefined` override, katalog kimliği olmayan serbest metin Part ve mevcut malzeme/kalınlık eşlemesi korunur.
 
 **10/10 checklist delta:**
