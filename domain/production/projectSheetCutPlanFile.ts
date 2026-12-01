@@ -1,3 +1,4 @@
+import { preflightJsonDuplicateObjectKeys } from "./jsonDuplicateKeyPreflight.ts";
 import { calculateProjectSheetCutPlanAreaSummary } from "./projectSheetCutPlanAreaSummary.ts";
 import { createSafeValidationError, safeThrownMessage } from "./safeThrownMessage.ts";
 import { validateProjectPartSnapshot, type ProjectPartSnapshot } from "./projectPartSnapshot.ts";
@@ -70,6 +71,7 @@ function blocked(message: string): ProjectSheetCutPlanFileReport {
   return { schemaVersion: 1, status: "blocked", result: null, diagnostics: [message] };
 }
 
+const PROJECT_SHEET_CUT_PLAN_JSON_SCAN_MAX_DEPTH = 64;
 const validationFallback = "Proje kesim planı JSON içeriği güvenli biçimde doğrulanamadı.";
 const serializationFallback = "Proje kesim planı JSON serileştirmesi güvenli biçimde tamamlanamadı.";
 
@@ -228,6 +230,10 @@ export function parseProjectSheetCutPlanJson(value: unknown): ProjectSheetCutPla
   try {
     if (typeof value !== "string") {
       throw createSafeValidationError("Proje kesim planı JSON içeriği metin olmalıdır.");
+    }
+    // This bounded preflight detects duplicate decoded keys; inconclusive scans still use JSON.parse and the existing validators.
+    if (preflightJsonDuplicateObjectKeys(value, PROJECT_SHEET_CUT_PLAN_JSON_SCAN_MAX_DEPTH) === "duplicate") {
+      throw createSafeValidationError("Proje kesim planı JSON yinelenen nesne anahtarı içeriyor.");
     }
     const envelope = record(JSON.parse(value) as unknown, "Proje kesim planı JSON zarfı");
     closed(envelope, ["format", "formatVersion", "result"], "Proje kesim planı JSON zarfı");

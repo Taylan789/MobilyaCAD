@@ -5275,3 +5275,32 @@ Sonraki adım: DOM-296 — frontend sahibinin project JSON v2 raw-text duplicate
 3. **INT-002 (specialist-owned):** JSON/CSV adapter geometry + quantity round-trip kanıtı; specialist branch/job etkinleşmeden adapter dosyalarına dokunma.
 4. **PERF-001 (specialist-owned):** viewport p95, scene-update ve memory baseline'ını tekrarlanabilir şekilde ölç.
 5. **QA-003 (QA-owned):** UI + specialist adapter kanıtı geldikten sonra exact-SHA uçtan uca export/data-flow reconciliation.
+
+## DOM-301 — Proje kesim planı JSON duplicate-key import koruması
+
+**Durum:** IMPLEMENTED — exact-SHA CI/QA/Pages pending.
+
+**Kullanıcı akışı:** Kullanıcı, çoklu malzeme/kalınlık gruplarını ve isteğe bağlı tam proje Part snapshot'ını taşıyan kesim planı JSON v1/v2/v3 dosyasını içe aktarır. Aynı JSON nesnesinde iki kez kullanılan alan adı varsa son-değer-kazanır davranışıyla sessizce normalize edilmeden dosya reddedilir.
+
+**Teslimat:** `parseProjectSheetCutPlanJson`, JSON parse öncesinde ortak decoded duplicate-key preflight kullanır. 64 frame yalnızca tarama bütçesidir; yeni bir format derinlik limiti değildir. `inconclusive` sonucu mevcut JSON.parse ve schema/geometri/snapshot doğrulamasına bırakılır.
+
+**Kabul kriterleri:**
+- Literal zarf duplicate, escaped-equivalent zarf duplicate ve nested result duplicate alanları `blocked` / `result: null` üretir.
+- Aynı alan adının ayrı grup nesnelerinde tekrarlanması geçerlidir; mevcut çoklu-grup round-trip korunur.
+- JSON v1/v2/v3 format kuralları, v2 tam proje Part snapshot'ı, v3 levha kaynağı provenance, geometri, mm/kerf/adet ve serializer round-trip değişmez.
+- Preflight JSON grameri, schema validation veya mevcut resource guard'ların yerine geçmez; CNC/makine standardı iddiası üretmez.
+
+**10/10 checklist delta:**
+- **Güvenilirlik / import-export:** project cut-plan JSON v1-v3 için parser differential / duplicate-key regresyonu eklendi.
+- **CAD Core / UX:** bu domain-only dilimde değişmedi.
+- **Performans:** viewport p95, scene-update ve bellek NOT MEASURED.
+- **Üretim:** geometri, adet, maliyet ve CNC operasyonları değiştirilmedi; fiziksel CNC/atölye kabulü insan doğrulaması olarak kalır.
+
+**Bilinen sınırlar:** UI-owned DOM-296 project JSON raw-text entegrasyonu, DOM-298 project-v2 sınır çapraz testi, specialist-owned INT-002/PERF-001 ve QA-owned QA-003 ayrı görevlerdir. CSV adapter sadakati ve fiziksel üretim doğrulaması bu dilimin kapsamı değildir.
+
+### Sıradaki 3–5 küçük görev
+1. **DOM-296 (UI-owned):** shared preflight'i project JSON v1/v2 browser raw-text yükleme yoluna bağla; unknown v2 metadata ve başarısız import atomikliğini koru.
+2. **DOM-298 (domain):** DOM-296 entegrasyonu sonrasında project-v2 16 MiB/64-level guard, duplicate preflight ve immutable target-state çapraz testlerini tamamla.
+3. **DOM-302 (domain):** project material-consumption summary JSON v1 parser'ına duplicate-key preflight ekle; mevcut schema ve kaynak sınırlarını koru.
+4. **INT-002 / QA-003 (specialist + QA):** JSON/CSV geometry + quantity adapter round-trip kanıtı; specialist branch/job etkinleşmeden adapter dosyalarına dokunma.
+5. **PERF-001 (specialist-owned):** viewport p95, scene-update ve memory baseline'ını tekrarlanabilir şekilde ölç; ölçülmemiş değerleri NOT MEASURED tut.

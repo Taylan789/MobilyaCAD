@@ -155,6 +155,38 @@ test("JSON parser bozuk metin, farklı format/sürüm ve bilinmeyen zarf alanlar
   })).status, "blocked");
 });
 
+test("DOM-301 proje kesim planı JSON parser'ı literal ve escaped duplicate anahtarları reddeder", () => {
+  const serialized = serializeProjectSheetCutPlanJson(report({
+    schemaVersion: 1,
+    sourcePartIds: [],
+    groups: []
+  }, { status: "empty" }));
+  assert.equal(serialized.status, "empty");
+  assert.ok(serialized.json);
+
+  const validJson = serialized.json;
+  const duplicateRoot = validJson.replace(
+    '"formatVersion":1',
+    '"formatVersion":1,"formatVersion":1'
+  );
+  const escapedDuplicateRoot = validJson.replace(
+    '"formatVersion":1',
+    '"formatVersion":1,"format\\u0056ersion":1'
+  );
+  const duplicateNested = validJson.replace(
+    '"schemaVersion":1,"sourcePartIds"',
+    '"schemaVersion":1,"schemaVersion":1,"sourcePartIds"'
+  );
+
+  for (const candidate of [duplicateRoot, escapedDuplicateRoot, duplicateNested]) {
+    assert.notEqual(candidate, validJson);
+    const parsed = parseProjectSheetCutPlanJson(candidate);
+    assert.equal(parsed.status, "blocked");
+    assert.equal(parsed.result, null);
+    assert.match(parsed.diagnostics.join(" "), /yinelenen nesne anahtarı/i);
+  }
+});
+
 test("eksik/çift grup, yinelenen Part ID ve kaynak kapsamı dışı kimlik kısmi JSON üretmeden blocked olur", () => {
   const first = makeCutPlan({ id: "part-a", materialId: "mdf-18" });
   const second = makeCutPlan({ id: "part-b", materialId: "plywood-18" });

@@ -2649,3 +2649,14 @@ Kaynak: `domain/production/projectQuoteRevisionComparisonFile.ts`.
 - Tarama bütçesi 64 nesne/dizi çerçevesidir. Desteklenen v1-v5 karşılaştırma yapısı sabit ve bu bütçenin altındadır; bu değer yeni bir dosya derinlik politikası değildir. Tarama `inconclusive` döndürürse mevcut `JSON.parse` ve şema doğrulaması aynen devam eder.
 - Aynı anahtarın `from`, `to`, satır ve manifest gibi ayrı nesne kapsamlarında tekrar kullanılması geçerlidir; her nesnenin kendi anahtar kümesi korunur.
 - JSON v1-v5 geriye uyumluluğu, 1 MiB limiti, satır/adet/para birimi/tutar kontrolleri ve serializer çıktısı değişmez. CSV adapter, browser file-picker ve CNC/atölye davranışı bu dilimin kapsamı değildir.
+
+## DOM-301 — Proje kesim planı JSON v1-v3 duplicate-key güvenliği
+
+Kaynak: `domain/production/projectSheetCutPlanFile.ts`.
+
+- `parseProjectSheetCutPlanJson`, ham proje kesim planı JSON metninde ortak `preflightJsonDuplicateObjectKeys` yardımcısını `JSON.parse` öncesinde çağırır.
+- Aynı nesne kapsamındaki literal veya JSON escape çözümlemesi sonrası eşit anahtarlar `blocked` döndürür; `result` null kalır ve hiçbir kısmi grup/Part listesi sunulmaz.
+- 64 çerçevelik tarama bütçesi mevcut v1-v3 zarfının sabit yapısı için bir preflight bütçesidir; yeni bir dosya/şema derinlik sınırı değildir. `inconclusive` tarama sonucu başarı sayılmaz veya JSON gramerinin yerine geçmez; `JSON.parse` ve mevcut grup, geometri, snapshot, format ve provenance doğrulamaları çalışmaya devam eder.
+- Farklı grup nesnelerinde `materialId`, `sourcePartIds` gibi alanların tekrar etmesi geçerlidir; anahtar kümeleri nesne kapsamına özeldir.
+- JSON v1 legacy, v2 tam proje Part snapshot'ı ve v3 levha kaynağı provenance davranışı; mm, kerf, adet, yerleşim, freshness ve export kapıları değiştirilmez.
+- Bu dilim browser project JSON yükleyicisi (DOM-296), CSV adapter round-trip, CNC postprocessor veya fiziksel atölye kabulü değildir.
