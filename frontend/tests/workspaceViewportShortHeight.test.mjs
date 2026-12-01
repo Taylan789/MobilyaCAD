@@ -22,7 +22,7 @@ test("the compact rule preserves usable dock headers and search controls", () =>
   assert.match(density, /\.cad-inspector-tab-list\s*\{[^}]*min-height:\s*39px/);
   assert.match(density, /\.cad-search input,\s*\n\s*\.studio-tree-search\s*\{[^}]*min-height:\s*34px/);
   for (const selector of ["cad-topbar", "studio-workspace-heading", "cad-viewport-toolbar", "cad-workspace-content", "cad-inspector-header", "cad-sidebar-header"]) {
-    assert.ok(app.includes(selector), \`expected the existing \${selector} workbench element\`);
+    assert.ok(app.includes(selector), "expected the existing " + selector + " workbench element");
   }
 });
 
