@@ -5369,7 +5369,7 @@ Sonraki adım: DOM-296 — frontend sahibinin project JSON v2 raw-text duplicate
 
 ## DOM-304 — Yönsel kenar bandı JSON v1 import provenance doğrulaması
 
-**Durum:** IMPLEMENTED — parser'ın mevcut doğrulama davranışını koruyan iki yeni import-boundary regresyonu eklendi; exact-SHA CI/QA/Pages sonucu bekleniyor.
+**Durum:** VERIFIED AND INCLUDED IN CURRENT TEST SITE — implementation [a2bf0f17](https://github.com/Taylan789/MobilyaCAD/commit/a2bf0f17056c070b1fde3ee6631a415c0856d6ff); exact-SHA CI [#46666801558](https://github.com/Taylan789/MobilyaCAD/actions/runs/46666801558) and QA [#46666801626](https://github.com/Taylan789/MobilyaCAD/actions/runs/46666801626) SUCCESS. The exact-SHA Pages deploy step succeeded before its run was superseded; latest descendant test-site deployment [#46667057771](https://github.com/Taylan789/MobilyaCAD/actions/runs/46667057771) SUCCESS for `69ce63bd74d701017424824fc947bfaa63cb024e`.
 
 **Kullanıcı akışı:** Kullanıcı yönsel kenar bandı tüketim JSON v1 dosyasını açar. Dosya şema olarak geçerli görünse bile miktar, fiziksel uzunluk, Part satır sayısı, kenar adedi, yön ve kaynak kimlikleri birbiriyle uyuşmuyorsa dosya kısmi veri üretmeden reddedilir.
 
