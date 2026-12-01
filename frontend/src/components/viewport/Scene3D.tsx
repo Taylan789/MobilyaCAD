@@ -656,6 +656,7 @@ export default function Scene3D({
           type="button"
           className={activeView === "perspective" ? "is-active" : ""}
           aria-label="Perspektif görünüş"
+          data-camera-command-group="orientation"
           aria-pressed={activeView === "perspective"}
           title="Perspektif görünüş"
           onClick={() => selectCameraView("perspective")}
@@ -667,6 +668,7 @@ export default function Scene3D({
           type="button"
           className={activeView === "top" ? "is-active" : ""}
           aria-label="Üst görünüş"
+          data-camera-command-group="orientation"
           aria-pressed={activeView === "top"}
           title="Üst görünüş · Y+"
           data-view-axis="Y+"
@@ -680,6 +682,7 @@ export default function Scene3D({
           type="button"
           className={activeView === "front" ? "is-active" : ""}
           aria-label="Ön görünüş"
+          data-camera-command-group="orientation"
           aria-pressed={activeView === "front"}
           title="Ön görünüş · Z+"
           data-view-axis="Z+"
@@ -693,6 +696,7 @@ export default function Scene3D({
           type="button"
           className={activeView === "back" ? "is-active" : ""}
           aria-label="Arka görünüş"
+          data-camera-command-group="orientation"
           aria-pressed={activeView === "back"}
           title="Arka görünüş · Z-"
           data-view-axis="Z-"
@@ -706,6 +710,7 @@ export default function Scene3D({
           type="button"
           className={activeView === "left" ? "is-active" : ""}
           aria-label="Sol görünüş"
+          data-camera-command-group="orientation"
           aria-pressed={activeView === "left"}
           title="Sol görünüş · X-"
           data-view-axis="X-"
@@ -719,6 +724,7 @@ export default function Scene3D({
           type="button"
           className={activeView === "right" ? "is-active" : ""}
           aria-label="Sağ görünüş"
+          data-camera-command-group="orientation"
           aria-pressed={activeView === "right"}
           title="Sağ görünüş · X+"
           data-view-axis="X+"
@@ -728,10 +734,11 @@ export default function Scene3D({
           <span>Sağ</span>
           <small className="cad-viewport-camera-tools__axis" aria-hidden="true">X+</small>
         </button>
-        <span className="cad-viewport-camera-tools__divider" />
+        <span className="cad-viewport-camera-tools__divider" role="separator" aria-orientation="vertical" />
         <button
           type="button"
           aria-label="Odayı görünüme sığdır"
+          data-camera-command-group="utility"
           title="Odayı görünüme sığdır"
           onClick={fitRoomToView}
         >
@@ -742,6 +749,7 @@ export default function Scene3D({
           type="button"
           aria-label={selectedPartId ? "Seçili parçaya odaklan" : "Seçili mobilyaya odaklan"}
           title={selectedPartId ? "Seçili parçaya odaklan" : "Seçili mobilyaya odaklan"}
+          data-camera-command-group="utility"
           disabled={!selectedFurnitureId}
           onClick={focusSelectedObject}
         >

@@ -1076,3 +1076,65 @@
     border-color: CanvasText;
   }
 }
+
+/* UI-VIEWPORT-CAMERA-COMMAND-GROUPS-001 — distinguish orientation presets from secondary viewport utilities. */
+.cad-viewport-camera-tools button[data-camera-command-group="utility"] {
+  min-width: 36px;
+  min-height: 27px;
+  padding-inline: 6px;
+  color: #9aadb9;
+  background: rgba(8, 16, 22, .34);
+  border-color: rgba(116, 151, 173, .2);
+  font-size: 8px;
+  letter-spacing: .02em;
+}
+
+.cad-viewport-camera-tools button[data-camera-command-group="utility"] svg {
+  width: 11px;
+  height: 11px;
+}
+
+.cad-viewport-camera-tools button[data-camera-command-group="utility"]:hover:not(:disabled) {
+  color: #e4eef4;
+  background: rgba(104, 145, 169, .16);
+  border-color: rgba(145, 180, 202, .38);
+}
+
+.cad-viewport-camera-tools button[data-camera-command-group="utility"]:disabled {
+  color: #6d7f89;
+  background: transparent;
+  border-color: transparent;
+  opacity: .58;
+  cursor: not-allowed;
+}
+
+@container cad-viewport (max-width: 900px) {
+  .cad-viewport-camera-tools button[data-camera-command-group="utility"] {
+    min-width: 32px;
+    padding-inline: 5px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cad-viewport-camera-tools button[data-camera-command-group="utility"] {
+    transition: none;
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .cad-viewport-camera-tools button[data-camera-command-group="utility"] {
+    color: ButtonText;
+    background: ButtonFace;
+    border-color: ButtonText;
+  }
+
+  .cad-viewport-camera-tools button[data-camera-command-group="utility"]:disabled {
+    color: GrayText;
+    border-color: GrayText;
+  }
+
+  .cad-viewport-camera-tools__divider[role="separator"] {
+    background: CanvasText;
+  }
+}
