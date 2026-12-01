@@ -2716,3 +2716,14 @@ Kaynak: `domain/production/projectProduction.ts`.
 - Katalog yalnızca kararlı kimlik ve görünen ad taşır. Fiyat, kalınlık, tedarikçi, renk, fire, rulo payı veya makine standardı üretilmez. Atama birimi her satırda açık `mm` / `m` olarak kalır.
 - Proje JSON object helper yalnızca uzantı biçimini doğrular. UI project-file consumer, edge-band kataloğunu açıkça saklayıp yüklemeli ve aynı proje üretim isteğinde `edgeBandingCatalog` ile `edgeBandingAssignments` alanlarını birlikte vermelidir. Mevcut frontend `materials` kataloğu yalnızca panel malzemesidir; edge-band kataloğu olarak kullanılamaz.
 - Kabul testleri: geçerli katalog eşleşmesi; eksik Part; bilinmeyen katalog ID; yinelenen katalog ID/çakışan etiket; katalogsuz legacy çağrının export-blocked kalması. Bu dilim CNC/postprocessor veya fiziksel atölye doğrulaması değildir.
+
+
+## DOM-308 — Kenar bandı kataloğu güvenli veri sınırı
+
+Kaynak: `domain/production/projectProduction.ts`.
+
+- Proje üretim agregatörüne verilen `edgeBandingCatalog` dizisi yoğun, yalnızca kendi enumerable data-property kayıtlarından oluşmalıdır; boşluk, accessor slot, sembol veya ek dizi alanı reddedilir.
+- Her katalog kaydı yalnızca `Object.prototype` veya null prototipli düz nesne olabilir. Kayıt alanları own enumerable data property olmalıdır; getter çalıştırılmaz, inherited/symbol/non-enumerable alanlar ve desteklenmeyen anahtarlar reddedilir.
+- Proxy reflection trap hataları güvenli `blocked` raporuna dönüştürülür. Herhangi bir katalog kaydı geçersizse proje üretim sonucu `result: null` kalır; önceden hesaplanan parça listesi kısmi çıktı olarak açığa çıkmaz.
+- Katalog ID/name biçimi, benzersizlik, 10.000 kayıt sınırı, Part/katalog referansı uzlaştırması, mm/m birimleri ve legacy katalogsuz çağrıların export-blocker davranışı değişmez.
+- Bu object-level doğrulama ham JSON duplicate-key tespiti değildir; DOM-296 UI-owned raw-text parser sınırında kalır. CNC, fiyat, kalınlık, tedarikçi veya fiziksel üretim standardı eklenmez.

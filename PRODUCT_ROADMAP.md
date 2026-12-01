@@ -5453,3 +5453,35 @@ Sonraki adım: DOM-296 — frontend sahibinin project JSON v2 raw-text duplicate
 3. **UI-owned edge-band catalog consumer:** explicit catalog'ı project JSON v2'de sakla/yükle ve domain aggregator'a assignments ile birlikte geçir; mevcut v1 dosyaları geriye uyumlu kalmalı.
 4. **INT-002 / QA-003 (specialist + QA):** JSON/CSV geometry + quantity adapter round-trip kanıtı; specialist branch/job etkinleşmeden adapter dosyalarına dokunma.
 5. **PERF-001 (specialist-owned):** viewport p95, scene-update ve memory baseline'ını tekrarlanabilir şekilde ölç; ölçülmemiş değerleri NOT MEASURED tut.
+
+
+## DOM-308 — Kenar bandı kataloğu güvenli veri sınırı
+
+**Durum:** IMPLEMENTED — exact-SHA CI/QA/Pages verification pending.
+
+**Kullanıcı akışı:** Proje üretim hesabı, kullanıcı tarafından sağlanan kenar bandı kataloğunu hesap öncesinde doğrular. Katalog girdisi uygulama nesnesi, proxy veya bozuk dizi biçiminde gelirse getter çalıştırmadan ve kısmi parça listesi açığa çıkarmadan reddeder.
+
+**Kabul kriterleri:**
+- Katalog dizisi yoğun ve yalnızca own enumerable data-property index'leri içerir; sparse/accessor index, sembol ve ek alan reddedilir.
+- Katalog kaydı yalnızca düz JSON nesnesi veya null-prototype nesne; own enumerable data property alanları ve yalnızca `id` / `name` anahtarları kabul edilir.
+- Accessor getter çalışmaz; inherited, symbol, non-enumerable ve proxy reflection trap senaryoları `blocked` + `result: null` üretir.
+- Katalog kimliği/adı, benzersizlik, 10.000 kayıt sınırı, Part eşleşmesi, mm/m ve mevcut legacy export blocker davranışı korunur.
+- Geçersiz katalog hiçbir zaman önceden hesaplanan Part'ları kısmi sonuç olarak dışarı vermez.
+
+**10/10 checklist delta:**
+- **Güvenilirlik / veri bütünlüğü:** edge-band catalogue input sınırında accessor/proxy/sparse-array kaynaklı çalıştırma ve kısmi veri riski otomatik regresyonlarla kapatıldı.
+- **Üretim verisi:** Part/katalog kimliği, miktar, mm/m birimi ve geometri hesapları değiştirilmedi.
+- **CAD Core / UX:** bu domain-only dilimde değişmedi.
+- **Performans:** viewport p95, scene-update ve bellek NOT MEASURED.
+- **Üretim kabulü:** CNC/makine ve fiziksel atölye doğrulaması yapılmadı; bu görev makine çıktısı üretmez.
+
+**Bilinen sınırlar:** UI-owned DOM-296 raw-text project JSON parser ve edge-band catalogue persistence entegrasyonu; DOM-307 save/reopen reconciliation; DOM-298 project-v2 resource guard; specialist-owned INT-002/PERF-001 ve QA-003 ayrı kalır.
+
+### Sıradaki 3–5 küçük görev
+1. **DOM-296 (UI-owned):** project JSON v1/v2 raw-text parser duplicate-key preflight ve failed-import immutability.
+2. **UI-owned edge-band catalogue consumer:** JSON v2 save/load içinde açık kataloğu sakla/yükle ve domain agregatörüne `edgeBandingCatalog` + `edgeBandingAssignments` alanlarını birlikte ver; ardından DOM-307 save/reopen round-trip.
+3. **DOM-298 (domain):** DOM-296 entegrasyonundan sonra project-v2 16 MiB / 64-level guard ve hedef state immutability cross-testleri.
+4. **INT-002 / QA-003 (specialist + QA):** JSON/CSV geometry + quantity adapter round-trip; specialist branch/job etkinleşmeden adapter dosyalarına dokunma.
+5. **PERF-001 (specialist-owned):** tekrarlanabilir viewport p95, scene-update ve bellek baseline'ı; ölçülmemiş değerler NOT MEASURED.
+
+**Sonraki bağımsız domain adayı:** diğer açık katalog/BOM girişlerinin accessor-safe ve all-or-nothing sınırlarını taramak; frontend, adapter ve specialist-owned dosyalara geçmemek.
