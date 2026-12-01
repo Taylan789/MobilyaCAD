@@ -1051,7 +1051,14 @@
 
 @container cad-viewport (max-width: 900px) {
   .cad-viewport-camera-tools__axis {
-    display: none;
+    visibility: hidden;
+    width: 0;
+    min-width: 0;
+    height: 0;
+    padding: 0;
+    border-width: 0;
+    overflow: hidden;
+    font-size: 0;
   }
 }
 

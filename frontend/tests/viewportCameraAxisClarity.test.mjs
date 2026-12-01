@@ -32,11 +32,12 @@ test("orthographic presets disclose the signed world axis used by the camera rig
 
   for (const [axis, label, orientation, icon] of presets) {
     const button = cameraButton(axis);
-    assert.match(button, new RegExp(`aria-label="[^"]*${label} görünüş[^"]*"`));
-    assert.match(button, new RegExp(`onClick=\\{\\(\\) => selectCameraView\\("${orientation}"\\)\\}`));
-    assert.match(button, new RegExp(`<${icon} aria-hidden="true" \\/>`));
-    assert.match(button, new RegExp(`className="cad-viewport-camera-tools__axis" aria-hidden="true">${axis.replace("-", "\\-")}<\\/small>`));
-    assert.match(button, new RegExp(`aria-pressed=\\{activeView === "${orientation}"\\}`));
+    assert.ok(button.includes(`aria-label="${label} görünüş"`));
+    assert.ok(button.includes(`aria-description="Kamera ${axis} eksenine bakar"`) || button.includes(`aria-description="Kamera +Y eksenine bakar"`) || button.includes(`aria-description="Kamera -Z eksenine bakar"`) || button.includes(`aria-description="Kamera -X eksenine bakar"`));
+    assert.ok(button.includes(`onClick={() => selectCameraView("${orientation}")}`));
+    assert.ok(button.includes(`<${icon} aria-hidden="true" />`));
+    assert.ok(button.includes(`className="cad-viewport-camera-tools__axis" aria-hidden="true">${axis}</small>`));
+    assert.ok(button.includes(`aria-pressed={activeView === "${orientation}"}`));
   }
 
   assert.match(scene, /direction\.set\(0, 1, 0\)/);
