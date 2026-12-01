@@ -1,3 +1,15 @@
+## 2 Aralık 2026 01:13 TRT — DOM-312 IMPLEMENTED
+
+- **Base HEAD:** `f102caf9e38b319bf2541f99ef5a36187aafb525`. **Implementation commit:** pending GitHub commit creation; this entry will be reconciled with the resulting SHA after exact-SHA Actions validation.
+- **Teslimat:** Doğrudan teklif ek maliyet doğrulaması `calculateQuoteAdjustmentCostSummary` özel sınırında toplandı ve mevcut `calculateProjectCostSummary` motorunu kullanmaya devam ediyor. Yalnızca açık `waste/profit` satırları ve zorunlu `sourceReference` kabul edilir.
+- **Regresyonlar:** Doğrudan quote API'sinde sparse adjustment array, Proxy ownKeys reflection failure, geçerli satırdan sonra geçersiz kategori, eksik sourceReference ve 10.001 satır sınırı test edildi; her durumda blocked, null costSummary ve boş lineSources beklenir.
+- **Değişen dosyalar:** `domain/production/projectQuoteSummary.ts`, `domain/production/projectQuoteSummary.test.mjs`, `docs/production-domain-contract.md`, `AI_COORDINATION.md`, `PRODUCT_ROADMAP.md`, `AI_PROGRESS.md`.
+- **Exact-SHA CI / QA / Pages:** Yeni commit henüz oluşturulmadı; sonuçlar bekleniyor. Önceki HEAD `f102caf9e38b319bf2541f99ef5a36187aafb525` için CI [#46753081100](https://github.com/Taylan789/MobilyaCAD/actions/runs/46753081100), QA [#46753081124](https://github.com/Taylan789/MobilyaCAD/actions/runs/46753081124) ve Pages [#46753081225](https://github.com/Taylan789/MobilyaCAD/actions/runs/46753081225) SUCCESS; Pages logu exact SHA ve https://taylan789.github.io/MobilyaCAD/ adresini doğruluyor.
+- **AI Developer:** [#46753570748](https://github.com/Taylan789/MobilyaCAD/actions/runs/46753570748) OpenRouter free-model daily HTTP 429 (limit 50, remaining 0); reset 2 Aralık 2026 03:00 TRT. 01:13 TRT itibarıyla reset öncesi olduğundan rerun yapılmadı; ücretli fallback, secret veya workflow ayarı değiştirilmedi.
+- **Paralel sahiplik:** Integration/Performance job skipped ve `agent/integration-performance-*` branch bulunmadı; INT-002/PERF-001 specialist-owned kalıyor. UI PR'ları ayrı branch'lerinde; bu teslimat frontend/**, adapter/benchmark dosyaları, workflow, secrets/settings veya main'e dokunmaz.
+- **Bilinen sınırlar:** Bu dilim domain/test/doc düzeyindedir; frontend teklif formu entegrasyonu UI sahibindedir. CSV/browser adapter round-trip ve viewport p95/memory NOT MEASURED; CNC/makine ve fiziksel atölye kabulü yapılmadı.
+- **Sonraki görev:** DOM-313 — doğrudan teklif malzeme verim/yield input boundary cross-check.
+
 ## 2 Aralık 2026 00:48 TRT — DOM-311 VERIFIED AND DEPLOYED
 
 - **Base HEAD:** `9f1318b87df7d9b2514e3139cb090f3e000eac4e`. **Implementation commit:** [2234e0cbce3640d03cab55d22a6c801bd2a4a582](https://github.com/Taylan789/MobilyaCAD/commit/2234e0cbce3640d03cab55d22a6c801bd2a4a582).

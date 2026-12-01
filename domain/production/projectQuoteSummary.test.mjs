@@ -660,6 +660,57 @@ test("quote adjustment accessors are rejected without invoking getters or exposi
   assert.equal(getterCalls, 0);
 });
 
+test("direct quote adjustments keep the shared cost-line boundary atomic", () => {
+  const validAdjustment = {
+    id: "safe-waste",
+    category: "waste",
+    description: "Açık fire",
+    quantity: 1,
+    unit: "adet",
+    unitPriceMinor: 100,
+    currencyCode: "TRY",
+    sourceReference: "waste-entry:v1"
+  };
+  const sparseAdjustments = [validAdjustment];
+  sparseAdjustments.length = 2;
+  const proxyAdjustments = new Proxy([validAdjustment], {
+    ownKeys() { throw new Error("quote adjustment ownKeys failed"); }
+  });
+  const invalidLaterCategory = [
+    validAdjustment,
+    { ...validAdjustment, id: "invalid-category", category: "material" }
+  ];
+  const missingSourceReference = [
+    { ...validAdjustment, id: "missing-source", sourceReference: undefined }
+  ];
+  const overLimit = Array.from({ length: 10_001 }, (_, index) => ({
+    ...validAdjustment,
+    id: "waste-" + index
+  }));
+
+  const cases = [
+    ["sparse adjustment list", sparseAdjustments],
+    ["Proxy reflection failure", proxyAdjustments],
+    ["invalid later category", invalidLaterCategory],
+    ["missing source reference", missingSourceReference],
+    ["10,001 adjustment rows", overLimit]
+  ];
+
+  for (const [label, adjustments] of cases) {
+    const quote = calculateProjectQuoteSummary(
+      createReport(),
+      consumptionPrices,
+      [],
+      [],
+      adjustments
+    );
+    assert.equal(quote.status, "blocked", label);
+    assert.equal(quote.currencyCode, null, label);
+    assert.equal(quote.costSummary, null, label);
+    assert.deepEqual(quote.lineSources, [], label);
+  }
+});
+
 test("quote option accessors and Proxy reflection failures block without invoking getters", () => {
   let getterCalls = 0;
   const accessorOptions = {};

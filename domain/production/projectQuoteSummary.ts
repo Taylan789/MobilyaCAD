@@ -186,6 +186,19 @@ function toCostLine(line: ProjectCostLineInput, id: string): ProjectCostLineInpu
   };
 }
 
+function calculateQuoteAdjustmentCostSummary(value: unknown): ProjectCostSummary {
+  const summary = calculateProjectCostSummary(value);
+  for (const line of summary.lines) {
+    if (line.category !== "waste" && line.category !== "profit") {
+      throw new Error("Teklif ek maliyetleri yalnızca waste veya profit kategorisinde olabilir.");
+    }
+    if (typeof line.sourceReference !== "string") {
+      throw new Error("Her fire/kâr maliyet satırı için açık kaynak referansı zorunludur.");
+    }
+  }
+  return summary;
+}
+
 /**
  * Builds one quote from fully priced production consumption and explicit
  * labor/operation usage and optional, explicit waste/profit quote lines.
@@ -234,15 +247,7 @@ export function calculateProjectQuoteSummary(
   }
   let adjustmentSummary: ProjectCostSummary;
   try {
-    adjustmentSummary = calculateProjectCostSummary(quoteAdjustments);
-    for (const line of adjustmentSummary.lines) {
-      if (line.category !== "waste" && line.category !== "profit") {
-        throw new Error("Teklif ek maliyetleri yalnızca waste veya profit kategorisinde olabilir.");
-      }
-      if (typeof line.sourceReference !== "string") {
-        throw new Error("Her fire/kâr maliyet satırı için açık kaynak referansı zorunludur.");
-      }
-    }
+    adjustmentSummary = calculateQuoteAdjustmentCostSummary(quoteAdjustments);
   } catch (error) {
     return {
       status: "blocked",

@@ -24,7 +24,7 @@ Temel ilke: ekrandaki model, hesaplama motoru, kesim listesi ve dışa aktarıla
 | Malzeme kataloğu | UI CRUD; mobilya varsayılan materialId ve çekmece grubunda varsayılan + dört panel grubu override; domain gövde/kitaplık motorları altı gövde panel grubu için malzeme override'ını doğrular | Gövde panel override'ları henüz frontend JSON v1/CSV ve UI akışına bağlanmadı; fiyat, tedarikçi ve fire henüz yok |
 | Proje dosyası | Yerel JSON v1 indirme/yükleme; saf serializer/parser; round-trip ve eski v1 uyumluluk; JSON v2 envelope domain quoteRevisionHistory read/append/import, bilinmeyen metadata korunumu ve legacy history append/restore regresyonları (DOM-194 verified) | Editör startup/new/save/open entegrasyonu UI-owned INT-003; şema migrasyonu, otomatik kayıt ve kurtarma yok |
 | Teklif/maliyet | Kullanıcı fiyat tablosu malzeme tüketimini materialId + m2, donanımı hardwareId + özgün BOM birimi, kenar bandını edgeBandingId + açık mm/m birimi ile fiyatlandırır; hardware BOM üretici/katalog referansı `hardwareSourceReferences` alanında, donanım fiyat satırının isteğe bağlı `sourceReference` değeri ise exact hardware cost line ve revision cost-line snapshot'ta ayrı izlenir; kullanıcı girdili işçilik/operasyon tarifesi, tek para birimli birleşik teklif ve tarihli fiyat/tarife katalog snapshot'ı, opt-in net-consumption verim fiyatlaması ve nested material-cost-basis snapshot v3 ile revision doğrulaması vardır | Eksik donanım fiyatı teklif snapshot'ını bloklar; fiyat, para birimi veya kaynak referansı varsayılmaz. Frontend/UI ve JSON v1/CSV kalıcı revizyon geçmişi entegrasyonu ayrı sahibindedir; vergi, kur, iskonto, otomatik fire/kâr yüzdesi ve üretim onayı yok |
-| Test/CI | Latest verified domain slice: [DOM-305 c999d60](https://github.com/Taylan789/MobilyaCAD/commit/c999d60da6b949fd0770c2bfb47e9944637b9f1f); CI [#46677789632](https://github.com/Taylan789/MobilyaCAD/actions/runs/46677789632), QA [#46677789335](https://github.com/Taylan789/MobilyaCAD/actions/runs/46677789335) and Pages [#46677789284](https://github.com/Taylan789/MobilyaCAD/actions/runs/46677789284) SUCCESS for the exact same SHA. QA: 658/658 frontend + 1000/1000 domain; DOM-305 #156–160; strict shared-domain TypeScript; lint 36 warnings / 0 errors; production build; production-only audit 0 vulnerabilities; exact pages_build_version deployed to https://taylan789.github.io/MobilyaCAD/ | Full dependency tree previously reported 4 moderate advisories; Vite chunk-size warning (>500 KB) remains; viewport p95/memory NOT MEASURED. UI and specialist-owned tasks remain separate; CNC/machine acceptance requires operator/manufacturer validation. |
+| Test/CI | Latest verified domain slice: [DOM-311 2234e0c](https://github.com/Taylan789/MobilyaCAD/commit/2234e0cbce3640d03cab55d22a6c801bd2a4a582); CI [#46752620233](https://github.com/Taylan789/MobilyaCAD/actions/runs/46752620233), QA [#46752620157](https://github.com/Taylan789/MobilyaCAD/actions/runs/46752620157) and Pages [#46752620062](https://github.com/Taylan789/MobilyaCAD/actions/runs/46752620062) SUCCESS for the exact same SHA. QA: 676/676 frontend + 1022/1022 shared-domain; strict shared-domain TypeScript; lint 36 warnings / 0 errors; production build; production-only audit 0 vulnerabilities; exact pages_build_version deployed to https://taylan789.github.io/MobilyaCAD/ | Full dependency tree previously reported 4 moderate advisories; Vite chunk-size warning (>500 KB) remains; viewport p95/memory NOT MEASURED. UI and specialist-owned tasks remain separate; CNC/machine acceptance requires operator/manufacturer validation. |
 
 ### Bilinen mimari ve veri boşlukları
 
@@ -5590,7 +5590,42 @@ Kabul kriterleri:
 Bilinen sınırlar: JSON v2/UI save-load entegrasyonu ayrı UI-owned INT-003 kapsamındadır; CSV/browser adapter round-trip ve profiling specialist-owned INT-002/PERF-001 kapsamındadır.
 
 Sonraki küçük görevler:
-1. DOM-312: doğrudan teklif ek maliyet/quote adjustment girişlerinin ve mevcut cost-line doğrulamasının erişim/limit sözleşmesini çapraz denetle.
+1. DOM-313: doğrudan teklif malzeme verim/yield girdilerinin descriptor, Proxy, sparse-array, derinlik/boyut ve mm/quantity sınırlarını çapraz denetle.
+2. INT-003 (UI-owned): JSON v2 project-file save/reopen ve edge-band catalogue/material override persistence.
+3. INT-002 (specialist-owned): JSON/CSV adapter round-trip, geometri ve quantity sadakati; adapter dosyalarına dokunma.
+4. PERF-001 (specialist-owned): viewport p95, scene-update ve bellek için tekrarlanabilir baseline.
+5. QA-003 (read-only): INT-002 kanıtı tamamlandığında exact-SHA uçtan uca export uzlaştırması.
+
+İnsan doğrulaması: CNC postprocessor, makine koordinatı ve fiziksel atölye kabulü bu dilimde üretilmedi/doğrulanmadı.
+
+
+## DOM-312 — Doğrudan teklif ek maliyet ve cost-line sınırı
+
+Durum: IMPLEMENTED — exact-SHA CI / QA / Pages doğrulaması bekleniyor.
+
+Kullanıcı akışı: Domain teklif API'si doğrudan çağrıldığında kullanıcı tarafından girilen fire/kâr ek satırları aynı cost-line motorundan geçirilir. Önceki satır geçerli olsa bile sonraki satırın hatası kısmi toplam veya kaynak eşlemesi üretmez.
+
+Teslimat:
+- `calculateQuoteAdjustmentCostSummary`, `calculateProjectCostSummary` üzerinden gelen cost-line doğrulamasını teklif sınırında tek bir özel yardımcıda toplar; yalnızca `waste` veya `profit` kategorisi ve zorunlu `sourceReference` kabul edilir.
+- Regresyon matrisi doğrudan `calculateProjectQuoteSummary` çağrısında sparse dizi, Proxy ownKeys hatası, geçersiz sonraki kategori, eksik sourceReference ve 10.001 satır sınırını doğrular.
+- Bozuk girdide `status: blocked`, `currencyCode: null`, `costSummary: null` ve boş `lineSources` korunur.
+
+Kabul kriterleri:
+- Cost-line motorunun 10.000 satır sınırı ve standart/yoğun/ek özelliksiz dizi şartları doğrudan quote API'sinde de geçerlidir.
+- Satır allowlist, own enumerable data descriptor, düz JSON/null-prototype ve accessor/inherited/Proxy güvenlik sınırları korunur.
+- Geçerli önceki satırlar, daha sonra gelen bozuk satırın kısmi parasal sonuç üretmesine yol açmaz.
+- Mevcut altı ondalık miktar, minor-unit half-up yuvarlama, güvenli tam sayı, tek para birimi ve kullanıcı fiyatı/sourceReference sözleşmesi değişmez.
+- Vergi, otomatik fire yüzdesi, kâr marjı, kur dönüşümü veya katalog fiyatı türetilmez.
+
+10/10 checklist delta:
+- Güvenilirlik / veri bütünlüğü: doğrudan teklif ek maliyetleri ile standalone cost-line doğrulaması aynı atomik sınırdan geçer; malformed son satır kısmi teklif oluşturamaz.
+- Üretim / maliyet: mevcut kullanıcı fiyatı, birim, quantity, para birimi ve kaynak provenance davranışı korunur.
+- CAD Core / UX: değişmedi; frontend dışı domain/test dilimi.
+- Performans: viewport p95, scene-update ve bellek NOT MEASURED; 10.000 satır sınırı maliyet girdisi sözleşmesidir, performans benchmark'ı değildir.
+- Üretim kabulü: CNC/makine ve fiziksel atölye doğrulaması yapılmadı.
+
+Sonraki küçük görevler:
+1. DOM-313 — doğrudan teklif malzeme verim/yield girdilerinin descriptor, Proxy, sparse-array, derinlik/boyut ve mm/quantity sınırlarını çapraz denetle.
 2. INT-003 (UI-owned): JSON v2 project-file save/reopen ve edge-band catalogue/material override persistence.
 3. INT-002 (specialist-owned): JSON/CSV adapter round-trip, geometri ve quantity sadakati; adapter dosyalarına dokunma.
 4. PERF-001 (specialist-owned): viewport p95, scene-update ve bellek için tekrarlanabilir baseline.
