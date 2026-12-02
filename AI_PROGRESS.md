@@ -4168,3 +4168,18 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Exact-SHA CI/QA/Pages for this correction:** pending; no success is claimed.
 - **Known limits:** browser download/upload adapter, viewport p95/memory, nesting, supplier-yield accuracy and physical CNC/workshop acceptance remain unverified.
 - **Next:** confirm the exact-boundary regression passes, then record final CI/QA/Pages evidence and continue with DOM-326.
+
+
+## 2 Aralık 2026 16:22 TRT — DOM-325 VERIFIED AND DEPLOYED
+
+- **Base HEAD:** 2ac56637a13b2e5e7f1f68eb42909e0d41356361 on dev/github-work.
+- **Final implementation/correction SHA:** [402e0c81f8bcdb34e9ad0ee73b146fa03425b2d9](https://github.com/Taylan789/MobilyaCAD/commit/402e0c81f8bcdb34e9ad0ee73b146fa03425b2d9).
+- **Changed files:** domain/production/projectQuoteRevisionComparisonCsv.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md, AI_PROGRESS.md. No frontend, adapter, benchmark, workflow, secret or machine-specific file changed.
+- **Delivery:** a dynamically selected, valid multi-group fixture now proves a CSV v5 export at exactly 1,048,576 UTF-8 bytes. The test checks the BOM, CRLF terminator, multibyte material labels, deterministic repeat export, exact-boundary parser round-trip, unchanged input and a valid JSON envelope whose CSV is one byte over the limit; the latter returns blocked with csv=null.
+- **Exact-SHA CI:** [#46890503360](https://github.com/Taylan789/MobilyaCAD/actions/runs/46890503360) SUCCESS — TypeScript/production build and lint.
+- **Exact-SHA QA:** [#46890503371](https://github.com/Taylan789/MobilyaCAD/actions/runs/46890503371) SUCCESS — 710/710 frontend unit tests and 1051/1051 shared-domain tests; DOM-325 regression passed; strict shared-domain TypeScript; lint 36 warnings / 0 errors; production build; production-only dependency audit 0 vulnerabilities.
+- **Test-site deployment:** [Pages #46890503857](https://github.com/Taylan789/MobilyaCAD/actions/runs/46890503857) SUCCESS. Deployment log confirms pages_build_version=402e0c81f8bcdb34e9ad0ee73b146fa03425b2d9 and https://taylan789.github.io/MobilyaCAD/.
+- **Failure safety:** initial fixture SHA abe1a12 failed because its 600-group all-multibyte baseline already exceeded 1 MiB; the second SHA 9aeed70 found the exact boundary but used an overly strict less-than assertion. Both Pages gates failed and deploy was skipped. The final SHA accepts an already-exact result and independently verifies the next byte is blocked; no failed SHA was published.
+- **Parallel ownership:** UI branch dev/assistant-visual-design remains separate and untouched. No agent/integration-performance-* branch was found; the specialist job remains disabled/skipped, so INT-002/PERF-001 stay specialist-owned and QA-003 remains read-only.
+- **Known limits:** browser download/upload adapter fidelity, viewport p95/scene-update/memory, nesting/kerf, supplier-yield accuracy and physical CNC/workshop acceptance remain unverified.
+- **Next:** DOM-326 — reduce duplicate allocation for a single large yield-group JSON/CSV record before byte-budget append, preserving fail-closed output; keep INT-003, INT-002/PERF-001 and QA-003 in their assigned lanes.
