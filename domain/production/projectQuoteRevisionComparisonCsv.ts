@@ -417,17 +417,39 @@ export function serializeProjectQuoteRevisionComparisonCsv(
         to: yieldComparison.to,
         groupChangesPresent: hasYieldGroupChanges
       });
-  const records: unknown[][] = [
-    [...columns],
-    [...metaValues(comparison, "total"), "", "", "", ...blankLineValues(), yieldBasisJson, ""]
-  ];
+  const encoder = new TextEncoder();
+  const csvChunks: string[] = ["\uFEFF"];
+  let csvCharacterLength = 1;
+  let csvByteLength = encoder.encode("\uFEFF").byteLength;
+  const appendRecord = (values: readonly unknown[]): boolean => {
+    const record = csvRow(values) + "\r\n";
+    const nextCharacterLength = csvCharacterLength + record.length;
+    const nextByteLength = csvByteLength + encoder.encode(record).byteLength;
+    if (nextCharacterLength > PROJECT_QUOTE_REVISION_COMPARISON_FILE_MAX_BYTES ||
+        nextByteLength > PROJECT_QUOTE_REVISION_COMPARISON_FILE_MAX_BYTES) {
+      return false;
+    }
+    csvChunks.push(record);
+    csvCharacterLength = nextCharacterLength;
+    csvByteLength = nextByteLength;
+    return true;
+  };
+  const byteLimitDiagnostic = "CSV teklif karşılaştırma dosyası 1 MiB sınırını aşamaz.";
+  if (!appendRecord([...columns]) ||
+      !appendRecord([...metaValues(comparison, "total"), "", "", "", ...blankLineValues(), yieldBasisJson, ""])) {
+    return blockedSerialization(byteLimitDiagnostic);
+  }
   for (const category of categories) {
-    records.push([...metaValues(comparison, "category"), category, comparison.categoryDeltasMinor[category], "", ...blankLineValues(), "", ""]);
+    if (!appendRecord([...metaValues(comparison, "category"), category, comparison.categoryDeltasMinor[category], "", ...blankLineValues(), "", ""])) {
+      return blockedSerialization(byteLimitDiagnostic);
+    }
   }
   for (const change of comparison.lineChanges) {
     const category = (change.from ?? change.to)?.category;
     if (category === undefined) return blockedSerialization("Teklif satır farkı kategorisi bulunmuyor.");
-    records.push([...metaValues(comparison, "line"), category, "", change.type, ...lineChangeValues(change.from, change.to), "", ""]);
+    if (!appendRecord([...metaValues(comparison, "line"), category, "", change.type, ...lineChangeValues(change.from, change.to), "", ""])) {
+      return blockedSerialization(byteLimitDiagnostic);
+    }
   }
   if (hasYieldGroupChanges) {
     const groupChanges = yieldComparison?.groupChanges;
@@ -435,14 +457,12 @@ export function serializeProjectQuoteRevisionComparisonCsv(
       return blockedSerialization("Teklif malzeme verim grubu fark listesi geçersiz.");
     }
     for (const change of groupChanges) {
-      records.push([...metaValues(comparison, "yield-group"), "", "", "", ...blankLineValues(), "", JSON.stringify(change)]);
+      if (!appendRecord([...metaValues(comparison, "yield-group"), "", "", "", ...blankLineValues(), "", JSON.stringify(change)])) {
+        return blockedSerialization(byteLimitDiagnostic);
+      }
     }
   }
-  const csv = "\uFEFF" + records.map(csvRow).join("\r\n") + "\r\n";
-  if (csv.length > PROJECT_QUOTE_REVISION_COMPARISON_FILE_MAX_BYTES ||
-      new TextEncoder().encode(csv).byteLength > PROJECT_QUOTE_REVISION_COMPARISON_FILE_MAX_BYTES) {
-    return blockedSerialization("CSV teklif karşılaştırma dosyası 1 MiB sınırını aşamaz.");
-  }
+  const csv = csvChunks.join("");
   return Object.freeze({
     status: "ready" as const,
     csv,

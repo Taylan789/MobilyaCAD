@@ -1302,3 +1302,36 @@ test("DOM-105/106 legacy CSV v1/v2 imports preserve supported metadata across ca
   }
 });
 
+test("DOM-324 CSV export blocks oversized nested yield metadata without returning partial output", () => {
+  const quotedMaterialName = '"'.repeat(240);
+  const groups = Array.from({ length: 600 }, (_, index) => {
+    const suffix = String(index).padStart(4, "0");
+    return {
+      material: quotedMaterialName,
+      materialId: "mat-" + suffix,
+      thicknessMm: 18,
+      partIds: ["part-" + suffix],
+      totalQuantity: 1,
+      netAreaM2: 0.1,
+      yieldPercent: 80
+    };
+  });
+  const to = materialYieldBasisSnapshotWithGroups(groups);
+  const comparison = readyComparisonResult().comparison;
+  comparison.materialYieldComparison = {
+    from: null,
+    to,
+    groupChanges: compareProjectQuoteRevisionMaterialYieldGroups(null, to)
+  };
+  const input = { status: "ready", comparison, diagnostics: [] };
+  const originalYieldComparison = structuredClone(comparison.materialYieldComparison);
+  const json = serializeProjectQuoteRevisionComparisonFile(input);
+  assert.equal(json.status, "ready", json.diagnostics.join("; "));
+  assert.ok(new TextEncoder().encode(json.json).byteLength <= PROJECT_QUOTE_REVISION_COMPARISON_FILE_MAX_BYTES);
+
+  const exported = serializeProjectQuoteRevisionComparisonCsv(input);
+  assert.equal(exported.status, "blocked");
+  assert.equal(exported.csv, null);
+  assert.match(exported.diagnostics[0], /1 MiB/);
+  assert.deepEqual(comparison.materialYieldComparison, originalYieldComparison);
+});

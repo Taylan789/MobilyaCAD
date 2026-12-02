@@ -5966,8 +5966,33 @@ Sonraki küçük görevler:
 - İnsan doğrulaması: tedarikçi verimi, nesting/kerf, CNC standardı ve fiziksel atölye kabulü yapılmadı.
 
 **Sonraki küçük görevler**
-1. DOM-324 — CSV v5 export-side byte ceiling ve büyük nested endpoint metadata için atomik blocked sonucu; mevcut 1 MiB sözleşmesini koru.
+1. DOM-325 — CSV v5 exporter için tam UTF-8 byte-boundary ve çok baytlı alan testleri; BOM ve deterministik çıktı sözleşmesini koru.
 2. INT-003 (UI-owned) — project JSON v2 envelope editor startup/new/save/open lifecycle entegrasyonu.
 3. INT-002 / PERF-001 (specialist-owned) — browser CSV/JSON adapter round-trip, panel geometry/quantity fidelity ve viewport p95/scene-update/memory baseline.
+4. QA-003 (read-only) — specialist adapter kanıtı geldikten sonra exact-SHA export/import reconciliation.
+5. Gerçek CNC/makine standardı ve fiziksel atölye kabulü — operatör/üretici doğrulaması olmadan üretime hazır iddiası yok.
+
+
+## DOM-324 — CSV v5 export tarafında UTF-8 bellek sınırı
+
+**Durum:** IMPLEMENTED — exact-SHA CI/QA/Pages pending.
+
+- CSV export artık tüm satırları önce bellekte biriktirip en sonda boyut kontrolü yapmaz. BOM ve her CRLF kayıt parçası UTF-8 byte uzunluğuyla ölçülür; bir sonraki kayıt 1 MiB sınırını aşacaksa işlem hemen `blocked` döner.
+- Başarısız export hiçbir kısmi CSV metni döndürmez (`csv: null`). Var olan JSON v6 doğrulaması, CSV v5 kolon/satır sırası, BOM ve CRLF biçimi korunur.
+- Regresyon, 600 adet quote-heavy nested material-yield endpoint grubunun JSON zarfında 1 MiB altında kalmasına rağmen CSV hücre kaçışları nedeniyle limiti aşmasını doğrular; input nesnesi değişmeden kalmalıdır.
+
+**Kabul kriterleri:** UTF-8 byte hesabı BOM'u içerir; tam limit üstüne çıkmadan kayıt eklenmez; limit aşımında `status=blocked`, `csv=null` ve 1 MiB tanısı döner; normal v5 export byte-stable kalır; CSV v1-v4 parser geriye uyumluluğu değişmez.
+
+**10/10 checklist delta**
+- Reliability/export: exporter artık kayıt bazında byte-bounded; oversized nested metadata için atomik fail-closed davranış test kapsamına alındı.
+- Production: malzeme/verim snapshot değerleri, adet ve alan hesapları değişmedi; fiyat, fire veya CNC varsayımı eklenmedi.
+- CAD Core / UX: frontend ve browser adapter değişmedi; UI entegrasyonu ayrı sahiplikte.
+- Performance: exporter'ın biriktirdiği çıktı 1 MiB ile sınırlandırıldı; viewport p95/scene-update/bellek hâlâ NOT MEASURED.
+- Human validation: tedarikçi yield doğruluğu, nesting/kerf, CNC standardı ve fiziksel atölye kabulü yapılmadı.
+
+**Sonraki küçük görevler**
+1. DOM-325 — CSV v5 exporter için tam UTF-8 byte-boundary ve çok baytlı alan testleri; BOM ve deterministik çıktı sözleşmesi.
+2. INT-003 (UI-owned) — project JSON v2 envelope editor startup/new/save/open lifecycle entegrasyonu.
+3. INT-002 / PERF-001 (specialist-owned) — browser CSV/JSON adapter round-trip, geometry/quantity fidelity ve viewport p95/scene-update/memory baseline.
 4. QA-003 (read-only) — specialist adapter kanıtı geldikten sonra exact-SHA export/import reconciliation.
 5. Gerçek CNC/makine standardı ve fiziksel atölye kabulü — operatör/üretici doğrulaması olmadan üretime hazır iddiası yok.

@@ -4130,3 +4130,15 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Exact-SHA QA:** [#46872992313](https://github.com/Taylan789/MobilyaCAD/actions/runs/46872992313) SUCCESS — 704/704 frontend + 1049/1049 shared-domain tests; strict domain TypeScript; lint 36 warnings / 0 errors; production build; production-only dependency audit 0 vulnerabilities.
 - **Exact-SHA Pages:** [#46872992396](https://github.com/Taylan789/MobilyaCAD/actions/runs/46872992396) SUCCESS — build, exact-SHA CI/QA gate and deploy; log confirms `pages_build_version=776c766cd88b9e5cc08a6be845c419b204f1108e` at https://taylan789.github.io/MobilyaCAD/.
 - **Next:** DOM-324 — add exporter-side byte-ceiling and large nested endpoint metadata fail-closed regressions; preserve CSV v1-v4 and the 1 MiB contract.
+
+## 2 Aralık 2026 15:05 TRT — DOM-324 exporter byte-bounded implementation (exact-SHA Actions pending)
+
+- **Base HEAD:** `099e0339e65723dfd68b9f709c7a82bf267ac69d` on `dev/github-work`.
+- **Implementation commit:** SHA will be recorded after the commit object is created.
+- **Changed files:** `domain/production/projectQuoteRevisionComparisonCsv.ts`, `domain/production/projectQuoteRevisionComparisonCsv.test.mjs`, `AI_COORDINATION.md`, `PRODUCT_ROADMAP.md`, `AI_PROGRESS.md`.
+- **Delivery:** CSV serialization now appends records incrementally and counts UTF-8 bytes including the three-byte BOM and CRLF delimiters. It stops before adding a record that would exceed 1 MiB and returns an atomic blocked result with `csv: null`; the full CSV string is never assembled for an oversized export.
+- **Regression:** 600 quote-heavy material-yield groups are constructed so the validated JSON envelope remains within 1 MiB while CSV escaping expands the export beyond the byte ceiling. The test requires blocked/null output and unchanged input.
+- **Compatibility:** CSV v5 columns, row order, BOM, CRLF, and parser v1-v4 support remain unchanged. No frontend, adapter, benchmark, workflow, secret, or machine-specific code changed.
+- **Automatic checks:** exact-SHA CI, QA, production build/audit and Pages deployment are pending; no success is claimed in this entry.
+- **Known limits:** a single validated row is still materialized before its byte length can be measured; the validated JSON envelope keeps that row bounded. Viewport p95/memory, supplier yield, nesting and physical CNC/workshop acceptance remain unverified.
+- **Next:** inspect exact-SHA CI/QA/Pages; correct any real regression before marking DOM-324 verified. Then DOM-325 targets exact exporter UTF-8 boundary coverage.
