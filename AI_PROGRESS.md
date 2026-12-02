@@ -4221,15 +4221,19 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Next domain task:** DOM-327 — audit quote-comparison JSON v6 canonicalization for redundant full-string allocations while preserving exact equality, duplicate-key rejection and the existing 1 MiB/64-depth limits. INT-003 remains UI-owned; INT-002/PERF-001 remain specialist-owned; QA-003 remains read-only.
 
 
-## 2 Aralık 2026 18:21 TRT — DOM-327 implementation committed; exact-SHA verification pending
+## 2 Aralık 2026 18:21 TRT — DOM-327 VERIFIED AND DEPLOYED
 
-- **Base HEAD:** `f4d6861a8bad542fd91cf5af2040d36e585ef318`; the branch had no active Actions run before the write.
-- **Implementation commit:** this changeset adds an allocation-light recursive comparison for quote-comparison JSON v6 yield-group deltas. The exact commit SHA is recorded in the verification closeout after GitHub returns it.
-- **Changed code/test files:** `domain/production/projectQuoteRevisionComparisonFile.ts`, `domain/production/projectQuoteRevisionMaterialYieldComparison.test.mjs`.
-- **Acceptance coverage:** object key order remains irrelevant; array order remains significant; JSON primitive serialization semantics are retained; accessors are not invoked; sparse arrays and cycles fail closed; JSON v6 duplicate decoded keys remain rejected.
-- **Limits preserved:** the existing 1 MiB comparison file cap and 64-level duplicate-key preflight are unchanged. No frontend, adapter, workflow, secret, or machine-standard files were changed.
-- **Baseline exact-SHA checks:** base CI [#46904639357](https://github.com/Taylan789/MobilyaCAD/actions/runs/46904639357), QA [#46904639333](https://github.com/Taylan789/MobilyaCAD/actions/runs/46904639333) and Pages [#46904639350](https://github.com/Taylan789/MobilyaCAD/actions/runs/46904639350) were SUCCESS; base test site was `f4d6861a8bad542fd91cf5af2040d36e585ef318` at https://taylan789.github.io/MobilyaCAD/.
-- **AI Developer review:** last observed run [#46798154764](https://github.com/Taylan789/MobilyaCAD/actions/runs/46798154764) failed with deterministic `Unsupported event type: push`; its OpenCode job log was inspected and the integration/performance specialist job was skipped. No active run exists; it was not rerun because the same push-event failure is deterministic.
-- **Verification status:** new exact-SHA CI, QA and Pages runs are pending; no success or deployment claim is made yet.
-- **Next:** DOM-328 — audit the JSON v6 serializer's UTF-8 byte-limit allocation; preserve exact 1 MiB behavior. INT-003 remains UI-owned, INT-002/PERF-001 specialist-owned and QA-003 read-only.
-
+- **Base HEAD:** `2b0f693c716be7fecab5bd3728075f914e6257a2`.
+- **Implementation commit:** [2b0f693c716be7fecab5bd3728075f914e6257a2](https://github.com/Taylan789/MobilyaCAD/commit/2b0f693c716be7fecab5bd3728075f914e6257a2).
+- **Changed files:** `domain/production/projectQuoteRevisionComparisonFile.ts`, `domain/production/projectQuoteRevisionMaterialYieldComparison.test.mjs`, `AI_COORDINATION.md`, `AI_PROGRESS.md`, `PRODUCT_ROADMAP.md`.
+- **Behavior:** replaced full canonical JSON tree serialization for v6 yield-group delta equality with recursive descriptor-safe structural comparison. Object key order remains irrelevant; array order and JSON primitive serialization semantics remain exact. Accessors are not invoked; sparse arrays and cycles fail closed.
+- **Regression:** [DOM-327 test](https://github.com/Taylan789/MobilyaCAD/blob/2b0f693c716be7fecab5bd3728075f914e6257a2/domain/production/projectQuoteRevisionMaterialYieldComparison.test.mjs) passed key-order equivalence, array-order sensitivity, getter non-execution, sparse/cyclic rejection and v6 duplicate decoded-key rejection.
+- **Exact-SHA CI:** [#46914822315](https://github.com/Taylan789/MobilyaCAD/actions/runs/46914822315) SUCCESS — frontend production build and lint.
+- **Exact-SHA QA:** [#46914822343](https://github.com/Taylan789/MobilyaCAD/actions/runs/46914822343) SUCCESS — 715/715 frontend tests and 1053/1053 shared-domain tests; strict shared-domain TypeScript; lint 36 warnings / 0 errors; production build; production-only dependency audit 0 vulnerabilities.
+- **Exact-SHA Pages:** [#46914822313](https://github.com/Taylan789/MobilyaCAD/actions/runs/46914822313) SUCCESS. Deployment log confirms `pages_build_version=2b0f693c716be7fecab5bd3728075f914e6257a2` at https://taylan789.github.io/MobilyaCAD/.
+- **Performance evidence:** the implementation removes full canonical JSON strings, per-property serialized strings and joined array/object copies by code inspection. No runtime/heap benchmark was run or claimed; viewport p95/scene-update/memory remain NOT MEASURED.
+- **Parallel ownership:** no `frontend/**`, adapter/benchmark, workflow, secret, helper-agent branch/PR or `main` changes. The open UI PR #392 remains separate.
+- **AI Developer:** [#46798154764](https://github.com/Taylan789/MobilyaCAD/actions/runs/46798154764) was inspected; OpenCode failed deterministically with `Unsupported event type: push`, and the integration/performance specialist job was skipped. No active run remains; it was not rerun because retrying the same unsupported push event would not resolve it.
+- **Known limits:** the 1 MiB comparison file cap and 64-level duplicate-key preflight were unchanged. Supplier yield, nesting/kerf, CNC machine standards and physical workshop acceptance still require operator/manufacturer validation.
+- **Current test site:** https://taylan789.github.io/MobilyaCAD/ at exact SHA `2b0f693c716be7fecab5bd3728075f914e6257a2`.
+- **Next:** DOM-328 — audit the quote-comparison JSON serializer's UTF-8 byte-limit allocation while preserving exact 1 MiB behavior. INT-003 remains UI-owned; INT-002/PERF-001 specialist-owned; QA-003 read-only.
