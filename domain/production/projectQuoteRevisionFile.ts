@@ -1,4 +1,5 @@
 import { preflightJsonDuplicateObjectKeys } from "./jsonDuplicateKeyPreflight.ts";
+import { hasUtf8ByteLengthAtMost } from "./jsonUtf8ByteLimit.ts";
 import {
   validateProjectQuoteRevisionHistory,
   type ProjectQuoteRevisionHistoryResult
@@ -18,8 +19,8 @@ export interface ProjectQuoteRevisionFileSerializationResult {
 const envelopeKeys = new Set(["fileType", "schemaVersion", "history"]);
 
 function exceedsFileByteLimit(value: string): boolean {
-  if (value.length > PROJECT_QUOTE_REVISION_HISTORY_FILE_MAX_BYTES) return true;
-  return new TextEncoder().encode(value).byteLength > PROJECT_QUOTE_REVISION_HISTORY_FILE_MAX_BYTES;
+  return value.length > PROJECT_QUOTE_REVISION_HISTORY_FILE_MAX_BYTES ||
+    !hasUtf8ByteLengthAtMost(value, PROJECT_QUOTE_REVISION_HISTORY_FILE_MAX_BYTES);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

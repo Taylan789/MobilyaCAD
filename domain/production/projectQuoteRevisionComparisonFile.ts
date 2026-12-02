@@ -1,4 +1,5 @@
 import { preflightJsonDuplicateObjectKeys } from "./jsonDuplicateKeyPreflight.ts";
+import { hasUtf8ByteLengthAtMost } from "./jsonUtf8ByteLimit.ts";
 import { compareProjectQuoteRevisionMaterialYieldGroups } from "./projectQuoteRevision.ts";
 import { calculateProjectCostLineTotalMinor } from "./projectCostSummary.ts";
 import type {
@@ -25,33 +26,6 @@ export const PROJECT_QUOTE_REVISION_COMPARISON_FILE_MAX_BYTES = 1_048_576;
 export const PROJECT_QUOTE_REVISION_COMPARISON_MAX_LINE_CHANGES = 2_000;
 
 const PROJECT_QUOTE_REVISION_COMPARISON_JSON_SCAN_MAX_DEPTH = 64;
-
-/** Counts TextEncoder-compatible UTF-8 bytes without allocating an encoded Uint8Array. */
-function hasUtf8ByteLengthAtMost(value: string, maximumBytes: number): boolean {
-  let byteLength = 0;
-  for (let index = 0; index < value.length; index += 1) {
-    const codeUnit = value.charCodeAt(index);
-    if (codeUnit >= 0xd800 && codeUnit <= 0xdbff) {
-      const nextCodeUnit = value.charCodeAt(index + 1);
-      if (nextCodeUnit >= 0xdc00 && nextCodeUnit <= 0xdfff) {
-        byteLength += 4;
-        index += 1;
-      } else {
-        byteLength += 3;
-      }
-    } else if (codeUnit >= 0xdc00 && codeUnit <= 0xdfff) {
-      byteLength += 3;
-    } else if (codeUnit <= 0x7f) {
-      byteLength += 1;
-    } else if (codeUnit <= 0x7ff) {
-      byteLength += 2;
-    } else {
-      byteLength += 3;
-    }
-    if (byteLength > maximumBytes) return false;
-  }
-  return true;
-}
 
 export interface ProjectQuoteRevisionComparisonFile {
   fileType: typeof PROJECT_QUOTE_REVISION_COMPARISON_FILE_TYPE;

@@ -24,7 +24,7 @@ Temel ilke: ekrandaki model, hesaplama motoru, kesim listesi ve dışa aktarıla
 | Malzeme kataloğu | UI CRUD; mobilya varsayılan materialId ve çekmece grubunda varsayılan + dört panel grubu override; domain gövde/kitaplık motorları altı gövde panel grubu için malzeme override'ını doğrular | Gövde panel override'ları henüz frontend JSON v1/CSV ve UI akışına bağlanmadı; fiyat, tedarikçi ve fire henüz yok |
 | Proje dosyası | Yerel JSON v1 indirme/yükleme; saf serializer/parser; round-trip ve eski v1 uyumluluk; JSON v2 envelope domain quoteRevisionHistory read/append/import, bilinmeyen metadata korunumu ve legacy history append/restore regresyonları (DOM-194 verified) | Editör startup/new/save/open entegrasyonu UI-owned INT-003; şema migrasyonu, otomatik kayıt ve kurtarma yok |
 | Teklif/maliyet | Kullanıcı fiyat tablosu malzeme tüketimini materialId + m2, donanımı hardwareId + özgün BOM birimi, kenar bandını edgeBandingId + açık mm/m birimi ile fiyatlandırır; hardware BOM üretici/katalog referansı `hardwareSourceReferences` alanında, donanım fiyat satırının isteğe bağlı `sourceReference` değeri ise exact hardware cost line ve revision cost-line snapshot'ta ayrı izlenir; kullanıcı girdili işçilik/operasyon tarifesi, tek para birimli birleşik teklif ve tarihli fiyat/tarife katalog snapshot'ı, opt-in net-consumption verim fiyatlaması ve nested material-cost-basis snapshot v3 ile revision doğrulaması vardır | Eksik donanım fiyatı teklif snapshot'ını bloklar; fiyat, para birimi veya kaynak referansı varsayılmaz. Frontend/UI ve JSON v1/CSV kalıcı revizyon geçmişi entegrasyonu ayrı sahibindedir; vergi, kur, iskonto, otomatik fire/kâr yüzdesi ve üretim onayı yok |
-| Test/CI | Final exact-SHA payload `d62af65cb26fc294801df945bcce38eadc0ef686`: CI [#46934274855](https://github.com/Taylan789/MobilyaCAD/actions/runs/46934274855) SUCCESS; QA [#46934274834](https://github.com/Taylan789/MobilyaCAD/actions/runs/46934274834) SUCCESS (715/715 frontend + 1054/1054 shared-domain; deployment contract 2/2; strict domain TS; lint 36 warnings / 0 errors; production build; production audit 0 vulnerabilities); Pages [#46934274833](https://github.com/Taylan789/MobilyaCAD/actions/runs/46934274833) SUCCESS | Deployment log confirms `pages_build_version=d62af65cb26fc294801df945bcce38eadc0ef686` at https://taylan789.github.io/MobilyaCAD/. Vite chunk-size warning remains; viewport p95/memory NOT MEASURED; CNC/workshop acceptance remains human validation. |
+| Test/CI | Latest exact-SHA base payload `5f4bd1d7a2f2808c600eeb7f225467fc84596e96`: CI [#46934472082](https://github.com/Taylan789/MobilyaCAD/actions/runs/46934472082) SUCCESS; QA [#46934472128](https://github.com/Taylan789/MobilyaCAD/actions/runs/46934472128) SUCCESS (715/715 frontend + 1054/1054 shared-domain; deployment contract 2/2; strict domain TS; lint 36 warnings / 0 errors; production build; production-only audit 0 vulnerabilities); Pages [#46934472168](https://github.com/Taylan789/MobilyaCAD/actions/runs/46934472168) SUCCESS | Pages confirms exact `pages_build_version=5f4bd1d7a2f2808c600eeb7f225467fc84596e96` at https://taylan789.github.io/MobilyaCAD/. Vite chunk-size warning remains; viewport p95/memory NOT MEASURED; CNC/workshop acceptance remains human validation. |
 
 ### Bilinen mimari ve veri boşlukları
 
@@ -6091,9 +6091,34 @@ Sonraki küçük görevler:
 - Human validation: CNC standards, nesting/kerf and physical workshop acceptance remain separate operator/manufacturer checks.
 
 **Sonraki küçük görevler**
-1. DOM-329 — inventory remaining production JSON byte guards and optimize only verified full-buffer allocations, preserving each format's existing size/depth and diagnostic contract.
+1. DOM-330 — assess remaining production JSON file adapters without explicit byte ceilings; choose one format with defensible schema/count limits and add exact-boundary, +1-byte, legacy and atomic-rejection tests.
 2. INT-003 (UI-owned) — complete project JSON v2 envelope editor startup/new/save/open lifecycle integration after the frontend owner resolves App.tsx ownership.
 3. INT-002 / PERF-001 (specialist-owned) — browser CSV/JSON adapter round-trip and repeatable viewport p95/scene-update/memory baseline.
 4. QA-003 (read-only) — exact-SHA export/import reconciliation after specialist adapter evidence.
 
 Physical CNC/machine/workshop acceptance remains an operator/manufacturer validation prerequisite; no production-ready claim is made.
+
+
+## DOM-329 — Shared allocation-free UTF-8 byte guards for production JSON files
+
+**Status:** IMPLEMENTED — exact-SHA CI/QA/Pages pending. The implementation commit SHA will be recorded in the verification closeout.
+
+- Extracted the TextEncoder-compatible UTF-8 byte counter into `domain/production/jsonUtf8ByteLimit.ts`; it counts ASCII, two-/three-byte BMP characters, valid surrogate pairs and isolated surrogates without allocating a complete encoded byte array.
+- Applied the helper to standalone quote-revision-history JSON and source-map-comparison JSON. Quote-comparison JSON now imports the same helper instead of maintaining a private copy.
+- Preserved the existing 1 MiB byte ceilings, UTF-16 fast rejection, duplicate-key preflight, scanner depth budgets, diagnostics, schema versions and atomic blocked results.
+- Added helper equivalence tests; existing standalone history DOM-292 exact-limit/+1-byte tests and quote-comparison DOM-328 parser/serializer boundary tests remain active. Source-map comparison retains its supplementary-Unicode overflow regression.
+- No frontend, adapter, CSV, workflow, secrets, specialist-owned benchmark or `main` files were changed.
+
+**10/10 checklist delta**
+- Reliability/export: three production JSON file adapters share one UTF-8 byte-counting implementation with deterministic boundary behavior.
+- Performance: removes full encoded `Uint8Array` allocations from standalone quote-history and source-map-comparison file guards; no heap benchmark is claimed.
+- Compatibility: schemas, file versions, 1 MiB limits, duplicate-key/depth checks and diagnostics are unchanged.
+- CAD Core / UX: no visible UI or shared frontend API changed.
+- Human validation: CNC standards, nesting/kerf, supplier yield and physical workshop acceptance remain separate operator/manufacturer checks.
+
+**Sonraki küçük görevler**
+1. DOM-330 — inspect remaining production JSON file adapters without explicit byte ceilings and derive a safe per-format limit from actual schema/count/depth constraints before changing behavior.
+2. INT-003 (UI-owned) — project JSON v2 editor startup/new/save/open lifecycle integration.
+3. INT-002 / PERF-001 (specialist-owned) — browser adapter round-trip and repeatable viewport p95/scene-update/memory baseline; specialist job remains disabled until its first-run failure is diagnosed.
+4. QA-003 (read-only) — exact-SHA export/import reconciliation after specialist adapter evidence.
+5. Physical CNC/machine/workshop acceptance — manufacturer standard and operator validation remain required.

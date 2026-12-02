@@ -1,4 +1,5 @@
 import { preflightJsonDuplicateObjectKeys } from "./jsonDuplicateKeyPreflight.ts";
+import { hasUtf8ByteLengthAtMost } from "./jsonUtf8ByteLimit.ts";
 import type {
   ProjectQuoteRevisionSourceMapProvenance,
   ProjectQuoteRevisionSourceMapProvenanceChangedField,
@@ -350,7 +351,8 @@ function freeze<T>(value:T):T {
   return value;
 }
 function tooLarge(value:string):boolean {
-  return value.length>PROJECT_QUOTE_REVISION_SOURCE_MAP_COMPARISON_FILE_MAX_BYTES||new TextEncoder().encode(value).byteLength>PROJECT_QUOTE_REVISION_SOURCE_MAP_COMPARISON_FILE_MAX_BYTES;
+  return value.length>PROJECT_QUOTE_REVISION_SOURCE_MAP_COMPARISON_FILE_MAX_BYTES||
+    !hasUtf8ByteLengthAtMost(value,PROJECT_QUOTE_REVISION_SOURCE_MAP_COMPARISON_FILE_MAX_BYTES);
 }
 function message(error:unknown,fallback:string):string{return error instanceof Error?error.message:fallback;}
 function blockedExport(text:string):ProjectQuoteRevisionSourceMapComparisonFileSerializationResult{return Object.freeze({status:"blocked",json:null,diagnostics:Object.freeze([text])});}
