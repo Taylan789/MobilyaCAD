@@ -5695,7 +5695,7 @@ Sonraki küçük görevler:
 
 ## DOM-315 — Material-yield report reconciliation
 
-Durum: IMPLEMENTED — exact-SHA CI/QA/Pages verification pending.
+Durum: VERIFIED AND DEPLOYED — implementation [c85af73](https://github.com/Taylan789/MobilyaCAD/commit/c85af73f2dadb39871cff641d4dd9fd6f92b3807); CI [#46806600755](https://github.com/Taylan789/MobilyaCAD/actions/runs/46806600755), QA [#46806600765](https://github.com/Taylan789/MobilyaCAD/actions/runs/46806600765), Pages [#46806600829](https://github.com/Taylan789/MobilyaCAD/actions/runs/46806600829) SUCCESS. QA: 682/682 frontend + 1040/1040 shared-domain; 3/3 DOM-315 tests; strict shared-domain TypeScript; lint 36 warnings/0 errors; production build; production audit 0 vulnerabilities. Pages log confirms exact pages_build_version=c85af73f2dadb39871cff641d4dd9fd6f92b3807 at https://taylan789.github.io/MobilyaCAD/.
 
 Kullanıcı akışı: Kaydedilmiş material-yield JSON raporu tekrar açıldığında uygulama, raporun üretildiği Part ve net malzeme tüketiminin hâlâ güncel olup olmadığını mevcut proje üretim sonucu üzerinden doğrular. Uyuşmayan rapor güncel üretim verisi gibi sunulmaz.
 
