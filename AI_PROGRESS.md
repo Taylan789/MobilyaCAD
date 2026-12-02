@@ -4183,3 +4183,13 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Parallel ownership:** UI branch dev/assistant-visual-design remains separate and untouched. No agent/integration-performance-* branch was found; the specialist job remains disabled/skipped, so INT-002/PERF-001 stay specialist-owned and QA-003 remains read-only.
 - **Known limits:** browser download/upload adapter fidelity, viewport p95/scene-update/memory, nesting/kerf, supplier-yield accuracy and physical CNC/workshop acceptance remain unverified.
 - **Next:** DOM-326 — reduce duplicate allocation for a single large yield-group JSON/CSV record before byte-budget append, preserving fail-closed output; keep INT-003, INT-002/PERF-001 and QA-003 in their assigned lanes.
+
+
+## 2 Aralık 2026 16:24 TRT — documentation closeout SHA verified and deployed
+
+- **Documentation closeout commit:** [f3f35f2579ee36466727a1a120f88950612699a7](https://github.com/Taylan789/MobilyaCAD/commit/f3f35f2579ee36466727a1a120f88950612699a7) updated AI_COORDINATION.md, AI_PROGRESS.md and PRODUCT_ROADMAP.md after the implementation SHA 402e0c81 passed its exact-SHA checks.
+- **Exact-SHA CI:** [#46890920227](https://github.com/Taylan789/MobilyaCAD/actions/runs/46890920227) SUCCESS.
+- **Exact-SHA QA:** [#46890920182](https://github.com/Taylan789/MobilyaCAD/actions/runs/46890920182) SUCCESS — 710/710 frontend tests, 1051/1051 shared-domain tests, strict domain TypeScript, lint 36 warnings / 0 errors, production build and 0 production dependency vulnerabilities.
+- **Exact-SHA Pages:** [#46890921224](https://github.com/Taylan789/MobilyaCAD/actions/runs/46890921224) SUCCESS; deployment log confirms pages_build_version=f3f35f2579ee36466727a1a120f88950612699a7 at https://taylan789.github.io/MobilyaCAD/.
+- **Current state:** dev/github-work HEAD and test-site deployment both resolve to f3f35f2579ee36466727a1a120f88950612699a7. The DOM-325 implementation SHA 402e0c81 is the tested code slice; f3f35f25 is the verified documentation closeout.
+- **Next:** DOM-326 — reduce duplicate allocation for one large yield-group JSON/CSV record before byte-budget append, preserving atomic fail-closed behavior. No frontend or adapter ownership changes.
