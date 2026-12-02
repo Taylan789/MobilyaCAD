@@ -1,0 +1,51 @@
+/* UI-TRANSFORM-AXIS-GROUPS-001 — distinguish plan coordinates from vertical elevation. */
+.cad-transform-axis-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.cad-transform-axis-group-label {
+  display: flex;
+  min-width: 0;
+  grid-column: 1 / -1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 3px 5px;
+  color: #8fa8b7;
+  border-bottom: 1px solid rgba(126, 155, 173, .2);
+  font-size: 7px;
+  font-weight: 800;
+  letter-spacing: .13em;
+  line-height: 1.25;
+}
+
+.cad-transform-axis-group-label small {
+  flex: 0 0 auto;
+  color: #718895;
+  font: 750 7px/1.2 ui-monospace, SFMono-Regular, Consolas, monospace;
+  letter-spacing: .1em;
+}
+
+.cad-transform-axis-group-label--elevation {
+  margin-top: 2px;
+  padding-top: 7px;
+  border-top: 1px solid rgba(126, 155, 173, .16);
+  border-bottom: 0;
+}
+
+@container (max-width: 250px) {
+  .cad-transform-axis-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (forced-colors: active) {
+  .cad-transform-axis-group-label {
+    color: CanvasText;
+    border-color: CanvasText;
+  }
+
+  .cad-transform-axis-group-label small {
+    color: CanvasText;
+  }
+}
