@@ -3924,3 +3924,16 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Parallel work:** UI PR [#382](https://github.com/Taylan789/MobilyaCAD/pull/382) (production register) and [#381](https://github.com/Taylan789/MobilyaCAD/pull/381) (material inventory density) remain open, target `dev/github-work`, and touch only `frontend/**`; their QA runs passed, but both report `mergeable=false`, so neither was merged. No `agent/integration-performance-*` branch exists and its workflow job is disabled/skipped; INT-002/PERF-001 stay with their owner.
 - **Known limits:** no JSON/CSV yield report/export, frontend wiring, CNC postprocessor or physical workshop acceptance was added. No price, currency, default yield, waste factor or machine standard is inferred.
 - **Next:** DOM-314 — explicit material-yield report file contract and strict round-trip; INT-003 remains UI-owned, INT-002/PERF-001 specialist-owned, QA-003 read-only.
+
+
+## 2 Aralık 2026 05:40 TRT — DOM-314 material-yield report contract implementation
+
+- Base HEAD: 5db4386105b4c17cbfc9df2c7e474645773275ef on dev/github-work.
+- Commit: SHA is assigned by GitHub during this branch update; exact-SHA CI/QA/Pages evidence will be recorded after the runs complete.
+- Changed files: domain/production/projectMaterialYieldFile.ts, domain/production/projectMaterialYieldFile.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md and .github/workflows/qa-test.yml.
+- Delivery: strict JSON v1 file envelope for explicit material-yield reports; ready, incomplete and empty summaries round-trip. The parser rechecks sorted Part provenance, group counts, yield-derived gross area, waste arithmetic, aggregate totals, units and duplicate decoded JSON keys. The serializer reads only own enumerable data descriptors and rejects accessors, sparse arrays and Proxy reflection failures without partial JSON.
+- Acceptance: 0.1 mm thickness, 0.01 percentage-point yield and 0.000001 m² half-up arithmetic remain explicit; incomplete reports keep gross/waste totals null. Prices, currency, default yield, waste factors and machine standards are not inferred.
+- Base verification: CI #46792967374, QA #46792967509 and Pages #46792967474 succeeded for the base SHA; Pages log confirmed pages_build_version=5db4386105b4c17cbfc9df2c7e474645773275ef at https://taylan789.github.io/MobilyaCAD/. New commit checks are pending and are not claimed successful.
+- Known limits: no frontend wiring or browser file picker was added; UI ownership is preserved. JSON/CSV application adapters, CNC postprocessors and physical workshop acceptance remain outside this slice. Viewport p95/memory remain NOT MEASURED.
+- Parallel work: UI PRs #382 and #381 remain separate and were not modified or merged; neither was mergeable at inspection. No agent/integration-performance-* branch exists; its workflow job is disabled/skipped. INT-002/PERF-001 remain specialist-owned and QA-003 remains read-only.
+- Next: DOM-315 — reconcile material-yield report group/Part identities with material-consumption evidence while leaving UI and specialist-owned adapters untouched.

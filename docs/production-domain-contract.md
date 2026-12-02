@@ -2772,3 +2772,17 @@ Kaynaklar: domain/production/projectPricedConsumption.ts ve domain/production/pr
 - Proxy reflection hataları güvenli `blocked` sonucuna çevrilir. Proxy `get` trap'i çağrılmaz; yalnızca gereken own data descriptor değerleri kopyalanır. Bozuk üretim girdisi veya yield satırı varsa Part satırları ve net/brüt/fire toplamları atomik olarak boş/null kalır.
 - Mevcut 0.1 mm kalınlık, pozitif güvenli tam sayı Part quantity, katalog malzeme/kalınlık eşlemesi, 0.01 yüzde puanı yield hassasiyeti, altı ondalık m² half-up yuvarlama ve eksik yield için `incomplete` davranışı değişmez. Varsayılan yield, fiyat, para birimi, fire oranı veya CNC standardı türetilmez.
 - Bu sınır yalnızca domain yield API'sidir; frontend, JSON/CSV adapter, CNC postprocessor ve fiziksel atölye kabulü değildir.
+
+
+## DOM-314 — Material-yield report JSON v1
+
+Source: domain/production/projectMaterialYieldFile.ts.
+
+- File type is mobilyacad-material-yield-summary, schema version 1. Units explicitly identify thickness in mm, net/gross/waste area in m² and yield as percent.
+- The envelope contains one validated summary with empty, incomplete or ready status. A blocked calculation cannot be serialized.
+- Each material/thickness group preserves sorted unique Part IDs. Groups are canonical by material label, catalogue identity and thickness. A Part ID cannot occur in multiple groups.
+- For ready rows, gross area is recomputed from net area and the explicit 0.01 percentage-point yield; waste must equal gross minus net. Project totals must equal the sum of their rows at 0.000001 m² precision.
+- Incomplete rows retain net area and a structured missing-material-ID or missing-yield reason. Project gross and waste totals remain null until every group is configured.
+- Serializer input is read through own enumerable data descriptors and dense bounded arrays. Accessors, custom prototypes, symbols, unknown keys, sparse/extended arrays and Proxy reflection failures fail closed without partial JSON.
+- Parser rejects unsupported versions/units, unknown fields, malformed JSON, duplicate decoded object keys and files above 5 MB. Limits are 1,000 material groups and 10,000 total Part IDs.
+- No price, currency, default yield, waste percentage, stock-sheet size, CNC coordinate or machine standard is inferred. UI file-picker/save lifecycle and JSON/CSV application adapters remain separately owned; physical workshop acceptance is not claimed.

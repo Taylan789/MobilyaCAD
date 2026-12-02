@@ -5655,3 +5655,39 @@ Kabul kriterleri:
 - Üretim kabulü: CNC/makine ve fiziksel atölye doğrulaması yapılmadı.
 
 Sonraki görevler: DOM-314 explicit material-yield report file round-trip; INT-003 UI-owned save/reopen; INT-002/PERF-001 specialist-owned; QA-003 read-only and blocked until adapter evidence.
+
+
+## DOM-314 — Material-yield report JSON v1
+
+Durum: IMPLEMENTED — exact-SHA CI/QA/Pages pending.
+
+Kullanıcı akışı: Üretim raporundaki açık kullanıcı yield varsayımları, malzeme ve kalınlık grupları ile Part kaynak kimlikleri tek bir sürümlü JSON dosyasında saklanıp yeniden açılabilir. Eksik verim ayarı görünür kalır; eksik rapordan brüt/fire toplamı üretilmez.
+
+Teslimat:
+- serializeProjectMaterialYieldFile ve parseProjectMaterialYieldFile ile mobilyacad-material-yield-summary JSON v1 zarfı.
+- Dosya birimleri açıkça mm, net/brüt/fire m² ve yüzde verimdir; ready, incomplete ve empty durumları korunur. blocked rapor dışa aktarılamaz.
+- Parser; duplicate decoded key, sürüm/birim/alan allowlist, Part kimliği sırası/benzersizliği, malzeme grubu, yield→brüt alan ve brüt−net=fire eşitliğini yeniden doğrular.
+- Serializer own enumerable data descriptor okur; accessor, sparse array ve Proxy reflection hataları getter çalıştırmadan blocked/null JSON üretir. 5 MB, 1.000 grup ve toplam 10.000 Part kimliği sınırları vardır.
+- QA strict shared-domain TypeScript listesine yeni dosya eklendi; domain test glob'u yeni regresyonları otomatik çalıştırır.
+
+Kabul kriterleri:
+- Aynı rapor JSON v1 serialize→parse akışında alan, birim, sıralı Part kimliği ve 6 ondalık m² toplamlarını kayıpsız korur.
+- incomplete durumunda net alan korunur; brüt/fire toplamları null kalır. Eksik malzeme kimliği veya yield yüzdesi varsayılmaz.
+- Desteklenmeyen alan/sürüm/birim, duplicate JSON key, geçersiz aritmetik/provenance, accessor, Proxy veya sparse liste hiçbir kısmi JSON/rapor döndürmez.
+- Kaynak hesaplayıcı ve mevcut project JSON v1/v2/v3 sözleşmeleri değişmez; UI/adapter entegrasyonu bu dilimin dışında kalır.
+
+10/10 checklist delta:
+- Güvenilirlik / import-export: material-yield raporu için sürümlü, strict ve duplicate-key-aware JSON round-trip sözleşmesi eklendi.
+- Üretim / malzeme: net/brüt/fire alanı, açık yield yüzdesi, mm kalınlığı ve Part provenance tekrar doğrulanır; eksik rapor kısmi toplam üretmez.
+- CAD Core / UX: görünür arayüz veya geometri değişmedi; frontend sahipliği korunur.
+- Performans: viewport p95, scene-update ve bellek NOT MEASURED; dosya sınırları kaynak tüketimini bounded tutar.
+- Üretim kabulü: CNC/makine ve fiziksel atölye doğrulaması yapılmadı.
+
+Sonraki küçük görevler:
+1. DOM-315 — material-yield raporundaki malzeme/kalınlık/Part kimliklerini material-consumption evidence ile domain seviyesinde uzlaştır; adapter sahipliğine geçme.
+2. INT-003 (UI-owned): proje dosyasında yield varsayımı ve rapor lifecycle save/reopen entegrasyonu.
+3. INT-002 (specialist-owned): JSON/CSV adapter round-trip ve quantity/geometri sadakati.
+4. PERF-001 (specialist-owned): viewport p95, scene-update ve bellek için tekrarlanabilir baseline.
+5. QA-003 (read-only): adapter kanıtı tamamlandığında exact-SHA uçtan uca export uzlaştırması.
+
+İnsan doğrulaması: CNC postprocessor, makine koordinatı ve fiziksel atölye kabulü bu dilimde üretilmedi/doğrulanmadı.
