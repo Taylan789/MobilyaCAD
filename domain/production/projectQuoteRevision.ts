@@ -1534,7 +1534,9 @@ export type ProjectQuoteRevisionMaterialYieldGroupChangedField =
   | "totalQuantityAvailability";
 
 export type ProjectQuoteRevisionMaterialYieldGroupLineSnapshot =
-  DeepReadonly<ProjectQuoteMaterialYieldSnapshot["summary"]["lines"][number]>;
+  DeepReadonly<
+    Omit<ProjectQuoteMaterialYieldSnapshot["summary"]["lines"][number], "materialId"> & { materialId: string }
+  >;
 
 export interface ProjectQuoteRevisionMaterialYieldGroupChange {
   type: "added" | "removed" | "changed";
@@ -1771,8 +1773,20 @@ export function compareProjectQuoteRevisionMaterialYieldGroups(
     JSON.stringify([line.materialId, Math.round(line.thicknessMm * 10)]);
   const fromByKey = new Map<string, ProjectQuoteRevisionMaterialYieldGroupLineSnapshot>();
   const toByKey = new Map<string, ProjectQuoteRevisionMaterialYieldGroupLineSnapshot>();
-  for (const line of fromLines) fromByKey.set(groupKey(line), line);
-  for (const line of toLines) toByKey.set(groupKey(line), line);
+  for (const rawLine of fromLines) {
+    if (typeof rawLine.materialId !== "string") {
+      throw new Error("Verim karşılaştırma grubu açık malzeme kimliği gerektirir.");
+    }
+    const line = rawLine as ProjectQuoteRevisionMaterialYieldGroupLineSnapshot;
+    fromByKey.set(groupKey(line), line);
+  }
+  for (const rawLine of toLines) {
+    if (typeof rawLine.materialId !== "string") {
+      throw new Error("Verim karşılaştırma grubu açık malzeme kimliği gerektirir.");
+    }
+    const line = rawLine as ProjectQuoteRevisionMaterialYieldGroupLineSnapshot;
+    toByKey.set(groupKey(line), line);
+  }
 
   const keys = [...new Set([...fromByKey.keys(), ...toByKey.keys()])];
   keys.sort((leftKey, rightKey) => {
