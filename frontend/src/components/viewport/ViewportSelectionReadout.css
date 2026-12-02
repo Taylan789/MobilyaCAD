@@ -404,3 +404,64 @@
     color: CanvasText;
   }
 }
+
+
+/* UI-VIEWPORT-SELECTION-PARENT-CONTEXT-002 — preserve the selected part's owning furniture in mid-wide viewport HUDs. */
+@container viewport-hud (min-width: 421px) and (max-width: 520px) {
+  .cad-viewport-selection-readout {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    align-items: center;
+    gap: 4px 8px;
+    padding: 6px 8px;
+  }
+
+  .cad-viewport-selection-readout__kind {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .cad-viewport-selection-readout__name {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+  }
+
+  .cad-viewport-selection-readout__parent {
+    display: block;
+    min-width: 0;
+    max-width: 100%;
+    grid-column: 2;
+    grid-row: 2;
+    margin: 0;
+    padding-top: 3px;
+    border-top: 1px solid rgba(116, 151, 173, .2);
+    color: #a9bdc9;
+    font-size: 7px;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+    text-overflow: clip;
+    white-space: normal;
+  }
+
+  .cad-viewport-selection-readout__parent::before {
+    display: inline-block;
+    margin-right: 5px;
+    content: "ÜST ÖĞE";
+    color: #7f98a7;
+    font-size: 6px;
+    font-weight: 760;
+    letter-spacing: .09em;
+  }
+}
+
+@media (forced-colors: active) {
+  .cad-viewport-selection-readout__parent {
+    border-top-color: CanvasText;
+  }
+
+  .cad-viewport-selection-readout__parent::before {
+    color: CanvasText;
+  }
+}
