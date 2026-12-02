@@ -5727,7 +5727,7 @@ Sonraki küçük görevler:
 
 ## DOM-316 — Quote snapshot yield provenance acceptance
 
-Durum: IMPLEMENTED; initial exact-SHA QA found TS2352 in the explicit production-result type assertion. Correction committed; corrected-SHA CI/QA/Pages verification pending.
+Durum: VERIFIED AND DEPLOYED — correction [d5662d1](https://github.com/Taylan789/MobilyaCAD/commit/d5662d1506ee2890f2bb5853e40f0583109a1b5c); CI [#46809055477](https://github.com/Taylan789/MobilyaCAD/actions/runs/46809055477), QA [#46809055319](https://github.com/Taylan789/MobilyaCAD/actions/runs/46809055319), Pages [#46809055399](https://github.com/Taylan789/MobilyaCAD/actions/runs/46809055399) SUCCESS. QA 1040/1040 shared-domain tests, strict TypeScript, lint 36 warnings/0 errors, production build and audit 0 vulnerabilities; Pages exact SHA deployed.
 
 Kullanıcı akışı: Kullanıcı teklif için açık malzeme verim yüzdeleri girdiğinde, MobilyaCAD yalnızca güncel proje üretim sonucundaki malzeme grupları, Part kimlikleri ve net alanla tam eşleşen verim özetini teklif snapshot'ına kabul eder. Verim girdisi hiç verilmezse mevcut net tüketim fiyatlaması değişmeden kalır.
 

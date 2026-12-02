@@ -3975,3 +3975,13 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Observed Actions:** [CI #46808897279](https://github.com/Taylan789/MobilyaCAD/actions/runs/46808897279) SUCCESS; [QA #46808897278](https://github.com/Taylan789/MobilyaCAD/actions/runs/46808897278) FAILURE at strict shared-domain TypeScript. Unit tests and shared-domain tests passed before the type-check step. The exact error was TS2352 at projectQuotePricingSnapshot.ts:703: Record<string, unknown> could not be asserted directly as CabinetProjectProductionResult. The Pages build job succeeded but its required CI+QA gate was still waiting; no deployment is claimed.
 - **Correction:** add an explicit unknown intermediate to the type assertion; no runtime behavior or public API changes. Corrected-SHA Actions are pending.
 - **Next:** confirm corrected SHA strict type-check, full QA, production build/audit and Pages gate before marking DOM-316 verified.
+
+
+## 2 Aralık 2026 07:21 TRT — DOM-316 VERIFIED AND DEPLOYED
+
+- **Final code SHA:** [d5662d1506ee2890f2bb5853e40f0583109a1b5c](https://github.com/Taylan789/MobilyaCAD/commit/d5662d1506ee2890f2bb5853e40f0583109a1b5c) on dev/github-work.
+- **CI:** [#46809055477](https://github.com/Taylan789/MobilyaCAD/actions/runs/46809055477) SUCCESS — TypeScript/production build and lint completed.
+- **QA:** [#46809055319](https://github.com/Taylan789/MobilyaCAD/actions/runs/46809055319) SUCCESS — 1040/1040 shared-domain tests passed; strict shared-domain TypeScript passed; lint 36 existing warnings/0 errors; production build passed; production-only npm audit found 0 vulnerabilities.
+- **Test site:** [Pages deployment #46809055399](https://github.com/Taylan789/MobilyaCAD/actions/runs/46809055399) SUCCESS. Deploy log confirms pages_build_version=d5662d1506ee2890f2bb5853e40f0583109a1b5c at https://taylan789.github.io/MobilyaCAD/.
+- **Correction trail:** initial commit 4015bcc CI passed but QA caught TS2352; the cast was corrected with an explicit unknown intermediate, then the corrected exact SHA passed all checks. The first Pages run was gated and failed, so no broken build was published.
+- **Next:** DOM-317 — add explicit Part quantity provenance to a versioned material-yield JSON contract while preserving v1 compatibility; UI-owned INT-003, specialist-owned INT-002/PERF-001 and read-only QA-003 remain separate.
