@@ -491,7 +491,7 @@ test("DOM-283: quote comparisons preserve Part provenance across material-group 
     assert.equal(serialized.status, "ready", serialized.diagnostics.join("; "));
     assert.ok(serialized.json);
     const envelope = JSON.parse(serialized.json);
-    assert.equal(envelope.schemaVersion, 5);
+    assert.equal(envelope.schemaVersion, 6);
     const parsed = parseProjectQuoteRevisionComparisonFile(serialized.json);
     assert.equal(parsed.status, "ready", parsed.diagnostics.join("; "));
     assert.deepEqual(parsed.comparison, result.comparison);
@@ -510,7 +510,7 @@ test("DOM-283: quote comparisons preserve Part provenance across material-group 
 });
 
 
-test("DOM-284: project JSON v2 restore preserves reassigned Part provenance across non-adjacent quote comparisons and JSON v5", () => {
+test("DOM-284: project JSON v2 restore preserves reassigned Part provenance across non-adjacent quote comparisons and JSON v6", () => {
   const sharedFurnitureId = "dom-284-reassigned-cabinet";
   const beforeGroup = {
     furnitureId: sharedFurnitureId,
@@ -702,10 +702,10 @@ test("DOM-284: project JSON v2 restore preserves reassigned Part provenance acro
   assert.equal(serialized.status, "ready", serialized.diagnostics.join("; "));
   assert.ok(serialized.json);
   const envelope = JSON.parse(serialized.json);
-  assert.equal(envelope.schemaVersion, 5);
+  assert.equal(envelope.schemaVersion, 6);
   const parsed = parseProjectQuoteRevisionComparisonFile(serialized.json);
   assert.equal(parsed.status, "ready", parsed.diagnostics.join("; "));
-  assert.equal(parsed.file?.schemaVersion, 5);
+  assert.equal(parsed.file?.schemaVersion, 6);
   assert.deepEqual(parsed.comparison, comparison);
   assert.deepEqual(parsed.comparison?.materialYieldComparison?.from?.materialYield, beforeYield);
   assert.deepEqual(parsed.comparison?.materialYieldComparison?.to?.materialYield, afterYield);
@@ -895,7 +895,7 @@ test("DOM-285: project JSON v2 restore preserves multi-material yield group tran
   assert.equal(serialized.status, "ready", serialized.diagnostics.join("; "));
   assert.ok(serialized.json);
   const envelope = JSON.parse(serialized.json);
-  assert.equal(envelope.schemaVersion, 5);
+  assert.equal(envelope.schemaVersion, 6);
   const parsed = parseProjectQuoteRevisionComparisonFile(serialized.json);
   assert.equal(parsed.status, "ready", parsed.diagnostics.join("; "));
   assert.deepEqual(parsed.comparison, comparison);

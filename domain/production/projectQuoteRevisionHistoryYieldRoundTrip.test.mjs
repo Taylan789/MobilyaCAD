@@ -660,7 +660,7 @@ test("DOM-281: project-restored quote comparisons preserve explicit yield assump
   assert.equal(serialized.status, "ready", serialized.diagnostics.join("; "));
   assert.ok(serialized.json);
   const envelope = JSON.parse(serialized.json);
-  assert.equal(envelope.schemaVersion, 5);
+  assert.equal(envelope.schemaVersion, 6);
   const parsed = parseProjectQuoteRevisionComparisonFile(serialized.json);
   assert.equal(parsed.status, "ready", parsed.diagnostics.join("; "));
   assert.deepEqual(parsed.comparison, yieldToYield.comparison);
