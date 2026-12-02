@@ -29,6 +29,9 @@ type TransformAxisFieldProps = {
   value: string;
   error?: string;
   dirty: boolean;
+  "data-dirty"?: string;
+  "aria-invalid": boolean;
+  "aria-errormessage"?: string;
   onDraftChange: (axis: Axis, value: string) => void;
   onCommit: (axis: Axis, index: number) => void;
 };
@@ -38,13 +41,19 @@ function TransformAxisField({
   value,
   error,
   dirty,
+  "data-dirty": fieldDirty,
+  "aria-invalid": invalid,
+  "aria-errormessage": errorMessage,
   onDraftChange,
   onCommit,
 }: TransformAxisFieldProps) {
   const inputId = `furniture-position-${axis.key}`;
 
   return (
-    <div className={`cad-field min-w-0 cad-transform-axis-field cad-transform-axis-field--${axis.key}`}>
+    <div
+      className={`cad-field min-w-0 cad-transform-axis-field cad-transform-axis-field--${axis.key}`}
+      data-dirty={fieldDirty}
+    >
       <Label
         htmlFor={inputId}
         className="cad-transform-axis-label mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground"
@@ -60,8 +69,8 @@ function TransformAxisField({
           step="0.1"
           value={value}
           aria-describedby="furniture-position-help"
-          aria-invalid={Boolean(error)}
-          aria-errormessage={error ? `furniture-position-${axis.key}-error` : undefined}
+          aria-invalid={invalid}
+          aria-errormessage={errorMessage}
           aria-label={`${axis.label} ekseni konumu, milimetre`}
           data-dirty={dirty ? "true" : undefined}
           className="cad-transform-axis-input min-w-0 font-mono tabular-nums"
@@ -224,8 +233,10 @@ export function FurnitureTransformFields({
             key={axis.key}
             axis={axis}
             value={positionDraft[axis.key]}
-            error={positionErrors[axis.key]}
             dirty={positionDirtyAxes[axis.key]}
+            data-dirty={positionDirtyAxes[axis.key] ? "true" : undefined}
+            aria-invalid={Boolean(positionErrors[axis.key])}
+            aria-errormessage={positionErrors[axis.key] ? `furniture-position-${axis.key}-error` : undefined}
             onDraftChange={updatePositionDraft}
             onCommit={commitAxis}
           />
@@ -239,8 +250,10 @@ export function FurnitureTransformFields({
             key={axis.key}
             axis={axis}
             value={positionDraft[axis.key]}
-            error={positionErrors[axis.key]}
             dirty={positionDirtyAxes[axis.key]}
+            data-dirty={positionDirtyAxes[axis.key] ? "true" : undefined}
+            aria-invalid={Boolean(positionErrors[axis.key])}
+            aria-errormessage={positionErrors[axis.key] ? `furniture-position-${axis.key}-error` : undefined}
             onDraftChange={updatePositionDraft}
             onCommit={commitAxis}
           />
