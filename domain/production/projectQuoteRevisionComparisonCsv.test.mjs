@@ -7,6 +7,7 @@ import {
   PROJECT_QUOTE_REVISION_COMPARISON_FILE_MAX_BYTES,
   PROJECT_QUOTE_REVISION_COMPARISON_MAX_LINE_CHANGES
 } from "./projectQuoteRevisionComparisonFile.ts";
+import { compareProjectQuoteRevisionMaterialYieldGroups } from "./projectQuoteRevision.ts";
 import {
   parseProjectQuoteRevisionComparisonCsv,
   PROJECT_QUOTE_REVISION_COMPARISON_CSV_COLUMNS,
@@ -179,7 +180,99 @@ function readyComparisonResult() {
   };
 }
 
-test("CSV v4 preserves catalog identity and blocks partial or mismatched metadata", () => {
+function materialYieldBasisSnapshot(schemaVersion, partIds, totalQuantity, netAreaM2) {
+  const yieldPercent = 80;
+  const grossAreaM2 = netAreaM2 * 1.25;
+  const line = {
+    material: "MDF Lam 18",
+    materialId: "mdf-18",
+    thicknessMm: 18,
+    partIds,
+    ...(schemaVersion === 2 ? { totalQuantity } : {}),
+    netAreaM2,
+    status: "ready",
+    yieldPercent,
+    grossAreaM2,
+    wasteAreaM2: grossAreaM2 - netAreaM2
+  };
+  return {
+    basis: "net-consumption",
+    materialCostBasisSchemaVersion: 3,
+    materialYield: {
+      schemaVersion,
+      inputs: [{ materialId: "mdf-18", thicknessMm: 18, yieldPercent }],
+      summary: {
+        status: "ready",
+        lineCount: 1,
+        configuredLineCount: 1,
+        unconfiguredLineCount: 0,
+        lines: [line],
+        totalNetAreaM2: netAreaM2,
+        totalGrossAreaM2: grossAreaM2,
+        totalWasteAreaM2: grossAreaM2 - netAreaM2,
+        diagnostics: []
+      }
+    }
+  };
+}
+
+test("CSV v5 carries strict yield-group rows and preserves legacy unknown quantity", () => {
+  const original = readyComparisonResult();
+  const from = materialYieldBasisSnapshot(1, ["part-a"], undefined, 1);
+  const to = materialYieldBasisSnapshot(2, ["part-a", "part-b"], 2, 1.5);
+  original.comparison.materialYieldComparison = {
+    from,
+    to,
+    groupChanges: compareProjectQuoteRevisionMaterialYieldGroups(from, to)
+  };
+
+  const serialized = serializeProjectQuoteRevisionComparisonCsv(original);
+  assert.equal(serialized.status, "ready", serialized.diagnostics.join("; "));
+  assert.ok(serialized.csv);
+  assert.equal(PROJECT_QUOTE_REVISION_COMPARISON_CSV_VERSION, 5);
+  const records = parseCsvRecordsForTest(serialized.csv);
+  const header = records[0];
+  const basisIndex = header.indexOf("yieldBasisJson");
+  const groupIndex = header.indexOf("yieldGroupJson");
+  const groupRows = records.filter(row => row[2] === "yield-group");
+  assert.ok(basisIndex >= 0);
+  assert.ok(groupIndex >= 0);
+  assert.equal(groupRows.length, 1);
+  assert.notEqual(records[1][basisIndex], "");
+  assert.notEqual(groupRows[0][groupIndex], "");
+
+  const parsed = parseProjectQuoteRevisionComparisonCsv(serialized.csv);
+  assert.equal(parsed.status, "ready", parsed.diagnostics.join("; "));
+  assert.equal(parsed.formatVersion, 5);
+  assert.deepEqual(parsed.comparison, original.comparison);
+  const parsedYield = parsed.comparison.materialYieldComparison;
+  assert.equal(parsedYield.from.materialYield.schemaVersion, 1);
+  assert.equal(Object.hasOwn(parsedYield.from.materialYield.summary.lines[0], "totalQuantity"), false);
+  assert.equal(parsedYield.groupChanges[0].totalQuantityDelta, null);
+  assert.ok(parsedYield.groupChanges[0].changedFields.includes("totalQuantityAvailability"));
+
+  const duplicateRows = records.map(row => [...row]);
+  const duplicateIndex = duplicateRows.findIndex(row => row[2] === "yield-group");
+  duplicateRows[duplicateIndex][groupIndex] = '{"type":"changed","type":"removed"}';
+  const duplicateCsv = "\uFEFF" + duplicateRows.map(row => row.map(encodeCsvCellForTest).join(",")).join("\r\n") + "\r\n";
+  const duplicateParsed = parseProjectQuoteRevisionComparisonCsv(duplicateCsv);
+  assert.equal(duplicateParsed.status, "blocked");
+  assert.equal(duplicateParsed.comparison, null);
+  assert.match(duplicateParsed.diagnostics[0], /yinelenen JSON anahtarı/i);
+
+  const alteredRows = records.map(row => [...row]);
+  const alteredIndex = alteredRows.findIndex(row => row[2] === "yield-group");
+  const alteredGroup = JSON.parse(alteredRows[alteredIndex][groupIndex]);
+  alteredGroup.totalQuantityDelta = 7;
+  alteredRows[alteredIndex][groupIndex] = JSON.stringify(alteredGroup);
+  const alteredCsv = "\uFEFF" + alteredRows.map(row => row.map(encodeCsvCellForTest).join(",")).join("\r\n") + "\r\n";
+  const alteredParsed = parseProjectQuoteRevisionComparisonCsv(alteredCsv);
+  assert.equal(alteredParsed.status, "blocked");
+  assert.equal(alteredParsed.comparison, null);
+  assert.match(alteredParsed.diagnostics[0], /Verim grubu farkları doğrulanmış/i);
+});
+
+test("CSV v5 preserves catalog identity and blocks partial or mismatched metadata", () => {
   const original = readyComparisonResult();
   const materialChange = original.comparison.lineChanges[0];
   for (const line of [materialChange.from, materialChange.to]) {
@@ -195,10 +288,10 @@ test("CSV v4 preserves catalog identity and blocks partial or mismatched metadat
   const serialized = serializeProjectQuoteRevisionComparisonCsv(original);
   assert.equal(serialized.status, "ready", serialized.diagnostics.join("; "));
   assert.ok(serialized.csv);
-  assert.equal(PROJECT_QUOTE_REVISION_COMPARISON_CSV_VERSION, 4);
+  assert.equal(PROJECT_QUOTE_REVISION_COMPARISON_CSV_VERSION, 5);
   assert.match(serialized.csv, /"fromResourceType","toResourceType","fromResourceId","toResourceId","fromResourceUnit","toResourceUnit"/);
   assert.match(serialized.csv, /"fromHardwareId","toHardwareId","fromHardwareUnit","toHardwareUnit","fromHardwareFurnitureIds","toHardwareFurnitureIds","fromHardwareSourceReferences","toHardwareSourceReferences"/);
-  assert.match(serialized.csv, /"MobilyaCADQuoteRevisionComparisonCsv","4","line"/);
+  assert.match(serialized.csv, /"MobilyaCADQuoteRevisionComparisonCsv","5","line"/);
   const parsed = parseProjectQuoteRevisionComparisonCsv(serialized.csv);
   assert.equal(parsed.status, "ready", parsed.diagnostics.join("; "));
   assert.deepEqual(parsed.comparison, original.comparison);
@@ -221,7 +314,7 @@ test("CSV v4 preserves catalog identity and blocks partial or mismatched metadat
   assert.match(mismatchResult.diagnostics[0], /katalog kaynak/i);
 });
 
-test("CSV v4 has stable columns and round-trips exact comparison metadata", () => {
+test("CSV v5 has stable columns and round-trips exact comparison metadata", () => {
   const original = readyComparisonResult();
   const serialized = serializeProjectQuoteRevisionComparisonCsv(original);
   assert.equal(serialized.status, "ready");
@@ -229,11 +322,11 @@ test("CSV v4 has stable columns and round-trips exact comparison metadata", () =
   assert.ok(serialized.csv.startsWith("\uFEFF"));
   const header = PROJECT_QUOTE_REVISION_COMPARISON_CSV_COLUMNS.map((column => '"' + column + '"')).join(",");
   assert.ok(serialized.csv.slice(1).startsWith(header + "\r\n"));
-  assert.equal(serialized.csv.split('"MobilyaCADQuoteRevisionComparisonCsv","4","line"').length - 1, 9);
+  assert.equal(serialized.csv.split('"MobilyaCADQuoteRevisionComparisonCsv","5","line"').length - 1, 9);
 
   const parsed = parseProjectQuoteRevisionComparisonCsv(serialized.csv);
   assert.equal(parsed.status, "ready");
-  assert.equal(parsed.formatVersion, 4);
+  assert.equal(parsed.formatVersion, 5);
   assert.equal(Object.keys(parsed).includes("formatVersion"), false);
   assert.deepEqual(parsed.comparison, original.comparison);
   assert.equal(parsed.comparison?.currencyCode, "TRY");
@@ -264,7 +357,7 @@ test("DOM-104 repeated CSV exports are byte-stable and round-trip without mutati
   for (const csv of csvs) {
     const parsed = parseProjectQuoteRevisionComparisonCsv(csv);
     assert.equal(parsed.status, "ready", parsed.diagnostics.join("; "));
-    assert.equal(parsed.formatVersion, 4);
+    assert.equal(parsed.formatVersion, 5);
     assert.deepEqual(parsed.comparison, comparisonSnapshot);
   }
   assert.deepEqual(original.comparison, comparisonSnapshot);
@@ -523,16 +616,16 @@ function hardwareBOMComparisonResult() {
   result.comparison.categoryDeltasMinor.hardware = 50;
   return result;
 }
-test("DOM-126d CSV v4 round-trips hardware BOM provenance and rejects partial or unsorted metadata", () => {
+test("DOM-126d CSV v5 round-trips hardware BOM provenance and rejects partial or unsorted metadata", () => {
   const original = hardwareBOMComparisonResult();
   const serialized = serializeProjectQuoteRevisionComparisonCsv(original);
   assert.equal(serialized.status, "ready", serialized.diagnostics.join("; "));
   assert.ok(serialized.csv);
-  assert.equal(PROJECT_QUOTE_REVISION_COMPARISON_CSV_VERSION, 4);
+  assert.equal(PROJECT_QUOTE_REVISION_COMPARISON_CSV_VERSION, 5);
   assert.match(serialized.csv, /"fromHardwareId","toHardwareId","fromHardwareUnit","toHardwareUnit","fromHardwareFurnitureIds","toHardwareFurnitureIds","fromHardwareSourceReferences","toHardwareSourceReferences"/);
   const parsed = parseProjectQuoteRevisionComparisonCsv(serialized.csv);
   assert.equal(parsed.status, "ready", parsed.diagnostics.join("; "));
-  assert.equal(parsed.formatVersion, 4);
+  assert.equal(parsed.formatVersion, 5);
   assert.deepEqual(parsed.comparison, original.comparison);
   assert.equal(Object.keys(parsed).includes("formatVersion"), false);
 
@@ -592,7 +685,7 @@ test("legacy CSV v3 still round-trips resource identity without hardware BOM col
 
 function toLegacyV1Csv(csv) {
   const records = parseCsvRecordsForTest(csv);
-  const legacyColumnCount = PROJECT_QUOTE_REVISION_COMPARISON_CSV_COLUMNS.length - 26;
+  const legacyColumnCount = PROJECT_QUOTE_REVISION_COMPARISON_CSV_COLUMNS.length - 28;
   return records.map((row, index) => {
     if (index > 0) row[1] = "1";
     return row.slice(0, legacyColumnCount).map(encodeCsvCellForTest).join(",");
@@ -601,7 +694,7 @@ function toLegacyV1Csv(csv) {
 
 function toLegacyV2Csv(csv) {
   const records = parseCsvRecordsForTest(csv);
-  const legacyColumnCount = PROJECT_QUOTE_REVISION_COMPARISON_CSV_COLUMNS.length - 14;
+  const legacyColumnCount = PROJECT_QUOTE_REVISION_COMPARISON_CSV_COLUMNS.length - 16;
   return records.map((row, index) => {
     if (index > 0) row[1] = "2";
     return row.slice(0, legacyColumnCount).map(encodeCsvCellForTest).join(",");
@@ -611,14 +704,35 @@ function toLegacyV2Csv(csv) {
 
 function toLegacyV3Csv(csv) {
   const records = parseCsvRecordsForTest(csv);
-  const legacyColumnCount = PROJECT_QUOTE_REVISION_COMPARISON_CSV_COLUMNS.length - 8;
+  const legacyColumnCount = PROJECT_QUOTE_REVISION_COMPARISON_CSV_COLUMNS.length - 10;
   return records.map((row, index) => {
     if (index > 0) row[1] = "3";
     return row.slice(0, legacyColumnCount).map(encodeCsvCellForTest).join(",");
   }).join("\r\n") + "\r\n";
 }
 
-test("DOM-072 CSV v4 round-trip preserves roll count, lengths and source references", () => {
+function toLegacyV4Csv(csv) {
+  const records = parseCsvRecordsForTest(csv).filter((row, index) => index === 0 || row[2] !== "yield-group");
+  const legacyColumnCount = PROJECT_QUOTE_REVISION_COMPARISON_CSV_COLUMNS.length - 2;
+  return records.map((row, index) => {
+    if (index > 0) row[1] = "4";
+    return row.slice(0, legacyColumnCount).map(encodeCsvCellForTest).join(",");
+  }).join("\r\n") + "\r\n";
+}
+
+test("legacy CSV v4 remains readable after the v5 yield-group extension", () => {
+  const original = readyComparisonResult();
+  const current = serializeProjectQuoteRevisionComparisonCsv(original);
+  assert.equal(current.status, "ready", current.diagnostics.join("; "));
+  const legacy = toLegacyV4Csv(current.csv);
+  const parsed = parseProjectQuoteRevisionComparisonCsv(legacy);
+  assert.equal(parsed.status, "ready", parsed.diagnostics.join("; "));
+  assert.equal(parsed.formatVersion, 4);
+  assert.deepEqual(parsed.comparison, original.comparison);
+  assert.doesNotMatch(legacy.split("\r\n", 1)[0], /yieldBasisJson|yieldGroupJson/);
+});
+
+test("DOM-072 CSV v5 round-trip preserves roll count, lengths and source references", () => {
   const original = readyComparisonResult();
   const from = {
     category: "material", description: "PVC rulo satın alımı", quantity: 1, unit: "rulo",
@@ -702,7 +816,7 @@ test("DOM-072 legacy CSV v1 without roll metadata remains readable", () => {
 });
 
 
-test("DOM-100 JSON v2 and CSV v4 preserve comparison data across cross-format round-trips and fail closed", () => {
+test("DOM-100 JSON v2 and CSV v5 preserve comparison data across cross-format round-trips and fail closed", () => {
   const original = readyComparisonResult();
   for (const line of [original.comparison.lineChanges[0].from, original.comparison.lineChanges[0].to]) {
     line.resourceType = "material";
@@ -728,7 +842,7 @@ test("DOM-100 JSON v2 and CSV v4 preserve comparison data across cross-format ro
   });
   assert.equal(csvExport.status, "ready", csvExport.diagnostics.join("; "));
   assert.ok(csvExport.csv);
-  assert.equal(PROJECT_QUOTE_REVISION_COMPARISON_CSV_VERSION, 4);
+  assert.equal(PROJECT_QUOTE_REVISION_COMPARISON_CSV_VERSION, 5);
   const csvImport = parseProjectQuoteRevisionComparisonCsv(csvExport.csv);
   assert.equal(csvImport.status, "ready", csvImport.diagnostics.join("; "));
   assert.deepEqual(csvImport.comparison, original.comparison);
@@ -740,7 +854,7 @@ test("DOM-100 JSON v2 and CSV v4 preserve comparison data across cross-format ro
   assert.deepEqual(finalJsonImport.comparison, original.comparison);
 
   const corruptedCsv = csvExport.csv.replaceAll(
-    '"MobilyaCADQuoteRevisionComparisonCsv","4","line"',
+    '"MobilyaCADQuoteRevisionComparisonCsv","5","line"',
     '"MobilyaCADQuoteRevisionComparisonCsv","5","line"'
   );
   assert.notEqual(corruptedCsv, csvExport.csv);
@@ -830,7 +944,7 @@ test("DOM-102 CSV v2 round-trip preserves roll metadata without resource columns
   assert.equal(rollChange.to.resourceType, undefined);
 });
 
-test("DOM-102 CSV v4 blocks partial resource identity metadata without partial comparison", () => {
+test("DOM-102 CSV v5 blocks partial resource identity metadata without partial comparison", () => {
   const original = readyComparisonResult();
   const materialChange = original.comparison.lineChanges[0];
   for (const line of [materialChange.from, materialChange.to]) {
@@ -912,7 +1026,7 @@ test("DOM-102 legacy CSV v1/v2 intentionally omit catalog identity but retain li
 });
 
 
-test("DOM-105/106 legacy CSV v1/v2 imports preserve supported metadata across canonical CSV v4 and JSON round-trips", () => {
+test("DOM-105/106 legacy CSV v1/v2 imports preserve supported metadata across canonical CSV v5 and JSON round-trips", () => {
   const version1Source = readyComparisonResult();
   const version2Source = readyComparisonResult();
 
@@ -1022,7 +1136,7 @@ test("DOM-105/106 legacy CSV v1/v2 imports preserve supported metadata across ca
     }
 
     const canonical = serializeProjectQuoteRevisionComparisonCsv(imported);
-    assert.equal(canonical.status, "ready", "canonical v4 from legacy v" + legacy.version + ": " + canonical.diagnostics.join("; "));
+    assert.equal(canonical.status, "ready", "canonical v5 from legacy v" + legacy.version + ": " + canonical.diagnostics.join("; "));
     assert.ok(canonical.csv);
     assert.ok(canonical.csv.startsWith("\uFEFF"));
     assert.ok(canonical.csv.endsWith("\r\n"));
@@ -1039,7 +1153,7 @@ test("DOM-105/106 legacy CSV v1/v2 imports preserve supported metadata across ca
 
     const canonicalParsed = parseProjectQuoteRevisionComparisonCsv(canonical.csv);
     assert.equal(canonicalParsed.status, "ready", canonicalParsed.diagnostics.join("; "));
-    assert.equal(canonicalParsed.formatVersion, 4);
+    assert.equal(canonicalParsed.formatVersion, 5);
     assert.deepEqual(canonicalParsed.comparison, importedSnapshot);
 
     const jsonV2 = serializeProjectQuoteRevisionComparisonFile({
@@ -1064,11 +1178,11 @@ test("DOM-105/106 legacy CSV v1/v2 imports preserve supported metadata across ca
       comparison: jsonParsed.comparison,
       diagnostics: []
     });
-    assert.equal(csvAfterJson.status, "ready", "CSV v4 after JSON v2 from legacy v" + legacy.version + ": " + csvAfterJson.diagnostics.join("; "));
+    assert.equal(csvAfterJson.status, "ready", "CSV v5 after JSON v2 from legacy v" + legacy.version + ": " + csvAfterJson.diagnostics.join("; "));
     assert.ok(csvAfterJson.csv);
     const finalCsvParsed = parseProjectQuoteRevisionComparisonCsv(csvAfterJson.csv);
     assert.equal(finalCsvParsed.status, "ready", finalCsvParsed.diagnostics.join("; "));
-    assert.equal(finalCsvParsed.formatVersion, 4);
+    assert.equal(finalCsvParsed.formatVersion, 5);
     assert.deepEqual(finalCsvParsed.comparison, importedSnapshot);
   }
 });

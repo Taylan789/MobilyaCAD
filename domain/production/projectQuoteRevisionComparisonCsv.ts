@@ -1,3 +1,4 @@
+import { preflightJsonDuplicateObjectKeys } from "./jsonDuplicateKeyPreflight.ts";
 import {
   parseProjectQuoteRevisionComparisonFile,
   serializeProjectQuoteRevisionComparisonFile,
@@ -8,11 +9,13 @@ import type {
   ProjectQuoteCostCategory,
   ProjectQuoteRevisionComparison,
   ProjectQuoteRevisionCostLineSnapshot,
-  ProjectQuoteRevisionLineChange
+  ProjectQuoteRevisionLineChange,
+  ProjectQuoteRevisionMaterialYieldBasisSnapshot,
+  ProjectQuoteRevisionMaterialYieldGroupChange
 } from "./projectQuoteRevision.ts";
 
 export const PROJECT_QUOTE_REVISION_COMPARISON_CSV_FORMAT = "MobilyaCADQuoteRevisionComparisonCsv" as const;
-export const PROJECT_QUOTE_REVISION_COMPARISON_CSV_VERSION = 4 as const;
+export const PROJECT_QUOTE_REVISION_COMPARISON_CSV_VERSION = 5 as const;
 
 const legacyColumnsV1 = [
   "format", "formatVersion", "rowType", "projectId",
@@ -43,8 +46,10 @@ const hardwareBomColumns = [
   "fromHardwareFurnitureIds", "toHardwareFurnitureIds",
   "fromHardwareSourceReferences", "toHardwareSourceReferences"
 ] as const;
+const legacyColumnsV4 = [...legacyColumnsV3, ...hardwareBomColumns] as const;
+const yieldComparisonColumns = ["yieldBasisJson", "yieldGroupJson"] as const;
 export const PROJECT_QUOTE_REVISION_COMPARISON_CSV_COLUMNS = [
-  ...legacyColumnsV3, ...hardwareBomColumns
+  ...legacyColumnsV4, ...yieldComparisonColumns
 ] as const;
 
 export interface ProjectQuoteRevisionComparisonCsvSerializationResult {
@@ -56,7 +61,7 @@ export interface ProjectQuoteRevisionComparisonCsvSerializationResult {
 export interface ProjectQuoteRevisionComparisonCsvParseResult {
   status: "ready" | "blocked";
   /** CSV header version, available only on success; non-enumerable to preserve strict serializer compatibility. */
-  formatVersion?: 1 | 2 | 3 | 4;
+  formatVersion?: 1 | 2 | 3 | 4 | 5;
   comparison: ProjectQuoteRevisionComparison | null;
   diagnostics: readonly string[];
 }
@@ -69,16 +74,18 @@ const columnIndex = new Map<string, number>(columns.map((column, index) => [colu
 const legacyColumnIndexV1 = new Map<string, number>(legacyColumnsV1.map((column, index) => [column, index] as const));
 const legacyColumnIndexV2 = new Map<string, number>(legacyColumnsV2.map((column, index) => [column, index] as const));
 const legacyColumnIndexV3 = new Map<string, number>(legacyColumnsV3.map((column, index) => [column, index] as const));
-const lineColumns = columns.slice(15);
+const legacyColumnIndexV4 = new Map<string, number>(legacyColumnsV4.map((column, index) => [column, index] as const));
+const lineColumns = columns.slice(15, -yieldComparisonColumns.length);
+const maximumYieldGroupChanges = 10_000;
 const sideRequiredFields = [
   "Description", "Quantity", "Unit", "UnitPriceMinor", "LineTotalMinor",
   "LineCurrencyCode", "SourceType", "SourceId"
 ] as const;
-const maximumCsvRecords = 8 + PROJECT_QUOTE_REVISION_COMPARISON_MAX_LINE_CHANGES;
+const maximumCsvRecords = 8 + PROJECT_QUOTE_REVISION_COMPARISON_MAX_LINE_CHANGES + maximumYieldGroupChanges;
 const csvLineChangeLimitMessage = "CSV teklif satırı farkı " +
   PROJECT_QUOTE_REVISION_COMPARISON_MAX_LINE_CHANGES.toLocaleString("tr-TR") + " sınırını aşıyor.";
 
-type CsvRowType = "total" | "category" | "line";
+type CsvRowType = "total" | "category" | "line" | "yield-group";
 
 function blockedSerialization(message: string): ProjectQuoteRevisionComparisonCsvSerializationResult {
   return Object.freeze({ status: "blocked" as const, csv: null, diagnostics: Object.freeze([message]) });
@@ -231,7 +238,7 @@ function parseCsvRecords(csv: string): string[][] {
       row = [];
       field = "";
       afterQuote = false;
-      if (records.length > maximumCsvRecords) throw new Error(csvLineChangeLimitMessage);
+      if (records.length > maximumCsvRecords) throw new Error("CSV teklif karşılaştırma kayıt sınırını aşıyor.");
       continue;
     }
     field += char;
@@ -240,7 +247,7 @@ function parseCsvRecords(csv: string): string[][] {
   if (field.length > 0 || row.length > 0 || afterQuote) {
     row.push(field);
     records.push(row);
-    if (records.length > maximumCsvRecords) throw new Error(csvLineChangeLimitMessage);
+    if (records.length > maximumCsvRecords) throw new Error("CSV teklif karşılaştırma kayıt sınırını aşıyor.");
   }
   return records;
 }
@@ -256,6 +263,18 @@ function parseStringListCell(value: string, label: string): string[] {
   if (!Array.isArray(parsed) || parsed.some((item) => typeof item !== "string")) throw new Error(label + " JSON string listesi olmalıdır.");
   return parsed as string[];
 }
+function parseStrictJsonCell(value: string, label: string): unknown {
+  if (value === "") throw new Error(label + " boş olamaz.");
+  const preflight = preflightJsonDuplicateObjectKeys(value, 64);
+  if (preflight === "duplicate") throw new Error(label + " yinelenen JSON anahtarı içeriyor.");
+  if (preflight === "inconclusive") throw new Error(label + " güvenli JSON ön kontrolünden geçirilemedi.");
+  try {
+    return JSON.parse(value) as unknown;
+  } catch {
+    throw new Error(label + " geçerli JSON olmalıdır.");
+  }
+}
+
 function parseIntegerCell(value: string, label: string, minimum = Number.MIN_SAFE_INTEGER): number {
   if (!/^-?(?:0|[1-9]\d*)$/.test(value)) throw new Error(label + " tam sayı olmalıdır.");
   const number = Number(value);
@@ -286,7 +305,7 @@ function parseLineSide(
   side: "from" | "to",
   category: ProjectQuoteCostCategory,
   indexMap: Map<string, number>,
-  version: 1 | 2 | 3 | 4
+  version: 1 | 2 | 3 | 4 | 5
 ): ProjectQuoteRevisionCostLineSnapshot | null {
   const names = [
     side + "Description", side + "Quantity", side + "Unit", side + "UnitPriceMinor",
@@ -331,10 +350,10 @@ function parseLineSide(
   const resourceTypeCell = version >= 3 ? cell(row, side + "ResourceType", indexMap) : "";
   const resourceIdCell = version >= 3 ? cell(row, side + "ResourceId", indexMap) : "";
   const resourceUnitCell = version >= 3 ? cell(row, side + "ResourceUnit", indexMap) : "";
-  const hardwareIdCell = version === 4 ? cell(row, side + "HardwareId", indexMap) : "";
-  const hardwareUnitCell = version === 4 ? cell(row, side + "HardwareUnit", indexMap) : "";
-  const hardwareFurnitureIdsCell = version === 4 ? cell(row, side + "HardwareFurnitureIds", indexMap) : "";
-  const hardwareSourceReferencesCell = version === 4 ? cell(row, side + "HardwareSourceReferences", indexMap) : "";
+  const hardwareIdCell = version >= 4 ? cell(row, side + "HardwareId", indexMap) : "";
+  const hardwareUnitCell = version >= 4 ? cell(row, side + "HardwareUnit", indexMap) : "";
+  const hardwareFurnitureIdsCell = version >= 4 ? cell(row, side + "HardwareFurnitureIds", indexMap) : "";
+  const hardwareSourceReferencesCell = version >= 4 ? cell(row, side + "HardwareSourceReferences", indexMap) : "";
   const hardwareFurnitureIds = hardwareFurnitureIdsCell === "" ? undefined : parseStringListCell(hardwareFurnitureIdsCell, "CSV donanım mobilya ID alanı");
   const hardwareSourceReferences = hardwareSourceReferencesCell === "" ? undefined : parseStringListCell(hardwareSourceReferencesCell, "CSV donanım kaynak referansları");
   let furnitureIds: string[] | undefined;
@@ -388,17 +407,36 @@ export function serializeProjectQuoteRevisionComparisonCsv(
     return blockedSerialization(parsedFile.diagnostics[0] ?? "Teklif karşılaştırması CSV için doğrulanamadı.");
   }
   const comparison = parsedFile.comparison;
+  const yieldComparison = comparison.materialYieldComparison;
+  const hasYieldGroupChanges = yieldComparison !== undefined &&
+    Object.prototype.hasOwnProperty.call(yieldComparison, "groupChanges");
+  const yieldBasisJson = yieldComparison === undefined
+    ? ""
+    : JSON.stringify({
+        from: yieldComparison.from,
+        to: yieldComparison.to,
+        groupChangesPresent: hasYieldGroupChanges
+      });
   const records: unknown[][] = [
     [...columns],
-    [...metaValues(comparison, "total"), "", "", "", ...blankLineValues()]
+    [...metaValues(comparison, "total"), "", "", "", ...blankLineValues(), yieldBasisJson, ""]
   ];
   for (const category of categories) {
-    records.push([...metaValues(comparison, "category"), category, comparison.categoryDeltasMinor[category], "", ...blankLineValues()]);
+    records.push([...metaValues(comparison, "category"), category, comparison.categoryDeltasMinor[category], "", ...blankLineValues(), "", ""]);
   }
   for (const change of comparison.lineChanges) {
     const category = (change.from ?? change.to)?.category;
     if (category === undefined) return blockedSerialization("Teklif satır farkı kategorisi bulunmuyor.");
-    records.push([...metaValues(comparison, "line"), category, "", change.type, ...lineChangeValues(change.from, change.to)]);
+    records.push([...metaValues(comparison, "line"), category, "", change.type, ...lineChangeValues(change.from, change.to), "", ""]);
+  }
+  if (hasYieldGroupChanges) {
+    const groupChanges = yieldComparison?.groupChanges;
+    if (!Array.isArray(groupChanges) || groupChanges.length > maximumYieldGroupChanges) {
+      return blockedSerialization("Teklif malzeme verim grubu fark listesi geçersiz.");
+    }
+    for (const change of groupChanges) {
+      records.push([...metaValues(comparison, "yield-group"), "", "", "", ...blankLineValues(), "", JSON.stringify(change)]);
+    }
   }
   const csv = "\uFEFF" + records.map(csvRow).join("\r\n") + "\r\n";
   if (csv.length > PROJECT_QUOTE_REVISION_COMPARISON_FILE_MAX_BYTES ||
@@ -412,7 +450,7 @@ export function serializeProjectQuoteRevisionComparisonCsv(
   });
 }
 
-/** Parse strict v1/v2/v3/v4 CSV; reconstructed comparisons must pass the domain JSON validator. */
+/** Parse strict v1/v2/v3/v4/v5 CSV; reconstructed comparisons must pass the domain JSON validator. */
 export function parseProjectQuoteRevisionComparisonCsv(
   csvValue: unknown
 ): ProjectQuoteRevisionComparisonCsvParseResult {
@@ -421,17 +459,29 @@ export function parseProjectQuoteRevisionComparisonCsv(
     const records = parseCsvRecords(csvValue);
     if (records.length < 8) throw new Error("CSV genel toplam ve altı kategori satırını içermelidir.");
     const header = records[0];
-    const version: 1 | 2 | 3 | 4 = header.length === legacyColumnsV1.length && header.every((value, index) => value === legacyColumnsV1[index])
-    ? 1
-    : header.length === legacyColumnsV2.length && header.every((value, index) => value === legacyColumnsV2[index])
-    ? 2
-    : header.length === legacyColumnsV3.length && header.every((value, index) => value === legacyColumnsV3[index])
-    ? 3
-    : header.length === columns.length && header.every((value, index) => value === columns[index])
-    ? 4
-    : (() => { throw new Error("Teklif karşılaştırma CSV sütun başlığı desteklenen v1/v2/v3/v4 sözleşmesiyle uyuşmuyor."); })();
-    const indexMap = version === 1 ? legacyColumnIndexV1 : version === 2 ? legacyColumnIndexV2 : version === 3 ? legacyColumnIndexV3 : columnIndex;
-const lineColumnsForVersion = header.slice(15);
+    const version: 1 | 2 | 3 | 4 | 5 =
+      header.length === legacyColumnsV1.length && header.every((value, index) => value === legacyColumnsV1[index])
+        ? 1
+        : header.length === legacyColumnsV2.length && header.every((value, index) => value === legacyColumnsV2[index])
+          ? 2
+          : header.length === legacyColumnsV3.length && header.every((value, index) => value === legacyColumnsV3[index])
+            ? 3
+            : header.length === legacyColumnsV4.length && header.every((value, index) => value === legacyColumnsV4[index])
+              ? 4
+              : header.length === columns.length && header.every((value, index) => value === columns[index])
+                ? 5
+                : (() => { throw new Error("Teklif karşılaştırma CSV sütun başlığı desteklenen v1/v2/v3/v4/v5 sözleşmesiyle uyuşmuyor."); })();
+    const indexMap = version === 1
+      ? legacyColumnIndexV1
+      : version === 2
+        ? legacyColumnIndexV2
+        : version === 3
+          ? legacyColumnIndexV3
+          : version === 4
+            ? legacyColumnIndexV4
+            : columnIndex;
+    const lineColumnsForVersion = version === 5 ? header.slice(15, -yieldComparisonColumns.length) : header.slice(15);
+    const yieldColumnsForVersion = version === 5 ? [...yieldComparisonColumns] : [];
     for (const row of records.slice(1)) {
       if (row.length !== header.length) throw new Error("CSV satır sütun sayısı sözleşmeyle uyuşmuyor.");
       if (cell(row, "format", indexMap) !== PROJECT_QUOTE_REVISION_COMPARISON_CSV_FORMAT ||
@@ -441,11 +491,16 @@ const lineColumnsForVersion = header.slice(15);
     }
     const total = records[1];
     if (cell(total, "rowType", indexMap) !== "total") throw new Error("CSV ilk veri satırı genel toplam olmalıdır.");
-    requireBlank(total, ["category", "categoryDeltaMinor", "changeType", ...lineColumnsForVersion], "CSV genel toplam satırı", indexMap);
+    requireBlank(total, [
+      "category", "categoryDeltaMinor", "changeType", ...lineColumnsForVersion,
+      ...(version === 5 ? ["yieldGroupJson"] : [])
+    ], "CSV genel toplam satırı", indexMap);
     const metaNames = header.slice(0, 12).filter((name) => name !== "rowType");
     for (const row of records.slice(2)) {
       for (const name of metaNames) {
-        if (cell(row, name, indexMap) !== cell(total, name, indexMap)) throw new Error("CSV satır metadata'sı genel toplam satırıyla uyuşmuyor.");
+        if (cell(row, name, indexMap) !== cell(total, name, indexMap)) {
+          throw new Error("CSV satır metadata'sı genel toplam satırıyla uyuşmuyor.");
+        }
       }
     }
     const projectId = cell(total, "projectId", indexMap);
@@ -462,23 +517,58 @@ const lineColumnsForVersion = header.slice(15);
     const categoryDeltasMinor = {} as Record<ProjectQuoteCostCategory, number>;
     for (let index = 0; index < categories.length; index += 1) {
       const row = categoryRows[index];
-      if (row === undefined || cell(row, "rowType", indexMap) !== "category" || cell(row, "category", indexMap) !== categories[index]) {
+      if (row === undefined || cell(row, "rowType", indexMap) !== "category" ||
+          cell(row, "category", indexMap) !== categories[index]) {
         throw new Error("CSV kategori satırları sabit sıralı ve eksiksiz olmalıdır.");
       }
-      requireBlank(row, ["changeType", ...lineColumnsForVersion], "CSV kategori satırı", indexMap);
-      categoryDeltasMinor[categories[index]] = parseIntegerCell(cell(row, "categoryDeltaMinor", indexMap), categories[index] + " kategori farkı");
+      requireBlank(row, ["changeType", ...lineColumnsForVersion, ...yieldColumnsForVersion], "CSV kategori satırı", indexMap);
+      categoryDeltasMinor[categories[index]] = parseIntegerCell(
+        cell(row, "categoryDeltaMinor", indexMap),
+        categories[index] + " kategori farkı"
+      );
     }
-    const lineRows = records.slice(8);
-    if (lineRows.length > PROJECT_QUOTE_REVISION_COMPARISON_MAX_LINE_CHANGES) throw new Error(csvLineChangeLimitMessage);
+
+    const lineRows: string[][] = [];
+    const yieldGroupRows: string[][] = [];
+    let yieldGroupsStarted = false;
+    for (const row of records.slice(8)) {
+      const rowType = cell(row, "rowType", indexMap);
+      if (rowType === "line" && !yieldGroupsStarted) {
+        lineRows.push(row);
+      } else if (version === 5 && rowType === "yield-group") {
+        yieldGroupsStarted = true;
+        yieldGroupRows.push(row);
+      } else {
+        throw new Error("CSV kategori satırlarından sonra teklif satırları ve en sonda verim grubu satırları bulunmalıdır.");
+      }
+    }
+    if (lineRows.length > PROJECT_QUOTE_REVISION_COMPARISON_MAX_LINE_CHANGES) {
+      throw new Error(csvLineChangeLimitMessage);
+    }
+    if (yieldGroupRows.length > maximumYieldGroupChanges) {
+      throw new Error("CSV malzeme verim grubu farkı 10.000 sınırını aşıyor.");
+    }
     const lineChanges: ProjectQuoteRevisionLineChange[] = lineRows.map((row) => {
-      if (cell(row, "rowType", indexMap) !== "line") throw new Error("CSV kategori satırlarından sonra yalnızca teklif fark satırları bulunabilir.");
-      requireBlank(row, ["categoryDeltaMinor"], "CSV teklif fark satırı", indexMap);
+      requireBlank(row, ["categoryDeltaMinor", ...yieldColumnsForVersion], "CSV teklif fark satırı", indexMap);
       const category = cell(row, "category", indexMap) as ProjectQuoteCostCategory;
       const type = cell(row, "changeType", indexMap);
-      if (type !== "added" && type !== "removed" && type !== "changed") throw new Error("CSV satır fark türü desteklenmiyor.");
+      if (type !== "added" && type !== "removed" && type !== "changed") {
+        throw new Error("CSV satır fark türü desteklenmiyor.");
+      }
       const from = parseLineSide(row, "from", category, indexMap, version);
       const to = parseLineSide(row, "to", category, indexMap, version);
       return { type: type as ProjectQuoteRevisionLineChange["type"], from, to };
+    });
+
+    const yieldGroupChanges: ProjectQuoteRevisionMaterialYieldGroupChange[] = yieldGroupRows.map((row) => {
+      requireBlank(row, [
+        "category", "categoryDeltaMinor", "changeType", ...lineColumnsForVersion, "yieldBasisJson"
+      ], "CSV malzeme verim grubu satırı", indexMap);
+      const raw = parseStrictJsonCell(cell(row, "yieldGroupJson", indexMap), "CSV malzeme verim grubu farkı");
+      if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+        throw new Error("CSV malzeme verim grubu farkı nesne olmalıdır.");
+      }
+      return raw as ProjectQuoteRevisionMaterialYieldGroupChange;
     });
 
     const comparison: ProjectQuoteRevisionComparison = {
@@ -495,6 +585,32 @@ const lineColumnsForVersion = header.slice(15);
       categoryDeltasMinor,
       lineChanges
     };
+    if (version === 5) {
+      const yieldBasisJson = cell(total, "yieldBasisJson", indexMap);
+      if (yieldBasisJson === "") {
+        if (yieldGroupRows.length > 0) throw new Error("CSV verim grubu satırları için başlangıç/hedef verim temeli gereklidir.");
+      } else {
+        const rawBasis = parseStrictJsonCell(yieldBasisJson, "CSV malzeme verim endpoint metadata'sı");
+        if (typeof rawBasis !== "object" || rawBasis === null || Array.isArray(rawBasis)) {
+          throw new Error("CSV malzeme verim endpoint metadata'sı nesne olmalıdır.");
+        }
+        const basis = rawBasis as Record<string, unknown>;
+        const basisKeys = Object.keys(basis).sort();
+        if (basisKeys.length !== 3 || basisKeys.join(",") !== "from,groupChangesPresent,to" ||
+            typeof basis.groupChangesPresent !== "boolean") {
+          throw new Error("CSV malzeme verim endpoint metadata'sı tam ve geçerli olmalıdır.");
+        }
+        if (!basis.groupChangesPresent && yieldGroupRows.length > 0) {
+          throw new Error("Legacy verim karşılaştırması groupChanges satırı içeremez.");
+        }
+        comparison.materialYieldComparison = {
+          from: basis.from as ProjectQuoteRevisionMaterialYieldBasisSnapshot | null,
+          to: basis.to as ProjectQuoteRevisionMaterialYieldBasisSnapshot | null,
+          ...(basis.groupChangesPresent ? { groupChanges: yieldGroupChanges } : {})
+        } as NonNullable<ProjectQuoteRevisionComparison["materialYieldComparison"]>;
+      }
+    }
+
     const jsonValidation = serializeProjectQuoteRevisionComparisonFile({
       status: "ready",
       comparison,

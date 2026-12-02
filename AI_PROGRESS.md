@@ -4071,3 +4071,15 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Known limits:** This verifies domain JSON contracts, not the actual UI editor startup/new/save/open lifecycle, browser/CSV adapter fidelity, viewport p95/memory, nesting, supplier yield, CNC or physical workshop acceptance.
 - **Next:** DOM-322 — add versioned CSV representation and strict round-trip for material-yield groupChanges while preserving CSV v1-v4 compatibility; keep UI and specialist ownership separate.
 
+
+
+## 2 Aralık 2026 13:27 TRT — DOM-322 CSV v5 implementation
+
+- **Base HEAD:** 467f8b9acb06fb26a168a93a78d1591a1bdbc27d on dev/github-work.
+- **Commit SHA:** pending Git commit creation in this change set; exact SHA and Actions links will be added after the commit is created and verified.
+- **Delivery:** quote-comparison CSV advances from v4 to v5. The total row carries validated from/to yield-basis JSON metadata; each material/thickness groupChanges entry has a separate yield-group row. CSV v1-v4 headers remain readable.
+- **Safety:** JSON cells are duplicate-key preflighted before parsing; reconstructed comparisons pass the existing JSON v6 domain validator, which recomputes groupChanges from endpoint snapshots. Legacy nested v1 quantity stays absent and numeric delta stays null.
+- **Changed files:** domain/production/projectQuoteRevisionComparisonCsv.ts, domain/production/projectQuoteRevisionComparisonCsv.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md, AI_PROGRESS.md.
+- **Automatic checks:** new v5 round-trip, v1→v2 unknown quantity, duplicate-key rejection, group-delta tamper rejection and v4 compatibility regressions added. GitHub Actions exact-SHA CI/QA/Pages pending; no local or remote test result is claimed yet.
+- **Known limits:** UI/browser file adapter is not changed; viewport performance is NOT MEASURED; nesting, supplier yield and physical CNC/workshop acceptance are not claimed.
+- **Next:** DOM-323 — expand multi-group ordering and record/byte-limit boundary tests; keep INT-003 UI-owned and INT-002/PERF-001 specialist-owned.

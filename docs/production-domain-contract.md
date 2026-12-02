@@ -2864,3 +2864,13 @@ Frontend entegrasyon sözleşmesi: karşılaştırma paneli `materialYieldCompar
 - JSON v1 standalone history ve project-v2 envelope sürümleri değişmez; v1 adet bilgisi geriye dönük tahmin edilmez. JSON v6 parser farkları doğrulanmış endpoint snapshot'larından yeniden doğrular.
 - Bu test domain serializer/parser ve project-v2 domain envelope sınırını doğrular; gerçek editör startup/new/save/open yaşam döngüsü UI-owned INT-003 kapsamındadır. Browser/CSV adapter fidelity INT-002 specialist-owned kalır.
 - CNC, nesting, tedarikçi verimi veya fiziksel atölye doğrulaması iddia edilmez.
+
+
+## DOM-322 — Teklif karşılaştırma CSV v5: malzeme verim grubu farkları
+
+- Teklif karşılaştırma CSV sürümü v5, mevcut total/category/line satırlarını korur ve yieldBasisJson ile yieldGroupJson sütunlarını ekler.
+- Genel toplam satırındaki yieldBasisJson, doğrulanmış başlangıç/hedef malzeme maliyet temeli snapshot'larını ve groupChanges alanının var olup olmadığını taşır. Her malzeme/kalınlık farkı ayrı bir yield-group satırında taşınır; added/removed/changed satırları CSV kayıtlarında filtrelenebilir.
+- Her JSON hücresi JSON.parse öncesi duplicate-key preflight'tan geçer. Sonrasında karşılaştırma JSON v6 domain validator'ından geçirilir; groupChanges endpoint snapshot'larından yeniden hesaplanıp bire bir doğrulanır. Tamper edilmiş grup satırı, yinelenen anahtar, eksik endpoint veya tutarsız delta atomik olarak blocked döner.
+- CSV v1-v4 başlıkları geriye dönük okunmaya devam eder. Legacy nested yield v1 adet alanı olmayan biçimde korunur; v1→v2 karşılaştırmasında totalQuantityAvailability kalır ve totalQuantityDelta null olur.
+- Dosya boyutu 1 MiB, teklif satır farkı 2.000 ve verim grubu farkı 10.000 kayıt sınırları korunur. Bilinmeyen adet, tedarikçi verimi, fiyat veya CNC standardı türetilmez.
+- UI entegrasyonu ve tarayıcı download/upload adapter'ı bu domain CSV sözleşmesinin parçası değildir; INT-003 UI-owned, INT-002 specialist-owned kalır.

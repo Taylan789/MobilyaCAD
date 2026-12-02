@@ -5922,3 +5922,28 @@ Sonraki küçük görevler:
 3. INT-002 / PERF-001 (specialist-owned) — browser/CSV adapter round-trip, panel geometry/quantity fidelity ve tekrarlanabilir viewport p95/scene-update/memory baseline; bu dosyalara dokunma.
 4. QA-003 (read-only) — specialist adapter kanıtı geldikten sonra exact-SHA export/import reconciliation.
 5. Gerçek CNC/makine standardı ve fiziksel atölye kabulü — operatör/üretici doğrulaması olmadan üretime hazır iddiası yok.
+
+
+## DOM-322 — Teklif karşılaştırma CSV v5 verim grubu parity
+
+**Durum:** Uygulandı; exact-SHA CI/QA/Pages doğrulaması bekleniyor.
+
+- CSV v5, mevcut total/category/line kayıtlarına ek olarak doğrulanmış yield endpoint metadata'sı ve her materialId + 0.1 mm thickness groupChanges öğesi için ayrı yield-group satırı taşır.
+- JSON hücreleri duplicate-key preflight ile taranır; parser karşılaştırmayı JSON v6 domain validator'ına verir ve grup farklarını endpoint snapshot'larından yeniden hesaplatır.
+- CSV v1-v4 başlıkları okunur; legacy nested v1 quantity bilinmezliği korunur, v1→v2 numeric quantity delta üretilmez.
+- Otomatik kabul: v5 exact round-trip, legacy v1→v2 unknown quantity, duplicate JSON key rejection, değiştirilmiş group delta rejection ve v4 backward compatibility.
+- Sınırlar: 1 MiB dosya, 2.000 quote line change, 10.000 yield group change. UI/browser adapter, viewport performance, nesting ve fiziksel CNC kabulü bu dilimle tamamlanmış sayılmaz.
+
+**Sonraki 3-5 küçük görev**
+1. DOM-323 — CSV v5 nested endpoint metadata alanlarını ve group-row sıralamasını farklı malzeme/kalınlık gruplarıyla sınır testlerine genişlet; byte limit ve 10.000 grup sınırını doğrula.
+2. INT-003 (UI-owned) — project JSON v2 envelope editor startup/new/save/open lifecycle entegrasyonu.
+3. INT-002 / PERF-001 (specialist-owned) — browser CSV/JSON round-trip, geometry/quantity fidelity ve viewport p95/scene-update/memory baseline.
+4. QA-003 (read-only) — specialist adapter kanıtından sonra exact-SHA export/import reconciliation.
+5. Fiziksel CNC/atölye kabulü — üretici makine standardı ve operatör doğrulaması olmadan postprocessor/üretime hazır iddiası yok.
+
+**10/10 checklist delta**
+- Reliability/export: groupChanges artık CSV v5'te sürümlü ve strict round-trip doğrulamasına sahip; v1-v4 compatibility ve legacy unknown quantity korunur.
+- Production: material/thickness group IDs, Part IDs, m² fields, yield percentage and optional aggregate quantity are carried only from validated endpoint snapshots; no prices or machine assumptions added.
+- CAD Core / UX: no frontend behavior changed; visible UI and browser adapter remain owner-lane work.
+- Performance: CSV record cap bounded; viewport p95/scene-update/memory remain NOT MEASURED.
+- Human validation: supplier yield accuracy, nesting/kerf, CNC standard and physical workshop acceptance remain unverified.
