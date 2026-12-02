@@ -1,0 +1,236 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { calculateProjectMaterialYieldSummary } from "./projectMaterialYield.ts";
+import {
+  PROJECT_MATERIAL_YIELD_FILE_TYPE,
+  PROJECT_MATERIAL_YIELD_FILE_UNITS,
+  parseProjectMaterialYieldFile,
+  serializeProjectMaterialYieldFile
+} from "./projectMaterialYieldFile.ts";
+
+const noBanding = { top: false, bottom: false, left: false, right: false };
+
+function createPart(id, overrides = {}) {
+  return {
+    id,
+    furnitureId: "cab-yield",
+    name: "Panel " + id,
+    width: 1000,
+    length: 1000,
+    thickness: 18,
+    quantity: 1,
+    material: "MDF Lam",
+    materialId: "mdf-18",
+    edgeBanding: { ...noBanding },
+    ...overrides
+  };
+}
+
+function createProductionResult(parts) {
+  return {
+    schemaVersion: 1,
+    furniture: [{ furnitureId: "cab-yield" }],
+    parts
+  };
+}
+
+function clone(value) {
+  return JSON.parse(JSON.stringify(value));
+}
+
+function roundTrip(summary) {
+  const serialized = serializeProjectMaterialYieldFile(summary);
+  assert.equal(serialized.status, summary.status);
+  assert.ok(serialized.json);
+  assert.deepEqual(serialized.diagnostics, []);
+
+  const parsed = parseProjectMaterialYieldFile(serialized.json);
+  assert.equal(parsed.status, summary.status);
+  assert.deepEqual(parsed.diagnostics, []);
+  assert.deepEqual(parsed.summary, summary);
+  assert.deepEqual(parsed.file?.summary, summary);
+  assert.deepEqual(parsed.file?.units, PROJECT_MATERIAL_YIELD_FILE_UNITS);
+  assert.equal(parsed.file?.fileType, PROJECT_MATERIAL_YIELD_FILE_TYPE);
+  assert.equal(parsed.file?.schemaVersion, 1);
+  return { serialized, parsed };
+}
+
+test("DOM-314 ready yield report JSON v1 round-trips units, material groups and Part provenance", () => {
+  const summary = calculateProjectMaterialYieldSummary(
+    createProductionResult([
+      createPart("panel-b", { width: 500, quantity: 2 }),
+      createPart("panel-a")
+    ]),
+    [{ materialId: "mdf-18", thicknessMm: 18, yieldPercent: 80 }]
+  );
+
+  assert.equal(summary.status, "ready");
+  assert.equal(summary.totalNetAreaM2, 2);
+  assert.equal(summary.totalGrossAreaM2, 2.5);
+  assert.equal(summary.totalWasteAreaM2, 0.5);
+  assert.deepEqual(summary.lines[0].partIds, ["panel-a", "panel-b"]);
+
+  const { parsed } = roundTrip(summary);
+  assert.ok(Object.isFrozen(parsed.file));
+  assert.ok(Object.isFrozen(parsed.file.summary.lines));
+  assert.ok(Object.isFrozen(parsed.file.summary.lines[0].partIds));
+});
+
+test("DOM-314 empty and incomplete reports round-trip without inventing yield or gross totals", () => {
+  const empty = calculateProjectMaterialYieldSummary(createProductionResult([]));
+  assert.equal(empty.status, "empty");
+  assert.equal(roundTrip(empty).parsed.summary.totalNetAreaM2, 0);
+
+  const incomplete = calculateProjectMaterialYieldSummary(
+    createProductionResult([
+      createPart("panel-18", { thickness: 18 }),
+      createPart("panel-8", { thickness: 8, width: 500 })
+    ]),
+    [{ materialId: "mdf-18", thicknessMm: 18, yieldPercent: 80 }]
+  );
+  assert.equal(incomplete.status, "incomplete");
+  assert.equal(incomplete.totalGrossAreaM2, null);
+  assert.equal(incomplete.totalWasteAreaM2, null);
+  const incompleteParsed = roundTrip(incomplete).parsed;
+  assert.equal(incompleteParsed.summary.lines.find((line) => line.thicknessMm === 8).unconfiguredReason, "missing-yield-input");
+
+  const legacyPart = createPart("legacy-panel");
+  delete legacyPart.materialId;
+  const legacy = calculateProjectMaterialYieldSummary(createProductionResult([legacyPart]));
+  assert.equal(legacy.status, "incomplete");
+  const legacyParsed = roundTrip(legacy).parsed;
+  assert.equal(legacyParsed.summary.lines[0].materialId, null);
+  assert.equal(legacyParsed.summary.lines[0].unconfiguredReason, "missing-material-id");
+});
+
+test("DOM-314 serializer rejects inconsistent yield arithmetic, counts, identity and unknown fields atomically", () => {
+  const valid = calculateProjectMaterialYieldSummary(
+    createProductionResult([createPart("panel-a"), createPart("panel-b", { width: 500 })]),
+    [{ materialId: "mdf-18", thicknessMm: 18, yieldPercent: 80 }]
+  );
+  assert.equal(valid.status, "ready");
+
+  const invalid = [];
+  const wrongCount = clone(valid);
+  wrongCount.lineCount += 1;
+  invalid.push(wrongCount);
+
+  const wrongNetTotal = clone(valid);
+  wrongNetTotal.totalNetAreaM2 += 1;
+  invalid.push(wrongNetTotal);
+
+  const wrongGross = clone(valid);
+  wrongGross.lines[0].grossAreaM2 = 2.4;
+  invalid.push(wrongGross);
+
+  const wrongWaste = clone(valid);
+  wrongWaste.lines[0].wasteAreaM2 = 0.4;
+  invalid.push(wrongWaste);
+
+  const unsortedPartIds = clone(valid);
+  unsortedPartIds.lines[0].partIds.reverse();
+  invalid.push(unsortedPartIds);
+
+  const duplicatePartIds = clone(valid);
+  duplicatePartIds.lines[0].partIds[1] = duplicatePartIds.lines[0].partIds[0];
+  invalid.push(duplicatePartIds);
+
+  const invalidMaterialId = clone(valid);
+  invalidMaterialId.lines[0].materialId = "MDF 18";
+  invalid.push(invalidMaterialId);
+
+  const unknownField = clone(valid);
+  unknownField.lines[0].extra = true;
+  invalid.push(unknownField);
+
+  const blockedStatus = clone(valid);
+  blockedStatus.status = "blocked";
+  invalid.push(blockedStatus);
+
+  for (const summary of invalid) {
+    const result = serializeProjectMaterialYieldFile(summary);
+    assert.equal(result.status, "blocked");
+    assert.equal(result.json, null);
+    assert.equal(result.diagnostics.length, 1);
+  }
+});
+
+test("DOM-314 serializer rejects accessors, sparse lists and Proxy reflection failures without invoking getters", () => {
+  const valid = calculateProjectMaterialYieldSummary(
+    createProductionResult([createPart("panel-a")]),
+    [{ materialId: "mdf-18", thicknessMm: 18, yieldPercent: 80 }]
+  );
+  let getterCalls = 0;
+  const accessor = { ...valid };
+  Object.defineProperty(accessor, "lineCount", {
+    enumerable: true,
+    configurable: true,
+    get() {
+      getterCalls += 1;
+      return valid.lineCount;
+    }
+  });
+
+  const proxy = new Proxy(valid, {
+    ownKeys() {
+      throw new Error("summary ownKeys trap");
+    }
+  });
+  const sparse = clone(valid);
+  sparse.lines = new Array(1);
+
+  for (const summary of [accessor, proxy, sparse]) {
+    const result = serializeProjectMaterialYieldFile(summary);
+    assert.equal(result.status, "blocked");
+    assert.equal(result.json, null);
+  }
+  assert.equal(getterCalls, 0);
+});
+
+test("DOM-314 parser rejects malformed, unsupported, oversized and duplicate-key files", () => {
+  const summary = calculateProjectMaterialYieldSummary(
+    createProductionResult([createPart("panel-a")]),
+    [{ materialId: "mdf-18", thicknessMm: 18, yieldPercent: 80 }]
+  );
+  const json = serializeProjectMaterialYieldFile(summary).json;
+  assert.ok(json);
+
+  const unsupportedVersion = JSON.parse(json);
+  unsupportedVersion.schemaVersion = 2;
+  const unsupportedUnits = JSON.parse(json);
+  unsupportedUnits.units.netAreaM2 = "mm2";
+  const unknownField = JSON.parse(json);
+  unknownField.summary.extra = true;
+
+  const duplicateEnvelope = json.replace(
+    '"schemaVersion":1',
+    '"schemaVersion":1,"schemaVersion":1'
+  );
+  const duplicateEscapedEnvelope = json.replace(
+    '"schemaVersion":1',
+    '"schemaVersion":1,"\\u0073chemaVersion":1'
+  );
+  const duplicateLine = json.replace(
+    '"material":"MDF Lam"',
+    '"material":"MDF Lam","material":"Other"'
+  );
+
+  for (const value of [
+    "{broken",
+    JSON.stringify(unsupportedVersion),
+    JSON.stringify(unsupportedUnits),
+    JSON.stringify(unknownField),
+    duplicateEnvelope,
+    duplicateEscapedEnvelope,
+    duplicateLine,
+    " ".repeat(5_000_001),
+    {}
+  ]) {
+    const parsed = parseProjectMaterialYieldFile(value);
+    assert.equal(parsed.status, "blocked");
+    assert.equal(parsed.file, null);
+    assert.equal(parsed.summary, null);
+    assert.equal(parsed.diagnostics.length, 1);
+  }
+});

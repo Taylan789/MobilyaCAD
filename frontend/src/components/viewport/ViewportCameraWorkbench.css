@@ -1,0 +1,1140 @@
+/* UI-VIEWPORT-WORKBENCH-001 — live room readout, derived only from current CAD state */
+.cad-viewport-dimension-readout {
+  position: absolute;
+  z-index: 3;
+  left: 12px;
+  bottom: 12px;
+  display: grid;
+  width: min(318px, calc(100% - 24px));
+  gap: 8px;
+  padding: 9px 10px 10px;
+  color: #d9e5ec;
+  border: 1px solid rgba(109, 143, 165, 0.46);
+  border-radius: 6px;
+  background: linear-gradient(180deg, rgba(25, 37, 46, 0.94), rgba(15, 24, 31, 0.94));
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.24), inset 0 1px rgba(238, 247, 251, 0.04);
+  backdrop-filter: blur(12px);
+  pointer-events: none;
+  user-select: none;
+  font-family: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+}
+
+.cad-viewport-dimension-readout__header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(111, 143, 164, 0.24);
+}
+
+.cad-viewport-dimension-readout__header > span {
+  color: #8fa9b9;
+  font-size: 8px;
+  font-weight: 760;
+  letter-spacing: 0.12em;
+}
+
+.cad-viewport-dimension-readout__header > small {
+  color: #a6b5c0;
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.cad-viewport-dimension-readout__dimensions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.cad-viewport-dimension-readout__dimensions > div {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: 4px;
+  padding-inline: 7px;
+  border-right: 1px solid rgba(111, 143, 164, 0.22);
+}
+
+.cad-viewport-dimension-readout__dimensions > div:first-child {
+  padding-left: 0;
+}
+
+.cad-viewport-dimension-readout__dimensions > div:last-child {
+  padding-right: 0;
+  border-right: 0;
+}
+
+.cad-viewport-dimension-readout__dimensions > div > span {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  color: #738b9a;
+  font-size: 7px;
+  font-weight: 740;
+  letter-spacing: 0.08em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cad-viewport-dimension-readout__dimensions strong {
+  min-width: 0;
+  color: #e5edf2;
+  font-size: 12px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+}
+
+.cad-viewport-dimension-readout__dimensions small {
+  color: #8fa9b9;
+  font-size: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 560px) {
+  .cad-viewport-dimension-readout {
+    left: 8px;
+    bottom: 8px;
+    width: min(290px, calc(100% - 16px));
+    gap: 6px;
+    padding: 7px 8px;
+  }
+
+  .cad-viewport-dimension-readout__dimensions > div {
+    padding-inline: 5px;
+  }
+
+  .cad-viewport-dimension-readout__dimensions strong {
+    font-size: 11px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cad-viewport-dimension-readout {
+    scroll-behavior: auto;
+  }
+}
+
+@media (forced-colors: active) {
+  .cad-viewport-dimension-readout {
+    border: 1px solid CanvasText;
+    background: Canvas;
+    color: CanvasText;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
+  .cad-viewport-dimension-readout__header,
+  .cad-viewport-dimension-readout__dimensions > div {
+    border-color: CanvasText;
+  }
+
+  .cad-viewport-dimension-readout__header > span,
+  .cad-viewport-dimension-readout__header > small,
+  .cad-viewport-dimension-readout__dimensions > div > span,
+  .cad-viewport-dimension-readout__dimensions strong,
+  .cad-viewport-dimension-readout__dimensions small {
+    color: CanvasText;
+  }
+}
+
+/* UI-VIEWPORT-DIMENSION-HUD-002 — make live room measurements read like a compact instrument panel. */
+.cad-viewport-dimension-readout {
+  width: min(304px, calc(100% - 24px));
+  gap: 7px;
+  padding: 8px 9px 9px;
+  border-color: rgba(116, 151, 173, .5);
+  border-left: 2px solid #7699b0;
+  background: linear-gradient(180deg, rgba(25, 39, 49, .96), rgba(13, 22, 29, .96));
+  box-shadow: 0 9px 24px rgba(0, 0, 0, .26), inset 0 1px rgba(236, 246, 251, .045);
+}
+
+.cad-viewport-dimension-readout__header {
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 6px;
+  border-bottom-color: rgba(118, 151, 172, .3);
+}
+
+.cad-viewport-dimension-readout__header > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #a9c0cf;
+  font-size: 8px;
+  letter-spacing: .13em;
+}
+
+.cad-viewport-dimension-readout__header > span::before {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 auto;
+  content: "";
+  border-radius: 2px;
+  background: #8db7d2;
+  box-shadow: 0 0 0 3px rgba(141, 183, 210, .1);
+}
+
+.cad-viewport-dimension-readout__header > small {
+  padding: 3px 6px;
+  color: #b5c5ce;
+  background: rgba(112, 143, 162, .1);
+  border: 1px solid rgba(112, 143, 162, .22);
+  border-radius: 4px;
+  font-size: 8px;
+}
+
+.cad-viewport-dimension-readout__dimensions {
+  gap: 4px;
+}
+
+.cad-viewport-dimension-readout__dimensions > div {
+  position: relative;
+  gap: 3px;
+  padding: 5px 7px 6px;
+  border-right: 0;
+  border-radius: 3px;
+  background: rgba(107, 139, 158, .075);
+}
+
+.cad-viewport-dimension-readout__dimensions > div:first-child,
+.cad-viewport-dimension-readout__dimensions > div:last-child {
+  padding-inline: 7px;
+}
+
+.cad-viewport-dimension-readout__dimensions > div::before {
+  position: absolute;
+  inset: 5px auto 5px 0;
+  width: 2px;
+  content: "";
+  border-radius: 2px;
+  background: #82abc6;
+}
+
+.cad-viewport-dimension-readout__dimensions > div:nth-child(2)::before {
+  background: #c39470;
+}
+
+.cad-viewport-dimension-readout__dimensions > div:nth-child(3)::before {
+  background: #8eaf99;
+}
+
+.cad-viewport-dimension-readout__dimensions > div > span {
+  color: #94aab8;
+  font-size: 7px;
+  letter-spacing: .09em;
+}
+
+.cad-viewport-dimension-readout__dimensions strong {
+  font-size: 13px;
+  letter-spacing: -.035em;
+}
+
+.cad-viewport-dimension-readout__dimensions small {
+  color: #9eb5c4;
+  font-size: 8px;
+}
+
+@media (max-width: 560px) {
+  .cad-viewport-dimension-readout {
+    width: min(286px, calc(100% - 16px));
+    gap: 5px;
+    padding: 7px 8px;
+  }
+
+  .cad-viewport-dimension-readout__dimensions {
+    gap: 3px;
+  }
+
+  .cad-viewport-dimension-readout__dimensions > div {
+    padding-inline: 6px;
+  }
+
+  .cad-viewport-dimension-readout__dimensions > div:first-child,
+  .cad-viewport-dimension-readout__dimensions > div:last-child {
+    padding-inline: 6px;
+  }
+
+  .cad-viewport-dimension-readout__dimensions strong {
+    font-size: 11px;
+  }
+}
+
+@media (forced-colors: active) {
+  .cad-viewport-dimension-readout__header > span::before,
+  .cad-viewport-dimension-readout__dimensions > div::before {
+    background: Highlight;
+    box-shadow: none;
+  }
+
+  .cad-viewport-dimension-readout__dimensions > div {
+    background: Canvas;
+  }
+}
+
+
+/* UI-VIEWPORT-DIMENSION-READOUT-TECH-003 — legible live dimensions on compact desktop viewports */
+.cad-viewport-dimension-readout {
+  width: min(326px, calc(100% - 24px));
+  gap: 8px;
+  padding: 9px 10px 10px;
+  border-radius: 7px;
+  border-top: 1px solid rgba(160, 190, 210, .22);
+}
+
+.cad-viewport-dimension-readout__header {
+  min-height: 20px;
+  gap: 8px;
+}
+.cad-viewport-dimension-readout__header > small {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.cad-viewport-dimension-readout__dimensions > div {
+  min-height: 44px;
+  align-content: center;
+  gap: 4px 5px;
+  padding: 6px 7px;
+}
+.cad-viewport-dimension-readout__dimensions > div > span {
+  grid-column: 1 / -1;
+  line-height: 1.2;
+}
+.cad-viewport-dimension-readout__dimensions strong {
+  font-size: 14px;
+  line-height: 1.15;
+  text-align: right;
+  white-space: nowrap;
+}
+.cad-viewport-dimension-readout__dimensions small {
+  font-size: 9px;
+  line-height: 1.15;
+}
+@media (max-width: 560px) {
+  .cad-viewport-dimension-readout {
+    width: min(290px, calc(100% - 16px));
+    padding: 7px 8px;
+  }
+  .cad-viewport-dimension-readout__dimensions > div {
+    min-height: 37px;
+    padding-inline: 5px;
+  }
+  .cad-viewport-dimension-readout__dimensions strong {
+    font-size: 12px;
+  }
+}
+@media (max-height: 660px) and (min-width: 561px) {
+  .cad-viewport-dimension-readout {
+    gap: 5px;
+    padding: 6px 7px;
+  }
+  .cad-viewport-dimension-readout__dimensions > div {
+    min-height: 34px;
+    padding: 4px 6px;
+  }
+  .cad-viewport-dimension-readout__dimensions strong {
+    font-size: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cad-viewport-dimension-readout {
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  .cad-viewport-dimension-readout {
+    border-top-color: CanvasText;
+  }
+}
+
+
+/* UI-VIEWPORT-DIMENSION-COMPACT-DESKTOP-001 — keep live room dimensions readable without crowding the canvas at compact desktop sizes. */
+@media (min-width: 761px) and (max-width: 1320px) and (min-height: 661px) and (max-height: 820px) {
+  .cad-viewport-dimension-readout {
+    width: min(286px, calc(100% - 20px));
+    gap: 5px;
+    padding: 6px 7px;
+  }
+
+  .cad-viewport-dimension-readout__dimensions > div {
+    min-height: 34px;
+    padding: 4px 6px;
+  }
+
+  .cad-viewport-dimension-readout__dimensions strong {
+    font-size: 12px;
+  }
+}
+
+
+/* UI-VIEWPORT-AXIS-READOUT-003 — connect live room dimensions to the real X/Z/Y scene axes. */
+.cad-viewport-dimension-readout {
+  width: min(312px, calc(100% - 24px));
+  gap: 6px;
+  padding: 8px 9px 9px;
+  border-left-width: 3px;
+  border-left-color: rgba(127, 166, 191, .9);
+  background: linear-gradient(180deg, rgba(24, 38, 48, .97), rgba(12, 21, 28, .97));
+}
+
+.cad-viewport-dimension-readout__header {
+  min-height: 18px;
+  padding-bottom: 5px;
+}
+
+.cad-viewport-dimension-readout__dimensions > div {
+  min-height: 38px;
+  gap: 3px 5px;
+  padding: 5px 6px;
+  background: rgba(107, 139, 158, .055);
+}
+
+.cad-viewport-dimension-readout__dimensions > div > span {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 5px;
+  line-height: 1.15;
+}
+
+.cad-viewport-dimension-readout__dimensions > div > span::before {
+  display: inline-grid;
+  width: 13px;
+  height: 13px;
+  flex: 0 0 13px;
+  place-items: center;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  font-size: 7px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0;
+}
+
+.cad-viewport-dimension-readout__dimensions > div:nth-child(1) > span::before {
+  content: "X";
+  color: #d18b8b;
+  background: rgba(209, 139, 139, .08);
+}
+
+.cad-viewport-dimension-readout__dimensions > div:nth-child(2) > span::before {
+  content: "Z";
+  color: #8db5d0;
+  background: rgba(141, 181, 208, .08);
+}
+
+.cad-viewport-dimension-readout__dimensions > div:nth-child(3) > span::before {
+  content: "Y";
+  color: #8eaf99;
+  background: rgba(142, 175, 153, .08);
+}
+
+.cad-viewport-dimension-readout__dimensions > div:nth-child(1)::before {
+  background: #c77e7e;
+}
+
+.cad-viewport-dimension-readout__dimensions > div:nth-child(2)::before {
+  background: #82abc6;
+}
+
+.cad-viewport-dimension-readout__dimensions > div:nth-child(3)::before {
+  background: #8eaf99;
+}
+
+.cad-viewport-dimension-readout__dimensions strong {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+@media (min-width: 1321px) and (min-height: 821px) {
+  .cad-viewport-dimension-readout {
+    width: min(312px, calc(100% - 24px));
+  }
+
+  .cad-viewport-dimension-readout__dimensions > div {
+    min-height: 38px;
+  }
+}
+
+/* 1280x800 class desktops: keep the axis register legible while returning canvas area. */
+@media (min-width: 761px) and (max-width: 1320px) and (min-height: 661px) {
+  .cad-viewport-dimension-readout {
+    width: min(274px, calc(100% - 20px));
+    gap: 5px;
+    padding: 6px 7px;
+  }
+
+  .cad-viewport-dimension-readout__header {
+    min-height: 16px;
+    padding-bottom: 4px;
+  }
+
+  .cad-viewport-dimension-readout__header > span {
+    font-size: 7px;
+  }
+
+  .cad-viewport-dimension-readout__header > small {
+    padding: 2px 4px;
+    font-size: 7px;
+  }
+
+  .cad-viewport-dimension-readout__dimensions > div {
+    min-height: 31px;
+    gap: 2px 4px;
+    padding: 4px 5px;
+  }
+
+  .cad-viewport-dimension-readout__dimensions > div > span::before {
+    width: 12px;
+    height: 12px;
+    flex-basis: 12px;
+  }
+
+  .cad-viewport-dimension-readout__dimensions strong {
+    font-size: 11px;
+  }
+
+  .cad-viewport-dimension-readout__dimensions small {
+    font-size: 8px;
+  }
+}
+
+@media (max-width: 560px) {
+  .cad-viewport-dimension-readout__dimensions > div > span::before {
+    width: 11px;
+    height: 11px;
+    flex-basis: 11px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cad-viewport-dimension-readout,
+  .cad-viewport-dimension-readout__dimensions > div {
+    transition: none;
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .cad-viewport-dimension-readout__dimensions > div > span::before {
+    color: Highlight;
+    background: Canvas;
+    border-color: Highlight;
+  }
+
+  .cad-viewport-dimension-readout__dimensions > div::before {
+    background: Highlight;
+  }
+}
+
+
+/* UI-VIEWPORT-AXIS-PLAN-ELEVATION-001 — preserve the plan/elevation hierarchy in compact desktop viewports. */
+@media (min-width: 761px) and (max-width: 900px) and (min-height: 661px) {
+  .cad-viewport-dimension-readout {
+    width: min(248px, calc(100% - 20px));
+    gap: 5px;
+    padding: 6px 7px;
+  }
+
+  .cad-viewport-dimension-readout__dimensions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .cad-viewport-dimension-readout__dimensions > div:nth-child(3) {
+    display: grid;
+    min-height: 27px;
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 4px 6px;
+    padding: 4px 7px;
+  }
+
+  .cad-viewport-dimension-readout__dimensions > div:nth-child(3) > span {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .cad-viewport-dimension-readout__dimensions > div:nth-child(3) > strong {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .cad-viewport-dimension-readout__dimensions > div:nth-child(3) > small {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .cad-viewport-dimension-readout__dimensions > div:nth-child(3)::before {
+    inset-block: 4px;
+  }
+}
+
+/* UI-VIEWPORT-HUD-CONTAINER-FIT-001 — size the live room register against the actual canvas width, not the browser window. */
+.cad-viewport {
+  container: cad-viewport / inline-size;
+}
+
+@container cad-viewport (max-width: 520px) {
+  .cad-viewport-dimension-readout {
+    width: min(246px, calc(100% - 16px));
+    left: 8px;
+    bottom: 8px;
+    gap: 5px;
+    padding: 6px 7px;
+  }
+
+  .cad-viewport-dimension-readout__dimensions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .cad-viewport-dimension-readout__dimensions > div {
+    min-height: 32px;
+    gap: 2px 4px;
+    padding: 4px 6px;
+  }
+
+  .cad-viewport-dimension-readout__dimensions > div:nth-child(3) {
+    display: grid;
+    min-height: 27px;
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 4px 6px;
+    padding: 4px 7px;
+  }
+
+  .cad-viewport-dimension-readout__dimensions > div:nth-child(3) > span {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .cad-viewport-dimension-readout__dimensions > div:nth-child(3) > strong {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .cad-viewport-dimension-readout__dimensions > div:nth-child(3) > small {
+    grid-column: 3;
+    grid-row: 1;
+  }
+}
+
+@container cad-viewport (max-width: 360px) {
+  .cad-viewport-dimension-readout {
+    width: min(216px, calc(100% - 12px));
+    gap: 4px;
+    padding: 5px 6px;
+  }
+
+  .cad-viewport-dimension-readout__header > small {
+    max-width: 104px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .cad-viewport-dimension-readout__dimensions > div > span {
+    font-size: 6px;
+    letter-spacing: .04em;
+  }
+
+  .cad-viewport-dimension-readout__dimensions strong {
+    font-size: 10px;
+  }
+
+  .cad-viewport-dimension-readout__dimensions small {
+    font-size: 7px;
+  }
+}
+
+/* UI-VIEWPORT-READOUT-CONTAINER-DENSITY-001 — scale the live room register to the available canvas width. */
+@container cad-viewport (min-width: 681px) and (max-width: 820px) {
+  .cad-viewport-dimension-readout {
+    width: min(282px, calc(100% - 18px));
+    gap: 6px;
+    padding: 7px 8px 8px;
+    border-radius: 6px;
+  }
+
+  .cad-viewport-dimension-readout__header {
+    gap: 7px;
+    padding-bottom: 5px;
+  }
+
+  .cad-viewport-dimension-readout__header > small {
+    max-width: 122px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .cad-viewport-dimension-readout__dimensions {
+    gap: 4px;
+  }
+
+  .cad-viewport-dimension-readout__dimensions > div {
+    min-height: 34px;
+    gap: 3px 5px;
+    padding: 5px 6px;
+  }
+
+  .cad-viewport-dimension-readout__dimensions strong {
+    font-size: 11px;
+  }
+}
+
+@container cad-viewport (min-width: 521px) and (max-width: 680px) {
+  .cad-viewport-dimension-readout {
+    width: min(258px, calc(100% - 18px));
+    gap: 5px;
+    padding: 6px 7px 7px;
+    border-radius: 5px;
+  }
+
+  .cad-viewport-dimension-readout__header {
+    gap: 6px;
+    padding-bottom: 4px;
+  }
+
+  .cad-viewport-dimension-readout__header > span {
+    font-size: 7px;
+    letter-spacing: .1em;
+  }
+
+  .cad-viewport-dimension-readout__header > small {
+    max-width: 110px;
+    overflow: hidden;
+    padding: 2px 4px;
+    font-size: 7px;
+    text-overflow: ellipsis;
+  }
+
+  .cad-viewport-dimension-readout__dimensions {
+    gap: 3px;
+  }
+
+  .cad-viewport-dimension-readout__dimensions > div {
+    min-height: 30px;
+    gap: 2px 4px;
+    padding: 4px 5px;
+  }
+
+  .cad-viewport-dimension-readout__dimensions > div > span {
+    font-size: 6px;
+    letter-spacing: .06em;
+  }
+
+  .cad-viewport-dimension-readout__dimensions > div > span::before {
+    width: 11px;
+    height: 11px;
+    flex-basis: 11px;
+  }
+
+  .cad-viewport-dimension-readout__dimensions strong {
+    font-size: 10px;
+  }
+
+  .cad-viewport-dimension-readout__dimensions small {
+    font-size: 7px;
+  }
+}
+
+
+/* UI-VIEWPORT-READOUT-CONTAINER-521-560-001 — keep the three live room axes legible when side panels leave a 521–560px canvas. */
+@container cad-viewport (min-width: 521px) and (max-width: 560px) {
+  .cad-viewport-dimension-readout {
+    width: min(248px, calc(100% - 16px));
+    gap: 5px;
+    padding: 6px 7px;
+  }
+
+  .cad-viewport-dimension-readout__dimensions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .cad-viewport-dimension-readout__dimensions > div {
+    min-height: 32px;
+    gap: 2px 4px;
+    padding: 4px 6px;
+  }
+
+  .cad-viewport-dimension-readout__dimensions > div:nth-child(3) {
+    display: grid;
+    min-height: 27px;
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 4px 6px;
+    padding: 4px 7px;
+  }
+
+  .cad-viewport-dimension-readout__dimensions > div:nth-child(3) > span {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .cad-viewport-dimension-readout__dimensions > div:nth-child(3) > strong {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .cad-viewport-dimension-readout__dimensions > div:nth-child(3) > small {
+    grid-column: 3;
+    grid-row: 1;
+  }
+}
+
+
+/* UI-VIEWPORT-CAMERA-DOCK-CONTAINER-FIT-001 — adapt camera controls to the actual canvas left after side docks. */
+@container cad-viewport (max-width: 760px) {
+  .cad-viewport-camera-tools {
+    top: 52px;
+    right: 8px;
+    max-width: calc(100% - 16px);
+    gap: 1px;
+    padding: 2px;
+  }
+
+  .cad-viewport-camera-tools__label {
+    display: none;
+  }
+
+  .cad-viewport-camera-tools button {
+    min-width: 32px;
+    min-height: 27px;
+    gap: 4px;
+    padding-inline: 5px;
+    font-size: 8px;
+  }
+
+  .cad-viewport-camera-tools button svg {
+    width: 12px;
+    height: 12px;
+  }
+}
+
+@container cad-viewport (max-width: 560px) {
+  .cad-viewport-camera-tools {
+    top: 48px;
+    right: 6px;
+    max-width: calc(100% - 12px);
+  }
+
+  .cad-viewport-camera-tools button {
+    min-width: 30px;
+    min-height: 26px;
+    gap: 3px;
+    padding-inline: 4px;
+    font-size: 7px;
+  }
+
+  .cad-viewport-camera-tools button svg {
+    width: 11px;
+    height: 11px;
+  }
+}
+
+
+/* UI-VIEWPORT-READOUT-COMPACT-DESKTOP-001 — reclaim canvas space on compact desktop workstations. */
+@media (min-width: 761px) and (max-width: 1320px) and (min-height: 661px) and (max-height: 820px) {
+  .cad-viewport-dimension-readout {
+    left: 10px;
+    bottom: 10px;
+    width: min(278px, calc(100% - 20px));
+    gap: 6px;
+    padding: 7px 8px 8px;
+  }
+
+  .cad-viewport-dimension-readout__header {
+    gap: 6px;
+    padding-bottom: 5px;
+  }
+
+  .cad-viewport-dimension-readout__header > span {
+    font-size: 7px;
+  }
+
+  .cad-viewport-dimension-readout__header > small {
+    font-size: 8px;
+  }
+
+  .cad-viewport-dimension-readout__dimensions > div {
+    padding-inline: 5px;
+  }
+
+  .cad-viewport-dimension-readout__dimensions strong {
+    font-size: 11px;
+  }
+}
+
+/* UI-SCENE-TREE-FOCUS-CONTEXT-001 — keep the owning furniture visible while keyboard focus moves through its nested parts. */
+.studio-tree-object:has(.studio-tree-part:focus-visible) {
+  outline: 1px dashed rgba(195, 148, 112, .66) !important;
+  outline-offset: 2px !important;
+  background: rgba(195, 148, 112, .045) !important;
+}
+
+.studio-tree-object:has(.studio-tree-part:focus-visible) .studio-tree-part-line {
+  background: #c39470 !important;
+}
+
+@media (forced-colors: active) {
+  .studio-tree-object:has(.studio-tree-part:focus-visible) {
+    outline: 1px dashed Highlight !important;
+    outline-offset: 2px !important;
+    background: Canvas !important;
+  }
+
+  .studio-tree-object:has(.studio-tree-part:focus-visible) .studio-tree-part-line {
+    background: Highlight !important;
+  }
+}
+
+
+/* UI-VIEWPORT-CAMERA-TOOLBAR-COMPACT-CANVAS-001 — keep named view commands scannable in a medium-width CAD canvas. */
+@container cad-viewport (min-width: 761px) and (max-width: 900px) {
+  .cad-viewport-camera-tools {
+    max-width: calc(100% - 16px);
+    gap: 1px;
+    padding: 2px;
+    border-radius: 4px;
+  }
+
+  .cad-viewport-camera-tools__label {
+    display: none;
+  }
+
+  .cad-viewport-camera-tools button {
+    min-width: 34px;
+    min-height: 28px;
+    gap: 4px;
+    padding-inline: 5px;
+    font-size: 8px;
+  }
+
+  .cad-viewport-camera-tools button svg {
+    width: 11px;
+    height: 11px;
+  }
+
+  .cad-viewport-camera-tools__divider {
+    height: 15px;
+    margin-inline: 1px;
+  }
+}
+
+/* UI-VIEWPORT-HUD-MID-WIDE-CANVAS-001 — keep the live room instrument compact on a wide desktop canvas without hiding measurements. */
+@container cad-viewport (min-width: 821px) and (max-width: 980px) {
+  .cad-viewport-dimension-readout {
+    width: min(286px, calc(100% - 20px));
+    gap: 6px;
+    padding: 7px 8px 8px;
+  }
+
+  .cad-viewport-dimension-readout__header {
+    gap: 7px;
+    padding-bottom: 5px;
+  }
+
+  .cad-viewport-dimension-readout__header > small {
+    max-width: 124px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .cad-viewport-dimension-readout__dimensions {
+    gap: 3px;
+  }
+
+  .cad-viewport-dimension-readout__dimensions > div {
+    min-height: 32px;
+    padding: 4px 6px;
+  }
+
+  .cad-viewport-dimension-readout__dimensions strong {
+    font-size: 11px;
+  }
+}
+
+
+/* UI-VIEWPORT-HUD-SHORT-DESKTOP-001 — preserve all live room axes while reducing the overlay footprint on short desktop canvases. */
+@media (min-width: 761px) and (max-height: 660px) {
+  .cad-viewport-dimension-readout {
+    left: 8px;
+    bottom: 8px;
+    width: min(266px, calc(100% - 16px));
+    gap: 4px;
+    padding: 5px 6px;
+    border-radius: 5px;
+  }
+
+  .cad-viewport-dimension-readout__header {
+    min-height: 14px;
+    gap: 5px;
+    padding-bottom: 3px;
+  }
+
+  .cad-viewport-dimension-readout__header > span {
+    font-size: 7px;
+    letter-spacing: .08em;
+  }
+
+  .cad-viewport-dimension-readout__header > small {
+    max-width: 100px;
+    font-size: 7px;
+  }
+
+  .cad-viewport-dimension-readout__dimensions {
+    gap: 2px;
+  }
+
+  .cad-viewport-dimension-readout__dimensions > div {
+    min-height: 28px;
+    gap: 2px 4px;
+    padding: 3px 4px;
+  }
+
+  .cad-viewport-dimension-readout__dimensions > div > span {
+    gap: 3px;
+    font-size: 6px;
+  }
+
+  .cad-viewport-dimension-readout__dimensions > div > span::before {
+    width: 11px;
+    height: 11px;
+    flex-basis: 11px;
+    font-size: 6px;
+  }
+
+  .cad-viewport-dimension-readout__dimensions strong {
+    font-size: 10px;
+  }
+
+  .cad-viewport-dimension-readout__dimensions small {
+    font-size: 7px;
+  }
+}
+
+
+/* UI-CAMERA-AXIS-CLARITY-001 — expose the real signed world axis behind each orthographic camera preset. */
+.cad-viewport-camera-tools__axis {
+  display: inline-flex;
+  min-width: 17px;
+  height: 15px;
+  align-items: center;
+  justify-content: center;
+  padding-inline: 3px;
+  color: #9fb5c4;
+  background: rgba(9, 17, 23, .38);
+  border: 1px solid rgba(116, 151, 173, .28);
+  border-radius: 3px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 7px;
+  font-weight: 760;
+  line-height: 1;
+  letter-spacing: -.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.cad-viewport-camera-tools button.is-active .cad-viewport-camera-tools__axis {
+  color: #edf6fb;
+  background: rgba(107, 155, 187, .2);
+  border-color: rgba(151, 190, 213, .58);
+}
+
+@container cad-viewport (max-width: 900px) {
+  .cad-viewport-camera-tools__axis {
+    visibility: hidden;
+    width: 0;
+    min-width: 0;
+    height: 0;
+    padding: 0;
+    border-width: 0;
+    overflow: hidden;
+    font-size: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cad-viewport-camera-tools__axis {
+    transition: none;
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .cad-viewport-camera-tools__axis {
+    color: CanvasText;
+    background: Canvas;
+    border-color: CanvasText;
+  }
+}
+
+/* UI-VIEWPORT-CAMERA-COMMAND-GROUPS-001 — distinguish orientation presets from secondary viewport utilities. */
+.cad-viewport-camera-tools button[data-camera-command-group="utility"] {
+  min-width: 36px;
+  min-height: 27px;
+  padding-inline: 6px;
+  color: #9aadb9;
+  background: rgba(8, 16, 22, .34);
+  border-color: rgba(116, 151, 173, .2);
+  font-size: 8px;
+  letter-spacing: .02em;
+}
+
+.cad-viewport-camera-tools button[data-camera-command-group="utility"] svg {
+  width: 11px;
+  height: 11px;
+}
+
+.cad-viewport-camera-tools button[data-camera-command-group="utility"]:hover:not(:disabled) {
+  color: #e4eef4;
+  background: rgba(104, 145, 169, .16);
+  border-color: rgba(145, 180, 202, .38);
+}
+
+.cad-viewport-camera-tools button[data-camera-command-group="utility"]:disabled {
+  color: #6d7f89;
+  background: transparent;
+  border-color: transparent;
+  opacity: .58;
+  cursor: not-allowed;
+}
+
+@container cad-viewport (max-width: 900px) {
+  .cad-viewport-camera-tools button[data-camera-command-group="utility"] {
+    min-width: 32px;
+    padding-inline: 5px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cad-viewport-camera-tools button[data-camera-command-group="utility"] {
+    transition: none;
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .cad-viewport-camera-tools button[data-camera-command-group="utility"] {
+    color: ButtonText;
+    background: ButtonFace;
+    border-color: ButtonText;
+  }
+
+  .cad-viewport-camera-tools button[data-camera-command-group="utility"]:disabled {
+    color: GrayText;
+    border-color: GrayText;
+  }
+
+  .cad-viewport-camera-tools__divider[role="separator"] {
+    background: CanvasText;
+  }
+}

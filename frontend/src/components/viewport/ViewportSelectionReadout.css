@@ -1,0 +1,406 @@
+/* UI-VIEWPORT-SELECTION-READOUT-001 — reflect the live scene-tree target in the viewport HUD. */
+.cad-viewport-selection-readout {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid rgba(116, 151, 173, .32);
+  border-left: 2px solid #8db7d2;
+  border-radius: 4px;
+  background: rgba(92, 126, 148, .09);
+  pointer-events: none;
+  user-select: none;
+}
+
+.cad-viewport-selection-readout__kind {
+  flex: 0 0 auto;
+  color: #9db8c8;
+  font-size: 7px;
+  font-weight: 780;
+  letter-spacing: .12em;
+  white-space: nowrap;
+}
+
+.cad-viewport-selection-readout__name {
+  min-width: 0;
+  overflow: hidden;
+  color: #e5edf2;
+  font-size: 10px;
+  font-weight: 680;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cad-viewport-selection-readout__parent {
+  min-width: 0;
+  max-width: 42%;
+  margin-left: auto;
+  overflow: hidden;
+  color: #9bb0bd;
+  font-size: 8px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 560px) {
+  .cad-viewport-selection-readout {
+    gap: 6px;
+    padding: 5px 6px;
+  }
+
+  .cad-viewport-selection-readout__kind {
+    font-size: 6px;
+  }
+
+  .cad-viewport-selection-readout__name {
+    font-size: 9px;
+  }
+
+  .cad-viewport-selection-readout__parent {
+    display: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .cad-viewport-selection-readout {
+    border-color: CanvasText;
+    border-left-color: Highlight;
+    background: Canvas;
+    box-shadow: none;
+  }
+
+  .cad-viewport-selection-readout__kind,
+  .cad-viewport-selection-readout__name,
+  .cad-viewport-selection-readout__parent {
+    color: CanvasText;
+  }
+}
+
+
+/* UI-VIEWPORT-SELECTION-READOUT-CONTAINER-FIT-001 — size selection context against the real HUD width left by side docks. */
+.cad-viewport-dimension-readout {
+  container: viewport-hud / inline-size;
+}
+
+@container viewport-hud (max-width: 270px) {
+  .cad-viewport-selection-readout {
+    gap: 6px;
+    padding: 5px 6px;
+  }
+
+  .cad-viewport-selection-readout__kind {
+    font-size: 6px;
+    letter-spacing: .1em;
+  }
+
+  .cad-viewport-selection-readout__name {
+    font-size: 9px;
+  }
+
+  .cad-viewport-selection-readout__parent {
+    display: none;
+  }
+}
+
+@container viewport-hud (max-width: 224px) {
+  .cad-viewport-selection-readout {
+    gap: 4px;
+    padding: 4px 5px;
+    border-radius: 3px;
+  }
+
+  .cad-viewport-selection-readout__kind {
+    font-size: 5.5px;
+    letter-spacing: .07em;
+  }
+
+  .cad-viewport-selection-readout__name {
+    font-size: 8px;
+  }
+}
+
+@media (forced-colors: active) {
+  .cad-viewport-selection-readout {
+    forced-color-adjust: auto;
+  }
+}
+
+
+/* UI-VIEWPORT-SELECTION-PARENT-CONTEXT-001 — retain the selected part's real parent furniture context in compact viewport HUDs. */
+@container viewport-hud (max-width: 270px) {
+  .cad-viewport-selection-readout {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    align-items: center;
+    gap: 3px 7px;
+    padding: 5px 6px;
+  }
+
+  .cad-viewport-selection-readout__kind {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: center;
+  }
+
+  .cad-viewport-selection-readout__name {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+  }
+
+  .cad-viewport-selection-readout__parent {
+    display: block;
+    min-width: 0;
+    max-width: 100%;
+    grid-column: 2;
+    grid-row: 2;
+    margin: 0;
+    padding-top: 3px;
+    border-top: 1px solid rgba(116, 151, 173, .18);
+    color: #9bb0bd;
+    font-size: 7px;
+    line-height: 1.2;
+  }
+
+  .cad-viewport-selection-readout__parent::before {
+    display: inline-block;
+    margin-right: 5px;
+    content: "ÜST ÖĞE";
+    color: #748b99;
+    font-size: 6px;
+    font-weight: 760;
+    letter-spacing: .09em;
+  }
+}
+
+@container viewport-hud (max-width: 224px) {
+  .cad-viewport-selection-readout {
+    gap: 2px 5px;
+    padding: 4px 5px;
+  }
+
+  .cad-viewport-selection-readout__parent {
+    padding-top: 2px;
+    font-size: 6.5px;
+  }
+
+  .cad-viewport-selection-readout__parent::before {
+    margin-right: 4px;
+    font-size: 5.5px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cad-viewport-selection-readout__parent {
+    scroll-behavior: auto;
+    transition: none;
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .cad-viewport-selection-readout__parent {
+    border-top-color: CanvasText;
+  }
+
+  .cad-viewport-selection-readout__parent::before {
+    color: CanvasText;
+  }
+}
+
+
+/* UI-VIEWPORT-SELECTION-KIND-ACCENT-001 — distinguish the live selected object type without changing selection or camera behavior. */
+.cad-viewport-selection-readout[data-selection-kind="furniture"] {
+  border-left-width: 3px;
+  border-left-color: #8db7d2;
+  background: linear-gradient(90deg, rgba(109, 151, 178, .13), rgba(92, 126, 148, .07));
+}
+
+.cad-viewport-selection-readout[data-selection-kind="furniture"] .cad-viewport-selection-readout__kind {
+  color: #b5d0df;
+}
+
+.cad-viewport-selection-readout[data-selection-kind="part"] {
+  border-left-width: 3px;
+  border-left-color: #c39470;
+  background: linear-gradient(90deg, rgba(195, 148, 112, .14), rgba(92, 126, 148, .055));
+}
+
+.cad-viewport-selection-readout[data-selection-kind="part"] .cad-viewport-selection-readout__kind {
+  color: #e1b99b;
+}
+
+@media (forced-colors: active) {
+  .cad-viewport-selection-readout[data-selection-kind="furniture"],
+  .cad-viewport-selection-readout[data-selection-kind="part"] {
+    border-left-color: Highlight;
+    background: Canvas;
+  }
+
+  .cad-viewport-selection-readout[data-selection-kind="furniture"] .cad-viewport-selection-readout__kind,
+  .cad-viewport-selection-readout[data-selection-kind="part"] .cad-viewport-selection-readout__kind {
+    color: CanvasText;
+  }
+}
+
+
+/* UI-VIEWPORT-SELECTION-PARENT-MID-DOCK-001 — keep selected-part hierarchy readable in a medium-width viewport HUD. */
+@container viewport-hud (min-width: 271px) and (max-width: 360px) {
+  .cad-viewport-selection-readout {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    align-items: center;
+    gap: 4px 8px;
+    padding: 6px 7px;
+  }
+
+  .cad-viewport-selection-readout__kind {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .cad-viewport-selection-readout__name {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+  }
+
+  .cad-viewport-selection-readout__parent {
+    display: block;
+    min-width: 0;
+    max-width: 100%;
+    grid-column: 2;
+    grid-row: 2;
+    margin: 0;
+    padding-top: 3px;
+    border-top: 1px solid rgba(116, 151, 173, .18);
+    font-size: 7px;
+    line-height: 1.2;
+  }
+
+  .cad-viewport-selection-readout__parent::before {
+    display: inline-block;
+    margin-right: 5px;
+    content: "ÜST ÖĞE";
+    color: #748b99;
+    font-size: 6px;
+    font-weight: 760;
+    letter-spacing: .09em;
+  }
+}
+
+/* UI-VIEWPORT-SELECTION-HIERARCHY-001 — connect the selected Part to its owning furniture in the live viewport HUD. */
+@container viewport-hud (max-width: 360px) {
+  .cad-viewport-selection-readout[data-selection-kind="part"] .cad-viewport-selection-readout__parent {
+    box-sizing: border-box;
+    margin-left: 2px;
+    padding: 4px 6px 0 8px;
+    border-top-color: rgba(195, 148, 112, .3);
+    border-left: 2px solid rgba(195, 148, 112, .62);
+    border-radius: 0 0 0 3px;
+    background: linear-gradient(90deg, rgba(195, 148, 112, .075), transparent 78%);
+    color: #d8b79c;
+  }
+
+  .cad-viewport-selection-readout[data-selection-kind="part"] .cad-viewport-selection-readout__parent::before {
+    color: #c39470;
+  }
+}
+
+@container viewport-hud (max-width: 224px) {
+  .cad-viewport-selection-readout[data-selection-kind="part"] .cad-viewport-selection-readout__parent {
+    margin-left: 1px;
+    padding: 3px 5px 0 7px;
+  }
+}
+
+@media (forced-colors: active) {
+  .cad-viewport-selection-readout[data-selection-kind="part"] .cad-viewport-selection-readout__parent {
+    color: CanvasText;
+    border-top-color: CanvasText;
+    border-left-color: Highlight;
+    background: Canvas;
+  }
+
+  .cad-viewport-selection-readout[data-selection-kind="part"] .cad-viewport-selection-readout__parent::before {
+    color: CanvasText;
+  }
+}
+
+
+/* UI-VIEWPORT-SELECTION-MID-DOCK-CONTEXT-001 — keep the selected Part and its owning furniture readable in 361–420px viewport HUDs. */
+@container viewport-hud (min-width: 361px) and (max-width: 420px) {
+  .cad-viewport-selection-readout {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    align-items: center;
+    gap: 4px 8px;
+    padding: 6px 7px;
+  }
+
+  .cad-viewport-selection-readout__kind {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .cad-viewport-selection-readout__name {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+  }
+
+  .cad-viewport-selection-readout__parent {
+    display: block;
+    min-width: 0;
+    max-width: 100%;
+    grid-column: 2;
+    grid-row: 2;
+    margin: 0;
+    padding-top: 3px;
+    border-top: 1px solid rgba(116, 151, 173, .18);
+    font-size: 7px;
+    line-height: 1.2;
+  }
+
+  .cad-viewport-selection-readout__parent::before {
+    display: inline-block;
+    margin-right: 5px;
+    content: "ÜST ÖĞE";
+    color: #748b99;
+    font-size: 6px;
+    font-weight: 760;
+    letter-spacing: .09em;
+  }
+
+  .cad-viewport-selection-readout[data-selection-kind="part"] .cad-viewport-selection-readout__parent {
+    box-sizing: border-box;
+    margin-left: 2px;
+    padding: 4px 6px 0 8px;
+    border-top-color: rgba(195, 148, 112, .3);
+    border-left: 2px solid rgba(195, 148, 112, .62);
+    border-radius: 0 0 0 3px;
+    background: linear-gradient(90deg, rgba(195, 148, 112, .075), transparent 78%);
+    color: #d8b79c;
+  }
+
+  .cad-viewport-selection-readout[data-selection-kind="part"] .cad-viewport-selection-readout__parent::before {
+    color: #c39470;
+  }
+}
+
+@media (forced-colors: active) {
+  .cad-viewport-selection-readout[data-selection-kind="part"] .cad-viewport-selection-readout__parent {
+    color: CanvasText;
+    border-top-color: CanvasText;
+    border-left-color: Highlight;
+    background: Canvas;
+  }
+
+  .cad-viewport-selection-readout[data-selection-kind="part"] .cad-viewport-selection-readout__parent::before {
+    color: CanvasText;
+  }
+}

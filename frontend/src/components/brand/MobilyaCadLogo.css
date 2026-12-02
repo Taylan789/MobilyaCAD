@@ -1,0 +1,79 @@
+/* UI-BRAND-IDENTITY-MARK-003 — original M-panel monogram with drafting references. */
+.mc-brand__mark-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  shape-rendering: geometricPrecision;
+}
+
+.mc-brand__mark-art .mc-brand-mark__backplate {
+  fill: #17232b;
+  stroke: #526b78;
+  stroke-width: 1.2;
+}
+
+.mc-brand__mark-art .mc-brand-mark__carcass {
+  stroke: #e8f0f5;
+  stroke-width: 2.25;
+  stroke-linecap: square;
+  stroke-linejoin: bevel;
+}
+
+.mc-brand__mark-art .mc-brand-mark__top {
+  stroke: #91b8d0;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.mc-brand__mark-art .mc-brand-mark__interior {
+  stroke: #c5d5df;
+  stroke-width: 1.35;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.mc-brand__mark-art .mc-brand-mark__shelf {
+  stroke: #b2d1e2;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.mc-brand__mark-art .mc-brand-mark__dimension-ticks,
+.mc-brand__mark-art .mc-brand-mark__dimension-vertical,
+.mc-brand__mark-art .mc-brand-mark__dimension-base {
+  stroke: #8eb5ce;
+  stroke-width: 1.35;
+  stroke-linecap: square;
+  stroke-linejoin: round;
+}
+
+.mc-brand__mark-art .mc-brand-mark__joint {
+  fill: #d4a47f;
+  stroke: #17232b;
+  stroke-width: 0.8;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mc-brand__mark {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .mc-brand__mark-art .mc-brand-mark__backplate {
+    fill: Canvas;
+    stroke: CanvasText;
+  }
+
+  .mc-brand__mark-art path {
+    stroke: CanvasText;
+  }
+
+  .mc-brand__mark-art circle {
+    fill: Highlight;
+    stroke: CanvasText;
+  }
+}

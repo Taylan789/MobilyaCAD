@@ -1,0 +1,884 @@
+/* UI-INSPECTOR-LAYOUT-001 — make the active context and dimensional controls scan-first. */
+.cad-inspector > div[aria-live="polite"] {
+  min-height: 48px;
+  margin: 9px 10px 0;
+  padding: 8px 9px !important;
+  border: 1px solid #3b5667 !important;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #233744 0%, #1b2b36 100%) !important;
+  box-shadow: inset 0 1px rgba(255, 255, 255, .035);
+}
+
+.cad-inspector > div[aria-live="polite"] > div:first-child {
+  border-color: #456477 !important;
+  border-radius: 6px !important;
+  background: #2b4658 !important;
+}
+
+.cad-inspector > div[aria-live="polite"] strong {
+  color: #e6f0f5 !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+}
+
+.cad-inspector > div[aria-live="polite"] span {
+  color: #9eb6c5 !important;
+  font-size: 8px !important;
+  letter-spacing: .11em !important;
+}
+
+.cad-inspector-tab-list button {
+  flex-direction: column !important;
+  min-height: 42px !important;
+  height: auto !important;
+  gap: 3px !important;
+  padding: 4px 2px !important;
+  font-size: 8px !important;
+  line-height: 1.1 !important;
+}
+
+.cad-inspector-tab-list button svg {
+  width: 13px !important;
+  height: 13px !important;
+}
+
+.cad-inspector-tab-list button[data-active="true"] {
+  color: #f0f7fb !important;
+  background: #29495d !important;
+  box-shadow: inset 0 1px rgba(255, 255, 255, .05), 0 1px 4px rgba(0, 0, 0, .12) !important;
+}
+
+.cad-property-section {
+  gap: 12px !important;
+}
+
+.cad-section-heading {
+  padding-bottom: 8px;
+  border-bottom: 1px solid #304753;
+}
+
+.cad-section-heading::before {
+  width: 3px;
+  height: 13px;
+  margin-right: 7px;
+  border-radius: 2px;
+  background: #7298b3;
+  content: "";
+}
+
+.cad-section-heading span {
+  flex: 1;
+  min-width: 0;
+}
+
+.cad-field input,
+.cad-dimension-field input,
+.cad-native-select {
+  min-width: 0 !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.cad-field input:hover,
+.cad-dimension-field input:hover,
+.cad-native-select:hover {
+  border-color: #526b7b !important;
+}
+
+.cad-tab-content-room[data-state="active"] .cad-property-section:first-child {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 11px 10px;
+}
+
+.cad-tab-content-room[data-state="active"] .cad-property-section:first-child > .cad-section-heading {
+  grid-column: 1 / -1;
+}
+
+.cad-tab-content-room[data-state="active"] .cad-property-section:first-child > .cad-field:last-child {
+  grid-column: 1 / -1;
+}
+
+.cad-dimension-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+}
+
+.cad-dimension-fields .cad-dimension-field:last-child {
+  grid-column: 1 / -1;
+}
+
+.cad-selected-object {
+  border-color: #4b687a !important;
+  background: linear-gradient(135deg, #294150 0%, #223542 100%) !important;
+}
+
+.cad-selected-object-icon {
+  color: #d4e7f2 !important;
+  background: #38586e !important;
+  border: 1px solid #56758a;
+}
+
+.cad-summary-row {
+  min-height: 38px;
+}
+
+.cad-inspector :is(button, input, select, [role="tab"]):focus-visible {
+  outline: 2px solid #90bad6;
+  outline-offset: 2px;
+}
+
+@media (max-width: 1280px) {
+  .cad-inspector-tab-list button {
+    font-size: 8px !important;
+  }
+  .cad-inspector > div[aria-live="polite"] {
+    margin-inline: 8px;
+  }
+}
+
+@media (max-width: 760px) {
+  .cad-tab-content-room[data-state="active"] .cad-property-section:first-child {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cad-tab-content-room[data-state="active"] .cad-property-section:first-child > .cad-section-heading,
+  .cad-tab-content-room[data-state="active"] .cad-property-section:first-child > .cad-field:last-child {
+    grid-column: 1;
+  }
+  .cad-dimension-fields {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .cad-dimension-fields .cad-dimension-field:last-child {
+    grid-column: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cad-inspector-tab-list button,
+  .cad-inspector :is(button, input, select) {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .cad-inspector > div[aria-live="polite"],
+  .cad-inspector-tab-list,
+  .cad-selected-object,
+  .cad-selected-object-icon {
+    border: 1px solid CanvasText !important;
+    background: Canvas !important;
+    box-shadow: none !important;
+  }
+  .cad-inspector-tab-list button[data-active="true"] {
+    color: HighlightText !important;
+    background: Highlight !important;
+  }
+  .cad-section-heading::before {
+    background: Highlight !important;
+  }
+}
+
+
+/* UI-INSPECTOR-PRECISION-RAIL-001 — selection-first, width-aware part controls. */
+.cad-part-inspector {
+  container-type: inline-size;
+  gap: 10px !important;
+}
+
+.cad-part-inspector > .cad-section-heading {
+  padding-bottom: 7px;
+  color: #b2c6d2;
+  border-bottom-color: rgba(116, 151, 173, 0.34);
+}
+
+.cad-part-inspector > .cad-section-heading::before {
+  background: #91b4c9;
+}
+
+.cad-part-inspector .cad-selected-object {
+  position: relative;
+  min-height: 56px;
+  gap: 9px;
+  padding: 8px 10px;
+  border-left: 2px solid #91b4c9 !important;
+  border-radius: 6px;
+  background: linear-gradient(110deg, rgba(49, 76, 92, 0.72), rgba(25, 39, 48, 0.82)) !important;
+}
+
+.cad-part-inspector .cad-selected-object-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 5px;
+}
+
+.cad-part-inspector .cad-selected-object > div:nth-child(2) {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.cad-part-inspector .cad-selected-object strong {
+  overflow: hidden;
+  color: #edf3f6;
+  font-size: 11px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cad-part-inspector .cad-selected-object small {
+  color: #a6bac6;
+  font-size: 8px;
+  line-height: 1.35;
+}
+
+.cad-part-inspector .cad-part-live-indicator {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 auto;
+  border: 1px solid rgba(12, 27, 22, 0.9);
+  border-radius: 50%;
+  background: #8db99d;
+  box-shadow: 0 0 0 3px rgba(141, 185, 157, 0.12);
+}
+
+.cad-part-inspector .cad-part-editor-group {
+  display: grid;
+  min-width: 0;
+  gap: 9px;
+  padding: 10px;
+  border: 1px solid rgba(116, 151, 173, 0.24);
+  border-radius: 6px;
+  background: linear-gradient(145deg, rgba(35, 53, 64, 0.64), rgba(19, 31, 39, 0.72));
+  box-shadow: inset 0 1px rgba(235, 245, 250, 0.025);
+}
+
+.cad-part-inspector .cad-part-editor-heading {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+}
+
+.cad-part-inspector .cad-part-editor-heading > span {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  color: #b7cbd6;
+  font-size: 8px;
+  font-weight: 760;
+  letter-spacing: 0.11em;
+}
+
+.cad-part-inspector .cad-part-editor-heading > span svg {
+  width: 13px;
+  height: 13px;
+  flex: 0 0 auto;
+  color: #9bbbd0;
+}
+
+.cad-part-inspector .cad-part-editor-heading > small {
+  padding: 3px 5px;
+  color: #a9c1ce;
+  border: 1px solid rgba(145, 180, 202, 0.2);
+  border-radius: 3px;
+  background: rgba(145, 180, 202, 0.07);
+  font-size: 8px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.08em;
+}
+
+.cad-part-inspector .cad-dimension-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 7px !important;
+}
+
+.cad-part-inspector .cad-dimension-fields .cad-dimension-field:last-child {
+  grid-column: auto !important;
+}
+
+.cad-part-inspector .cad-dimension-field {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+}
+
+.cad-part-inspector .cad-dimension-field label {
+  overflow: hidden;
+  color: #9fb2bd;
+  font-size: 8px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cad-part-inspector .cad-dimension-field input {
+  min-height: 35px !important;
+  padding-inline: 6px 2px !important;
+  color: #edf3f6 !important;
+  border-color: rgba(127, 158, 177, 0.34) !important;
+  border-radius: 4px !important;
+  background: #101b22 !important;
+  font-size: 11px !important;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.cad-part-inspector .cad-dimension-field .cad-input-with-unit > span {
+  padding-inline: 4px;
+  color: #91a8b6;
+  font-size: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.cad-part-inspector .cad-part-position-disclosure {
+  border-radius: 6px;
+  background: rgba(15, 26, 33, 0.58);
+}
+
+.cad-part-inspector .cad-part-position-disclosure > summary {
+  min-height: 40px;
+  gap: 8px;
+  padding-inline: 9px;
+}
+
+.cad-part-inspector .cad-part-position-disclosure__units {
+  padding: 3px 5px;
+  border: 1px solid rgba(116, 151, 173, 0.2);
+  border-radius: 3px;
+  background: rgba(116, 151, 173, 0.07);
+}
+
+.cad-part-inspector .cad-part-coordinate-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.cad-part-inspector .cad-part-production-note {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 7px 9px;
+  padding: 9px 10px;
+  border: 1px solid rgba(195, 148, 112, 0.22);
+  border-left: 2px solid #c39470;
+  border-radius: 5px;
+  background: rgba(108, 78, 56, 0.12);
+}
+
+.cad-part-inspector .cad-part-production-note > span {
+  padding-top: 1px;
+  color: #c8a486;
+  font-size: 7px;
+  font-weight: 780;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+}
+
+.cad-part-inspector .cad-part-production-note > p {
+  min-width: 0;
+  margin: 0;
+  color: #b5a08e;
+  font-size: 8px;
+  line-height: 1.45;
+}
+
+.cad-part-inspector .cad-part-material-note {
+  color: #94a8b3;
+  font-size: 8px;
+  line-height: 1.45;
+}
+
+.cad-part-inspector :is(button, input, select, summary):focus-visible {
+  outline: 2px solid #a9c7d8;
+  outline-offset: 2px;
+}
+
+@container (max-width: 330px) {
+  .cad-part-inspector .cad-dimension-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  .cad-part-inspector .cad-dimension-fields .cad-dimension-field:last-child {
+    grid-column: 1 / -1 !important;
+  }
+
+  .cad-part-inspector .cad-part-coordinate-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (max-width: 270px) {
+  .cad-part-inspector .cad-dimension-fields,
+  .cad-part-inspector .cad-part-coordinate-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .cad-part-inspector .cad-dimension-fields .cad-dimension-field:last-child {
+    grid-column: 1 !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cad-part-inspector :is(button, input, select, summary) {
+    scroll-behavior: auto;
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .cad-part-inspector .cad-selected-object,
+  .cad-part-inspector .cad-part-editor-group,
+  .cad-part-inspector .cad-part-position-disclosure,
+  .cad-part-inspector .cad-part-production-note {
+    border: 1px solid CanvasText !important;
+    border-left: 2px solid CanvasText !important;
+    background: Canvas !important;
+    box-shadow: none !important;
+  }
+
+  .cad-part-inspector .cad-selected-object :is(strong, small),
+  .cad-part-inspector .cad-part-editor-heading > span,
+  .cad-part-inspector .cad-part-editor-heading > small,
+  .cad-part-inspector .cad-dimension-field label,
+  .cad-part-inspector .cad-part-production-note > :is(span, p) {
+    color: CanvasText !important;
+  }
+
+  .cad-part-inspector .cad-part-live-indicator {
+    border-color: CanvasText;
+    background: Highlight;
+    box-shadow: none;
+  }
+
+  .cad-part-inspector :is(input, select, summary):focus-visible {
+    outline-color: Highlight;
+  }
+}
+
+
+/* UI-ROOM-DIMENSION-AXIS-REGISTER-001 — make plan axes and elevation explicit. */
+.cad-tab-content-room[data-state="active"] .cad-property-section:first-child > .cad-section-heading::after {
+  content: "X/Z PLAN · Y DÜŞEY";
+  margin-left: auto;
+  color: #91b4c9;
+  font-size: 7px;
+  font-weight: 760;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+}
+
+.cad-tab-content-room[data-state="active"] .cad-property-section:first-child > .cad-field:nth-child(2),
+.cad-tab-content-room[data-state="active"] .cad-property-section:first-child > .cad-field:nth-child(3) {
+  min-width: 0;
+  padding: 9px;
+  border: 1px solid rgba(116, 151, 173, 0.25);
+  border-radius: 6px;
+  background: linear-gradient(145deg, rgba(35, 53, 64, 0.62), rgba(19, 31, 39, 0.72));
+}
+
+.cad-tab-content-room[data-state="active"] .cad-property-section:first-child > .cad-field:nth-child(4) {
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin-top: 1px;
+  padding: 10px;
+  border: 1px solid rgba(145, 180, 202, 0.24);
+  border-left: 2px solid #91b4c9;
+  border-radius: 6px;
+  background: linear-gradient(105deg, rgba(49, 76, 92, 0.42), rgba(19, 31, 39, 0.72));
+}
+
+.cad-tab-content-room[data-state="active"] .cad-property-section:first-child > .cad-field > label {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+  color: #b2c4ce;
+  font-size: 9px;
+  font-weight: 680;
+}
+
+.cad-tab-content-room[data-state="active"] .cad-property-section:first-child > .cad-field > label::after {
+  flex: 0 0 auto;
+  padding: 3px 5px;
+  color: #9bbbd0;
+  border: 1px solid rgba(145, 180, 202, 0.22);
+  border-radius: 3px;
+  background: rgba(145, 180, 202, 0.07);
+  font-size: 7px;
+  font-weight: 760;
+  letter-spacing: 0.08em;
+  line-height: 1;
+}
+
+.cad-tab-content-room[data-state="active"] .cad-property-section:first-child > .cad-field:nth-child(2) > label::after {
+  content: "X / PLAN";
+}
+
+.cad-tab-content-room[data-state="active"] .cad-property-section:first-child > .cad-field:nth-child(3) > label::after {
+  content: "Z / PLAN";
+}
+
+.cad-tab-content-room[data-state="active"] .cad-property-section:first-child > .cad-field:nth-child(4) > label::after {
+  content: "Y / DÜŞEY";
+  color: #d4e7f2;
+  border-color: rgba(145, 180, 202, 0.34);
+  background: rgba(145, 180, 202, 0.11);
+}
+
+.cad-tab-content-room[data-state="active"] .cad-property-section:first-child > .cad-field .cad-input-with-unit input {
+  min-height: 36px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 760px) {
+  .cad-tab-content-room[data-state="active"] .cad-property-section:first-child > .cad-field:nth-child(4) {
+    grid-column: 1;
+  }
+
+  .cad-tab-content-room[data-state="active"] .cad-property-section:first-child > .cad-section-heading::after {
+    font-size: 6px;
+    letter-spacing: 0.06em;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cad-tab-content-room[data-state="active"] .cad-property-section:first-child > .cad-field {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .cad-tab-content-room[data-state="active"] .cad-property-section:first-child > .cad-field:nth-child(2),
+  .cad-tab-content-room[data-state="active"] .cad-property-section:first-child > .cad-field:nth-child(3),
+  .cad-tab-content-room[data-state="active"] .cad-property-section:first-child > .cad-field:nth-child(4) {
+    border: 1px solid CanvasText !important;
+    border-left: 1px solid CanvasText !important;
+    background: Canvas !important;
+    box-shadow: none !important;
+  }
+
+  .cad-tab-content-room[data-state="active"] .cad-property-section:first-child > .cad-field > label::after,
+  .cad-tab-content-room[data-state="active"] .cad-property-section:first-child > .cad-section-heading::after {
+    color: CanvasText !important;
+    border-color: CanvasText !important;
+    background: Canvas !important;
+  }
+}
+
+
+/* UI-INSPECTOR-DIMENSION-GRID-001 — use one technical row for selected-furniture dimensions when the inspector rail has room. */
+.cad-inspector-tabs {
+  min-width: 0;
+  container-type: inline-size;
+  container-name: cad-inspector;
+}
+
+@container cad-inspector (min-width: 270px) {
+  .cad-tab-content:not(.cad-tab-content-room) .cad-property-section:not(.cad-part-inspector) > .cad-dimension-fields {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 7px !important;
+  }
+
+  .cad-tab-content:not(.cad-tab-content-room) .cad-property-section:not(.cad-part-inspector) > .cad-dimension-fields > .cad-dimension-field:last-child {
+    grid-column: auto !important;
+  }
+
+  .cad-tab-content:not(.cad-tab-content-room) .cad-property-section:not(.cad-part-inspector) > .cad-dimension-fields .cad-dimension-field {
+    min-width: 0;
+    gap: 5px;
+  }
+
+  .cad-tab-content:not(.cad-tab-content-room) .cad-property-section:not(.cad-part-inspector) > .cad-dimension-fields .cad-dimension-field label {
+    overflow: hidden;
+    font-size: 8px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .cad-tab-content:not(.cad-tab-content-room) .cad-property-section:not(.cad-part-inspector) > .cad-dimension-fields .cad-input-with-unit input {
+    min-height: 34px !important;
+    padding-right: 31px !important;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cad-tab-content:not(.cad-tab-content-room) .cad-property-section:not(.cad-part-inspector) > .cad-dimension-fields .cad-input-with-unit > span {
+    right: 7px;
+    font-size: 8px;
+  }
+}
+
+
+/* UI-INSPECTOR-CONTAINER-ADAPTIVE-001 — adapt the inspector navigation and room dimensions to the rail's actual width. */
+@container cad-inspector (max-width: 255px) {
+  .cad-inspector-tab-list {
+    display: grid !important;
+    height: auto !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 3px !important;
+    padding: 4px !important;
+  }
+
+  .cad-inspector-tab-list button {
+    display: inline-flex !important;
+    min-width: 0;
+    min-height: 34px !important;
+    flex-direction: row !important;
+    align-items: center;
+    justify-content: flex-start !important;
+    gap: 6px !important;
+    padding: 5px 7px !important;
+    font-size: 8px !important;
+    line-height: 1.2 !important;
+    text-align: left;
+  }
+
+  .cad-inspector-tab-list button svg {
+    width: 12px !important;
+    height: 12px !important;
+    flex: 0 0 auto;
+  }
+
+  .cad-tab-content-room[data-state="active"] .cad-property-section:first-child {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .cad-tab-content-room[data-state="active"] .cad-property-section:first-child > .cad-field:nth-child(2),
+  .cad-tab-content-room[data-state="active"] .cad-property-section:first-child > .cad-field:nth-child(3),
+  .cad-tab-content-room[data-state="active"] .cad-property-section:first-child > .cad-field:nth-child(4) {
+    grid-column: 1;
+    padding: 8px;
+  }
+
+  .cad-tab-content-room[data-state="active"] .cad-property-section:first-child > .cad-field:nth-child(4) {
+    margin-top: 0;
+  }
+}
+
+@container cad-inspector (max-width: 225px) {
+  .cad-inspector-tab-list button {
+    min-height: 32px !important;
+    gap: 5px !important;
+    padding-inline: 5px !important;
+    font-size: 7px !important;
+  }
+
+  .cad-inspector-tab-list button svg {
+    width: 11px !important;
+    height: 11px !important;
+  }
+}
+
+
+/* UI-INSPECTOR-SELECTION-CONTEXT-001 — distinguish the live room, furniture and part scope. */
+.cad-app .cad-inspector > div[aria-live="polite"]:has(> div:first-child svg.lucide-layers-3) {
+  border-left: 2px solid #c39470 !important;
+  background: linear-gradient(112deg, rgba(108, 78, 56, .28), rgba(17, 29, 38, .76)) !important;
+}
+
+.cad-app .cad-inspector > div[aria-live="polite"]:has(> div:first-child svg.lucide-box) {
+  border-left: 2px solid #91b4c9 !important;
+  background: linear-gradient(112deg, rgba(49, 76, 92, .38), rgba(17, 29, 38, .76)) !important;
+}
+
+.cad-app .cad-inspector > div[aria-live="polite"]:has(> div:first-child svg.lucide-house) {
+  border-left: 2px solid #718996 !important;
+  background: linear-gradient(112deg, rgba(54, 70, 81, .34), rgba(17, 29, 38, .76)) !important;
+}
+
+.cad-app .cad-inspector > div[aria-live="polite"]:has(> div:first-child svg.lucide-layers-3) > div:first-child {
+  color: #f0d5bf !important;
+  border-color: rgba(195, 148, 112, .52) !important;
+  background: #49372c !important;
+}
+
+.cad-app .cad-inspector > div[aria-live="polite"]:has(> div:first-child svg.lucide-box) > div:first-child {
+  color: #d4e7f2 !important;
+  border-color: #56758a !important;
+  background: #38586e !important;
+}
+
+.cad-app .cad-inspector > div[aria-live="polite"]:has(> div:first-child svg.lucide-house) > div:first-child {
+  color: #c3d0d7 !important;
+  border-color: #657985 !important;
+  background: #2d3c46 !important;
+}
+
+.cad-app .cad-inspector > div[aria-live="polite"]:has(> div:first-child svg.lucide-layers-3) > div:nth-child(2) > span {
+  color: #d0a98a !important;
+}
+
+.cad-app .cad-inspector > div[aria-live="polite"]:has(> div:first-child svg.lucide-box) > div:nth-child(2) > span {
+  color: #a9c7d8 !important;
+}
+
+.cad-app .cad-inspector > div[aria-live="polite"]:has(> div:first-child svg.lucide-house) > div:nth-child(2) > span {
+  color: #a7b6bf !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cad-app .cad-inspector > div[aria-live="polite"]:has(> div:first-child svg.lucide-layers-3),
+  .cad-app .cad-inspector > div[aria-live="polite"]:has(> div:first-child svg.lucide-box),
+  .cad-app .cad-inspector > div[aria-live="polite"]:has(> div:first-child svg.lucide-house) {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .cad-app .cad-inspector > div[aria-live="polite"]:has(> div:first-child svg.lucide-layers-3),
+  .cad-app .cad-inspector > div[aria-live="polite"]:has(> div:first-child svg.lucide-box) {
+    border-left-color: Highlight !important;
+    background: Canvas !important;
+  }
+
+  .cad-app .cad-inspector > div[aria-live="polite"]:has(> div:first-child svg.lucide-house) {
+    border-left-color: CanvasText !important;
+    background: Canvas !important;
+  }
+
+  .cad-app .cad-inspector > div[aria-live="polite"]:has(> div:first-child svg) > div:first-child {
+    color: CanvasText !important;
+    border-color: CanvasText !important;
+    background: Canvas !important;
+  }
+
+  .cad-app .cad-inspector > div[aria-live="polite"]:has(> div:first-child svg) > div:nth-child(2) > span {
+    color: CanvasText !important;
+  }
+}
+
+
+/* UI-INSPECTOR-STICKY-SECTION-HEADERS-001 — retain property-group context while the inspector content scrolls. */
+.cad-inspector-scroll .cad-section-heading {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  background: #1b2933;
+  box-shadow: 0 1px 0 rgba(116, 151, 173, .28);
+}
+
+@media (max-width: 760px) {
+  .cad-inspector-scroll .cad-section-heading {
+    padding-top: 7px;
+    padding-bottom: 7px;
+  }
+}
+
+
+/* Keep keyboard-focused inspector fields clear of the sticky group heading. */
+.cad-inspector-scroll [data-slot="scroll-area-viewport"] {
+  scroll-padding-block: 10px 14px;
+}
+
+@media (forced-colors: active) {
+  .cad-inspector-scroll .cad-section-heading {
+    color: CanvasText;
+    background: Canvas;
+    border-bottom: 1px solid CanvasText;
+    box-shadow: none;
+  }
+
+  .cad-inspector-scroll .cad-section-heading::before {
+    background: Highlight;
+  }
+}
+
+
+/* UI-PART-MATERIAL-READOUT-RESPONSIVE-001 — keep material identity and real thickness choices legible in a narrow inspector. */
+.cad-part-inspector .cad-part-material-summary {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  grid-template-areas:
+    "icon copy"
+    ". thickness";
+  align-items: start;
+  gap: 7px 9px;
+}
+
+.cad-part-inspector .cad-part-material-summary__icon {
+  grid-area: icon;
+}
+
+.cad-part-inspector .cad-part-material-summary__copy {
+  grid-area: copy;
+}
+
+.cad-part-inspector .cad-part-material-thickness {
+  display: grid;
+  grid-area: thickness;
+  justify-self: start;
+  gap: 2px;
+  max-width: 100%;
+  white-space: normal;
+  line-height: 1.35;
+}
+
+.cad-part-inspector .cad-part-material-thickness::before {
+  content: "KALINLIK";
+  color: #8199a7;
+  font-size: 7px;
+  font-weight: 780;
+  letter-spacing: .1em;
+}
+
+@container (min-width: 331px) {
+  .cad-part-inspector .cad-part-material-summary {
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+    grid-template-areas: "icon copy thickness";
+    align-items: center;
+    gap: 8px;
+  }
+
+  .cad-part-inspector .cad-part-material-thickness {
+    justify-self: end;
+  }
+}
+
+@container (max-width: 260px) {
+  .cad-part-inspector .cad-part-material-summary {
+    grid-template-columns: 28px minmax(0, 1fr);
+    gap: 6px 7px;
+    padding: 8px;
+  }
+
+  .cad-part-inspector .cad-part-material-summary__icon {
+    width: 28px;
+    height: 28px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cad-part-inspector .cad-part-material-summary,
+  .cad-part-inspector .cad-part-material-thickness {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .cad-part-inspector .cad-part-material-summary,
+  .cad-part-inspector .cad-part-material-thickness {
+    color: CanvasText !important;
+    border: 1px solid CanvasText !important;
+    background: Canvas !important;
+    box-shadow: none !important;
+  }
+
+  .cad-part-inspector .cad-part-material-thickness::before {
+    color: CanvasText !important;
+  }
+}

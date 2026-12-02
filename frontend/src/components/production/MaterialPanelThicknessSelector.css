@@ -1,0 +1,222 @@
+/* UI-MATERIAL-THICKNESS-SELECTOR-001 — selectable panel-section thicknesses as a compact technical control. */
+.mc-panel-preview__options {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+  gap: 6px;
+  padding-top: 9px;
+  border-top: 1px solid rgba(145, 180, 202, .18);
+}
+
+.mc-panel-preview__options > span {
+  grid-column: 1 / -1;
+  color: #879eab;
+  font-size: 8px;
+  font-weight: 760;
+  letter-spacing: .12em;
+  line-height: 1.35;
+}
+
+.mc-panel-preview__options > button {
+  display: inline-flex;
+  min-width: 0;
+  min-height: 36px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 9px;
+  color: #b7c7d0;
+  border: 1px solid rgba(145, 180, 202, .22);
+  border-radius: 4px;
+  background: linear-gradient(180deg, rgba(34, 51, 62, .88), rgba(19, 31, 39, .92));
+  font-size: 9px;
+  font-weight: 680;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 130ms ease, border-color 130ms ease, background-color 130ms ease, box-shadow 130ms ease;
+}
+
+.mc-panel-preview__options > button:hover {
+  color: #e8f0f4;
+  border-color: rgba(145, 180, 202, .56);
+  background: #263c49;
+}
+
+.mc-panel-preview__options > button[aria-pressed="true"] {
+  color: #edf5f8;
+  border-color: #83a9c0;
+  background: linear-gradient(180deg, rgba(93, 133, 157, .34), rgba(43, 70, 86, .56));
+  box-shadow: inset 0 1px 0 rgba(231, 243, 249, .1), 0 0 0 1px rgba(131, 169, 192, .12);
+}
+
+.mc-panel-preview__options > button:focus-visible {
+  outline: 2px solid #b4d3e4;
+  outline-offset: 2px;
+}
+
+.mc-panel-preview__options > button:active {
+  background: #1b303c;
+  box-shadow: inset 0 2px 3px rgba(0, 0, 0, .24);
+}
+
+@media (max-width: 560px) {
+  .mc-panel-preview__options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+  }
+
+  .mc-panel-preview__options > button {
+    min-height: 40px;
+    padding-inline: 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mc-panel-preview__options > button {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .mc-panel-preview__options {
+    border-top-color: CanvasText;
+  }
+
+  .mc-panel-preview__options > span {
+    color: CanvasText;
+  }
+
+  .mc-panel-preview__options > button {
+    border-color: ButtonBorder;
+    background: ButtonFace;
+    color: ButtonText;
+    box-shadow: none;
+  }
+
+  .mc-panel-preview__options > button[aria-pressed="true"] {
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .mc-panel-preview__options > button:focus-visible {
+    outline-color: Highlight;
+  }
+}
+
+
+/* UI-MATERIAL-THICKNESS-STATE-READABILITY-001 — make the active preview thickness explicit and easier to target. */
+.mc-panel-preview__options {
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+  gap: 7px;
+}
+
+.mc-panel-preview__options > button {
+  min-height: 42px;
+  padding-inline: 10px;
+  border-radius: 5px;
+  font-size: 10px;
+  font-weight: 720;
+}
+
+.mc-panel-preview__options > button[aria-pressed="true"] {
+  padding-left: 8px;
+  border-left: 2px solid #c39470;
+}
+
+.mc-panel-preview__options > button[aria-pressed="true"]::after {
+  display: inline-grid;
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+  place-items: center;
+  content: "✓";
+  color: #f3d9c5;
+  border: 1px solid #c39470;
+  border-radius: 3px;
+  background: rgba(195, 148, 112, .14);
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+@media (max-width: 560px) {
+  .mc-panel-preview__options > button {
+    min-height: 44px;
+    padding-inline: 8px;
+  }
+}
+
+@media (forced-colors: active) {
+  .mc-panel-preview__options > button[aria-pressed="true"] {
+    border-left-color: Highlight;
+  }
+
+  .mc-panel-preview__options > button[aria-pressed="true"]::after {
+    color: HighlightText;
+    border-color: HighlightText;
+    background: Highlight;
+  }
+}
+
+
+/* UI-MATERIAL-PREVIEW-CONTAINER-FIT-001 — let the editable preview respond to its actual panel width. */
+.mc-panel-preview:not(.mc-panel-preview--compact) {
+  container-name: material-preview;
+  container-type: inline-size;
+}
+
+@container material-preview (max-width: 280px) {
+  .mc-panel-preview > svg {
+    grid-column: 1 / -1;
+    width: min(100%, 164px);
+    justify-self: center;
+  }
+
+  .mc-panel-preview__caption {
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 3px 10px;
+  }
+
+  .mc-panel-preview__caption > span,
+  .mc-panel-preview__caption > small {
+    grid-column: 1 / -1;
+  }
+
+  .mc-panel-preview__caption > small {
+    overflow-wrap: anywhere;
+  }
+
+  .mc-panel-preview__options {
+    grid-column: 1 / -1;
+  }
+}
+
+
+/* UI-MATERIAL-THICKNESS-CONTAINER-RAIL-002 — keep real thickness choices legible in a narrow inspector preview. */
+@container material-preview (max-width: 220px) {
+  .mc-panel-preview__options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+  }
+
+  .mc-panel-preview__options > button {
+    min-height: 38px;
+    padding-inline: 6px;
+    font-size: 9px;
+  }
+}
+
+@container material-preview (max-width: 180px) {
+  .mc-panel-preview__options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mc-panel-preview__options > button {
+    min-height: 36px;
+    justify-content: space-between;
+    padding-inline: 8px;
+  }
+}

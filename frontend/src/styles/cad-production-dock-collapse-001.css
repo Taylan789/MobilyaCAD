@@ -1,0 +1,416 @@
+/* UI-PRODUCTION-DOCK-COLLAPSE-001 — reclaim vertical canvas space without hiding production context. */
+.cad-main-area.has-collapsed-production-dock {
+  grid-template-rows: 38px 62px minmax(0, 1fr) 64px !important;
+}
+
+.cad-main-area.has-collapsed-production-dock > .cad-bottom-dock {
+  flex: 0 0 64px !important;
+  height: 64px !important;
+  min-height: 64px !important;
+}
+
+.cad-bottom-dock.is-collapsed .cad-bottom-dock-header {
+  border-bottom: 0 !important;
+}
+
+.cad-bottom-dock-body[hidden] {
+  display: none !important;
+}
+
+.cad-dock-collapse {
+  display: inline-grid;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  place-items: center;
+  margin-left: 4px;
+  padding: 0;
+  color: #b6c8d2;
+  background: #172832;
+  border: 1px solid #405a68;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: color .14s ease, background-color .14s ease, border-color .14s ease;
+}
+
+.cad-dock-collapse svg {
+  width: 14px;
+  height: 14px;
+}
+
+.cad-dock-collapse:hover {
+  color: #f1f6f9;
+  background: #2a4352;
+  border-color: #7898ad;
+}
+
+.cad-dock-collapse:focus-visible {
+  outline: 2px solid #9bc2dc;
+  outline-offset: 2px;
+}
+
+@media (min-width: 761px) and (max-width: 1200px) {
+  .cad-dock-collapse {
+    width: 26px;
+    height: 26px;
+    flex-basis: 26px;
+    margin-left: 2px;
+  }
+}
+
+@media (min-width: 761px) and (max-width: 900px) {
+  .cad-main-area.has-collapsed-production-dock {
+    grid-template-rows: 38px 58px minmax(240px, 1fr) 64px !important;
+  }
+
+  .cad-bottom-dock-title {
+    min-width: 0;
+    gap: 8px;
+  }
+}
+
+@media (max-width: 760px) {
+  .cad-main-area.has-collapsed-production-dock > .cad-bottom-dock {
+    flex-basis: 64px !important;
+  }
+
+  .cad-dock-collapse {
+    width: 26px;
+    height: 26px;
+    flex-basis: 26px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cad-dock-collapse {
+    transition: none !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .cad-dock-collapse {
+    color: ButtonText;
+    background: ButtonFace;
+    border: 1px solid ButtonText;
+    forced-color-adjust: auto;
+  }
+
+  .cad-dock-collapse:focus-visible {
+    outline: 2px solid Highlight;
+  }
+}
+
+
+/* UI-PRODUCTION-TAB-ACCESS-001 — make the live production tab state clear to mouse and keyboard users. */
+.cad-bottom-dock-tabs button {
+  border-radius: 5px 5px 0 0;
+  transition: color .14s ease, background-color .14s ease, border-color .14s ease;
+}
+
+.cad-bottom-dock-tabs button:hover:not([aria-selected="true"]) {
+  color: #e2edf3;
+  background: rgba(82, 120, 145, .14);
+}
+
+.cad-bottom-dock-tabs button[aria-selected="true"] {
+  color: #eaf3f8;
+  background: linear-gradient(180deg, rgba(66, 104, 128, .24), rgba(66, 104, 128, .08));
+  border-bottom-color: #8eb5ce;
+  box-shadow: inset 0 1px rgba(173, 210, 230, .12);
+}
+
+.cad-bottom-dock-tabs button[aria-selected="true"] b {
+  color: #f3f8fb;
+  background: #36596d;
+  border: 1px solid #55778b;
+}
+
+.cad-bottom-dock-tabs button:focus-visible {
+  position: relative;
+  z-index: 1;
+  outline: 2px solid #a8cce0;
+  outline-offset: -4px;
+  border-radius: 5px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cad-bottom-dock-tabs button {
+    transition: none !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .cad-bottom-dock-tabs button[aria-selected="true"] {
+    color: HighlightText;
+    background: Highlight;
+    border-bottom-color: Highlight;
+    forced-color-adjust: none;
+  }
+
+  .cad-bottom-dock-tabs button[aria-selected="true"] b {
+    color: HighlightText;
+    background: Highlight;
+    border-color: HighlightText;
+  }
+
+  .cad-bottom-dock-tabs button:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: -4px;
+  }
+}
+
+/* UI-PRODUCTION-DOCK-CONTAINER-ADAPTIVE-001 — fit the production register to the space left by the live side panels. */
+.cad-bottom-dock {
+  container-type: inline-size;
+  container-name: cad-production-dock;
+}
+
+@container cad-production-dock (max-width: 860px) {
+  .cad-bottom-dock-header {
+    gap: 10px;
+    padding-inline: 10px;
+  }
+
+  .cad-bottom-dock-title {
+    min-width: 0;
+    gap: 8px;
+  }
+
+  .cad-bottom-dock-title small {
+    display: none;
+  }
+
+  .cad-bottom-dock-tabs {
+    min-width: 0;
+    flex: 1 1 auto;
+    gap: 3px;
+  }
+
+  .cad-bottom-dock-tabs button {
+    min-width: 0;
+    gap: 6px;
+    padding-inline: 9px;
+    font-size: 9px;
+  }
+
+  .cad-bottom-dock-tabs button b {
+    min-width: 18px;
+    height: 18px;
+    padding-inline: 4px;
+  }
+
+  .cad-bottom-dock-metrics {
+    display: none;
+  }
+}
+
+@container cad-production-dock (max-width: 560px) {
+  .cad-bottom-dock-header {
+    min-height: 44px;
+    gap: 5px;
+    padding-inline: 7px;
+  }
+
+  .cad-bottom-dock-title {
+    gap: 6px;
+  }
+
+  .cad-dock-grip {
+    height: 22px;
+  }
+
+  .cad-dock-collapse {
+    width: 24px;
+    height: 24px;
+    flex-basis: 24px;
+    margin-left: 0;
+  }
+
+  .cad-bottom-dock-tabs {
+    gap: 2px;
+  }
+
+  .cad-bottom-dock-tabs button {
+    flex: 1 1 0;
+    justify-content: center;
+    gap: 4px;
+    padding-inline: 5px;
+    font-size: 8px;
+  }
+
+  .cad-bottom-dock-tabs button b {
+    min-width: 16px;
+    height: 16px;
+    padding-inline: 3px;
+    font-size: 8px;
+  }
+}
+
+@container cad-production-dock (max-width: 420px) {
+  .cad-bottom-dock-header {
+    gap: 4px;
+    padding-inline: 5px;
+  }
+
+  .cad-bottom-dock-title {
+    gap: 5px;
+  }
+
+  .cad-bottom-dock-title strong {
+    font-size: 10px;
+  }
+
+  .cad-bottom-dock-tabs button {
+    gap: 3px;
+    padding-inline: 3px;
+    font-size: 7px;
+  }
+
+  .cad-bottom-dock-tabs button b {
+    min-width: 14px;
+    height: 14px;
+    padding-inline: 2px;
+    font-size: 7px;
+  }
+}
+
+
+/* UI-PRODUCTION-PART-REGISTER-ALIGNMENT-001 — make live cut-list dimensions scan like a technical register. */
+.cad-app .cad-dock-table {
+  font-variant-numeric: tabular-nums;
+}
+
+.cad-app .cad-dock-table th:nth-child(3),
+.cad-app .cad-dock-table th:nth-child(4),
+.cad-app .cad-dock-table th:nth-child(5),
+.cad-app .cad-dock-table th:nth-child(6) {
+  min-width: 72px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.cad-app .cad-dock-table td:nth-child(3),
+.cad-app .cad-dock-table td:nth-child(4),
+.cad-app .cad-dock-table td:nth-child(5),
+.cad-app .cad-dock-table td:nth-child(6) {
+  color: #c4d2db;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .01em;
+}
+
+.cad-app .cad-dock-table th:nth-child(3),
+.cad-app .cad-dock-table td:nth-child(3) {
+  border-left: 1px solid rgba(116, 151, 173, .2);
+}
+
+.cad-app .cad-dock-table td:nth-child(6) {
+  color: #e5edf2;
+  font-weight: 720;
+}
+
+.cad-app .cad-dock-table tbody tr:nth-child(even) {
+  background: rgba(111, 144, 164, .045);
+}
+
+.cad-app .cad-dock-table tbody tr:hover {
+  background: rgba(125, 165, 188, .12);
+}
+
+@media (forced-colors: active) {
+  .cad-app .cad-dock-table th:nth-child(3),
+  .cad-app .cad-dock-table td:nth-child(3) {
+    border-left-color: CanvasText;
+  }
+}
+
+
+/* UI-PRODUCTION-MATERIAL-GRID-001 — scan live project materials as a responsive production register. */
+@container cad-production-dock (min-width: 561px) {
+  .cad-app .cad-dock-materials {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)) !important;
+    gap: 8px !important;
+    overflow: visible !important;
+    padding: 10px !important;
+  }
+
+  .cad-app .cad-dock-materials > div {
+    min-width: 0 !important;
+    width: 100%;
+    max-width: none;
+    grid-template-columns: 24px minmax(0, 1fr) !important;
+  }
+
+  .cad-app .cad-dock-materials > div > strong,
+  .cad-app .cad-dock-materials > div > small {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+@container cad-production-dock (max-width: 560px) {
+  .cad-app .cad-dock-materials {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 7px !important;
+    overflow: visible !important;
+    padding: 8px !important;
+  }
+
+  .cad-app .cad-dock-materials > div {
+    min-width: 0 !important;
+    width: 100%;
+    max-width: none;
+    grid-template-columns: 24px minmax(0, 1fr) !important;
+  }
+
+  .cad-app .cad-dock-materials > div > strong,
+  .cad-app .cad-dock-materials > div > small {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+
+/* UI-PRODUCTION-PART-REGISTER-PINNED-ID-001 — keep part identity visible while scanning wide production columns. */
+.cad-app .cad-dock-table-wrap {
+  overscroll-behavior: contain;
+}
+
+.cad-app .cad-dock-table {
+  min-width: 760px;
+}
+
+.cad-app .cad-dock-table th:first-child,
+.cad-app .cad-dock-table td:first-child {
+  position: sticky;
+  left: 0;
+  min-width: 176px;
+  z-index: 2;
+  background: #1a2a35;
+  box-shadow: 1px 0 0 rgba(116, 151, 173, .24);
+}
+
+.cad-app .cad-dock-table th:first-child {
+  z-index: 3;
+  background: #172630;
+}
+
+.cad-app .cad-dock-table tbody tr:nth-child(even) td:first-child {
+  background: #1d2e39;
+}
+
+.cad-app .cad-dock-table tbody tr:hover td:first-child {
+  background: #263e4c;
+}
+
+@media (forced-colors: active) {
+  .cad-app .cad-dock-table th:first-child,
+  .cad-app .cad-dock-table td:first-child {
+    color: CanvasText;
+    background: Canvas;
+    border-right: 1px solid CanvasText;
+    box-shadow: none;
+  }
+}

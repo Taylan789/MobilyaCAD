@@ -1,0 +1,460 @@
+/*
+ * MobilyaCAD workspace layout
+ *
+ * The workspace is a flex layout, not a CSS grid. Keep the three main
+ * regions sized with flex-basis so the 3D viewport receives the remaining
+ * width and the dock controls actually collapse their panels.
+ */
+
+:root {
+  --cad-dock-left: clamp(220px, 18vw, 292px);
+  --cad-dock-right: clamp(282px, 23vw, 368px);
+}
+
+@media (min-width: 761px) {
+  .cad-workspace {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: stretch;
+    gap: 0;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .cad-sidebar {
+    flex: 0 0 var(--cad-dock-left) !important;
+    width: var(--cad-dock-left) !important;
+    min-width: var(--cad-dock-left) !important;
+    max-width: var(--cad-dock-left) !important;
+  }
+
+  .cad-main-area {
+    display: flex !important;
+    flex: 1 1 0% !important;
+    flex-direction: column !important;
+    width: auto !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+  }
+
+  .cad-viewport-toolbar {
+    flex: 0 0 auto;
+    min-width: 0;
+  }
+
+  .cad-workspace-content {
+    display: flex !important;
+    flex: 1 1 0% !important;
+    flex-direction: row !important;
+    width: 100%;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    overflow: hidden;
+    padding: clamp(6px, 0.8vw, 12px);
+  }
+
+  .cad-viewport {
+    flex: 1 1 0% !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    min-height: 0 !important;
+  }
+
+  .cad-inspector {
+    flex: 0 0 var(--cad-dock-right) !important;
+    width: var(--cad-dock-right) !important;
+    min-width: var(--cad-dock-right) !important;
+    max-width: var(--cad-dock-right) !important;
+    min-height: 0;
+    overflow: hidden;
+    transition: flex-basis 180ms ease, width 180ms ease, opacity 140ms ease;
+  }
+
+  .cad-inspector-tabs {
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .cad-inspector-scroll {
+    flex: 1 1 0%;
+    min-height: 0;
+  }
+
+  /* The left dock becomes a compact icon rail instead of remaining full size. */
+  .cad-workspace--left-collapsed .cad-sidebar {
+    flex-basis: 56px !important;
+    width: 56px !important;
+    min-width: 56px !important;
+    max-width: 56px !important;
+  }
+
+  .cad-workspace--left-collapsed .cad-sidebar-header,
+  .cad-workspace--left-collapsed .cad-sidebar-content,
+  .cad-workspace--left-collapsed .cad-project-footer {
+    display: none !important;
+  }
+
+  .cad-workspace--left-collapsed .studio-sidebar-switch {
+    display: flex;
+    flex: 0 0 auto;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 5px;
+    border: 0;
+  }
+
+  .cad-workspace--left-collapsed .studio-sidebar-switch button {
+    display: grid;
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    padding: 0;
+    place-items: center;
+    gap: 0;
+    overflow: hidden;
+    border-radius: 9px;
+    font-size: 0;
+  }
+
+  .cad-workspace--left-collapsed .studio-sidebar-switch button svg {
+    width: 18px;
+    height: 18px;
+    flex: 0 0 auto;
+  }
+
+  .cad-workspace--left-collapsed .studio-sidebar-switch button span {
+    display: none;
+  }
+
+  /* The inspector toggle now releases its width back to the viewport. */
+  .cad-workspace-content.inspector-collapsed > .cad-inspector {
+    flex-basis: 0 !important;
+    width: 0 !important;
+    min-width: 0 !important;
+    max-width: 0 !important;
+    border: 0 !important;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .cad-workspace-content.inspector-collapsed > .cad-viewport {
+    border-radius: 12px;
+  }
+
+  .studio-panel-toggle[aria-pressed="false"] {
+    color: var(--cad-accent);
+    background: var(--cad-accent-soft);
+    border-color: var(--cad-border);
+  }
+}
+
+@media (min-width: 761px) and (max-width: 900px) {
+  :root {
+    --cad-dock-left: 214px;
+    --cad-dock-right: 270px;
+  }
+
+  .cad-workspace-content {
+    padding: 5px;
+  }
+
+  .cad-inspector-tab-list button {
+    gap: 3px;
+    padding-inline: 3px;
+    font-size: 9px;
+  }
+}
+
+@media (min-width: 901px) and (max-width: 1150px) {
+  :root {
+    --cad-dock-left: 228px;
+    --cad-dock-right: 282px;
+  }
+
+  .cad-workspace-content {
+    padding: 6px;
+  }
+}
+
+@media (min-width: 1151px) and (max-width: 1320px) {
+  :root {
+    --cad-dock-left: 244px;
+    --cad-dock-right: 304px;
+  }
+}
+
+@media (min-width: 1321px) {
+  :root {
+    --cad-dock-left: clamp(260px, 18vw, 292px);
+    --cad-dock-right: clamp(326px, 23vw, 368px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cad-inspector {
+    transition: none !important;
+  }
+}
+
+
+/* UI-WORKSPACE-COLLAPSED-RAIL-001 — keep the two existing left-dock destinations legible when collapsed. */
+@media (min-width: 761px) {
+  .cad-workspace--left-collapsed .studio-sidebar-switch {
+    display: flex;
+    flex: 0 0 56px;
+    width: 56px;
+    min-width: 56px;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 7px;
+    padding: 9px 4px;
+    background: linear-gradient(180deg, #1d2b35 0%, #17232b 100%);
+    border-right: 0;
+    border-radius: 0;
+  }
+
+  .cad-workspace--left-collapsed .studio-sidebar-switch button {
+    position: relative;
+    display: flex;
+    width: 46px;
+    min-width: 46px;
+    height: 52px;
+    min-height: 52px;
+    flex: 0 0 auto;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 5px 2px 4px;
+    overflow: visible;
+    color: #91a6b2;
+    background: #1b2a34;
+    border: 1px solid #3b5360;
+    border-left: 2px solid transparent;
+    border-radius: 5px;
+    font-size: 7px;
+    font-weight: 760;
+    letter-spacing: 0.025em;
+    line-height: 1;
+    text-transform: uppercase;
+    white-space: nowrap;
+    text-align: center;
+    transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease, transform 140ms ease;
+  }
+
+  .cad-workspace--left-collapsed .studio-sidebar-switch button svg {
+    width: 17px;
+    height: 17px;
+    flex: 0 0 auto;
+    color: #a8c1d0;
+  }
+
+  .cad-workspace--left-collapsed .studio-sidebar-switch button[aria-selected="true"] {
+    color: #f0f6f9;
+    background: linear-gradient(155deg, #2d4b5c 0%, #243b49 100%);
+    border-color: #65869a;
+    border-left-color: #a7c9dc;
+    box-shadow: inset 0 1px rgba(238, 247, 251, 0.08), 0 3px 9px rgba(0, 0, 0, 0.2);
+  }
+
+  .cad-workspace--left-collapsed .studio-sidebar-switch button[aria-selected="true"] svg {
+    color: #d5e8f2;
+  }
+
+  .cad-workspace--left-collapsed .studio-sidebar-switch button:hover:not([aria-selected="true"]) {
+    color: #e6f0f5;
+    background: #263d49;
+    border-color: #617f91;
+  }
+
+  .cad-workspace--left-collapsed .studio-sidebar-switch button:active {
+    transform: translateY(1px);
+  }
+
+  .cad-workspace--left-collapsed .studio-sidebar-switch button:focus-visible {
+    outline: 2px solid #b3d0e0;
+    outline-offset: 2px;
+    z-index: 2;
+  }
+
+  /* The second existing tab already carries the live scene item count. */
+  .cad-workspace--left-collapsed .studio-sidebar-switch button:nth-child(2) > span {
+    display: inline-flex;
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    min-width: 13px;
+    height: 13px;
+    align-items: center;
+    justify-content: center;
+    padding: 0 3px;
+    color: #eef5f8;
+    background: #36576a;
+    border: 1px solid #7797aa;
+    border-radius: 999px;
+    font-size: 7px;
+    font-weight: 800;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cad-workspace--left-collapsed .studio-sidebar-switch button {
+    transition: none;
+    transform: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .cad-workspace--left-collapsed .studio-sidebar-switch {
+    background: Canvas;
+    border-right: 1px solid CanvasText;
+  }
+
+  .cad-workspace--left-collapsed .studio-sidebar-switch button {
+    color: ButtonText;
+    background: ButtonFace;
+    border-color: ButtonText;
+    box-shadow: none;
+  }
+
+  .cad-workspace--left-collapsed .studio-sidebar-switch button[aria-selected="true"] {
+    color: HighlightText;
+    background: Highlight;
+    border-color: Highlight;
+  }
+
+  .cad-workspace--left-collapsed .studio-sidebar-switch button:nth-child(2) > span {
+    color: ButtonText;
+    background: ButtonFace;
+    border-color: ButtonText;
+  }
+
+  .cad-workspace--left-collapsed .studio-sidebar-switch button:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
+
+/* UI-SCENE-TREE-SEARCH-EMPTY-STATE-001 — distinguish a filtered no-match state from a genuinely empty scene. */
+@media (min-width: 761px) {
+  .cad-app .studio-tree-empty-search {
+    display: grid !important;
+    grid-template-columns: 24px minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+    align-items: start !important;
+    gap: 5px 8px !important;
+    padding: 10px !important;
+    border-style: solid !important;
+    border-color: rgba(116, 151, 173, .34) !important;
+    border-left: 2px solid #789cb3 !important;
+    background: linear-gradient(145deg, rgba(33, 49, 59, .88), rgba(20, 31, 39, .94)) !important;
+  }
+
+  .cad-app .studio-tree-empty-search > svg {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    width: 18px !important;
+    height: 18px !important;
+    margin-top: 1px;
+    color: #9dbbd0 !important;
+  }
+
+  .cad-app .studio-tree-empty-search > strong {
+    grid-column: 2;
+    grid-row: 1;
+    color: #dce8ee !important;
+    font-size: 10px !important;
+    line-height: 1.3;
+  }
+
+  .cad-app .studio-tree-empty-search > span {
+    grid-column: 2;
+    grid-row: 2;
+    color: #a3b5bf !important;
+    font-size: 8px !important;
+    line-height: 1.45 !important;
+  }
+
+  .cad-app .studio-tree-empty-search > button {
+    grid-column: 2;
+    grid-row: 3;
+    justify-self: start;
+    min-height: 30px !important;
+    margin-top: 2px !important;
+    padding-inline: 9px !important;
+    color: #d2e2eb !important;
+    background: rgba(44, 69, 84, .72) !important;
+    border-color: rgba(126, 165, 188, .42) !important;
+  }
+
+  .cad-app .studio-tree-empty-search > button:hover {
+    background: #304e60 !important;
+    border-color: #89adc2 !important;
+  }
+
+  .cad-app .studio-tree-empty-search > button:focus-visible {
+    outline: 2px solid #b3d0e0 !important;
+    outline-offset: 2px !important;
+  }
+}
+
+@media (min-width: 761px) and (max-width: 900px) {
+  .cad-app .studio-tree-empty-search {
+    grid-template-columns: 20px minmax(0, 1fr);
+    gap: 4px 6px !important;
+    padding: 8px !important;
+  }
+
+  .cad-app .studio-tree-empty-search > svg {
+    width: 16px !important;
+    height: 16px !important;
+  }
+
+  .cad-app .studio-tree-empty-search > span {
+    font-size: 7.5px !important;
+    line-height: 1.4 !important;
+  }
+
+  .cad-app .studio-tree-empty-search > button {
+    min-height: 28px !important;
+    padding-inline: 8px !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cad-app .studio-tree-empty-search > button {
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .cad-app .studio-tree-empty-search {
+    border: 1px solid CanvasText !important;
+    border-left: 2px solid Highlight !important;
+    background: Canvas !important;
+  }
+
+  .cad-app .studio-tree-empty-search > svg,
+  .cad-app .studio-tree-empty-search > strong,
+  .cad-app .studio-tree-empty-search > span {
+    color: CanvasText !important;
+  }
+
+  .cad-app .studio-tree-empty-search > button {
+    color: ButtonText !important;
+    background: ButtonFace !important;
+    border-color: ButtonText !important;
+  }
+
+  .cad-app .studio-tree-empty-search > button:focus-visible {
+    outline-color: Highlight !important;
+  }
+}
