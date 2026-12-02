@@ -5926,7 +5926,7 @@ Sonraki küçük görevler:
 
 ## DOM-322 — Teklif karşılaştırma CSV v5 verim grubu parity
 
-**Durum:** CSV v5 kodu ve yeni yield-group regresyonu eklendi. Exact-SHA CI #46862626419 SUCCESS; ilk QA #46862606787, 12 eski v4 beklentisi nedeniyle FAILED. Pages #46862606809 güvenlik kapısı gereği deploy adımını SKIPPED bıraktı. Düzeltme commit'i bu turda hazırlanıyor.
+**Durum:** VERIFIED AND DEPLOYED. Implementation commit 72e8a969f866848d4084b63ca40262bc0a80ff0e; correction commit 0071730b4fec0437e3ff05e476bcc442c0b4bdcb. Exact-SHA CI #46862938320, QA #46862938220 ve Pages #46862938216 SUCCESS. QA: 1047/1047 shared-domain tests, frontend npm test passed, strict TypeScript, production build, lint 36 warnings/0 errors, production-only audit 0 vulnerabilities. Test site: https://taylan789.github.io/MobilyaCAD/.
 
 - CSV v5, mevcut total/category/line kayıtlarına ek olarak doğrulanmış yield endpoint metadata'sı ve her materialId + 0.1 mm thickness groupChanges öğesi için ayrı yield-group satırı taşır.
 - JSON hücreleri duplicate-key preflight ile taranır; parser karşılaştırmayı JSON v6 domain validator'ına verir ve grup farklarını endpoint snapshot'larından yeniden hesaplatır.

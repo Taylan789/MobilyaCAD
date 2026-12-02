@@ -4088,9 +4088,15 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Next:** DOM-323 — expand multi-group ordering and record/byte-limit boundary tests; keep INT-003 UI-owned and INT-002/PERF-001 specialist-owned.
 
 
-## 2 Aralık 2026 — DOM-322 QA correction
+## 2 Aralık 2026 13:38 TRT — DOM-322 verified delivery and QA correction
 
-- **Base HEAD:** 72e8a969f866848d4084b63ca40262bc0a80ff0e.
-- **Correction:** update ten dependent domain tests to expect CSV v5; keep explicit legacy v4 parser assertion at version 4; restore DOM-100's corruption mutation to change row version 5 to unsupported 6; update the canonical legacy-import expectation to v5.
-- **Changed files:** domain/production/projectQuoteRevision.test.mjs; domain/production/projectQuoteRevisionComparisonCsv.test.mjs; AI_COORDINATION.md; PRODUCT_ROADMAP.md; AI_PROGRESS.md.
-- **Verification:** corrective commit SHA and its CI/QA/Pages outcomes pending. The first run showed CI success, 1,035/1,047 QA tests passing, and Pages deployment correctly blocked by the failed QA gate.
+- **Implementation commit:** 72e8a969f866848d4084b63ca40262bc0a80ff0e.
+- **Correction commit:** 0071730b4fec0437e3ff05e476bcc442c0b4bdcb.
+- **Exact-SHA CI:** [#46862938320](https://github.com/Taylan789/MobilyaCAD/actions/runs/46862938320) SUCCESS — TypeScript/production build and lint.
+- **Exact-SHA QA:** [#46862938220](https://github.com/Taylan789/MobilyaCAD/actions/runs/46862938220) SUCCESS — frontend npm test passed; 1047/1047 shared-domain tests; strict shared-domain TypeScript; lint 36 warnings / 0 errors; production build; production-only dependency audit 0 vulnerabilities.
+- **Exact-SHA test-site deployment:** [Pages #46862938216](https://github.com/Taylan789/MobilyaCAD/actions/runs/46862938216) SUCCESS — build, exact-SHA CI/QA gate and deploy jobs all succeeded; environment URL https://taylan789.github.io/MobilyaCAD/. The deployment run's head SHA is the correction commit above.
+- **Failure correction history:** implementation SHA 72e8a969 passed CI but QA found 12 stale version expectations after the CSV v4→v5 bump (10 in projectQuoteRevision tests, one no-op corruption mutation and one canonical-import row-version assertion). The v5 group-change regression and v4 compatibility regression already passed. Correction SHA 0071730 updated those assertions without weakening tests; exact-SHA QA then passed 1047/1047 domain tests. The first Pages run correctly skipped deploy behind its failed QA gate; no failed SHA was published.
+- **Changed files across the two commits:** domain/production/projectQuoteRevisionComparisonCsv.ts; domain/production/projectQuoteRevisionComparisonCsv.test.mjs; domain/production/projectQuoteRevision.test.mjs; docs/production-domain-contract.md; AI_COORDINATION.md; PRODUCT_ROADMAP.md; AI_PROGRESS.md.
+- **Known limits:** no frontend/** files or adapter/benchmark files changed. UI lifecycle remains INT-003-owned; browser CSV adapter and performance baselines remain INT-002/PERF-001 specialist-owned. No nesting, supplier-yield, CNC machine standard or physical workshop acceptance is claimed.
+- **Next:** DOM-323 — extend multi-group ordering and byte/record-boundary tests; preserve INT-003, INT-002/PERF-001 and QA-003 ownership.
+
