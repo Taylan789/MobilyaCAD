@@ -255,6 +255,22 @@ test("parse blocks JSON payloads above the size cap", () => {
   assert.match(parse(" ".repeat(5_000_001)).diagnostics[0], /5 MB/);
 });
 
+test("quote JSON parser enforces the UTF-8 byte ceiling before parsing", () => {
+  const exactLimit = `{"x":"${"€".repeat(1_666_664)}"}`;
+  assert.equal(Buffer.byteLength(exactLimit, "utf8"), 5_000_000);
+  const exactResult = parse(exactLimit);
+  assert.equal(exactResult.status, "blocked");
+  assert.doesNotMatch(exactResult.diagnostics[0], /5 MB/);
+
+  const overLimit = `{"x":"${"€".repeat(1_666_664)}a"}`;
+  assert.equal(overLimit.length < 5_000_000, true);
+  assert.equal(Buffer.byteLength(overLimit, "utf8"), 5_000_001);
+  const overResult = parse(overLimit);
+  assert.equal(overResult.status, "blocked");
+  assert.equal(overResult.file, null);
+  assert.match(overResult.diagnostics[0], /5 MB/);
+});
+
 test("serialization and parsing do not mutate source; parsed values are deeply frozen", () => {
   const source = readySummary();
   const before = clone(source);

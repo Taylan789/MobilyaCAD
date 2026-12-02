@@ -5,6 +5,7 @@ import {
   type ProjectCostSummary
 } from "./projectCostSummary.ts";
 import type { ProjectQuoteLineSource, ProjectQuoteSummary } from "./projectQuoteSummary.ts";
+import { hasUtf8ByteLengthAtMost } from "./jsonUtf8ByteLimit.ts";
 import { createSafeValidationError, safeThrownMessage } from "./safeThrownMessage.ts";
 
 export const PROJECT_QUOTE_SUMMARY_FILE_TYPE = "mobilyacad-project-quote-summary" as const;
@@ -382,7 +383,7 @@ export function serializeProjectQuoteSummaryFile(value: unknown): ProjectQuoteSu
       summary
     };
     const json = JSON.stringify(file);
-    if (json.length > maxJsonLength) throw createSafeValidationError("Teklif JSON dosyası 5 MB sınırını aşıyor.");
+    if (json.length > maxJsonLength || !hasUtf8ByteLengthAtMost(json, maxJsonLength)) throw createSafeValidationError("Teklif JSON dosyası 5 MB sınırını aşıyor.");
     return Object.freeze({ status: summary.status, json, diagnostics: Object.freeze([]) });
   } catch (error) {
     return blockedSerialization(safeThrownMessage(error, "Teklif JSON dışa aktarımı güvenli biçimde tamamlanamadı."));
@@ -392,7 +393,7 @@ export function serializeProjectQuoteSummaryFile(value: unknown): ProjectQuoteSu
 /** Parses strict quote-summary JSON v1 and recomputes every monetary total before returning data. */
 export function parseProjectQuoteSummaryFile(jsonValue: unknown): ProjectQuoteSummaryFileParseResult {
   if (typeof jsonValue !== "string") return blockedParse("Teklif dosyası JSON metni olmalıdır.");
-  if (jsonValue.length > maxJsonLength) return blockedParse("Teklif JSON dosyası 5 MB sınırını aşıyor.");
+  if (jsonValue.length > maxJsonLength || !hasUtf8ByteLengthAtMost(jsonValue, maxJsonLength)) return blockedParse("Teklif JSON dosyası 5 MB sınırını aşıyor.");
   let parsed: unknown;
   try {
     parsed = JSON.parse(jsonValue) as unknown;
