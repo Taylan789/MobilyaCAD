@@ -73,3 +73,47 @@
     border-color: CanvasText;
   }
 }
+
+
+/* UI-VIEWPORT-AXIS-READABILITY-002 — make signed camera-axis cues readable on the real medium desktop canvas. */
+@container cad-viewport (min-width: 641px) and (max-width: 900px) {
+  .cad-viewport-camera-tools__axis {
+    width: 17px;
+    min-width: 13px;
+    height: 16px;
+    padding-inline: 2px;
+    font-size: 7px;
+    font-weight: 800;
+    letter-spacing: 0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cad-viewport-camera-tools button[aria-pressed="true"] .cad-viewport-camera-tools__axis {
+    box-shadow: inset 0 0 0 1px rgba(235, 246, 252, .12);
+  }
+
+  .cad-viewport-camera-tools button:focus-visible .cad-viewport-camera-tools__axis {
+    outline: 1px solid currentColor;
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cad-viewport-camera-tools__axis {
+    transition: none;
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .cad-viewport-camera-tools button[aria-pressed="true"] .cad-viewport-camera-tools__axis {
+    color: HighlightText;
+    background: Highlight;
+    border-color: Highlight;
+    box-shadow: none;
+  }
+
+  .cad-viewport-camera-tools button:focus-visible .cad-viewport-camera-tools__axis {
+    outline-color: Highlight;
+  }
+}
