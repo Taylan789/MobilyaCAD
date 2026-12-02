@@ -5636,7 +5636,7 @@ Sonraki küçük görevler:
 
 ## DOM-313 — Doğrudan malzeme verim API'si üretim girdisi güvenliği
 
-Durum: IMPLEMENTED — exact-SHA CI/QA/Pages pending.
+Durum: VERIFIED AND DEPLOYED — [commit e8ac003](https://github.com/Taylan789/MobilyaCAD/commit/e8ac003503046d15f3644445bcc1672a74e765b3); [CI #46789778423](https://github.com/Taylan789/MobilyaCAD/actions/runs/46789778423), [QA #46789778568](https://github.com/Taylan789/MobilyaCAD/actions/runs/46789778568), [Pages #46789778446](https://github.com/Taylan789/MobilyaCAD/actions/runs/46789778446) SUCCESS.
 
 Kullanıcı akışı: Proje malzeme verim özeti UI dışında doğrudan çağrıldığında da üretim Part verisini ve kullanıcı yield girdilerini güvenli biçimde okur. Geçersiz üretim nesnesi veya sonraki bir Part satırı kısmi net/brüt/fire toplamı oluşturamaz.
 
