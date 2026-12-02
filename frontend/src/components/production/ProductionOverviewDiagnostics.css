@@ -256,3 +256,52 @@
     scrollbar-color: auto;
   }
 }
+
+
+/* UI-PRODUCTION-DIAGNOSTIC-DESKTOP-REGISTER-001 — separate real diagnostic identity from its message on wide production docks. */
+@container production-diagnostics (min-width: 560px) {
+  .mc-production__diagnostic-details > ul > li {
+    grid-template-columns: minmax(138px, .72fr) minmax(0, 1.6fr);
+    grid-template-areas:
+      "meta message"
+      "conflict conflict";
+    align-items: start;
+    column-gap: 12px;
+    row-gap: 8px;
+    padding: 9px 10px;
+  }
+
+  .mc-production__diagnostic-meta {
+    grid-area: meta;
+    align-content: start;
+    gap: 5px;
+  }
+
+  .mc-production__diagnostic-details > ul > li > p {
+    grid-area: message;
+    align-self: stretch;
+    padding-inline-start: 10px;
+    border-inline-start: 1px solid rgba(145, 180, 202, .22);
+  }
+
+  .mc-production__diagnostic-conflict {
+    grid-area: conflict;
+  }
+}
+
+@container production-diagnostics (min-width: 760px) {
+  .mc-production__diagnostic-details > ul > li {
+    grid-template-columns: minmax(156px, .68fr) minmax(0, 1.72fr);
+    column-gap: 14px;
+  }
+
+  .mc-production__diagnostic-details > ul > li > p {
+    padding-inline-start: 12px;
+  }
+}
+
+@media (forced-colors: active) {
+  .mc-production__diagnostic-details > ul > li > p {
+    border-inline-start-color: CanvasText;
+  }
+}
