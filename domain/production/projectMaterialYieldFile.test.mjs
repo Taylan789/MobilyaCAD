@@ -9,7 +9,8 @@ import {
   PROJECT_MATERIAL_YIELD_FILE_V2_UNITS,
   parseProjectMaterialYieldFile,
   reconcileProjectMaterialYieldSummaryWithConsumption,
-  serializeProjectMaterialYieldFile
+  serializeProjectMaterialYieldFile,
+  serializeProjectMaterialYieldFileV2
 } from "./projectMaterialYieldFile.ts";
 
 const noBanding = { top: false, bottom: false, left: false, right: false };
@@ -42,8 +43,24 @@ function clone(value) {
   return JSON.parse(JSON.stringify(value));
 }
 
-function roundTrip(summary) {
-  const serialized = serializeProjectMaterialYieldFile(summary);
+function withQuantity(summary, consumption) {
+  return {
+    ...summary,
+    lines: summary.lines.map((line) => {
+      const group = consumption.find((row) =>
+        (row.materialId ?? null) === line.materialId &&
+        row.material === line.material &&
+        row.thicknessMm === line.thicknessMm
+      );
+      assert.ok(group, "every yield group must have fresh material-consumption evidence");
+      return { ...line, totalQuantity: group.totalQuantity };
+    })
+  };
+}
+
+function roundTrip(summary, consumption) {
+  const expected = withQuantity(summary, consumption);
+  const serialized = serializeProjectMaterialYieldFileV2(summary, consumption);
   assert.equal(serialized.status, summary.status);
   assert.ok(serialized.json);
   assert.deepEqual(serialized.diagnostics, []);
@@ -51,8 +68,8 @@ function roundTrip(summary) {
   const parsed = parseProjectMaterialYieldFile(serialized.json);
   assert.equal(parsed.status, summary.status);
   assert.deepEqual(parsed.diagnostics, []);
-  assert.deepEqual(parsed.summary, summary);
-  assert.deepEqual(parsed.file?.summary, summary);
+  assert.deepEqual(parsed.summary, expected);
+  assert.deepEqual(parsed.file?.summary, expected);
   assert.deepEqual(parsed.file?.units, PROJECT_MATERIAL_YIELD_FILE_V2_UNITS);
   assert.equal(parsed.file?.fileType, PROJECT_MATERIAL_YIELD_FILE_TYPE);
   assert.equal(parsed.file?.schemaVersion, 2);
@@ -60,28 +77,30 @@ function roundTrip(summary) {
 }
 
 test("DOM-317 yield report JSON v2 round-trips aggregate Part quantity and material provenance", () => {
+  const production = createProductionResult([
+    createPart("panel-b", { width: 500, quantity: 2 }),
+    createPart("panel-a")
+  ]);
   const summary = calculateProjectMaterialYieldSummary(
-    createProductionResult([
-      createPart("panel-b", { width: 500, quantity: 2 }),
-      createPart("panel-a")
-    ]),
+    production,
     [{ materialId: "mdf-18", thicknessMm: 18, yieldPercent: 80 }]
   );
+  const consumption = calculateProjectMaterialConsumptionSummary(production);
 
   assert.equal(summary.status, "ready");
   assert.equal(summary.totalNetAreaM2, 2);
   assert.equal(summary.totalGrossAreaM2, 2.5);
   assert.equal(summary.totalWasteAreaM2, 0.5);
   assert.deepEqual(summary.lines[0].partIds, ["panel-a", "panel-b"]);
-  assert.equal(summary.lines[0].totalQuantity, 3);
 
-  const { parsed } = roundTrip(summary);
+  const { parsed } = roundTrip(summary, consumption);
+  assert.equal(parsed.summary.lines[0].totalQuantity, 3);
   assert.ok(Object.isFrozen(parsed.file));
   assert.ok(Object.isFrozen(parsed.file.summary.lines));
   assert.ok(Object.isFrozen(parsed.file.summary.lines[0].partIds));
 });
 
-test("DOM-317 legacy JSON v1 reports remain readable and reconcilable without quantity provenance", () => {
+test("DOM-317 legacy JSON v1 reports round-trip without quantity provenance and remain reconcilable", () => {
   const production = createProductionResult([
     createPart("panel-a"),
     createPart("panel-b", { width: 500, quantity: 2 })
@@ -90,24 +109,24 @@ test("DOM-317 legacy JSON v1 reports remain readable and reconcilable without qu
     production,
     [{ materialId: "mdf-18", thicknessMm: 18, yieldPercent: 80 }]
   );
-  const legacySummary = clone(summary);
-  for (const line of legacySummary.lines) delete line.totalQuantity;
-  const legacyFile = {
-    fileType: PROJECT_MATERIAL_YIELD_FILE_TYPE,
-    schemaVersion: 1,
-    units: PROJECT_MATERIAL_YIELD_FILE_UNITS,
-    summary: legacySummary
-  };
 
-  const parsed = parseProjectMaterialYieldFile(JSON.stringify(legacyFile));
+  const serialized = serializeProjectMaterialYieldFile(summary);
+  assert.equal(serialized.status, "ready");
+  assert.ok(serialized.json);
+  const parsed = parseProjectMaterialYieldFile(serialized.json);
   assert.equal(parsed.status, "ready");
   assert.equal(parsed.file?.schemaVersion, 1);
-  assert.deepEqual(parsed.summary, legacySummary);
+  assert.deepEqual(parsed.summary, summary);
   assert.equal(parsed.summary?.lines[0].totalQuantity, undefined);
+
+  const serializedAgain = serializeProjectMaterialYieldFile(parsed.summary);
+  const reparsed = parseProjectMaterialYieldFile(serializedAgain.json);
+  assert.equal(reparsed.file?.schemaVersion, 1);
+  assert.deepEqual(reparsed.summary, summary);
 
   const consumption = calculateProjectMaterialConsumptionSummary(production);
   const reconciliation = reconcileProjectMaterialYieldSummaryWithConsumption(
-    parsed.summary,
+    reparsed.summary,
     consumption
   );
   assert.equal(reconciliation.status, "matched");
@@ -115,28 +134,37 @@ test("DOM-317 legacy JSON v1 reports remain readable and reconcilable without qu
 });
 
 test("DOM-314 empty and incomplete reports round-trip without inventing yield or gross totals", () => {
-  const empty = calculateProjectMaterialYieldSummary(createProductionResult([]));
+  const emptyProduction = createProductionResult([]);
+  const empty = calculateProjectMaterialYieldSummary(emptyProduction);
   assert.equal(empty.status, "empty");
-  assert.equal(roundTrip(empty).parsed.summary.totalNetAreaM2, 0);
+  assert.equal(roundTrip(empty, calculateProjectMaterialConsumptionSummary(emptyProduction)).parsed.summary.totalNetAreaM2, 0);
 
+  const incompleteProduction = createProductionResult([
+    createPart("panel-18", { thickness: 18 }),
+    createPart("panel-8", { thickness: 8, width: 500 })
+  ]);
   const incomplete = calculateProjectMaterialYieldSummary(
-    createProductionResult([
-      createPart("panel-18", { thickness: 18 }),
-      createPart("panel-8", { thickness: 8, width: 500 })
-    ]),
+    incompleteProduction,
     [{ materialId: "mdf-18", thicknessMm: 18, yieldPercent: 80 }]
   );
   assert.equal(incomplete.status, "incomplete");
   assert.equal(incomplete.totalGrossAreaM2, null);
   assert.equal(incomplete.totalWasteAreaM2, null);
-  const incompleteParsed = roundTrip(incomplete).parsed;
+  const incompleteParsed = roundTrip(
+    incomplete,
+    calculateProjectMaterialConsumptionSummary(incompleteProduction)
+  ).parsed;
   assert.equal(incompleteParsed.summary.lines.find((line) => line.thicknessMm === 8).unconfiguredReason, "missing-yield-input");
 
   const legacyPart = createPart("legacy-panel");
   delete legacyPart.materialId;
-  const legacy = calculateProjectMaterialYieldSummary(createProductionResult([legacyPart]));
+  const legacyProduction = createProductionResult([legacyPart]);
+  const legacy = calculateProjectMaterialYieldSummary(legacyProduction);
   assert.equal(legacy.status, "incomplete");
-  const legacyParsed = roundTrip(legacy).parsed;
+  const legacyParsed = roundTrip(
+    legacy,
+    calculateProjectMaterialConsumptionSummary(legacyProduction)
+  ).parsed;
   assert.equal(legacyParsed.summary.lines[0].materialId, null);
   assert.equal(legacyParsed.summary.lines[0].unconfiguredReason, "missing-material-id");
 });
@@ -233,12 +261,14 @@ test("DOM-314 serializer rejects accessors, sparse lists and Proxy reflection fa
   assert.equal(getterCalls, 0);
 });
 
-test("DOM-314 parser rejects malformed, unsupported, oversized and duplicate-key files", () => {
+test("DOM-317 JSON v2 parser rejects malformed, unsupported, oversized and duplicate-key files", () => {
+  const production = createProductionResult([createPart("panel-a")]);
   const summary = calculateProjectMaterialYieldSummary(
-    createProductionResult([createPart("panel-a")]),
+    production,
     [{ materialId: "mdf-18", thicknessMm: 18, yieldPercent: 80 }]
   );
-  const json = serializeProjectMaterialYieldFile(summary).json;
+  const consumption = calculateProjectMaterialConsumptionSummary(production);
+  const json = serializeProjectMaterialYieldFileV2(summary, consumption).json;
   assert.ok(json);
 
   const unsupportedVersion = JSON.parse(json);
@@ -264,6 +294,8 @@ test("DOM-314 parser rejects malformed, unsupported, oversized and duplicate-key
   delete missingQuantity.summary.lines[0].totalQuantity;
   const invalidQuantity = JSON.parse(json);
   invalidQuantity.summary.lines[0].totalQuantity = Number.MAX_SAFE_INTEGER + 1;
+  const fractionalQuantity = JSON.parse(json);
+  fractionalQuantity.summary.lines[0].totalQuantity = 1.5;
   const invalidQuantityUnit = JSON.parse(json);
   invalidQuantityUnit.units.totalQuantity = "kg";
 
@@ -274,6 +306,7 @@ test("DOM-314 parser rejects malformed, unsupported, oversized and duplicate-key
     JSON.stringify(unknownField),
     JSON.stringify(missingQuantity),
     JSON.stringify(invalidQuantity),
+    JSON.stringify(fractionalQuantity),
     JSON.stringify(invalidQuantityUnit),
     duplicateEnvelope,
     duplicateEscapedEnvelope,
@@ -336,6 +369,10 @@ test("DOM-317 reconciliation blocks stale Part identity, material, thickness, ne
     [{ materialId: "mdf-18", thicknessMm: 18, yieldPercent: 80 }]
   );
   const consumption = calculateProjectMaterialConsumptionSummary(production);
+  const v2Serialized = serializeProjectMaterialYieldFileV2(summary, consumption);
+  const v2Parsed = parseProjectMaterialYieldFile(v2Serialized.json);
+  assert.equal(v2Parsed.file?.schemaVersion, 2);
+  const reportSummary = v2Parsed.summary;
   const mismatches = [];
 
   const changedPart = JSON.parse(JSON.stringify(consumption));
@@ -361,7 +398,7 @@ test("DOM-317 reconciliation blocks stale Part identity, material, thickness, ne
   mismatches.push(consumption.slice(1));
 
   for (const evidence of mismatches) {
-    const result = reconcileProjectMaterialYieldSummaryWithConsumption(summary, evidence);
+    const result = reconcileProjectMaterialYieldSummaryWithConsumption(reportSummary, evidence);
     assert.equal(result.status, "blocked");
     assert.equal(result.summary, null);
     assert.equal(result.matchedGroupCount, 0);

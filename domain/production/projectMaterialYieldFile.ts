@@ -288,7 +288,7 @@ function detectSummaryVersion(value: unknown): 1 | 2 {
     }
     detectedVersion = version;
   }
-  return detectedVersion ?? 2;
+  return detectedVersion ?? 1;
 }
 
 function validateLine(
@@ -727,16 +727,16 @@ function blockedParse(message: string): ProjectMaterialYieldFileParseResult {
   });
 }
 
-/** Serializes explicit user-supplied yield assumptions; prices and machine data are never inferred. */
+/** Serializes the unchanged legacy JSON v1 summary; callers opt into v2 with fresh consumption evidence. */
 export function serializeProjectMaterialYieldFile(
   value: unknown
 ): ProjectMaterialYieldFileSerializationResult {
   try {
-    const summary = validateSummary(value, 2) as ExportableProjectMaterialYieldSummaryV2;
-    const file: ProjectMaterialYieldFileV2 = {
+    const summary = validateSummary(value, 1);
+    const file: ProjectMaterialYieldFileV1 = {
       fileType: PROJECT_MATERIAL_YIELD_FILE_TYPE,
-      schemaVersion: 2,
-      units: PROJECT_MATERIAL_YIELD_FILE_V2_UNITS,
+      schemaVersion: 1,
+      units: PROJECT_MATERIAL_YIELD_FILE_UNITS,
       summary
     };
     const json = JSON.stringify(file);
@@ -756,7 +756,69 @@ export function serializeProjectMaterialYieldFile(
   }
 }
 
-/** Parses the strict material-yield JSON v1 envelope and rechecks every area/provenance invariant. */
+/**
+ * Emits JSON v2 only when a fresh material-consumption summary is supplied.
+ * The report records group quantity without changing the internal yield summary
+ * used by quote revisions and project-history snapshots.
+ */
+export function serializeProjectMaterialYieldFileV2(
+  value: unknown,
+  consumptionValue: unknown
+): ProjectMaterialYieldFileSerializationResult {
+  try {
+    const summary = validateSummary(value, 1);
+    const reconciliation = reconcileProjectMaterialYieldSummaryWithConsumption(
+      summary,
+      consumptionValue
+    );
+    if (reconciliation.status !== "matched" || reconciliation.summary === null) {
+      throw createSafeValidationError(
+        reconciliation.diagnostics[0] ?? "Malzeme verim raporu güncel tüketimle uzlaştırılamadı."
+      );
+    }
+    const consumption = copyMaterialConsumptionEvidence(consumptionValue);
+    const lines = reconciliation.summary.lines.map((line) => {
+      const key = JSON.stringify([
+        line.materialId,
+        normalizeMaterialCatalogLabel(line.material),
+        line.thicknessMm
+      ]);
+      const evidence = consumption.get(key);
+      if (!evidence || evidence.totalQuantity === null) {
+        throw createSafeValidationError(
+          line.material + " (" + line.thicknessMm + " mm) için güncel toplam Part adedi bulunamadı."
+        );
+      }
+      return { ...line, totalQuantity: evidence.totalQuantity };
+    });
+    const summaryV2 = validateSummary(
+      { ...reconciliation.summary, lines },
+      2
+    ) as ExportableProjectMaterialYieldSummaryV2;
+    const file: ProjectMaterialYieldFileV2 = {
+      fileType: PROJECT_MATERIAL_YIELD_FILE_TYPE,
+      schemaVersion: 2,
+      units: PROJECT_MATERIAL_YIELD_FILE_V2_UNITS,
+      summary: summaryV2
+    };
+    const json = JSON.stringify(file);
+    if (json.length > maxJsonLength) {
+      throw createSafeValidationError("Malzeme verim JSON dosyası 5 MB sınırını aşıyor.");
+    }
+    return Object.freeze({
+      status: summaryV2.status,
+      json,
+      diagnostics: Object.freeze([])
+    });
+  } catch (error) {
+    return blockedSerialization(safeThrownMessage(
+      error,
+      "Malzeme verim raporu güvenli biçimde dışa aktarılamadı."
+    ));
+  }
+}
+
+/** Parses strict material-yield JSON v1/v2 envelopes and rechecks area, identity and quantity invariants. */
 export function parseProjectMaterialYieldFile(
   jsonValue: unknown
 ): ProjectMaterialYieldFileParseResult {
