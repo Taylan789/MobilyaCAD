@@ -8,7 +8,9 @@ const css = readFileSync(
 );
 const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
 const marker = "/* UI-SCENE-TREE-PARENT-CONTEXT-001";
-const feature = css.slice(css.indexOf(marker));
+const start = css.indexOf(marker);
+const nextFeature = css.indexOf("/* UI-SCENE-TREE-ACTIVE-PATH-001", start + marker.length);
+const feature = css.slice(start, nextFeature === -1 ? undefined : nextFeature);
 
 test("a selected child Part reveals only its owning furniture context row", () => {
   assert.ok(feature.startsWith(marker));
