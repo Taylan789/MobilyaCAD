@@ -5,6 +5,7 @@ import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import type { PlacedFurniture } from "../../types/placedFurniture";
 import "./FurnitureTransformFields.css";
+import "./FurnitureTransformFieldsCoordinateGroups.css";
 
 type Axis = "x" | "y" | "z";
 type PositionDraft = Record<Axis, string>;
@@ -141,15 +142,7 @@ export function FurnitureTransformFields({
     onRotationCommit(parsedValue);
   }
 
-  return (
-    <section className="cad-property-section cad-transform-panel space-y-3">
-      <div className="cad-section-heading cad-transform-panel__heading">
-        <span>KONUM VE DÖNÜŞ</span>
-        <Move3D />
-      </div>
-
-      <div className="cad-transform-axis-grid" role="group" aria-label="Mobilya konumu, milimetre">
-        {axes.map((axis) => {
+  const renderAxis = (axis: (typeof axes)[number]) => {
           const inputId = `furniture-position-${axis.key}`;
 
           return (
@@ -198,7 +191,28 @@ export function FurnitureTransformFields({
               </div>
             </div>
           );
-        })}
+  };
+
+  return (
+    <section className="cad-property-section cad-transform-panel space-y-3">
+      <div className="cad-section-heading cad-transform-panel__heading">
+        <span>KONUM VE DÖNÜŞ</span>
+        <Move3D />
+      </div>
+
+      <div className="cad-transform-axis-grid" role="group" aria-label="Mobilya konumu, milimetre">
+      <div className="cad-transform-axis-grid" role="group" aria-label="Mobilya konumu, milimetre">
+        <div className="cad-transform-axis-group-label" data-axis-group="plan">
+          <span>PLAN KOORDİNATLARI</span>
+          <small>X / Z</small>
+        </div>
+        {axes.filter((axis) => axis.key !== "y").map(renderAxis)}
+        <div className="cad-transform-axis-group-label cad-transform-axis-group-label--elevation" data-axis-group="elevation">
+          <span>DÜŞEY REFERANS</span>
+          <small>Y</small>
+        </div>
+        {axes.filter((axis) => axis.key === "y").map(renderAxis)}
+      </div>
       </div>
       {Object.keys(positionErrors).length > 0 && (
         <div className="cad-transform-validation-list">
