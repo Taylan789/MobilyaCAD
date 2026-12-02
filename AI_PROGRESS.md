@@ -4306,3 +4306,15 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Exact-SHA CI/QA/Pages:** pending; no success or deployment is claimed until the three workflow results and exact Pages payload are checked.
 - **Ownership:** no `frontend/**`, adapter/benchmark-owned files, workflow, secrets/settings, other agent branch/PR or `main` changes. INT-003 remains UI-owned; INT-002/PERF-001 specialist-owned; QA-003 read-only. AI Developer latest observed failure [#46931257327](https://github.com/Taylan789/MobilyaCAD/actions/runs/46931257327); no active AI Developer run exists and no deterministic rerun was started.
 - **Next:** DOM-332 — assess sheet-cut-plan JSON schema/count/legacy constraints before selecting a defensible UTF-8 ceiling.
+
+
+## 3 Aralık 2026 00:50 TRT — DOM-332 sınır denetimi; güvenli toplam tavan belirlenemedi
+
+- **Başlangıç HEAD:** `6986414a88696ac7891db37fa98296aafb9a7ea5` (`dev/github-work`). Önceki exact-SHA doğrulama: CI [#46976049468](https://github.com/Taylan789/MobilyaCAD/actions/runs/46976049468) SUCCESS; QA [#46976049425](https://github.com/Taylan789/MobilyaCAD/actions/runs/46976049425) SUCCESS; Pages [#46976049524](https://github.com/Taylan789/MobilyaCAD/actions/runs/46976049524) SUCCESS. Pages workflow build, exact-SHA CI/QA gate ve deploy adımları tamamlandı.
+- **İncelenen dosyalar:** `domain/production/projectSheetCutPlanFile.ts`, `projectSheetCutPlanFile.test.mjs`, `projectPartSnapshot.ts`, `sheetCutPlan.ts`, `AI_COORDINATION.md`, `PRODUCT_ROADMAP.md`.
+- **Bulgular:** Part snapshot kendi serialized envelope'u için 8 MiB UTF-8 ve 64 derinlik sınırına sahip; bu sınır dış kesim planı JSON'un tamamını kapsamıyor. Çoklu grup kesim planı/placement verisi snapshot dışında. İç planlar 100.000 fiziksel parça sınırına sahip olsa da proje zarfında ortak toplam grup/Part/placement byte bütçesi yok. Mevcut sözleşmeden güvenli toplam dosya tavanı türetilemedi.
+- **Karar:** Uyumluluğu bozabilecek keyfî 8/16 MiB toplam tavan eklenmedi; DOM-332 için kod/test değişikliği ve yeni commit yok. Bu, güvenli geliştirme önkoşulu eksikliği nedeniyle bilinçli durdurmadır.
+- **Dokümantasyon commit:** `6d2f4914af3dbeb42b740b6929014976a74ca974` — yalnızca `PRODUCT_ROADMAP.md` güncellendi; DOM-333 için aggregate kaynak Part/grup/placement bütçesi tanımlama ve sonra exact-boundary/+1-byte v1/v2/v3 regresyonlarıyla byte tavanı ekleme planlandı.
+- **AI Developer:** [#46931257327](https://github.com/Taylan789/MobilyaCAD/actions/runs/46931257327) başarısız; job logunda OpenRouter free-model daily quota HTTP 429, remaining 0. Aktif AI Developer run yok; aynı deterministik kota hatası nedeniyle rerun yapılmadı. Integration/performance specialist job skipped; specialist branch kanıtı yok.
+- **Bilinen kısıtlar:** viewport p95/scene-update/memory ölçülmedi; CNC, tedarikçi verimi ve fiziksel atölye doğrulaması operatör/üretici gerektirir. Frontend/**, adapter/benchmark alanları, workflow/secrets ve main değiştirilmedi.
+- **Sonraki adım:** DOM-333 — aggregate cut-plan JSON kaynak/placement bütçesini geriye uyumlu biçimde tanımla; ardından UTF-8 byte tavanı ve tam sınır/+1 byte testlerini ekle.
