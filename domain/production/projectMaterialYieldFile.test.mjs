@@ -116,6 +116,7 @@ test("DOM-317 legacy JSON v1 reports round-trip without quantity provenance and 
   const parsed = parseProjectMaterialYieldFile(serialized.json);
   assert.equal(parsed.status, "ready");
   assert.equal(parsed.file?.schemaVersion, 1);
+  assert.deepEqual(parsed.file?.units, PROJECT_MATERIAL_YIELD_FILE_UNITS);
   assert.deepEqual(parsed.summary, summary);
   assert.equal(parsed.summary?.lines[0].totalQuantity, undefined);
 
@@ -131,6 +132,31 @@ test("DOM-317 legacy JSON v1 reports round-trip without quantity provenance and 
   );
   assert.equal(reconciliation.status, "matched");
   assert.equal(reconciliation.summary?.lines[0].totalQuantity, undefined);
+});
+
+
+test("DOM-317 v2 serializer requires fresh quantity evidence without changing the internal summary shape", () => {
+  const production = createProductionResult([
+    createPart("panel-a"),
+    createPart("panel-b", { width: 500, quantity: 2 })
+  ]);
+  const summary = calculateProjectMaterialYieldSummary(
+    production,
+    [{ materialId: "mdf-18", thicknessMm: 18, yieldPercent: 80 }]
+  );
+  const consumption = calculateProjectMaterialConsumptionSummary(production);
+
+  const serialized = serializeProjectMaterialYieldFileV2(summary, consumption);
+  assert.equal(serialized.status, "ready");
+  assert.ok(serialized.json);
+  assert.equal(summary.lines[0].totalQuantity, undefined);
+  assert.equal(parseProjectMaterialYieldFile(serialized.json).summary?.lines[0].totalQuantity, 3);
+
+  const missingQuantityEvidence = clone(consumption);
+  delete missingQuantityEvidence[0].totalQuantity;
+  const blocked = serializeProjectMaterialYieldFileV2(summary, missingQuantityEvidence);
+  assert.equal(blocked.status, "blocked");
+  assert.equal(blocked.json, null);
 });
 
 test("DOM-314 empty and incomplete reports round-trip without inventing yield or gross totals", () => {
@@ -200,14 +226,6 @@ test("DOM-314 serializer rejects inconsistent yield arithmetic, counts, identity
   const duplicatePartIds = clone(valid);
   duplicatePartIds.lines[0].partIds[1] = duplicatePartIds.lines[0].partIds[0];
   invalid.push(duplicatePartIds);
-
-  const missingQuantity = clone(valid);
-  delete missingQuantity.lines[0].totalQuantity;
-  invalid.push(missingQuantity);
-
-  const fractionalQuantity = clone(valid);
-  fractionalQuantity.lines[0].totalQuantity = 1.5;
-  invalid.push(fractionalQuantity);
 
   const invalidMaterialId = clone(valid);
   invalidMaterialId.lines[0].materialId = "MDF 18";

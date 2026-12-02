@@ -1,3 +1,14 @@
+## 2 Aralık 2026 08:39 TRT — DOM-317 compatibility correction implemented; exact-SHA verification pending
+
+- **Base HEAD:** `10d283e657218c333220416ff50b60b20812dfc9`. **Correction commit:** this commit on `dev/github-work`; exact SHA and workflow evidence will be added after Actions complete.
+- **QA finding addressed:** [QA #46818143739](https://github.com/Taylan789/MobilyaCAD/actions/runs/46818143739) reported 10 existing quote-revision/history failures because the first attempt put `totalQuantity` on the internal calculated summary. That field is now absent from calculated runtime objects; the nested quote snapshot schema remains unchanged.
+- **Final API split:** `serializeProjectMaterialYieldFile(summary)` retains strict JSON v1 serialization; `serializeProjectMaterialYieldFileV2(summary, freshConsumption)` creates v2 only after fresh material/Part/net-area reconciliation and records aggregate `totalQuantity` in the file envelope.
+- **Compatibility tests:** v1 serialize/parse/re-serialize; v2 round-trip; v2 missing-evidence and invalid-quantity rejection; stale quantity reconciliation. Existing quote revision/history tests are retained unchanged.
+- **Previous exact-SHA results:** CI [#46818143760](https://github.com/Taylan789/MobilyaCAD/actions/runs/46818143760) SUCCESS; QA #46818143739 FAILED (10 compatibility tests); Pages [#46818143845](https://github.com/Taylan789/MobilyaCAD/actions/runs/46818143845) gate FAILURE and deploy SKIPPED. The failed SHA was not published.
+- **Parallel ownership:** no frontend/**, adapter/benchmark-owned files, workflow/secrets/settings, other agent branches/PRs or main changes. UI PR #385 remains separate.
+- **Known limits:** `totalQuantity` is an aggregate per material/thickness group, not per-Part distribution. UI save/open remains INT-003; adapter round-trip and viewport performance remain specialist-owned/NOT MEASURED; CNC and physical workshop acceptance remain human-only.
+- **Next:** exact-SHA CI/QA/Pages. After successful verification, DOM-318 will address quote-revision history integration without changing legacy snapshot versions.
+
 ## 2 Aralık 2026 08:4x TRT — DOM-317 QA correction in progress
 
 - **Previous implementation:** [9c8bdffe](https://github.com/Taylan789/MobilyaCAD/commit/9c8bdffe1c292798ebdd2ced1c67f98931b4930d), based on `c8cbcee31e7f2df279ce3a5d6495d1c6d7093495`.

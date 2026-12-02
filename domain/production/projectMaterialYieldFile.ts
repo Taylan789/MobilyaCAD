@@ -766,7 +766,8 @@ export function serializeProjectMaterialYieldFileV2(
   consumptionValue: unknown
 ): ProjectMaterialYieldFileSerializationResult {
   try {
-    const summary = validateSummary(value, 1);
+    const schemaVersion = detectSummaryVersion(value);
+    const summary = validateSummary(value, schemaVersion);
     const reconciliation = reconcileProjectMaterialYieldSummaryWithConsumption(
       summary,
       consumptionValue

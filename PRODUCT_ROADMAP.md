@@ -5752,7 +5752,7 @@ Kabul kriterleri:
 - Üretim kabulü: gerçek tedarikçi yield doğruluğu, nesting, CNC ve fiziksel atölye kabulü insan doğrulaması gerektirir.
 
 Sonraki küçük görevler:
-1. DOM-317 — material-yield JSON v2 quantity provenance; QA correction in progress after quote-revision schema regression; v1 round-trip and internal summary shape must remain unchanged.
+1. DOM-317 — material-yield JSON v2 quantity provenance; correction implemented after quote-revision schema regression; exact-SHA CI/QA/Pages pending.
 2. INT-003 (UI-owned): yield assumptions/report save-open lifecycle and stale state.
 3. INT-002 (specialist-owned): JSON/CSV adapter round-trip, geometry and quantity fidelity.
 4. PERF-001 (specialist-owned): repeatable viewport p95, scene-update and memory baseline.
@@ -5763,7 +5763,7 @@ Sonraki küçük görevler:
 
 ## DOM-317 — Material-yield report JSON v2 quantity provenance
 
-Durum: QA CORRECTION REQUIRED — first implementation was rejected by 10 existing quote-revision tests; correction keeps quantity outside the internal summary and confines it to the versioned v2 file envelope.
+Durum: CORRECTION IMPLEMENTED — internal summary runtime shape restored; explicit v2 serializer uses fresh consumption evidence and confines quantity to the versioned file envelope. Exact-SHA verification pending.
 
 Kullanıcı akışı: Üretim özeti malzeme/kalınlık gruplarına ayrıldığında rapor, bu gruba katkı veren Part satırlarının toplam adetini açık `totalQuantity` alanında saklar. Rapor yeniden açıldığında v2 parser bu adedi doğrular; teklif snapshot uzlaştırması güncel tüketim grubunun adedi değişmişse eski raporu reddeder.
 
@@ -5790,3 +5790,12 @@ Sonraki domain adımı: DOM-318 — quote revision yield snapshot history içind
 - Pages [#46818143845](https://github.com/Taylan789/MobilyaCAD/actions/runs/46818143845) gate failure aldı; deploy job skipped. Ara SHA test sitesine aktarılmadı.
 - Düzeltme: hesaplanan iç özetin runtime şekli korunur; v1 serializer eski davranışını sürdürür; yalnızca açık güncel tüketim kanıtı alan `serializeProjectMaterialYieldFileV2(summary, consumption)` yeni JSON zarfına `totalQuantity` ekler.
 - Quote snapshot outer/nested sürümleri ve proje geçmişi değiştirilmez. Exact-SHA QA/CI/Pages yeniden bekleniyor.
+
+
+### DOM-317 correction implementation — exact-SHA verification pending
+
+- Legacy `serializeProjectMaterialYieldFile(summary)` remains a strict JSON v1 serializer and round-trips old summary objects without quantity fields.
+- New `serializeProjectMaterialYieldFileV2(summary, freshConsumption)` validates current material identity, thickness, Part IDs and net area before copying each group's safe `totalQuantity` into the JSON v2 envelope.
+- The calculated `ProjectMaterialYieldSummary` runtime shape is unchanged; quote-revision and project-history snapshot allowlists therefore remain compatible.
+- V2 reports can be reserialized only with fresh consumption evidence; v2 reconciliation rejects a changed aggregate quantity.
+- New tests cover v1 serialize/parse/re-serialize, v2 round-trip, missing quantity evidence, invalid v2 quantities and stale quantity reconciliation.
