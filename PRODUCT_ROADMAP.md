@@ -5810,7 +5810,7 @@ DOM-317 final acceptance evidence:
 
 ## DOM-318 — Teklif revizyon geçmişinde material-yield quantity provenance v2
 
-Durum: CORRECTION IMPLEMENTED — initial CI passed; QA 1041/1042 with one diagnostic assertion regex mismatch; corrected-SHA CI/QA/Pages pending.
+Durum: VERIFIED AND DEPLOYED — final code SHA [8ddd1f54](https://github.com/Taylan789/MobilyaCAD/commit/8ddd1f54baa90b9977b8f6d8ca64de801e39e7c1); CI [#46823420488](https://github.com/Taylan789/MobilyaCAD/actions/runs/46823420488), QA [#46823420431](https://github.com/Taylan789/MobilyaCAD/actions/runs/46823420431), Pages [#46823420415](https://github.com/Taylan789/MobilyaCAD/actions/runs/46823420415) SUCCESS. QA: 688/688 frontend + 1042/1042 shared-domain, strict TypeScript, lint 36 warnings/0 errors, production build, production audit 0 vulnerabilities; Pages payload exact SHA deployed.
 
 Kullanıcı akışı: Açık malzeme verim varsayımıyla oluşturulan yeni teklif revizyonu, verim girdileri ve net/brüt/fire alanlarına ek olarak aynı güncel üretim tüketiminden doğrulanan malzeme grubu Part toplam adedini saklar. Eski nested v1 snapshot'ları quantity uydurulmadan okunur.
 
