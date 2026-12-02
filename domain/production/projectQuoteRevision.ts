@@ -2577,6 +2577,8 @@ export interface ProjectQuoteRevisionSourceMapAuditRevision {
   materialCostBasisSchemaVersion: 1 | 2 | 3 | null;
   stockSheetManifestVersion: 2 | null;
   stockSheetManifestPartCount: number | null;
+  /** Validated yield snapshot; nested v1 deliberately has no Part quantity, v2 does. */
+  materialYield: DeepReadonly<ProjectQuoteMaterialYieldSnapshot> | null;
   lines: readonly ProjectQuoteRevisionSourceMapAuditLine[];
 }
 
@@ -2870,6 +2872,7 @@ export function calculateProjectQuoteRevisionSourceMapAudit(
         materialCostBasisSchemaVersion: stockSheetManifestCoverage.materialCostBasisSchemaVersion,
         stockSheetManifestVersion: stockSheetManifestCoverage.manifestVersion,
         stockSheetManifestPartCount: stockSheetManifestCoverage.partCount,
+        materialYield: materialCostBasis?.materialYield ?? null,
         lines
       });
     }

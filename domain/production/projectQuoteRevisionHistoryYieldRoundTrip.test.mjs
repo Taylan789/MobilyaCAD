@@ -26,6 +26,10 @@ import {
   parseProjectQuoteRevisionComparisonFile,
   serializeProjectQuoteRevisionComparisonFile
 } from "./projectQuoteRevisionComparisonFile.ts";
+import {
+  parseProjectQuoteRevisionSourceMapComparisonFile,
+  serializeProjectQuoteRevisionSourceMapComparisonFile
+} from "./projectQuoteRevisionSourceMapComparisonFile.ts";
 
 const noBanding = { top: false, bottom: false, left: false, right: false };
 const edgeBandingByGroup = Object.fromEntries(
@@ -678,4 +682,90 @@ test("DOM-281: project-restored quote comparisons preserve explicit yield assump
   const rejectedQuantity = parseProjectQuoteRevisionComparisonFile(JSON.stringify(tamperedQuantityEnvelope));
   assert.equal(rejectedQuantity.status, "blocked");
   assert.equal(rejectedQuantity.comparison, null);
+});
+
+
+test("DOM-319 source-map audit exposes nested yield v2 quantity and keeps legacy v1 quantity unknown", () => {
+  const projectId = "dom-319-yield-source-map";
+  const legacySnapshot = createLegacyV1YieldSnapshot(createNetConsumptionSnapshot(80));
+  const currentSnapshot = createNetConsumptionSnapshot(60);
+  const append = (history, revisionId, createdAt, pricingSnapshot) => {
+    const result = appendProjectQuoteRevision(history, { revisionId, createdAt, pricingSnapshot });
+    assert.equal(result.status, "ready", result.diagnostics.join("; "));
+    assert.ok(result.history);
+    return result.history;
+  };
+
+  const first = append({
+    schemaVersion: 1,
+    projectId,
+    revisions: []
+  }, "dom-319-r1", "2026-12-02T07:00:00Z", legacySnapshot);
+  const history = append(
+    first,
+    "dom-319-r2",
+    "2026-12-02T07:10:00Z",
+    currentSnapshot
+  );
+  const originalHistoryJson = JSON.stringify(history);
+
+  const auditResult = calculateProjectQuoteRevisionSourceMapAudit(history);
+  assert.equal(auditResult.status, "ready", auditResult.diagnostics.join("; "));
+  assert.ok(auditResult.audit);
+  const [legacyAudit, currentAudit] = auditResult.audit.revisions;
+  assert.ok(legacyAudit.materialYield);
+  assert.ok(currentAudit.materialYield);
+  assert.equal(legacyAudit.materialYield.schemaVersion, 1);
+  assert.equal(currentAudit.materialYield.schemaVersion, 2);
+  assert.deepEqual(legacyAudit.materialYield, legacySnapshot.materialCostBasis.materialYield);
+  assert.deepEqual(currentAudit.materialYield, currentSnapshot.materialCostBasis.materialYield);
+
+  const legacyLine = legacyAudit.materialYield.summary.lines[0];
+  const currentLine = currentAudit.materialYield.summary.lines[0];
+  assert.equal(Object.hasOwn(legacyLine, "totalQuantity"), false);
+  assert.deepEqual(legacyLine.partIds, currentLine.partIds);
+  const currentConsumption = calculateProjectMaterialConsumptionSummary(productionReport.result);
+  const currentGroup = currentConsumption.find(group =>
+    group.materialId === currentLine.materialId && group.thicknessMm === currentLine.thicknessMm
+  );
+  assert.ok(currentGroup);
+  assert.equal(currentLine.totalQuantity, currentGroup.totalQuantity);
+  assert.ok(Object.isFrozen(currentAudit.materialYield));
+  assert.ok(Object.isFrozen(currentLine.partIds));
+
+  const quoteComparison = compareProjectQuoteRevisions(history, "dom-319-r1", "dom-319-r2");
+  assert.equal(quoteComparison.status, "ready", quoteComparison.diagnostics.join("; "));
+  assert.ok(quoteComparison.comparison?.materialYieldComparison);
+  const fromYield = quoteComparison.comparison.materialYieldComparison.from?.materialYield;
+  const toYield = quoteComparison.comparison.materialYieldComparison.to?.materialYield;
+  assert.ok(fromYield);
+  assert.ok(toYield);
+  assert.equal(fromYield.schemaVersion, 1);
+  assert.equal(Object.hasOwn(fromYield.summary.lines[0], "totalQuantity"), false);
+  assert.equal(toYield.schemaVersion, 2);
+  assert.equal(toYield.summary.lines[0].totalQuantity, currentGroup.totalQuantity);
+
+  const quoteFile = serializeProjectQuoteRevisionComparisonFile(quoteComparison);
+  assert.equal(quoteFile.status, "ready", quoteFile.diagnostics.join("; "));
+  assert.ok(quoteFile.json);
+  const parsedQuoteFile = parseProjectQuoteRevisionComparisonFile(quoteFile.json);
+  assert.equal(parsedQuoteFile.status, "ready", parsedQuoteFile.diagnostics.join("; "));
+  assert.deepEqual(parsedQuoteFile.comparison, quoteComparison.comparison);
+  assert.equal(
+    parsedQuoteFile.comparison.materialYieldComparison.to.materialYield.summary.lines[0].totalQuantity,
+    currentGroup.totalQuantity
+  );
+
+  const sourceMapComparison = compareProjectQuoteRevisionSourceMaps(history, "dom-319-r1", "dom-319-r2");
+  assert.equal(sourceMapComparison.status, "ready", sourceMapComparison.diagnostics.join("; "));
+  assert.ok(sourceMapComparison.comparison);
+  assert.equal(Object.hasOwn(sourceMapComparison.comparison, "materialYieldComparison"), false);
+  const sourceMapFile = serializeProjectQuoteRevisionSourceMapComparisonFile(sourceMapComparison);
+  assert.equal(sourceMapFile.status, "ready", sourceMapFile.diagnostics.join("; "));
+  assert.ok(sourceMapFile.json);
+  const parsedSourceMapFile = parseProjectQuoteRevisionSourceMapComparisonFile(sourceMapFile.json);
+  assert.equal(parsedSourceMapFile.status, "ready", parsedSourceMapFile.diagnostics.join("; "));
+  assert.deepEqual(parsedSourceMapFile.comparison, sourceMapComparison.comparison);
+  assert.equal(Object.hasOwn(parsedSourceMapFile.comparison, "materialYieldComparison"), false);
+  assert.equal(JSON.stringify(history), originalHistoryJson);
 });
