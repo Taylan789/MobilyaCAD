@@ -1421,7 +1421,7 @@ test("DOM-325 CSV v5 exporter accepts the exact UTF-8 byte ceiling and blocks th
   assert.ok(bestCsv);
   const encoder = new TextEncoder();
   const bestBytes = encoder.encode(bestCsv).byteLength;
-  assert.ok(bestBytes < maxBytes);
+  assert.ok(bestBytes <= maxBytes);
   const remainingBytes = maxBytes - bestBytes;
   assert.ok(remainingBytes <= 480, "One material-label substitution must leave a small exact-boundary adjustment.");
 

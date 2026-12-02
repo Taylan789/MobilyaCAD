@@ -4159,15 +4159,12 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Next:** DOM-325 — exact UTF-8 exporter boundary and multibyte field coverage. INT-003 remains UI-owned; INT-002/PERF-001 remain specialist-owned; QA-003 remains read-only. No frontend or adapter files changed.
 
 
-## 2 Aralık 2026 16:08 TRT — DOM-325 fixture correction (exact-SHA verification pending)
+## 2 Aralık 2026 16:08 TRT — DOM-325 exact-boundary assertion correction (verification pending)
 
 - **Base HEAD:** 2ac56637a13b2e5e7f1f68eb42909e0d41356361 on dev/github-work.
-- **Initial implementation commit:** [abe1a12b6061291913b2508fb0f2cd145672c0aa](https://github.com/Taylan789/MobilyaCAD/commit/abe1a12b6061291913b2508fb0f2cd145672c0aa).
-- **Initial exact-SHA CI:** [#46889697069](https://github.com/Taylan789/MobilyaCAD/actions/runs/46889697069) SUCCESS — TypeScript/production build and lint.
-- **Initial exact-SHA QA:** [#46889696753](https://github.com/Taylan789/MobilyaCAD/actions/runs/46889696753) FAILURE — frontend unit-test step passed; shared-domain tests 1050/1051. The new DOM-325 fixture failed because even 600 groups of 240-code-unit multibyte labels already exceeded the CSV byte ceiling, so the quote-count search had no valid starting export.
-- **Initial Pages:** [#46889696979](https://github.com/Taylan789/MobilyaCAD/actions/runs/46889696979) FAILURE at the exact-SHA CI/QA gate; site build succeeded and deploy was SKIPPED. No failed SHA was published.
-- **Correction:** select a group count dynamically where the all-multibyte fixture is valid and the quote-heavy fixture exceeds the limit; then search the quote count to leave only a small source-reference byte adjustment. Production serializer behavior and test expectations are unchanged.
-- **Changed files in this correction:** domain/production/projectQuoteRevisionComparisonCsv.test.mjs, AI_COORDINATION.md, AI_PROGRESS.md, PRODUCT_ROADMAP.md.
-- **Exact-SHA CI/QA/Pages for the correction:** pending; no success is claimed.
+- **Initial implementation:** [abe1a12b6061291913b2508fb0f2cd145672c0aa](https://github.com/Taylan789/MobilyaCAD/commit/abe1a12b6061291913b2508fb0f2cd145672c0aa). CI [#46889697069](https://github.com/Taylan789/MobilyaCAD/actions/runs/46889697069) SUCCESS; QA [#46889696753](https://github.com/Taylan789/MobilyaCAD/actions/runs/46889696753) found 1050/1051 shared-domain tests passed because the initial 600-group all-multibyte base itself exceeded 1 MiB; Pages [#46889696979](https://github.com/Taylan789/MobilyaCAD/actions/runs/46889696979) failed the exact-SHA gate and skipped deploy.
+- **Fixture correction:** [9aeed70db0ef567244eeebc0b38ace85ee160264](https://github.com/Taylan789/MobilyaCAD/commit/9aeed70db0ef567244eeebc0b38ace85ee160264) dynamically selected a group count where multibyte-only data fits and quote-heavy data exceeds the limit. CI [#46890160453](https://github.com/Taylan789/MobilyaCAD/actions/runs/46890160453) SUCCESS; QA [#46890160515](https://github.com/Taylan789/MobilyaCAD/actions/runs/46890160515) again found 1050/1051. The new test reached the exact 1 MiB output, but its assertion incorrectly required bestBytes < maxBytes; the exact-limit candidate itself is valid. Pages [#46890160702](https://github.com/Taylan789/MobilyaCAD/actions/runs/46890160702) failed its gate and deploy was SKIPPED.
+- **Current correction:** allow bestBytes === maxBytes (zero additional padding) while retaining the one-byte-over case, valid JSON envelope, parser round-trip, deterministic bytes, BOM/CRLF and unchanged-input checks. No production serializer code or existing test expectation was weakened.
+- **Exact-SHA CI/QA/Pages for this correction:** pending; no success is claimed.
 - **Known limits:** browser download/upload adapter, viewport p95/memory, nesting, supplier-yield accuracy and physical CNC/workshop acceptance remain unverified.
-- **Next:** validate the corrected exact-boundary regression on the new SHA; after success, record final CI/QA/Pages evidence and proceed to DOM-326.
+- **Next:** confirm the exact-boundary regression passes, then record final CI/QA/Pages evidence and continue with DOM-326.
