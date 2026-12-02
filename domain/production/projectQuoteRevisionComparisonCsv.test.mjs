@@ -1458,3 +1458,39 @@ test("DOM-325 CSV v5 exporter accepts the exact UTF-8 byte ceiling and blocks th
   assert.equal(over.csv, null);
   assert.match(over.diagnostics[0], /1 MiB/i);
 });
+
+test("DOM-326 checks a single large yield-group record before allocating its CSV-escaped copy", () => {
+  const partIds = Array.from({ length: 8200 }, (_, index) =>
+    "part-" + String(index).padStart(5, "0") + "-" + "x".repeat(49)
+  );
+  const to = materialYieldBasisSnapshotWithGroups([{
+    material: "MDF Lam 18",
+    materialId: "mdf-18",
+    thicknessMm: 18,
+    partIds,
+    totalQuantity: 1,
+    netAreaM2: 0.125,
+    yieldPercent: 80
+  }]);
+  const comparison = readyComparisonResult().comparison;
+  comparison.materialYieldComparison = {
+    from: null,
+    to,
+    groupChanges: compareProjectQuoteRevisionMaterialYieldGroups(null, to)
+  };
+  assert.equal(comparison.materialYieldComparison.groupChanges.length, 1);
+
+  const input = { status: "ready", comparison, diagnostics: [] };
+  const json = serializeProjectQuoteRevisionComparisonFile(input);
+  assert.equal(json.status, "ready", json.diagnostics.join("; "));
+  assert.ok(json.json);
+  assert.ok(new TextEncoder().encode(json.json).byteLength <= PROJECT_QUOTE_REVISION_COMPARISON_FILE_MAX_BYTES);
+
+  const beforeExport = JSON.stringify(comparison);
+  const exported = serializeProjectQuoteRevisionComparisonCsv(input);
+  assert.equal(exported.status, "blocked");
+  assert.equal(exported.csv, null);
+  assert.match(exported.diagnostics[0], /1 MiB/);
+  assert.equal(JSON.stringify(comparison), beforeExport);
+});
+

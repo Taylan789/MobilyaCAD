@@ -104,6 +104,36 @@ function csvRow(values: readonly unknown[]): string {
   return values.map(csvCell).join(",");
 }
 
+function utf8ByteLength(value: string): number {
+  let byteLength = 0;
+  for (let index = 0; index < value.length; index += 1) {
+    const codeUnit = value.charCodeAt(index);
+    if (codeUnit <= 0x7f) {
+      byteLength += 1;
+    } else if (codeUnit <= 0x7ff) {
+      byteLength += 2;
+    } else if (codeUnit >= 0xd800 && codeUnit <= 0xdbff &&
+        index + 1 < value.length &&
+        value.charCodeAt(index + 1) >= 0xdc00 &&
+        value.charCodeAt(index + 1) <= 0xdfff) {
+      byteLength += 4;
+      index += 1;
+    } else {
+      // TextEncoder replaces an unpaired surrogate with U+FFFD (three UTF-8 bytes).
+      byteLength += 3;
+    }
+  }
+  return byteLength;
+}
+
+function countCsvEscapedQuotes(value: string): number {
+  let count = 0;
+  for (let index = 0; index < value.length; index += 1) {
+    if (value.charCodeAt(index) === 0x22) count += 1;
+  }
+  return count;
+}
+
 function metaValues(comparison: ProjectQuoteRevisionComparison, rowType: CsvRowType): unknown[] {
   return [
     PROJECT_QUOTE_REVISION_COMPARISON_CSV_FORMAT,
@@ -417,14 +447,13 @@ export function serializeProjectQuoteRevisionComparisonCsv(
         to: yieldComparison.to,
         groupChangesPresent: hasYieldGroupChanges
       });
-  const encoder = new TextEncoder();
   const csvChunks: string[] = ["\uFEFF"];
   let csvCharacterLength = 1;
-  let csvByteLength = encoder.encode("\uFEFF").byteLength;
+  let csvByteLength = 3;
   const appendRecord = (values: readonly unknown[]): boolean => {
     const record = csvRow(values) + "\r\n";
     const nextCharacterLength = csvCharacterLength + record.length;
-    const nextByteLength = csvByteLength + encoder.encode(record).byteLength;
+    const nextByteLength = csvByteLength + utf8ByteLength(record);
     if (nextCharacterLength > PROJECT_QUOTE_REVISION_COMPARISON_FILE_MAX_BYTES ||
         nextByteLength > PROJECT_QUOTE_REVISION_COMPARISON_FILE_MAX_BYTES) {
       return false;
@@ -456,10 +485,30 @@ export function serializeProjectQuoteRevisionComparisonCsv(
     if (!Array.isArray(groupChanges) || groupChanges.length > maximumYieldGroupChanges) {
       return blockedSerialization("Teklif malzeme verim grubu fark listesi geçersiz.");
     }
+    const yieldGroupPrefix = csvRow([
+      ...metaValues(comparison, "yield-group"),
+      "", "", "",
+      ...blankLineValues(),
+      ""
+    ]) + ",";
+    const yieldGroupPrefixByteLength = utf8ByteLength(yieldGroupPrefix);
     for (const change of groupChanges) {
-      if (!appendRecord([...metaValues(comparison, "yield-group"), "", "", "", ...blankLineValues(), "", JSON.stringify(change)])) {
+      const json = JSON.stringify(change);
+      if (json === undefined) return blockedSerialization("Teklif malzeme verim grubu JSON'a dönüştürülemedi.");
+      const escapedQuoteCount = countCsvEscapedQuotes(json);
+      const recordCharacterLength = yieldGroupPrefix.length + json.length + escapedQuoteCount + 4;
+      const recordByteLength = yieldGroupPrefixByteLength + utf8ByteLength(json) + escapedQuoteCount + 4;
+      const nextCharacterLength = csvCharacterLength + recordCharacterLength;
+      const nextByteLength = csvByteLength + recordByteLength;
+      if (nextCharacterLength > PROJECT_QUOTE_REVISION_COMPARISON_FILE_MAX_BYTES ||
+          nextByteLength > PROJECT_QUOTE_REVISION_COMPARISON_FILE_MAX_BYTES) {
         return blockedSerialization(byteLimitDiagnostic);
       }
+      // Only allocate the CSV-escaped copy after the complete record is known to fit.
+      const record = yieldGroupPrefix + '"' + json.replace(/"/g, '""') + '"\r\n';
+      csvChunks.push(record);
+      csvCharacterLength = nextCharacterLength;
+      csvByteLength = nextByteLength;
     }
   }
   const csv = csvChunks.join("");
