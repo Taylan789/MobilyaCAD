@@ -16,6 +16,7 @@ import "./ProductionOverviewRegister.css";
 import "./ProductionOverviewMaterialRegister.css";
 import "./ProductionOverviewCutListResponsive.css";
 import "./ProductionOverviewDiagnostics.css";
+import "./ProductionOverviewEmptyStates.css";
 
 interface ProductionOverviewProps {
   furnitureCount: number;
