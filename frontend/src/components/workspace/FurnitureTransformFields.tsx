@@ -27,7 +27,6 @@ const axes: { key: Axis; label: string; index: number; color: string; title: str
 type TransformAxisFieldProps = {
   axis: (typeof axes)[number];
   value: string;
-  error?: string;
   dirty: boolean;
   "data-dirty"?: string;
   "aria-invalid": boolean;
@@ -39,7 +38,6 @@ type TransformAxisFieldProps = {
 function TransformAxisField({
   axis,
   value,
-  error,
   dirty,
   "data-dirty": fieldDirty,
   "aria-invalid": invalid,
@@ -213,8 +211,6 @@ export function FurnitureTransformFields({
     setRotationDirty(false);
     onRotationCommit(parsedValue);
   }
-
-
 
   return (
     <section className="cad-property-section cad-transform-panel space-y-3">
