@@ -143,54 +143,54 @@ export function FurnitureTransformFields({
   }
 
   const renderAxis = (axis: (typeof axes)[number]) => {
-          const inputId = `furniture-position-${axis.key}`;
+    const inputId = `furniture-position-${axis.key}`;
 
-          return (
-            <div
-              className={`cad-field min-w-0 cad-transform-axis-field cad-transform-axis-field--${axis.key}`}
-              key={axis.key}
-            >
-              <Label
-                htmlFor={inputId}
-                className="cad-transform-axis-label mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground"
-              >
-                <span className="cad-transform-axis-label__letter">{axis.label}</span>
-                {axis.title}
-              </Label>
-              <div className="cad-input-with-unit cad-transform-axis-value">
-                <Input
-                  id={inputId}
-                  type="number"
-                  inputMode="decimal"
-                  step="0.1"
-                  value={positionDraft[axis.key]}
-                  aria-describedby="furniture-position-help"
-                  aria-invalid={Boolean(positionErrors[axis.key])}
-                  aria-errormessage={positionErrors[axis.key] ? `furniture-position-${axis.key}-error` : undefined}
-                  aria-label={`${axis.label} ekseni konumu, milimetre`}
-                  data-dirty={positionDirtyAxes[axis.key] ? "true" : undefined}
-                  className="cad-transform-axis-input min-w-0 font-mono tabular-nums"
-                  onChange={(event) => {
-                    setPositionDirtyAxes((previous) => ({ ...previous, [axis.key]: true }));
-                    setPositionErrors((previous) => {
-                      const next = { ...previous };
-                      delete next[axis.key];
-                      return next;
-                    });
-                    setPositionDraft((previous) => ({
-                      ...previous,
-                      [axis.key]: event.target.value,
-                    }));
-                  }}
-                  onBlur={() => commitAxis(axis.key, axis.index)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") event.currentTarget.blur();
-                  }}
-                />
-                <span>mm</span>
-              </div>
-            </div>
-          );
+    return (
+      <div
+        className={`cad-field min-w-0 cad-transform-axis-field cad-transform-axis-field--${axis.key}`}
+        key={axis.key}
+      >
+        <Label
+          htmlFor={inputId}
+          className="cad-transform-axis-label mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground"
+        >
+          <span className="cad-transform-axis-label__letter">{axis.label}</span>
+          {axis.title}
+        </Label>
+        <div className="cad-input-with-unit cad-transform-axis-value">
+          <Input
+            id={inputId}
+            type="number"
+            inputMode="decimal"
+            step="0.1"
+            value={positionDraft[axis.key]}
+            aria-describedby="furniture-position-help"
+            aria-invalid={Boolean(positionErrors[axis.key])}
+            aria-errormessage={positionErrors[axis.key] ? `furniture-position-${axis.key}-error` : undefined}
+            aria-label={`${axis.label} ekseni konumu, milimetre`}
+            data-dirty={positionDirtyAxes[axis.key] ? "true" : undefined}
+            className="cad-transform-axis-input min-w-0 font-mono tabular-nums"
+            onChange={(event) => {
+              setPositionDirtyAxes((previous) => ({ ...previous, [axis.key]: true }));
+              setPositionErrors((previous) => {
+                const next = { ...previous };
+                delete next[axis.key];
+                return next;
+              });
+              setPositionDraft((previous) => ({
+                ...previous,
+                [axis.key]: event.target.value,
+              }));
+            }}
+            onBlur={() => commitAxis(axis.key, axis.index)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") event.currentTarget.blur();
+            }}
+          />
+          <span>mm</span>
+        </div>
+      </div>
+    );
   };
 
   return (
@@ -200,7 +200,6 @@ export function FurnitureTransformFields({
         <Move3D />
       </div>
 
-      <div className="cad-transform-axis-grid" role="group" aria-label="Mobilya konumu, milimetre">
       <div className="cad-transform-axis-grid" role="group" aria-label="Mobilya konumu, milimetre">
         <div className="cad-transform-axis-group-label" data-axis-group="plan">
           <span>PLAN KOORDİNATLARI</span>
