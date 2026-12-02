@@ -3967,3 +3967,11 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - Known limits: UI save/open remains INT-003-owned; JSON/CSV adapters and quantity round-trip remain INT-002 specialist-owned; viewport performance remains unmeasured; no CNC or physical workshop acceptance.
 - Coordination: no agent/integration-performance-* branch was found and its workflow job was skipped; INT-002/PERF-001 remain specialist-owned and QA-003 remains read-only. UI PR #384 remains separate/open and is not merged. AI Developer run #46798154764 failed on Unsupported event type: push; logs were inspected and rerun is unsafe for the same unsupported event.
 - Next: DOM-317 — add explicit Part quantity provenance to a versioned material-yield JSON contract while preserving v1 compatibility; keep INT-003, INT-002/PERF-001 and QA-003 in their assigned lanes.
+
+
+## 2 Aralık 2026 07:14 TRT — DOM-316 type-check correction
+
+- **Initial implementation:** [4015bcc7536045646fe98d386ff570cda2919be8](https://github.com/Taylan789/MobilyaCAD/commit/4015bcc7536045646fe98d386ff570cda2919be8).
+- **Observed Actions:** [CI #46808897279](https://github.com/Taylan789/MobilyaCAD/actions/runs/46808897279) SUCCESS; [QA #46808897278](https://github.com/Taylan789/MobilyaCAD/actions/runs/46808897278) FAILURE at strict shared-domain TypeScript. Unit tests and shared-domain tests passed before the type-check step. The exact error was TS2352 at projectQuotePricingSnapshot.ts:703: Record<string, unknown> could not be asserted directly as CabinetProjectProductionResult. The Pages build job succeeded but its required CI+QA gate was still waiting; no deployment is claimed.
+- **Correction:** add an explicit unknown intermediate to the type assertion; no runtime behavior or public API changes. Corrected-SHA Actions are pending.
+- **Next:** confirm corrected SHA strict type-check, full QA, production build/audit and Pages gate before marking DOM-316 verified.

@@ -700,7 +700,7 @@ export function createProjectQuotePricingSnapshot(
     if (materialYieldSummary.status === "ready") {
       try {
         const currentConsumption = calculateProjectMaterialConsumptionSummary(
-          input.productionReport.result as Parameters<typeof calculateProjectMaterialConsumptionSummary>[0]
+          input.productionReport.result as unknown as Parameters<typeof calculateProjectMaterialConsumptionSummary>[0]
         );
         const reconciliation = reconcileProjectMaterialYieldSummaryWithConsumption(
           materialYieldSummary,

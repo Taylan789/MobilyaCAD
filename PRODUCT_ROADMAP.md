@@ -5727,7 +5727,7 @@ Sonraki küçük görevler:
 
 ## DOM-316 — Quote snapshot yield provenance acceptance
 
-Durum: IMPLEMENTED — exact-SHA CI/QA/Pages verification pending.
+Durum: IMPLEMENTED; initial exact-SHA QA found TS2352 in the explicit production-result type assertion. Correction committed; corrected-SHA CI/QA/Pages verification pending.
 
 Kullanıcı akışı: Kullanıcı teklif için açık malzeme verim yüzdeleri girdiğinde, MobilyaCAD yalnızca güncel proje üretim sonucundaki malzeme grupları, Part kimlikleri ve net alanla tam eşleşen verim özetini teklif snapshot'ına kabul eder. Verim girdisi hiç verilmezse mevcut net tüketim fiyatlaması değişmeden kalır.
 
