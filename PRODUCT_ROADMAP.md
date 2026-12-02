@@ -5781,7 +5781,7 @@ Kabul kriterleri:
 - Performans: yeni işleme grup başına tek tam sayı alanı ekler; viewport p95/scene-update/bellek NOT MEASURED.
 - İnsan doğrulaması: gerçek tedarikçi verimi, levha optimizasyonu, CNC/makine ve fiziksel atölye kabulü yapılmadı.
 
-Sonraki domain adımı: DOM-318 — quote revision yield snapshot history içinde JSON v2 quantity provenance taşımasını incele; legacy snapshot v1 ve outer quote schema sürümlerini değiştirmeden küçük bir round-trip dilimine böl.
+Sonraki domain adımı: DOM-319 — nested yield v2 quantity provenance kullanan quote revision history, comparison ve source-map tüketicilerini domain sınırında denetle; CSV/browser adapter kapsamı INT-002 specialist-owned kalır.
 
 
 ### DOM-317 QA correction — internal snapshot compatibility
@@ -5807,3 +5807,37 @@ DOM-317 final acceptance evidence:
 - Pages [#46818716951](https://github.com/Taylan789/MobilyaCAD/actions/runs/46818716951) SUCCESS; deployment payload `pages_build_version=025233f8b6f63ca9984d69957bee024d4f36bf53`; test URL https://taylan789.github.io/MobilyaCAD/.
 - First implementation attempt [9c8bdffe](https://github.com/Taylan789/MobilyaCAD/commit/9c8bdffe1c292798ebdd2ced1c67f98931b4930d) was not deployed because QA found 10 strict quote-revision allowlist regressions. Final implementation preserves the internal summary shape and legacy v1 serializer; no test was removed or weakened.
 - npm install reported 4 moderate findings across the full dependency tree; production-only audit passed with 0 vulnerabilities. No dependency or lockfile changes were made.
+
+## DOM-318 — Teklif revizyon geçmişinde material-yield quantity provenance v2
+
+Durum: IMPLEMENTED — exact-SHA CI/QA/Pages verification pending.
+
+Kullanıcı akışı: Açık malzeme verim varsayımıyla oluşturulan yeni teklif revizyonu, verim girdileri ve net/brüt/fire alanlarına ek olarak aynı güncel üretim tüketiminden doğrulanan malzeme grubu Part toplam adedini saklar. Eski nested v1 snapshot'ları quantity uydurulmadan okunur.
+
+Teslimat:
+- Yeni quote yield snapshot nested schema v2 üretir; her satırın totalQuantity değeri aynı DOM-316 uzlaştırmasından geçen güncel tüketim grubundan kopyalanır.
+- Quote history validator nested v1/v2'yi ayrı allowlist'lerle doğrular; v2 adetini güvenli tam sayı ve Part satır sayısı alt sınırıyla denetler.
+- Standalone quote comparison JSON nested v2 quantity alanını round-trip korur ve bozuk adet değerini reddeder.
+- Dış pricing snapshot, material-cost basis ve quote-history envelope sürümleri değiştirilmez.
+
+Kabul kriterleri:
+- Yeni teklif revizyonunda v2 totalQuantity, güncel calculateProjectMaterialConsumptionSummary grubuyla bire bir eşleşir.
+- Eski nested v1 yield snapshot'ları aynı alanlarıyla okunur; quantity alanı geriye dönük eklenmez.
+- Quote history ve comparison JSON v2 quantity değerini korur; kesirli/güvensiz/Part satır sayısından küçük değerler fail-closed reddedilir.
+- Net tüketim fiyatlaması, gross-area hesapları ve outer schema sürümleri değişmez.
+
+10/10 checklist delta:
+- Güvenilirlik: history ve comparison sınırları nested yield v1/v2 ayrımını ve adet alt sınırını doğrular.
+- Üretim/maliyet: Part adet toplamı güncel tüketim kanıtından alınır; fiyat, fire veya nesting varsayımı eklenmez.
+- UX/CAD Core: frontend ve proje dosyası UI adapter'ı değişmedi; INT-003 UI-owned.
+- Performans: ek işlem malzeme grubu başına map lookup; viewport p95/scene-update/bellek NOT MEASURED.
+- İnsan doğrulaması: CNC, tedarikçi yield doğruluğu ve fiziksel atölye kabulü yapılmadı.
+
+Sonraki küçük görevler:
+1. DOM-319 — nested yield v2 quantity provenance kullanan history/comparison/source-map domain tüketicilerini denetle.
+2. INT-003 (UI-owned): yield assumptions/report save-open lifecycle and stale state.
+3. INT-002 (specialist-owned): JSON/CSV adapter round-trip, geometry and quantity fidelity.
+4. PERF-001 (specialist-owned): repeatable viewport p95, scene-update and memory baseline.
+5. QA-003 (read-only): exact-SHA adapter export reconciliation after specialist evidence.
+
+İnsan doğrulaması: CNC postprocessor, makine koordinatı, tedarikçi yield değeri ve fiziksel atölye kabulü bu dilimde üretilmedi/doğrulanmadı.

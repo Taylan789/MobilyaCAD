@@ -2820,3 +2820,11 @@ Kaynak: `domain/production/projectMaterialYield.ts` ve `domain/production/projec
 - JSON v1 parser ve serializer geriye dönük olarak korunur. Eski v1 dosyalarında quantity provenance bulunmadığı için v1 raporları önceki malzeme kimliği/kalınlık/Part ID/net alan kontrolleriyle okunup uzlaştırılır; v1 dosyasına var olmayan adet verisi eklenmez.
 - Bu alan malzeme/kalınlık grubu toplamıdır; dosya, tek tek Part satırlarının quantity dağılımını ayrı ayrı sakladığını iddia etmez. UI save/open ve proje JSON bağlantısı UI-owned INT-003; browser/CSV adapter round-trip specialist-owned INT-002 kapsamındadır.
 - Fiyat, fire varsayımı, nesting/kerf, levha standardı, CNC koordinatı veya fiziksel üretim onayı üretilmez.
+
+## DOM-318 — Teklif revizyon geçmişinde material-yield quantity provenance v2
+
+- Yeni ProjectQuoteMaterialYieldSnapshot kayıtları nested schemaVersion 2 kullanır ve her malzeme/kalınlık satırında totalQuantity saklar. Bu değer, DOM-316 kabulünde uzlaştırılmış aynı güncel ProjectMaterialConsumptionSummary grubundan alınır; materialId, 0.1 mm kalınlık, sıralı Part ID kapsamı ve 0.000001 m² net alan eşleşmeden adet kopyalanmaz.
+- V2 satırındaki totalQuantity pozitif güvenli tam sayı olmalı ve benzersiz Part satırı sayısından küçük olamaz. Bu alan grup toplamıdır; tek tek Part satırlarının adet dağılımını temsil etmez.
+- Legacy nested yield snapshot schemaVersion 1 kabul edilmeye devam eder. V1 satırına quantity eklenmez veya geriye dönük tahmin yapılmaz.
+- Dış teklif snapshot v1/v2, material-cost basis v1/v2/v3 ve teklif geçmişi dosya zarfı v1 sürümleri değişmez. Teklif karşılaştırma dosyası zarfı v5 kalır; nested yield v1/v2 ayrımını korur.
+- JSON/CSV uygulama adapter'ı, UI save/open akışı ve CNC postprocessor bu değişiklikte yer almaz; INT-003 UI-owned, INT-002/PERF-001 specialist-owned kalır. Makine standardı, fiyat veya fiziksel üretim kabulü çıkarılmaz.

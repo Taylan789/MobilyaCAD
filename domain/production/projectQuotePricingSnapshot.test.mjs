@@ -1346,6 +1346,7 @@ test("explicit material yield prices net-consumption quotes by gross area and is
   assert.ok(legacyPanelLine);
   assert.ok(yieldedPanelLine);
   assert.ok(yieldSnapshot);
+  assert.equal(yieldSnapshot.schemaVersion, 2);
   assert.deepEqual(yieldSnapshot.inputs, yieldInputs);
   const currentConsumption = calculateProjectMaterialConsumptionSummary(productionReport.result);
   const reconciliation = reconcileProjectMaterialYieldSummaryWithConsumption(
@@ -1362,6 +1363,7 @@ test("explicit material yield prices net-consumption quotes by gross area and is
     assert.ok(current, "yield snapshot group must exist in current material consumption");
     assert.deepEqual(line.partIds, current.partIds);
     assert.equal(line.netAreaM2, current.panelAreaM2);
+    assert.equal(line.totalQuantity, current.totalQuantity);
   }
   assert.equal(yieldSnapshot.summary.totalNetAreaM2, legacyPanelLine.quantity);
   assert.equal(yieldSnapshot.summary.totalGrossAreaM2, yieldedPanelLine.quantity);

@@ -677,10 +677,11 @@ const materialYieldSummaryKeys = new Set([
   "status", "lineCount", "configuredLineCount", "unconfiguredLineCount", "lines",
   "totalNetAreaM2", "totalGrossAreaM2", "totalWasteAreaM2", "diagnostics"
 ]);
-const materialYieldLineKeys = new Set([
+const materialYieldLineKeysV1 = new Set([
   "material", "materialId", "thicknessMm", "partIds", "netAreaM2", "status",
   "yieldPercent", "grossAreaM2", "wasteAreaM2", "unconfiguredReason"
 ]);
+const materialYieldLineKeysV2 = new Set([...materialYieldLineKeysV1, "totalQuantity"]);
 
 function materialAreaMicros(value: unknown, label: string, allowZero = false): bigint {
   if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || (!allowZero && value === 0)) {
@@ -698,7 +699,7 @@ function materialAreaMicros(value: unknown, label: string, allowZero = false): b
 function validateMaterialYieldSnapshot(value: unknown, quoteSummary: Record<string, unknown>, expectedSourceCount: number): void {
   if (!isRecord(value)) throw new Error("Teklif malzeme verim snapshot nesnesi olmalıdır.");
   requireOnlyKeys(value, materialYieldSnapshotKeys, "Teklif malzeme verim snapshot'ı");
-  if (value.schemaVersion !== 1 || !Array.isArray(value.inputs) || value.inputs.length === 0 ||
+  if ((value.schemaVersion !== 1 && value.schemaVersion !== 2) || !Array.isArray(value.inputs) || value.inputs.length === 0 ||
       value.inputs.length > 10000 || value.inputs.length !== expectedSourceCount) {
     throw new Error("Teklif malzeme verim snapshot sürümü veya girdi sayısı geçersiz.");
   }
@@ -748,7 +749,7 @@ function validateMaterialYieldSnapshot(value: unknown, quoteSummary: Record<stri
   const usedInputs = new Set<string>(), usedSources = new Set<string>();
   for (const [index, rawLine] of summary.lines.entries()) {
     if (!isRecord(rawLine)) throw new Error("Verim özeti satırı geçersiz.");
-    requireOnlyKeys(rawLine, materialYieldLineKeys, "Verim özeti satırı");
+    requireOnlyKeys(rawLine, value.schemaVersion === 1 ? materialYieldLineKeysV1 : materialYieldLineKeysV2, "Verim özeti satırı");
     if (rawLine.status !== "ready" || Object.prototype.hasOwnProperty.call(rawLine, "unconfiguredReason")) {
       throw new Error("Snapshot verim satırları yalnızca ready olmalıdır.");
     }
@@ -780,6 +781,9 @@ function validateMaterialYieldSnapshot(value: unknown, quoteSummary: Record<stri
     }
     const partIds = rawLine.partIds.map(id => requireIdentifier(id, "Verim Part kimliği")).sort();
     if (new Set(partIds).size !== partIds.length) throw new Error("Verim Part kimlikleri yinelenemez.");
+    if (value.schemaVersion === 2) {
+      requireSafeInteger(rawLine.totalQuantity, "Verim toplam Part adedi", partIds.length);
+    }
     const matches = panelSources.filter(source => source.resourceId === materialId && source.unit === "m2" &&
       Array.isArray(source.sourcePartIds) && source.sourcePartIds.length === partIds.length &&
       [...source.sourcePartIds].sort().every((id, i) => id === partIds[i]));

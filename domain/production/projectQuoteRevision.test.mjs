@@ -7938,7 +7938,7 @@ test("DOM-264: zero-Part stock-sheet cost and sheet-count revisions survive appe
 });
 
 
-test("yield-priced quote assumptions survive immutable revision validation and reject gross-area tampering", () => {
+test("yield-priced quote assumptions survive immutable revision validation and reject gross-area and quantity tampering", () => {
   const yieldSnapshotResult = createProjectQuotePricingSnapshot({
     quotedOn: "2026-11-30",
     productionReport,
@@ -8010,4 +8010,11 @@ test("yield-priced quote assumptions survive immutable revision validation and r
   const rejected = createProjectQuoteRevision(createFirstRevision({ pricingSnapshot: tampered }));
   assert.equal(rejected.status, "blocked");
   assert.match(rejected.diagnostics.join(" "), /brüt alan|verim|snapshot/i);
+
+  const tamperedQuantity = structuredClone(yieldSnapshotResult.snapshot);
+  const quantityLine = tamperedQuantity.materialCostBasis.materialYield.summary.lines[0];
+  quantityLine.totalQuantity = quantityLine.partIds.length - 1;
+  const rejectedQuantity = createProjectQuoteRevision(createFirstRevision({ pricingSnapshot: tamperedQuantity }));
+  assert.equal(rejectedQuantity.status, "blocked");
+  assert.match(rejectedQuantity.diagnostics.join(" "), /adet|quantity|miktar/i);
 });

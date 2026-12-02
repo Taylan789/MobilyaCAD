@@ -15,7 +15,10 @@ import {
   type ProjectMaterialYieldSummary
 } from "./projectMaterialYield.ts";
 import { readProjectEdgeBandingRollPricingFromProjectFile } from "./projectEdgeBandingRollPricingProjectFile.ts";
-import { calculateProjectMaterialConsumptionSummary } from "./projectMaterialSummary.ts";
+import {
+  calculateProjectMaterialConsumptionSummary,
+  type ProjectMaterialConsumptionSummary
+} from "./projectMaterialSummary.ts";
 import { reconcileProjectMaterialYieldSummaryWithConsumption } from "./projectMaterialYieldFile.ts";
 
 export interface ProjectQuoteCatalogVersionInput {
@@ -45,7 +48,8 @@ export interface ProjectQuoteStockSheetGroupSnapshot {
 }
 
 export interface ProjectQuoteMaterialYieldSnapshot {
-  schemaVersion: 1;
+  /** v1 is the legacy summary; v2 also persists aggregate Part quantity provenance. */
+  schemaVersion: 1 | 2;
   inputs: readonly DeepReadonly<ProjectMaterialYieldInput>[];
   summary: DeepReadonly<ProjectMaterialYieldSummary>;
 }
@@ -493,7 +497,8 @@ function createStockSheetGroupSnapshots(value: unknown): ProjectQuoteStockSheetG
 function createMaterialCostBasisSnapshot(
   result: ProjectQuoteMaterialCostBasisSummary,
   input: Record<string, unknown>,
-  materialYieldSummary?: ProjectMaterialYieldSummary
+  materialYieldSummary?: ProjectMaterialYieldSummary,
+  materialYieldConsumption?: readonly ProjectMaterialConsumptionSummary[]
 ): ProjectQuoteMaterialCostBasisSnapshot {
   if (
     result.status !== "ready" ||
@@ -539,11 +544,45 @@ function createMaterialCostBasisSnapshot(
         materialYieldSummary.totalGrossAreaM2 === null || materialYieldSummary.totalWasteAreaM2 === null) {
       throw new Error("Teklif verim snapshot'ı net tüketim panel kaynaklarıyla bire bir eşleşmelidir.");
     }
-    // Persist yield groups in a stable catalogue identity order, independent of display labels or input order.
+    // Quantity is copied only from the exact fresh consumption evidence reconciled before pricing.
+    if (materialYieldConsumption === undefined) {
+      throw new Error("Teklif verim snapshot'ı güncel Part adet kanıtı gerektirir.");
+    }
+    const consumptionByKey = new Map<string, ProjectMaterialConsumptionSummary>();
+    for (const group of materialYieldConsumption) {
+      if (group.materialId === undefined) continue;
+      const key = JSON.stringify([group.materialId, Math.round(group.thicknessMm * 10)]);
+      if (consumptionByKey.has(key)) {
+        throw new Error("Güncel tüketim kanıtı yinelenen malzeme/kalınlık grubu içeriyor.");
+      }
+      consumptionByKey.set(key, group);
+    }
+    if (consumptionByKey.size !== materialYieldSummary.lineCount) {
+      throw new Error("Güncel tüketim grupları teklif verim satırlarıyla eşleşmelidir.");
+    }
+    // Persist groups in stable catalogue identity order and retain only aggregate Part quantity.
     const summary: ProjectMaterialYieldSummary = {
       ...materialYieldSummary,
       lines: materialYieldSummary.lines
-        .map(line => ({ ...line, partIds: [...line.partIds].sort() }))
+        .map(line => {
+          if (line.materialId === null) {
+            throw new Error("Hazır teklif verim snapshot'ı katalog malzeme kimliği gerektirir.");
+          }
+          const partIds = [...line.partIds].sort();
+          const key = JSON.stringify([line.materialId, Math.round(line.thicknessMm * 10)]);
+          const evidence = consumptionByKey.get(key);
+          if (
+            evidence === undefined ||
+            !Number.isSafeInteger(evidence.totalQuantity) ||
+            evidence.totalQuantity < partIds.length ||
+            evidence.partIds.length !== partIds.length ||
+            evidence.partIds.some((partId, index) => partId !== partIds[index]) ||
+            evidence.panelAreaM2 !== line.netAreaM2
+          ) {
+            throw new Error("Teklif verim satırının Part adedi güncel tüketim kanıtıyla eşleşmelidir.");
+          }
+          return { ...line, partIds, totalQuantity: evidence.totalQuantity };
+        })
         .sort((left, right) => {
           const leftMaterialId = left.materialId ?? "";
           const rightMaterialId = right.materialId ?? "";
@@ -562,7 +601,7 @@ function createMaterialCostBasisSnapshot(
     if (inputs.length !== result.materialSourceCount) {
       throw new Error("Teklif verim girdisi sayısı panel malzeme kaynak sayısıyla eşleşmelidir.");
     }
-    materialYield = { schemaVersion: 1, inputs, summary };
+    materialYield = { schemaVersion: 2, inputs, summary };
   } else if (materialYieldSummary !== undefined && materialYieldSummary.status !== "empty") {
     throw new Error("Hazır teklif için tam ve doğrulanmış malzeme verim özeti gereklidir.");
   }
@@ -686,6 +725,7 @@ export function createProjectQuotePricingSnapshot(
   let quoteSummary: ProjectQuoteSummary;
   let materialCostBasisSnapshot: ProjectQuoteMaterialCostBasisSnapshot | undefined;
   let materialYieldSummary: ProjectMaterialYieldSummary | undefined;
+  let materialYieldConsumption: ProjectMaterialConsumptionSummary[] | undefined;
   if (materialCostBasisInput && Object.prototype.hasOwnProperty.call(materialCostBasisInput, "materialYieldInputs")) {
     if (materialCostBasisInput.basis !== "net-consumption") {
       return blocked("Malzeme verim girdileri yalnızca net-consumption maliyet temelinde kullanılabilir.");
@@ -712,6 +752,7 @@ export function createProjectQuotePricingSnapshot(
             (reconciliation.diagnostics[0] ?? "eşleşme doğrulanamadı.")
           );
         }
+        materialYieldConsumption = currentConsumption;
       } catch (error) {
         return blocked(
           "Teklif malzeme verim snapshot’ı güncel tüketimle uzlaştırılamadı: " +
@@ -762,7 +803,12 @@ export function createProjectQuotePricingSnapshot(
         throw new Error("Hazır malzeme temelli teklif doğrulanmış teklif özeti içermelidir.");
       }
       quoteSummary = basisResult.quoteSummary;
-      materialCostBasisSnapshot = createMaterialCostBasisSnapshot(basisResult, materialCostBasisInput, materialYieldSummary);
+      materialCostBasisSnapshot = createMaterialCostBasisSnapshot(
+        basisResult,
+        materialCostBasisInput,
+        materialYieldSummary,
+        materialYieldConsumption
+      );
     }
   } catch (error) {
     return blocked(error instanceof Error ? error.message : String(error));

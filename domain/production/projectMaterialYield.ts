@@ -17,7 +17,7 @@ export interface ProjectMaterialYieldLine {
   materialId: string | null;
   thicknessMm: number;
   partIds: string[];
-  /** Present only in imported JSON v2 report lines; calculated summaries keep quantity in consumption evidence. */
+  /** Present only in versioned persisted report/quote snapshots that carry aggregate quantity provenance. */
   totalQuantity?: number;
   netAreaM2: number;
   status: "ready" | "not-configured";

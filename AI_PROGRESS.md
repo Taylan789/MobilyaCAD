@@ -3999,3 +3999,22 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Test site:** [Pages deployment #46809055399](https://github.com/Taylan789/MobilyaCAD/actions/runs/46809055399) SUCCESS. Deploy log confirms pages_build_version=d5662d1506ee2890f2bb5853e40f0583109a1b5c at https://taylan789.github.io/MobilyaCAD/.
 - **Correction trail:** initial commit 4015bcc CI passed but QA caught TS2352; the cast was corrected with an explicit unknown intermediate, then the corrected exact SHA passed all checks. The first Pages run was gated and failed, so no broken build was published.
 - **Next:** DOM-317 — add explicit Part quantity provenance to a versioned material-yield JSON contract while preserving v1 compatibility; UI-owned INT-003, specialist-owned INT-002/PERF-001 and read-only QA-003 remain separate.
+
+## 2 Aralık 2026 09:06 TRT — DOM-317 VERIFIED AND DEPLOYED
+
+- Implementation SHA: 025233f8b6f63ca9984d69957bee024d4f36bf53.
+- CI: #46818715697 SUCCESS.
+- QA: #46818715619 SUCCESS — 685/685 frontend + 1042/1042 shared-domain tests; strict TypeScript/build; lint 36 warnings / 0 errors; production-only audit 0 vulnerabilities.
+- Pages: #46818716951 SUCCESS; exact pages_build_version equals the implementation SHA at https://taylan789.github.io/MobilyaCAD/.
+- Correction: first DOM-317 attempt failed QA due strict quote-history allowlists and was not deployed; the final implementation kept the internal summary shape unchanged and passed exact-SHA checks.
+
+## 2 Aralık 2026 09:06 TRT — DOM-318 IMPLEMENTED (exact-SHA verification pending)
+
+- Base HEAD: 677b9be048ccbd544ca331e2aae1c797abec3095 on dev/github-work.
+- Implementation SHA: pending Git commit creation; this entry records the implementation scope, not a verified deployment.
+- Changed files: domain/production/projectQuotePricingSnapshot.ts, projectQuoteRevision.ts, projectQuoteRevisionComparisonFile.ts, projectMaterialYield.ts, three focused domain regression tests, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md, AI_PROGRESS.md.
+- Delivery: newly created quote yield snapshots use nested schema v2 and persist each material group's aggregate Part totalQuantity from the same fresh consumption evidence already reconciled before pricing. History and comparison validators accept nested v1/v2 separately; v1 remains quantity-free, and outer pricing/history/comparison envelope versions remain unchanged.
+- Acceptance tests added: exact quantity equality against current material consumption; legacy nested v1 history compatibility; v2 history/comparison round-trip; unsafe low quantity rejection at history and comparison boundaries.
+- Automatic checks: exact-SHA CI/QA/Pages are pending; no local or GitHub test success is claimed for this implementation SHA.
+- Known limits: quantity is aggregate per material/thickness group, not per-Part quantity distribution. UI save/open remains INT-003-owned; browser/CSV adapter round-trip and geometry fidelity remain INT-002 specialist-owned; viewport performance is unmeasured; CNC/workshop acceptance requires human validation.
+- Next: DOM-319 — audit history/comparison/source-map domain consumers for nested yield v2 quantity provenance without changing specialist-owned CSV/browser adapters.

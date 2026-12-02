@@ -3,6 +3,7 @@ import test from "node:test";
 
 import { BODY_PANEL_GROUPS } from "./bodyPanelMaterials.ts";
 import { calculateCabinetProjectProductionWithDiagnostics } from "./projectProduction.ts";
+import { calculateProjectMaterialConsumptionSummary } from "./projectMaterialSummary.ts";
 import { createProjectQuotePricingSnapshot } from "./projectQuotePricingSnapshot.ts";
 import {
   appendProjectQuoteRevision,
@@ -119,6 +120,15 @@ function createNetConsumptionSnapshot(yieldPercent) {
   assert.equal(result.status, "ready", result.diagnostics.join("; "));
   assert.ok(result.snapshot);
   return result.snapshot;
+}
+
+function createLegacyV1YieldSnapshot(snapshot) {
+  const legacy = structuredClone(snapshot);
+  const materialYield = legacy.materialCostBasis?.materialYield;
+  assert.ok(materialYield);
+  materialYield.schemaVersion = 1;
+  for (const line of materialYield.summary.lines) delete line.totalQuantity;
+  return legacy;
 }
 
 function createStockSheetSnapshot() {
@@ -275,7 +285,14 @@ test("DOM-279: reopened yield history supports non-adjacent quote comparison and
   );
   assert.ok(savedYield);
   assert.ok(savedPanelLine);
+  assert.equal(savedYield.schemaVersion, 2);
   assert.equal(savedYield.inputs[0].yieldPercent, 80);
+  const savedYieldLine = savedYield.summary.lines[0];
+  const currentYieldGroup = calculateProjectMaterialConsumptionSummary(productionReport.result).find(
+    group => group.materialId === savedYieldLine.materialId && group.thicknessMm === savedYieldLine.thicknessMm
+  );
+  assert.ok(currentYieldGroup);
+  assert.equal(savedYieldLine.totalQuantity, currentYieldGroup.totalQuantity);
   assert.equal(savedPanelLine.quantity, savedYield.summary.totalGrossAreaM2);
   assert.ok(savedYield.summary.totalWasteAreaM2 > 0);
   assert.ok(Object.isFrozen(savedYield));
@@ -627,6 +644,7 @@ test("DOM-281: project-restored quote comparisons preserve explicit yield assump
   assert.ok(yieldToYield.comparison?.materialYieldComparison);
   assert.equal(yieldToYield.comparison.materialYieldComparison.from?.materialYield?.inputs[0].yieldPercent, 80);
   assert.equal(yieldToYield.comparison.materialYieldComparison.to?.materialYield?.inputs[0].yieldPercent, 60);
+  assert.equal(yieldToYield.comparison.materialYieldComparison.to?.materialYield?.schemaVersion, 2);
   assert.equal(
     yieldToYield.comparison.materialYieldComparison.to?.materialYield?.summary.totalGrossAreaM2,
     finalRestored.history.revisions[2].pricingSnapshot.materialCostBasis?.materialYield?.summary.totalGrossAreaM2
@@ -642,10 +660,22 @@ test("DOM-281: project-restored quote comparisons preserve explicit yield assump
   const parsed = parseProjectQuoteRevisionComparisonFile(serialized.json);
   assert.equal(parsed.status, "ready", parsed.diagnostics.join("; "));
   assert.deepEqual(parsed.comparison, yieldToYield.comparison);
+  assert.equal(parsed.comparison.materialYieldComparison.to.materialYield.schemaVersion, 2);
+  assert.equal(
+    parsed.comparison.materialYieldComparison.to.materialYield.summary.lines[0].totalQuantity,
+    yieldToYield.comparison.materialYieldComparison.to.materialYield.summary.lines[0].totalQuantity
+  );
 
   const tamperedEnvelope = JSON.parse(serialized.json);
   tamperedEnvelope.comparison.materialYieldComparison.to.materialYield.summary.lines[0].grossAreaM2 += 0.1;
   const rejected = parseProjectQuoteRevisionComparisonFile(JSON.stringify(tamperedEnvelope));
   assert.equal(rejected.status, "blocked");
   assert.equal(rejected.comparison, null);
+
+  const tamperedQuantityEnvelope = JSON.parse(serialized.json);
+  const quantityLine = tamperedQuantityEnvelope.comparison.materialYieldComparison.to.materialYield.summary.lines[0];
+  quantityLine.totalQuantity = quantityLine.partIds.length - 1;
+  const rejectedQuantity = parseProjectQuoteRevisionComparisonFile(JSON.stringify(tamperedQuantityEnvelope));
+  assert.equal(rejectedQuantity.status, "blocked");
+  assert.equal(rejectedQuantity.comparison, null);
 });

@@ -815,10 +815,11 @@ const materialYieldSummaryKeys = new Set([
   "status", "lineCount", "configuredLineCount", "unconfiguredLineCount", "lines",
   "totalNetAreaM2", "totalGrossAreaM2", "totalWasteAreaM2", "diagnostics"
 ]);
-const materialYieldLineKeys = new Set([
+const materialYieldLineKeysV1 = new Set([
   "material", "materialId", "thicknessMm", "partIds", "netAreaM2", "status",
   "yieldPercent", "grossAreaM2", "wasteAreaM2"
 ]);
+const materialYieldLineKeysV2 = new Set([...materialYieldLineKeysV1, "totalQuantity"]);
 
 function materialYieldAreaMicros(value: unknown, label: string, allowZero = false): bigint {
   if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || (!allowZero && value === 0)) {
@@ -859,7 +860,7 @@ function validateMaterialYieldSnapshot(
 ): NonNullable<ProjectQuoteRevisionMaterialYieldBasisSnapshot["materialYield"]> {
   if (!isRecord(value)) throw new Error("Malzeme verim snapshot nesnesi olmalıdır.");
   requireExactKeys(value, materialYieldSnapshotKeys, "Malzeme verim snapshot'ı");
-  if (value.schemaVersion !== 1 || !Array.isArray(value.inputs) ||
+  if ((value.schemaVersion !== 1 && value.schemaVersion !== 2) || !Array.isArray(value.inputs) ||
       value.inputs.length === 0 || value.inputs.length > 10_000) {
     throw new Error("Malzeme verim snapshot sürümü veya girdi sayısı geçersiz.");
   }
@@ -900,7 +901,7 @@ function validateMaterialYieldSnapshot(
   const seenPartIds = new Set<string>();
   const lines = Array.from(summary.lines, (rawLine, index) => {
     if (!isRecord(rawLine)) throw new Error("Verim özeti satırı " + (index + 1) + " geçersiz.");
-    requireExactKeys(rawLine, materialYieldLineKeys, "Verim özeti satırı");
+    requireExactKeys(rawLine, value.schemaVersion === 1 ? materialYieldLineKeysV1 : materialYieldLineKeysV2, "Verim özeti satırı");
     if (rawLine.status !== "ready") throw new Error("Verim özeti yalnızca hazır satırlar içerebilir.");
     const material = requireText(rawLine.material, "Verim malzeme adı", 240);
     const materialId = requireText(rawLine.materialId, "Verim malzeme kimliği", 64);
@@ -937,8 +938,12 @@ function validateMaterialYieldSnapshot(
       throw new Error("Verim Part kimlikleri yinelenemez veya birden fazla malzeme grubuna atanamaz.");
     }
     for (const partId of partIds) seenPartIds.add(partId);
+    const totalQuantity = value.schemaVersion === 2
+      ? requireSafeInteger(rawLine.totalQuantity, "Verim toplam Part adedi", partIds.length)
+      : undefined;
     return {
       material, materialId, thicknessMm, partIds,
+      ...(totalQuantity === undefined ? {} : { totalQuantity }),
       netAreaM2: Number(net) / 1_000_000,
       status: "ready" as const,
       yieldPercent,
@@ -959,7 +964,7 @@ function validateMaterialYieldSnapshot(
   }
 
   return {
-    schemaVersion: 1,
+    schemaVersion: value.schemaVersion,
     inputs,
     summary: {
       status: "ready",
