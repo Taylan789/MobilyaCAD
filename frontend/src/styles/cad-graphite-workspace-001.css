@@ -799,6 +799,129 @@
 }
 
 
+/* UI-PRODUCTION-CUTLIST-REGISTER-001 — keep part identity anchored while inspecting production rows. */
+@media (min-width: 761px) {
+  .cad-app .cad-bottom-dock .cad-dock-table-wrap {
+    overscroll-behavior: contain !important;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    scrollbar-color: #587283 #15232c;
+  }
+
+  .cad-app .cad-bottom-dock .cad-dock-table {
+    border-collapse: separate !important;
+    border-spacing: 0 !important;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cad-app .cad-bottom-dock .cad-dock-table thead th {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 2 !important;
+    height: 28px !important;
+    padding-block: 6px !important;
+    border-bottom: 1px solid #4a6574 !important;
+    white-space: nowrap !important;
+  }
+
+  .cad-app .cad-bottom-dock .cad-dock-table tbody td {
+    height: 29px !important;
+    padding: 5px 10px !important;
+    line-height: 1.25 !important;
+    border-top: 0 !important;
+    border-bottom: 1px solid rgba(79, 110, 127, .24) !important;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cad-app .cad-bottom-dock .cad-dock-table thead th:first-child,
+  .cad-app .cad-bottom-dock .cad-dock-table tbody td:first-child {
+    position: sticky !important;
+    left: 0 !important;
+    min-width: 176px !important;
+    text-align: left !important;
+    box-shadow: 1px 0 0 #3a5361, 7px 0 10px rgba(7, 14, 19, .16) !important;
+  }
+
+  .cad-app .cad-bottom-dock .cad-dock-table thead th:first-child {
+    z-index: 4 !important;
+    background: #1b303b !important;
+  }
+
+  .cad-app .cad-bottom-dock .cad-dock-table tbody tr:nth-child(odd) td:first-child {
+    z-index: 1 !important;
+    background: #14232c !important;
+  }
+
+  .cad-app .cad-bottom-dock .cad-dock-table tbody tr:nth-child(even) td:first-child {
+    z-index: 1 !important;
+    background: #192a34 !important;
+  }
+
+  .cad-app .cad-bottom-dock .cad-dock-table tbody tr:hover td:first-child {
+    background: #254252 !important;
+  }
+
+  .cad-app .cad-bottom-dock .cad-dock-table thead th:nth-child(3),
+  .cad-app .cad-bottom-dock .cad-dock-table thead th:nth-child(4),
+  .cad-app .cad-bottom-dock .cad-dock-table thead th:nth-child(5),
+  .cad-app .cad-bottom-dock .cad-dock-table thead th:nth-child(6),
+  .cad-app .cad-bottom-dock .cad-dock-table tbody td:nth-child(3),
+  .cad-app .cad-bottom-dock .cad-dock-table tbody td:nth-child(4),
+  .cad-app .cad-bottom-dock .cad-dock-table tbody td:nth-child(5),
+  .cad-app .cad-bottom-dock .cad-dock-table tbody td:nth-child(6) {
+    text-align: right !important;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cad-app .cad-bottom-dock .cad-dock-table tbody tr:nth-child(even) {
+    background: rgba(122, 155, 175, .035) !important;
+  }
+
+  .cad-app .cad-bottom-dock .cad-dock-table tbody tr:hover {
+    background: rgba(126, 171, 199, .09) !important;
+  }
+}
+
+@media (min-width: 761px) and (max-width: 1320px) {
+  .cad-app .cad-bottom-dock .cad-dock-table thead th,
+  .cad-app .cad-bottom-dock .cad-dock-table tbody td {
+    padding-inline: 8px !important;
+  }
+
+  .cad-app .cad-bottom-dock .cad-dock-table thead th:first-child,
+  .cad-app .cad-bottom-dock .cad-dock-table tbody td:first-child {
+    min-width: 156px !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cad-app .cad-bottom-dock .cad-dock-table tbody tr {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .cad-app .cad-bottom-dock .cad-dock-table thead th,
+  .cad-app .cad-bottom-dock .cad-dock-table tbody td {
+    color: CanvasText !important;
+    border-color: CanvasText !important;
+  }
+
+  .cad-app .cad-bottom-dock .cad-dock-table thead th:first-child,
+  .cad-app .cad-bottom-dock .cad-dock-table tbody td:first-child {
+    color: CanvasText !important;
+    background: Canvas !important;
+    border-inline-end: 1px solid CanvasText !important;
+    box-shadow: none !important;
+  }
+
+  .cad-app .cad-bottom-dock .cad-dock-table tbody tr:hover td:first-child {
+    color: HighlightText !important;
+    background: Highlight !important;
+  }
+}
+
 /* UI-SCENE-TREE-PARENT-CONTEXT-001 — reveal the owning furniture row when one of its real child Parts is selected. */
 @supports selector(.studio-tree-object:has(> .studio-tree-object-parts > .studio-tree-part.selected)) {
   .cad-app .studio-tree-object:has(> .studio-tree-object-parts > .studio-tree-part.selected)
