@@ -8,7 +8,7 @@ MobilyaCAD'i tarayıcıda çalışan bir 3D mobilya yerleşim aracından; parame
 
 Temel ilke: ekrandaki model, hesaplama motoru, kesim listesi ve dışa aktarılan veriler aynı kaynak parametreleri kullanmalı. Fiziksel üretime giden ölçüler, bağlantılar ve CNC işlemleri ancak gerçek üretici/atölye standardı doğrulandığında onaylı kabul edilebilir.
 
-## Doğrulanmış mevcut temel — 1 Aralık 2026
+## Doğrulanmış mevcut temel — 2 Aralık 2026
 
 | Alan | Mevcut durum | Sınır |
 |---|---|---|
@@ -6017,8 +6017,27 @@ Sonraki küçük görevler:
 - Human validation: supplier yield accuracy, nesting/kerf, CNC standards and physical workshop acceptance remain unverified.
 
 **Sonraki küçük görevler**
-1. DOM-326 — reduce duplicate allocation for an individual large yield-group JSON/CSV record before the byte-budget append, retaining fail-closed csv=null.
+1. DOM-327 — audit quote-comparison JSON v6 canonicalization for redundant full-string allocations; retain exact structural equality, duplicate-key rejection and the 1 MiB/64-depth boundaries.
 2. INT-003 (UI-owned) — project JSON v2 editor startup/new/save/open lifecycle integration.
 3. INT-002 / PERF-001 (specialist-owned) — browser CSV/JSON adapter round-trip, geometry/quantity fidelity and repeatable viewport p95/scene-update/memory baseline.
 4. QA-003 (read-only) — exact-SHA export/import reconciliation after specialist adapter evidence.
 5. Physical CNC/machine/workshop acceptance — require manufacturer standard and operator validation; no production-ready claim before that.
+
+## DOM-326 — Single large yield-group CSV record allocation
+
+**Durum:** VERIFIED AND DEPLOYED — implementation [8149aab00277b4406b6831499d285366bc95299c](https://github.com/Taylan789/MobilyaCAD/commit/8149aab00277b4406b6831499d285366bc95299c) plus fixture correction [23302ef83a919d434a7bf705c28bb679cb935491](https://github.com/Taylan789/MobilyaCAD/commit/23302ef83a919d434a7bf705c28bb679cb935491); exact-SHA CI [#46902170764](https://github.com/Taylan789/MobilyaCAD/actions/runs/46902170764), QA [#46902171170](https://github.com/Taylan789/MobilyaCAD/actions/runs/46902171170), Pages [#46902171063](https://github.com/Taylan789/MobilyaCAD/actions/runs/46902171063) SUCCESS. Pages log confirms `pages_build_version=23302ef83a919d434a7bf705c28bb679cb935491` at https://taylan789.github.io/MobilyaCAD/.
+
+- CSV exporter now calculates UTF-8 bytes without allocating a per-record `Uint8Array`; BOM is accounted as three bytes.
+- For each large yield-group JSON row, it measures JSON UTF-8 bytes, UTF-16 character length and the additional CSV quote-escape bytes before constructing the escaped cell/record. The large escaped copy is created only after the complete record fits the remaining byte and character budgets.
+- Existing row order, CSV v5 columns, BOM, CRLF, deterministic output, parser compatibility (v1-v4), exact 1 MiB acceptance and atomic `csv=null` rejection remain unchanged.
+- Regression uses one yield-group with 8,200 Part IDs: its JSON comparison file remains within 1 MiB, while the CSV endpoint metadata plus the single escaped group row exceeds the CSV ceiling. Export blocks without mutating the input.
+- The first implementation commit's fixture used `totalQuantity: 1` for 8,200 Part IDs and correctly failed domain validation. That SHA was not deployed. The fixture was corrected to `totalQuantity: partIds.length` in 23302ef8; the corrected exact-SHA QA passed.
+
+**Kabul kriterleri:** UTF-8 byte and character budgets include BOM/CRLF; CSV quote expansion is counted exactly; no CSV-escaped copy or final record is allocated for an over-budget yield group; normal exact-boundary exports remain byte-stable; blocked export returns no partial CSV; input Part IDs, quantity and yield snapshots remain unchanged.
+
+**10/10 checklist delta**
+- Reliability/export: a single oversized yield-group record is rejected before its CSV-escaped copy is allocated; exact-boundary, multi-byte UTF-8, BOM/CRLF, parser round-trip and deterministic export tests remain green.
+- Production: materialId, thickness, Part IDs, aggregate quantity and m² values remain from validated snapshots; no pricing, yield assumption or CNC data is inferred.
+- CAD Core / UX: no frontend or shared UI contract changed; frontend ownership and specialist adapter ownership are untouched.
+- Performance: avoids the per-record TextEncoder byte-array allocation and defers the large CSV-escaped copy until after the budget check; no heap/p95 benchmark was added, so viewport p95/scene-update/memory remain NOT MEASURED.
+- Human validation: supplier yield, nesting/kerf, CNC machine standards and physical workshop acceptance remain unverified.
