@@ -52,7 +52,7 @@ test("the layout keeps all three live measurements and the existing accessibilit
 
 test("641–680px viewport canvases retain the existing three-column dimension layout", () => {
   const defaultGrid = styles.match(
-    /\.cad-viewport-dimension-readout__dimensions\\s*\\{[^}]*grid-template-columns:\\s*repeat\\(3, minmax\\(0, 1fr\\)\\)[^}]*\\}/s
+    /\.cad-viewport-dimension-readout__dimensions\s*\{[^}]*grid-template-columns:\s*repeat\(3, minmax\(0, 1fr\)\)[^}]*\}/s
   );
   assert.ok(defaultGrid, "the base three-axis grid remains available");
   const genericRangeStart = styles.indexOf(
@@ -71,6 +71,6 @@ test("641–680px viewport canvases retain the existing three-column dimension l
   );
   assert.doesNotMatch(
     styles,
-    /@container cad-viewport \\(min-width: 641px\\) and \\(max-width: 680px\\)/
+    /@container cad-viewport \(min-width: 641px\) and \(max-width: 680px\)/
   );
 });
