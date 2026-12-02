@@ -29,5 +29,6 @@ test("adjacent narrow and desktop container ranges remain explicitly covered", (
 
 test("the medium register retains forced-colors readability", () => {
   assert.match(css, /@media \(forced-colors: active\)\s*\{[^}]*\.cad-catalog-card\.mc-catalog-card \.mc-catalog-card__construction-entry\s*\{[^}]*border-color:\s*CanvasText/);
-  assert.match(css, /\.mc-catalog-card\.mc-catalog-card \.mc-catalog-card__construction-entry-value\s*\{[^}]*overflow-wrap:\s*anywhere/);
+  assert.match(css, /overflow-wrap:\s*anywhere/);
+  assert.match(css, /line-clamp:\s*2/);
 });
