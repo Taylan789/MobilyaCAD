@@ -5810,7 +5810,7 @@ DOM-317 final acceptance evidence:
 
 ## DOM-318 — Teklif revizyon geçmişinde material-yield quantity provenance v2
 
-Durum: IMPLEMENTED — exact-SHA CI/QA/Pages verification pending.
+Durum: CORRECTION IMPLEMENTED — initial CI passed; QA 1041/1042 with one diagnostic assertion regex mismatch; corrected-SHA CI/QA/Pages pending.
 
 Kullanıcı akışı: Açık malzeme verim varsayımıyla oluşturulan yeni teklif revizyonu, verim girdileri ve net/brüt/fire alanlarına ek olarak aynı güncel üretim tüketiminden doğrulanan malzeme grubu Part toplam adedini saklar. Eski nested v1 snapshot'ları quantity uydurulmadan okunur.
 

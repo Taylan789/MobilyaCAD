@@ -8016,5 +8016,5 @@ test("yield-priced quote assumptions survive immutable revision validation and r
   quantityLine.totalQuantity = quantityLine.partIds.length - 1;
   const rejectedQuantity = createProjectQuoteRevision(createFirstRevision({ pricingSnapshot: tamperedQuantity }));
   assert.equal(rejectedQuantity.status, "blocked");
-  assert.match(rejectedQuantity.diagnostics.join(" "), /adet|quantity|miktar/i);
+  assert.match(rejectedQuantity.diagnostics.join(" "), /adedi|adet|quantity|miktar/i);
 });
