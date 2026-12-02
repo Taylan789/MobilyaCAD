@@ -212,7 +212,6 @@ export function FurnitureTransformFields({
         </div>
         {axes.filter((axis) => axis.key === "y").map(renderAxis)}
       </div>
-      </div>
       {Object.keys(positionErrors).length > 0 && (
         <div className="cad-transform-validation-list">
           {axes.map((axis) => {
