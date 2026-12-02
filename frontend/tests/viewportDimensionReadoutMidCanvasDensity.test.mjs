@@ -48,3 +48,29 @@ test("the layout keeps all three live measurements and the existing accessibilit
     "the existing 521–560px contract remains intact"
   );
 });
+
+
+test("641–680px viewport canvases retain the existing three-column dimension layout", () => {
+  const defaultGrid = styles.match(
+    /\.cad-viewport-dimension-readout__dimensions\\s*\\{[^}]*grid-template-columns:\\s*repeat\\(3, minmax\\(0, 1fr\\)\\)[^}]*\\}/s
+  );
+  assert.ok(defaultGrid, "the base three-axis grid remains available");
+  const genericRangeStart = styles.indexOf(
+    "@container cad-viewport (min-width: 521px) and (max-width: 680px)"
+  );
+  const specificRangeStart = styles.indexOf(
+    "UI-VIEWPORT-READOUT-CONTAINER-521-560-001",
+    genericRangeStart
+  );
+  assert.notEqual(genericRangeStart, -1);
+  assert.notEqual(specificRangeStart, -1);
+  assert.doesNotMatch(
+    styles.slice(genericRangeStart, specificRangeStart),
+    /grid-template-columns:/,
+    "the shared 521–680px rule must not override the three-column base grid"
+  );
+  assert.doesNotMatch(
+    styles,
+    /@container cad-viewport \\(min-width: 641px\\) and \\(max-width: 680px\\)/
+  );
+});
