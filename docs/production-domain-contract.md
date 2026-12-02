@@ -2799,3 +2799,12 @@ API: `reconcileProjectMaterialYieldSummaryWithConsumption(summary, consumptionGr
 - The report does not contain quantity totals, so this check does not invent or compare quantities; Part IDs and the source summary's Part-line count establish row coverage. Supplier yield accuracy, prices, board dimensions, kerf, CNC standards and physical utilization are not verified.
 
 Frontend handoff: before displaying a saved material-yield report as current, rebuild the material-consumption summary from the same live production result and require `status === "matched"`. A blocked result must remain visible as stale/unverified and must not expose a partial accepted summary. This domain API does not change JSON v1 or any browser file-picker/save workflow.
+
+
+## DOM-316 — Teklif snapshot kabulünde güncel verim uzlaştırması
+
+- createProjectQuotePricingSnapshot içinde kullanıcı materialYieldInputs verdiğinde, hesaplanan hazır verim özeti snapshot'a alınmadan önce aynı üretim sonucundan yeniden hesaplanan calculateProjectMaterialConsumptionSummary kanıtıyla reconcileProjectMaterialYieldSummaryWithConsumption üzerinden uzlaştırılır.
+- Kabul için malzeme katalog kimliği (legacy null dahil), normalize malzeme etiketi, 0.1 mm kalınlık, sıralı Part kimlikleri ve 0.000001 m² net alan bire bir eşleşmelidir. Grup sayısının tek başına eşleşmesi yeterli değildir.
+- Uzlaştırma blocked dönerse teklif snapshot'ı üretilmez; kısmi snapshot veya brüt/fire toplamı dışarı verilmez. Hesaplama hatası da fail-closed blocked sonucudur.
+- materialYieldInputs verilmediğinde mevcut net tüketim fiyatlaması ve nested material-cost basis schema v1 korunur. Açık yield girdileriyle mevcut nested schema v3 kullanılır; quote snapshot zarfının v1/v2 sürümleri değiştirilmez.
+- incomplete yield ve stock-sheet-purchase kuralları değişmez. Varsayılan verim, fire, fiyat, kur, quantity veya CNC standardı türetilmez.

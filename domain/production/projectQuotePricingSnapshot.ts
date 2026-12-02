@@ -15,6 +15,8 @@ import {
   type ProjectMaterialYieldSummary
 } from "./projectMaterialYield.ts";
 import { readProjectEdgeBandingRollPricingFromProjectFile } from "./projectEdgeBandingRollPricingProjectFile.ts";
+import { calculateProjectMaterialConsumptionSummary } from "./projectMaterialSummary.ts";
+import { reconcileProjectMaterialYieldSummaryWithConsumption } from "./projectMaterialYieldFile.ts";
 
 export interface ProjectQuoteCatalogVersionInput {
   catalogId: string;
@@ -694,6 +696,28 @@ export function createProjectQuotePricingSnapshot(
     materialYieldSummary = calculateProjectMaterialYieldSummary(input.productionReport.result, materialCostBasisInput.materialYieldInputs);
     if (materialYieldSummary.status === "blocked") {
       return blocked("Teklif malzeme verim girdileri doğrulanamadı: " + (materialYieldSummary.diagnostics[0] ?? "geçersiz verim girdisi."));
+    }
+    if (materialYieldSummary.status === "ready") {
+      try {
+        const currentConsumption = calculateProjectMaterialConsumptionSummary(
+          input.productionReport.result as Parameters<typeof calculateProjectMaterialConsumptionSummary>[0]
+        );
+        const reconciliation = reconcileProjectMaterialYieldSummaryWithConsumption(
+          materialYieldSummary,
+          currentConsumption
+        );
+        if (reconciliation.status !== "matched" || reconciliation.summary === null) {
+          return blocked(
+            "Teklif malzeme verim snapshot’ı güncel tüketimle uzlaştırılamadı: " +
+            (reconciliation.diagnostics[0] ?? "eşleşme doğrulanamadı.")
+          );
+        }
+      } catch (error) {
+        return blocked(
+          "Teklif malzeme verim snapshot’ı güncel tüketimle uzlaştırılamadı: " +
+          (error instanceof Error ? error.message : "güvenli doğrulama başarısız.")
+        );
+      }
     }
   }
   try {

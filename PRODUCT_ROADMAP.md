@@ -5716,10 +5716,46 @@ Teslimat ve kabul kriterleri:
 Bilinen sınırlar: Bu API quantity toplamını yield dosyasında bulunmadığı için karşılaştırmaz; Part ID ve Part-line count satır kapsamını doğrular. UI save/reopen entegrasyonu INT-003 kapsamında, JSON/CSV adapter round-trip INT-002 specialist-owned kapsamındadır.
 
 Sonraki küçük görevler:
-1. DOM-316 — güncel yield reconciliation sonucunu teklif snapshot kabul kapısına bağlama gereksinimini domain seviyesinde denetle; net-consumption varsayılanını ve mevcut quote snapshot sürümlerini koru.
+1. DOM-317 — yield raporuna açık Part quantity provenance eklemek için sürümlü JSON v2 dilimini tasarla; JSON v1 ve mevcut quote snapshot sürümlerini geriye uyumlu koru.
 2. INT-003 (UI-owned): yield varsayımlarını proje dosyası save/open ve rapor stale durumuna bağla.
 3. INT-002 (specialist-owned): JSON/CSV adapter round-trip ve geometri/quantity sadakati.
 4. PERF-001 (specialist-owned): viewport p95, scene update ve bellek için tekrarlanabilir baseline.
 5. QA-003 (read-only): INT-002 exact-SHA adapter kanıtı tamamlandığında uçtan uca export uzlaştırması.
+
+İnsan doğrulaması: CNC postprocessor, makine koordinatı, tedarikçi yield değeri ve fiziksel atölye kabulü bu dilimde üretilmedi/doğrulanmadı.
+
+
+## DOM-316 — Quote snapshot yield provenance acceptance
+
+Durum: IMPLEMENTED — exact-SHA CI/QA/Pages verification pending.
+
+Kullanıcı akışı: Kullanıcı teklif için açık malzeme verim yüzdeleri girdiğinde, MobilyaCAD yalnızca güncel proje üretim sonucundaki malzeme grupları, Part kimlikleri ve net alanla tam eşleşen verim özetini teklif snapshot'ına kabul eder. Verim girdisi hiç verilmezse mevcut net tüketim fiyatlaması değişmeden kalır.
+
+Teslimat:
+- createProjectQuotePricingSnapshot hazır verim özetini snapshot'a almadan önce calculateProjectMaterialConsumptionSummary ile güncel tüketim kanıtını üretir ve DOM-315 reconcileProjectMaterialYieldSummaryWithConsumption sözleşmesiyle uzlaştırır.
+- Malzeme kimliği, normalize etiket, 0.1 mm kalınlık, sıralı Part kimlikleri ve 0.000001 m² net alanın tamamı eşleşmelidir; yalnızca grup sayısı eşitliği yeterli değildir.
+- Uzlaştırma/kanıt hatası snapshot kabulini atomik blocked yapar; kısmi snapshot yoktur.
+- Yield girdisi olmayan legacy net-consumption snapshot'ı schema v1 olarak kalır; explicit yield snapshot'ında nested material-cost basis schema v3 ve mevcut outer v2 zarfı korunur.
+
+Kabul kriterleri:
+- Explicit yield snapshot'ındaki her satır güncel material-consumption grubuyla materialId, normalize label, thicknessMm, Part IDs ve netAreaM2 alanlarında eşleşir.
+- Stale/missing/extra/changed material group, Part provenance veya net area doğrulaması geçmezse snapshot null ve status blocked döner.
+- Yield input yoksa mevcut legacy net-area quantity, panel cost ve schema version değerleri değişmez; otomatik yield varsayımı eklenmez.
+- Incomplete yield ve stock-sheet-purchase akışlarının mevcut blocked/incomplete sözleşmesi korunur.
+- Mevcut quote snapshot v1/v2 ve nested material-cost basis v1/v2/v3 sürümleri değiştirilmez.
+
+10/10 checklist delta:
+- Güvenilirlik / veri bütünlüğü: teklif snapshot kabulü artık grup sayısına ek olarak material identity, kalınlık, Part provenance ve net alanı çapraz doğrular.
+- Üretim / maliyet: yalnızca açık yield varsayımı gross-area fiyatlamaya geçer; legacy net-area varsayılanı korunur.
+- CAD Core / UX: frontend ve proje dosyası entegrasyonu değişmedi; INT-003 UI-owned kalır.
+- Performans: viewport p95/scene-update/bellek NOT MEASURED; uzlaştırma mevcut 1.000 grup / 10.000 Part-ID sınırlarını kullanır.
+- Üretim kabulü: gerçek tedarikçi yield doğruluğu, nesting, CNC ve fiziksel atölye kabulü insan doğrulaması gerektirir.
+
+Sonraki küçük görevler:
+1. DOM-317 — versioned material-yield JSON v2 içinde açık Part quantity provenance; v1 round-trip geriye uyumluluğu.
+2. INT-003 (UI-owned): yield assumptions/report save-open lifecycle and stale state.
+3. INT-002 (specialist-owned): JSON/CSV adapter round-trip, geometry and quantity fidelity.
+4. PERF-001 (specialist-owned): repeatable viewport p95, scene-update and memory baseline.
+5. QA-003 (read-only): exact-SHA adapter export reconciliation after specialist evidence.
 
 İnsan doğrulaması: CNC postprocessor, makine koordinatı, tedarikçi yield değeri ve fiziksel atölye kabulü bu dilimde üretilmedi/doğrulanmadı.

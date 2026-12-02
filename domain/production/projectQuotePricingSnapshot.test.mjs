@@ -4,6 +4,8 @@ import test from "node:test";
 import { BODY_PANEL_GROUPS } from "./bodyPanelMaterials.ts";
 import { calculateCabinetProjectProductionWithDiagnostics } from "./projectProduction.ts";
 import { createProjectQuotePricingSnapshot } from "./projectQuotePricingSnapshot.ts";
+import { calculateProjectMaterialConsumptionSummary } from "./projectMaterialSummary.ts";
+import { reconcileProjectMaterialYieldSummaryWithConsumption } from "./projectMaterialYieldFile.ts";
 import { setProjectEdgeBandingRollPricingInProjectFile } from "./projectEdgeBandingRollPricingProjectFile.ts";
 import { calculateProjectSheetCutPlanAreaSummary } from "./projectSheetCutPlanAreaSummary.ts";
 import { calculateProjectSheetNestingStockCostSummary } from "./projectSheetNestingStockCostSummary.ts";
@@ -1323,13 +1325,19 @@ test("quote source boundary enforces the shared nested-depth budget before prici
 
 test("explicit material yield prices net-consumption quotes by gross area and is frozen in the pricing snapshot", () => {
   const yieldInputs = [{ materialId: "mdf-18", thicknessMm: 18, yieldPercent: 80 }];
-  const legacy = createProjectQuotePricingSnapshot(createInput({ materialCostBasis: { basis: "net-consumption" } }));
+  const productionReport = createReport();
+  const legacy = createProjectQuotePricingSnapshot(createInput({
+    productionReport,
+    materialCostBasis: { basis: "net-consumption" }
+  }));
   const yielded = createProjectQuotePricingSnapshot(createInput({
+    productionReport,
     materialCostBasis: { basis: "net-consumption", materialYieldInputs: yieldInputs }
   }));
   assert.equal(legacy.status, "ready", legacy.diagnostics.join("; "));
   assert.equal(yielded.status, "ready", yielded.diagnostics.join("; "));
   assert.equal(legacy.snapshot?.materialCostBasis?.schemaVersion, 1);
+  assert.equal(legacy.snapshot?.materialCostBasis?.materialYield, undefined);
   assert.equal(yielded.snapshot?.schemaVersion, 2);
   assert.equal(yielded.snapshot?.materialCostBasis?.schemaVersion, 3);
   const legacyPanelLine = legacy.snapshot.quoteSummary.costSummary.lines.find(line => line.category === "material" && line.unit === "m2");
@@ -1339,6 +1347,22 @@ test("explicit material yield prices net-consumption quotes by gross area and is
   assert.ok(yieldedPanelLine);
   assert.ok(yieldSnapshot);
   assert.deepEqual(yieldSnapshot.inputs, yieldInputs);
+  const currentConsumption = calculateProjectMaterialConsumptionSummary(productionReport.result);
+  const reconciliation = reconcileProjectMaterialYieldSummaryWithConsumption(
+    yieldSnapshot.summary,
+    currentConsumption
+  );
+  assert.equal(reconciliation.status, "matched", reconciliation.diagnostics.join("; "));
+  assert.equal(reconciliation.matchedGroupCount, currentConsumption.length);
+  assert.equal(yieldSnapshot.summary.lines.length, currentConsumption.length);
+  for (const line of yieldSnapshot.summary.lines) {
+    const current = currentConsumption.find(group =>
+      group.materialId === line.materialId && group.thicknessMm === line.thicknessMm
+    );
+    assert.ok(current, "yield snapshot group must exist in current material consumption");
+    assert.deepEqual(line.partIds, current.partIds);
+    assert.equal(line.netAreaM2, current.panelAreaM2);
+  }
   assert.equal(yieldSnapshot.summary.totalNetAreaM2, legacyPanelLine.quantity);
   assert.equal(yieldSnapshot.summary.totalGrossAreaM2, yieldedPanelLine.quantity);
   assert.equal(Math.round(yieldSnapshot.summary.totalWasteAreaM2 * 1_000_000),

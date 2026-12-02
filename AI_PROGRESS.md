@@ -3954,3 +3954,16 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Known limits:** quantity totals are not part of the DOM-314 yield report and are not inferred; UI save/open remains INT-003-owned, JSON/CSV adapters INT-002-specialist-owned, viewport performance unmeasured, and CNC/workshop acceptance requires human validation.
 - **Coordination:** no active Integration/Performance specialist branch was found; INT-002/PERF-001 remain specialist-owned READY tasks. UI PR [#384](https://github.com/Taylan789/MobilyaCAD/pull/384) has successful QA [#46804478008](https://github.com/Taylan789/MobilyaCAD/actions/runs/46804478008) but remains open and reported mergeable=false; it was not merged or included in this domain-only deployment. The latest AI Developer run [#46798154764](https://github.com/Taylan789/MobilyaCAD/actions/runs/46798154764) failed with `Unsupported event type: push`; no rerun was attempted because this trigger event is unsupported and the workflow has no safe push rerun path.
 - **Next:** DOM-316 — audit the quote-snapshot acceptance boundary for current yield reconciliation while preserving the existing net-consumption default; keep INT-003, INT-002/PERF-001 and QA-003 in their assigned lanes.
+
+
+## 2 Aralık 2026 07:13 TRT — DOM-316 IMPLEMENTED (exact-SHA verification pending)
+
+- Base HEAD: 9f93a82378ad632016caa49b00bbbb45b79a9738 on dev/github-work.
+- Implementation commit: SHA will be recorded in the exact-SHA verification close-out after Git object creation.
+- Changed files: domain/production/projectQuotePricingSnapshot.ts, domain/production/projectQuotePricingSnapshot.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md, AI_PROGRESS.md.
+- Delivery: explicit material-yield quote snapshots now reconcile the calculated yield summary against fresh calculateProjectMaterialConsumptionSummary evidence before acceptance. Material identity, normalized label, 0.1 mm thickness, sorted Part IDs and 0.000001 m² net area must match; mismatch/reflection/calculation errors fail closed with no snapshot.
+- Regression coverage: quote snapshot tests assert the stored yield summary is fully reconciled to current material groups and Part/net-area evidence, while omitted yield inputs retain the legacy nested schema v1 and no yield snapshot.
+- Automatic checks: exact-SHA CI, QA and Pages are pending; no local repository execution or successful Actions result is claimed for this new SHA.
+- Known limits: UI save/open remains INT-003-owned; JSON/CSV adapters and quantity round-trip remain INT-002 specialist-owned; viewport performance remains unmeasured; no CNC or physical workshop acceptance.
+- Coordination: no agent/integration-performance-* branch was found and its workflow job was skipped; INT-002/PERF-001 remain specialist-owned and QA-003 remains read-only. UI PR #384 remains separate/open and is not merged. AI Developer run #46798154764 failed on Unsupported event type: push; logs were inspected and rerun is unsafe for the same unsupported event.
+- Next: DOM-317 — add explicit Part quantity provenance to a versioned material-yield JSON contract while preserving v1 compatibility; keep INT-003, INT-002/PERF-001 and QA-003 in their assigned lanes.
