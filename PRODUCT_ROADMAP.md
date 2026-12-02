@@ -5752,7 +5752,7 @@ Kabul kriterleri:
 - Üretim kabulü: gerçek tedarikçi yield doğruluğu, nesting, CNC ve fiziksel atölye kabulü insan doğrulaması gerektirir.
 
 Sonraki küçük görevler:
-1. DOM-317 — material-yield JSON v2 quantity provenance; correction implemented after quote-revision schema regression; exact-SHA CI/QA/Pages pending.
+1. DOM-318 — preserve material-yield JSON v2 quantity provenance in quote-revision history while keeping legacy quote snapshot schemas unchanged.
 2. INT-003 (UI-owned): yield assumptions/report save-open lifecycle and stale state.
 3. INT-002 (specialist-owned): JSON/CSV adapter round-trip, geometry and quantity fidelity.
 4. PERF-001 (specialist-owned): repeatable viewport p95, scene-update and memory baseline.
@@ -5763,7 +5763,7 @@ Sonraki küçük görevler:
 
 ## DOM-317 — Material-yield report JSON v2 quantity provenance
 
-Durum: CORRECTION IMPLEMENTED — internal summary runtime shape restored; explicit v2 serializer uses fresh consumption evidence and confines quantity to the versioned file envelope. Exact-SHA verification pending.
+Durum: VERIFIED AND DEPLOYED — [commit 025233f](https://github.com/Taylan789/MobilyaCAD/commit/025233f8b6f63ca9984d69957bee024d4f36bf53); CI [#46818715697](https://github.com/Taylan789/MobilyaCAD/actions/runs/46818715697), QA [#46818715619](https://github.com/Taylan789/MobilyaCAD/actions/runs/46818715619), Pages [#46818716951](https://github.com/Taylan789/MobilyaCAD/actions/runs/46818716951) SUCCESS. QA 685/685 frontend + 1042/1042 shared-domain; strict TypeScript, lint 36 warnings/0 errors, production build, production-only audit 0 vulnerabilities; Pages payload exact SHA deployed.
 
 Kullanıcı akışı: Üretim özeti malzeme/kalınlık gruplarına ayrıldığında rapor, bu gruba katkı veren Part satırlarının toplam adetini açık `totalQuantity` alanında saklar. Rapor yeniden açıldığında v2 parser bu adedi doğrular; teklif snapshot uzlaştırması güncel tüketim grubunun adedi değişmişse eski raporu reddeder.
 
@@ -5789,13 +5789,21 @@ Sonraki domain adımı: DOM-318 — quote revision yield snapshot history içind
 - İlk uygulama commit'i `9c8bdffe` CI'da başarılı olsa da QA [#46818143739](https://github.com/Taylan789/MobilyaCAD/actions/runs/46818143739) 10 mevcut quote-revision/history testini yakaladı: `ProjectMaterialYieldSummary` nesnesine eklenen `totalQuantity` alanı strict nested snapshot allowlist tarafından reddedildi.
 - Pages [#46818143845](https://github.com/Taylan789/MobilyaCAD/actions/runs/46818143845) gate failure aldı; deploy job skipped. Ara SHA test sitesine aktarılmadı.
 - Düzeltme: hesaplanan iç özetin runtime şekli korunur; v1 serializer eski davranışını sürdürür; yalnızca açık güncel tüketim kanıtı alan `serializeProjectMaterialYieldFileV2(summary, consumption)` yeni JSON zarfına `totalQuantity` ekler.
-- Quote snapshot outer/nested sürümleri ve proje geçmişi değiştirilmez. Exact-SHA QA/CI/Pages yeniden bekleniyor.
+- Quote snapshot outer/nested sürümleri ve proje geçmişi değiştirilmez. Exact-SHA CI/QA/Pages passed: CI #46818715697, QA #46818715619, Pages #46818716951; Pages payload equals 025233f8b6f63ca9984d69957bee024d4f36bf53.
 
 
-### DOM-317 correction implementation — exact-SHA verification pending
+### DOM-317 exact-SHA verification — VERIFIED AND DEPLOYED
 
 - Legacy `serializeProjectMaterialYieldFile(summary)` remains a strict JSON v1 serializer and round-trips old summary objects without quantity fields.
 - New `serializeProjectMaterialYieldFileV2(summary, freshConsumption)` validates current material identity, thickness, Part IDs and net area before copying each group's safe `totalQuantity` into the JSON v2 envelope.
 - The calculated `ProjectMaterialYieldSummary` runtime shape is unchanged; quote-revision and project-history snapshot allowlists therefore remain compatible.
 - V2 reports can be reserialized only with fresh consumption evidence; v2 reconciliation rejects a changed aggregate quantity.
 - New tests cover v1 serialize/parse/re-serialize, v2 round-trip, missing quantity evidence, invalid v2 quantities and stale quantity reconciliation.
+
+
+DOM-317 final acceptance evidence:
+- CI [#46818715697](https://github.com/Taylan789/MobilyaCAD/actions/runs/46818715697) SUCCESS.
+- QA [#46818715619](https://github.com/Taylan789/MobilyaCAD/actions/runs/46818715619) SUCCESS: 685/685 frontend tests, 1042/1042 shared-domain tests, strict domain TypeScript, lint 36 existing warnings / 0 errors, production build, production-only audit 0 vulnerabilities.
+- Pages [#46818716951](https://github.com/Taylan789/MobilyaCAD/actions/runs/46818716951) SUCCESS; deployment payload `pages_build_version=025233f8b6f63ca9984d69957bee024d4f36bf53`; test URL https://taylan789.github.io/MobilyaCAD/.
+- First implementation attempt [9c8bdffe](https://github.com/Taylan789/MobilyaCAD/commit/9c8bdffe1c292798ebdd2ced1c67f98931b4930d) was not deployed because QA found 10 strict quote-revision allowlist regressions. Final implementation preserves the internal summary shape and legacy v1 serializer; no test was removed or weakened.
+- npm install reported 4 moderate findings across the full dependency tree; production-only audit passed with 0 vulnerabilities. No dependency or lockfile changes were made.
