@@ -24,6 +24,59 @@ const axes: { key: Axis; label: string; index: number; color: string; title: str
   { key: "y", label: "Y", index: 1, color: "text-emerald-400", title: "Yükseklik" },
 ];
 
+type TransformAxisFieldProps = {
+  axis: (typeof axes)[number];
+  value: string;
+  error?: string;
+  dirty: boolean;
+  onDraftChange: (axis: Axis, value: string) => void;
+  onCommit: (axis: Axis, index: number) => void;
+};
+
+function TransformAxisField({
+  axis,
+  value,
+  error,
+  dirty,
+  onDraftChange,
+  onCommit,
+}: TransformAxisFieldProps) {
+  const inputId = `furniture-position-${axis.key}`;
+
+  return (
+    <div className={`cad-field min-w-0 cad-transform-axis-field cad-transform-axis-field--${axis.key}`}>
+      <Label
+        htmlFor={inputId}
+        className="cad-transform-axis-label mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground"
+      >
+        <span className="cad-transform-axis-label__letter">{axis.label}</span>
+        {axis.title}
+      </Label>
+      <div className="cad-input-with-unit cad-transform-axis-value">
+        <Input
+          id={inputId}
+          type="number"
+          inputMode="decimal"
+          step="0.1"
+          value={value}
+          aria-describedby="furniture-position-help"
+          aria-invalid={Boolean(error)}
+          aria-errormessage={error ? `furniture-position-${axis.key}-error` : undefined}
+          aria-label={`${axis.label} ekseni konumu, milimetre`}
+          data-dirty={dirty ? "true" : undefined}
+          className="cad-transform-axis-input min-w-0 font-mono tabular-nums"
+          onChange={(event) => onDraftChange(axis.key, event.target.value)}
+          onBlur={() => onCommit(axis.key, axis.index)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") event.currentTarget.blur();
+          }}
+        />
+        <span>mm</span>
+      </div>
+    </div>
+  );
+}
+
 function formatMillimeters(meters: number) {
   return String(Number((meters * 1000).toFixed(1)));
 }
@@ -100,6 +153,16 @@ export function FurnitureTransformFields({
     rotationDirty,
   ]);
 
+  function updatePositionDraft(axis: Axis, value: string) {
+    setPositionDirtyAxes((previous) => ({ ...previous, [axis]: true }));
+    setPositionErrors((previous) => {
+      const next = { ...previous };
+      delete next[axis];
+      return next;
+    });
+    setPositionDraft((previous) => ({ ...previous, [axis]: value }));
+  }
+
   function commitAxis(axis: Axis, index: number) {
     const rawValue = positionDraft[axis];
     const parsedValue = Number(rawValue);
@@ -123,57 +186,6 @@ export function FurnitureTransformFields({
     nextPosition[index] = parsedValue / 1000;
     onPositionCommit(nextPosition);
   }
-
-  const renderAxis = (axis: (typeof axes)[number]) => {
-    const inputId = `furniture-position-${axis.key}`;
-
-    return (
-      <div
-        className={`cad-field min-w-0 cad-transform-axis-field cad-transform-axis-field--${axis.key}`}
-        key={axis.key}
-      >
-        <Label
-          htmlFor={inputId}
-          className="cad-transform-axis-label mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground"
-        >
-          <span className="cad-transform-axis-label__letter">{axis.label}</span>
-          {axis.title}
-        </Label>
-        <div className="cad-input-with-unit cad-transform-axis-value">
-          <Input
-            id={inputId}
-            type="number"
-            inputMode="decimal"
-            step="0.1"
-            value={positionDraft[axis.key]}
-            aria-describedby="furniture-position-help"
-            aria-invalid={Boolean(positionErrors[axis.key])}
-            aria-errormessage={positionErrors[axis.key] ? `furniture-position-${axis.key}-error` : undefined}
-            aria-label={`${axis.label} ekseni konumu, milimetre`}
-            data-dirty={positionDirtyAxes[axis.key] ? "true" : undefined}
-            className="cad-transform-axis-input min-w-0 font-mono tabular-nums"
-            onChange={(event) => {
-              setPositionDirtyAxes((previous) => ({ ...previous, [axis.key]: true }));
-              setPositionErrors((previous) => {
-                const next = { ...previous };
-                delete next[axis.key];
-                return next;
-              });
-              setPositionDraft((previous) => ({
-                ...previous,
-                [axis.key]: event.target.value,
-              }));
-            }}
-            onBlur={() => commitAxis(axis.key, axis.index)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") event.currentTarget.blur();
-            }}
-          />
-          <span>mm</span>
-        </div>
-      </div>
-    );
-  };
 
   function commitRotation() {
     const parsedValue = Number(rotationDraft);
@@ -207,14 +219,33 @@ export function FurnitureTransformFields({
           <span>PLAN KOORDİNATLARI</span>
           <small>X / Z</small>
         </div>
-        {axes.filter((axis) => axis.key !== "y").map(renderAxis)}
+        {axes.filter((axis) => axis.key !== "y").map((axis) => (
+          <TransformAxisField
+            key={axis.key}
+            axis={axis}
+            value={positionDraft[axis.key]}
+            error={positionErrors[axis.key]}
+            dirty={positionDirtyAxes[axis.key]}
+            onDraftChange={updatePositionDraft}
+            onCommit={commitAxis}
+          />
+        ))}
         <div className="cad-transform-axis-group-label cad-transform-axis-group-label--elevation" data-axis-group="elevation">
           <span>DÜŞEY REFERANS</span>
           <small>Y</small>
         </div>
-        {axes.filter((axis) => axis.key === "y").map(renderAxis)}
-      </div>
-      {Object.keys(positionErrors).length > 0 && (
+        {axes.filter((axis) => axis.key === "y").map((axis) => (
+          <TransformAxisField
+            key={axis.key}
+            axis={axis}
+            value={positionDraft[axis.key]}
+            error={positionErrors[axis.key]}
+            dirty={positionDirtyAxes[axis.key]}
+            onDraftChange={updatePositionDraft}
+            onCommit={commitAxis}
+          />
+        ))}
+      </div>      {Object.keys(positionErrors).length > 0 && (
         <div className="cad-transform-validation-list">
           {axes.map((axis) => {
             const error = positionErrors[axis.key];
