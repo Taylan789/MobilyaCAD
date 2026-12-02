@@ -5841,3 +5841,29 @@ Sonraki küçük görevler:
 5. QA-003 (read-only): exact-SHA adapter export reconciliation after specialist evidence.
 
 İnsan doğrulaması: CNC postprocessor, makine koordinatı, tedarikçi yield değeri ve fiziksel atölye kabulü bu dilimde üretilmedi/doğrulanmadı.
+
+
+## DOM-319 — Teklif geçmişi source-map denetiminde malzeme verim adet provenance
+
+**Durum:** VERIFIED AND DEPLOYED — implementation [9bbbbd56](https://github.com/Taylan789/MobilyaCAD/commit/9bbbbd5687c187de430d8950f26d0e7cd9f4995b); CI [#46832135547](https://github.com/Taylan789/MobilyaCAD/actions/runs/46832135547), QA [#46832134347](https://github.com/Taylan789/MobilyaCAD/actions/runs/46832134347), Pages [#46832134222](https://github.com/Taylan789/MobilyaCAD/actions/runs/46832134222) SUCCESS. Pages payload `pages_build_version=9bbbbd5687c187de430d8950f26d0e7cd9f4995b`; test URL https://taylan789.github.io/MobilyaCAD/.
+
+- `calculateProjectQuoteRevisionSourceMapAudit` artık her revizyon için doğrulanmış `materialYield` snapshot'ını ayrı bir alan olarak sunar. Verim snapshot'ı bulunmayan revizyonda alan `null) olur.
+- Nested v1 satırları quantity alanı olmadan kalır; geçmişe dönük adet üretilmez. Nested v2, materialId + kalınlık grubunun mevcut `totalQuantity` değerini ve aynı Part ID kapsamını aynen taşır.
+- Teklif revizyon karşılaştırması parasal/verim endpoint karşılaştırması olmaya devam eder. Source-map comparison ve bağımsız source-map JSON v1 yalnızca kaynak provenance taşır; yield quantity veya parasal delta eklenmez.
+- Dış quote/history/comparison schema sürümleri değişmez. Frontend, JSON/CSV adapter, CNC ve makine postprocessor dosyalarına dokunulmaz.
+
+**Kabul kriterleri:** nested v1 quantity yokluğu; nested v2 adetinin history audit'te bire bir korunması; quote comparison JSON v1/v2 endpoint round-trip; source-map comparison JSON'un yield alanı taşımaması; giriş history nesnesinin değişmezliği.
+
+**10/10 checklist delta**
+- Güvenilirlik: legacy v1 ile v2 quantity provenance audit sınırında ayrıştırılır; history nesnesi değiştirilmez.
+- Üretim: material/thickness grup adedi ve Part kimlikleri revizyon denetiminde görünür; per-Part adet dağılımı iddia edilmez.
+- UX/CAD Core: UI entegrasyonu yok; UI sahibine additive `materialYield` audit sözleşmesi bırakıldı.
+- Performans: audit doğrulanmış history snapshot'ını referanslar; yeni geometri/hesaplama veya kopya üretmez. Viewport p95/bellek hâlâ NOT MEASURED.
+- İnsan doğrulaması: tedarikçi yield doğruluğu, levha optimizasyonu, CNC ve fiziksel atölye kabulü yapılmadı.
+
+**Sonraki küçük görevler**
+1. DOM-320 — quote comparison için material/thickness bazında açık yield-group added/removed/changed delta özeti; legacy v1 quantity unknown kalmalı.
+2. INT-003 (UI-owned) — project JSON v2 envelope ile editor startup/new/save/open lifecycle.
+3. INT-002 (specialist-owned) — browser/CSV adapter round-trip, panel geometry ve quantity fidelity.
+4. PERF-001 (specialist-owned) — tekrarlanabilir viewport p95, scene-update ve memory baseline.
+5. QA-003 (read-only) — specialist evidence geldikten sonra exact-SHA adapter/export reconciliation.

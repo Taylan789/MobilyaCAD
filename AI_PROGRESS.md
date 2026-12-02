@@ -4021,3 +4021,19 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - Known limits: quantity is aggregate per material/thickness group, not per-Part quantity distribution. UI save/open remains INT-003-owned; browser/CSV adapter round-trip and geometry fidelity remain INT-002 specialist-owned; viewport performance is unmeasured; CNC/workshop acceptance requires human validation.
 - Correction: broadened only the diagnostic assertion to include “adedi”; no production behavior or test expectation was weakened. The corrected exact SHA passed CI, QA, production build/audit and Pages deployment.
 - Next: DOM-319 — audit history/comparison/source-map domain consumers for nested yield v2 quantity provenance without changing specialist-owned CSV/browser adapters.
+
+
+## 2 Aralık 2026 10:16 TRT — DOM-319 VERIFIED AND DEPLOYED
+
+- Base HEAD: `6b7e43c7af2597244e902e9ff76b1f7277bc6ea6` on `dev/github-work`.
+- Implementation commit: [9bbbbd5687c187de430d8950f26d0e7cd9f4995b](https://github.com/Taylan789/MobilyaCAD/commit/9bbbbd5687c187de430d8950f26d0e7cd9f4995b).
+- Implementation files: `domain/production/projectQuoteRevision.ts`, `domain/production/projectQuoteRevisionHistoryYieldRoundTrip.test.mjs`, `AI_COORDINATION.md`.
+- Delivery: source-map audit now exposes the already validated per-revision nested material-yield snapshot. Legacy nested v1 remains without `totalQuantity`; nested v2 preserves the exact aggregate Part quantity per material/thickness group. Quote comparison JSON remains responsible for yield endpoints; source-map comparison and its JSON v1 remain provenance-only.
+- Regression coverage: v1 quantity absence; v2 audit equality with fresh material consumption; quote comparison v1→v2 round-trip; source-map comparison JSON does not claim yield quantity; immutable input history.
+- CI [#46832135547](https://github.com/Taylan789/MobilyaCAD/actions/runs/46832135547) SUCCESS.
+- QA [#46832134347](https://github.com/Taylan789/MobilyaCAD/actions/runs/46832134347) SUCCESS — 688/688 frontend tests + 1043/1043 shared-domain tests; strict shared-domain TypeScript; lint 36 existing warnings / 0 errors; TypeScript + production build; production-only audit 0 vulnerabilities.
+- Pages [#46832134222](https://github.com/Taylan789/MobilyaCAD/actions/runs/46832134222) SUCCESS; deployment log confirms `pages_build_version=9bbbbd5687c187de430d8950f26d0e7cd9f4995b` at https://taylan789.github.io/MobilyaCAD/.
+- AI Developer: latest observed run [#46798154764](https://github.com/Taylan789/MobilyaCAD/actions/runs/46798154764) failed with `Unsupported event type: push`. This is a deterministic trigger mismatch, not a transient quota failure; it was not rerun. No AI Developer run for the implementation SHA was observed.
+- Parallel ownership: UI PR [#386](https://github.com/Taylan789/MobilyaCAD/pull/386) remains open and frontend-only. Its PR QA [#46827955450](https://github.com/Taylan789/MobilyaCAD/actions/runs/46827955450) passed 692/692 frontend + 1042/1042 domain tests, but the PR body says exact-head CI is not independently verified; it is not merged or deployed. No active `agent/integration-performance-*` branch/job was found; INT-002/PERF-001 remain specialist-owned.
+- Known limits: quantity is aggregate per material/thickness group, not a per-Part quantity distribution. UI save/open remains INT-003-owned; browser/CSV adapter round-trip and geometry fidelity remain INT-002-owned; viewport performance is unmeasured; supplier yield accuracy and CNC/workshop acceptance require human validation.
+- Next: DOM-320 — add a stable material/thickness yield-group added/removed/changed delta summary to quote comparison while preserving unknown quantity for legacy nested v1.

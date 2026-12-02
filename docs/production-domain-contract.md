@@ -2828,3 +2828,13 @@ Kaynak: `domain/production/projectMaterialYield.ts` ve `domain/production/projec
 - Legacy nested yield snapshot schemaVersion 1 kabul edilmeye devam eder. V1 satırına quantity eklenmez veya geriye dönük tahmin yapılmaz.
 - Dış teklif snapshot v1/v2, material-cost basis v1/v2/v3 ve teklif geçmişi dosya zarfı v1 sürümleri değişmez. Teklif karşılaştırma dosyası zarfı v5 kalır; nested yield v1/v2 ayrımını korur.
 - JSON/CSV uygulama adapter'ı, UI save/open akışı ve CNC postprocessor bu değişiklikte yer almaz; INT-003 UI-owned, INT-002/PERF-001 specialist-owned kalır. Makine standardı, fiyat veya fiziksel üretim kabulü çıkarılmaz.
+
+
+## DOM-319 — Quote revision source-map audit and material-yield quantity provenance
+
+- `calculateProjectQuoteRevisionSourceMapAudit` now exposes a per-revision `materialYield` field alongside line and stock-sheet provenance. It is `null` when that revision has no explicit yield snapshot; otherwise it returns the already validated nested snapshot without recalculating or changing it.
+- Nested yield schema v1 remains quantity-free. Its audit rows do not gain a `totalQuantity` property. Nested schema v2 retains the exact aggregate Part quantity per material/thickness group, together with its existing Part IDs, yield percentage and net/gross/waste area evidence.
+- The quantity remains a material/thickness group total, not a per-Part quantity distribution. The audit does not infer a value for legacy records or reconstruct it from Part count.
+- `compareProjectQuoteRevisions` remains the comparison contract for monetary and yield endpoints; its nested v1/v2 snapshots carry their exact endpoint data through quote-comparison JSON. `compareProjectQuoteRevisionSourceMaps` and the standalone source-map comparison JSON v1 remain provenance-only and intentionally do not include yield quantities or monetary deltas.
+- The source-map audit field is additive. No quote-history envelope, pricing snapshot, quote-comparison file or source-map comparison file version changes. No frontend, browser/CSV adapter, CNC or machine-specific output is changed.
+- UI handoff: render `materialYield` as a separate per-revision group summary. Show `totalQuantity` only when nested `schemaVersion === 2`; never label the aggregate as an individual Part quantity. UI save/open remains INT-003-owned and browser/CSV fidelity remains INT-002 specialist-owned.
