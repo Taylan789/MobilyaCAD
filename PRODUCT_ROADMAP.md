@@ -5975,11 +5975,11 @@ Sonraki küçük görevler:
 
 ## DOM-324 — CSV v5 export tarafında UTF-8 bellek sınırı
 
-**Durum:** IMPLEMENTED — exact-SHA CI/QA/Pages pending.
+**Durum:** CORRECTION IN PROGRESS — initial CI SUCCESS; QA found one new test-fixture mismatch caused by binary floating-point waste-area representation; Pages build succeeded but the exact-SHA CI/QA gate failed and deploy was skipped.
 
 - CSV export artık tüm satırları önce bellekte biriktirip en sonda boyut kontrolü yapmaz. BOM ve her CRLF kayıt parçası UTF-8 byte uzunluğuyla ölçülür; bir sonraki kayıt 1 MiB sınırını aşacaksa işlem hemen `blocked` döner.
 - Başarısız export hiçbir kısmi CSV metni döndürmez (`csv: null`). Var olan JSON v6 doğrulaması, CSV v5 kolon/satır sırası, BOM ve CRLF biçimi korunur.
-- Regresyon, 600 adet quote-heavy nested material-yield endpoint grubunun JSON zarfında 1 MiB altında kalmasına rağmen CSV hücre kaçışları nedeniyle limiti aşmasını doğrular; input nesnesi değişmeden kalmalıdır.
+- Regresyon, 600 adet quote-heavy nested material-yield endpoint grubunun JSON zarfında 1 MiB altında kalmasına rağmen CSV hücre kaçışları nedeniyle limiti aşmasını doğrular; input nesnesi değişmeden kalmalıdır. İlk QA, test fixture'ındaki `0.1` net alanın `0.024999999999999994` fire üretip doğrulanmış `0.025` değerine normalize edilmesi nedeniyle reddetti; fixture artık binary-exact `0.125 / 0.15625 / 0.03125` alanları kullanıyor.
 
 **Kabul kriterleri:** UTF-8 byte hesabı BOM'u içerir; tam limit üstüne çıkmadan kayıt eklenmez; limit aşımında `status=blocked`, `csv=null` ve 1 MiB tanısı döner; normal v5 export byte-stable kalır; CSV v1-v4 parser geriye uyumluluğu değişmez.
 

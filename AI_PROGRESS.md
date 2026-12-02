@@ -4134,11 +4134,14 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 ## 2 Aralık 2026 15:05 TRT — DOM-324 exporter byte-bounded implementation (exact-SHA Actions pending)
 
 - **Base HEAD:** `099e0339e65723dfd68b9f709c7a82bf267ac69d` on `dev/github-work`.
-- **Implementation commit:** SHA will be recorded after the commit object is created.
+- **Implementation commit:** [8b7534e6afb2215a9c1545d38021dc30a5782bbd](https://github.com/Taylan789/MobilyaCAD/commit/8b7534e6afb2215a9c1545d38021dc30a5782bbd).
 - **Changed files:** `domain/production/projectQuoteRevisionComparisonCsv.ts`, `domain/production/projectQuoteRevisionComparisonCsv.test.mjs`, `AI_COORDINATION.md`, `PRODUCT_ROADMAP.md`, `AI_PROGRESS.md`.
 - **Delivery:** CSV serialization now appends records incrementally and counts UTF-8 bytes including the three-byte BOM and CRLF delimiters. It stops before adding a record that would exceed 1 MiB and returns an atomic blocked result with `csv: null`; the full CSV string is never assembled for an oversized export.
 - **Regression:** 600 quote-heavy material-yield groups are constructed so the validated JSON envelope remains within 1 MiB while CSV escaping expands the export beyond the byte ceiling. The test requires blocked/null output and unchanged input.
 - **Compatibility:** CSV v5 columns, row order, BOM, CRLF, and parser v1-v4 support remain unchanged. No frontend, adapter, benchmark, workflow, secret, or machine-specific code changed.
-- **Automatic checks:** exact-SHA CI, QA, production build/audit and Pages deployment are pending; no success is claimed in this entry.
+- **Exact-SHA CI:** [#46878448867](https://github.com/Taylan789/MobilyaCAD/actions/runs/46878448867) SUCCESS — frontend TypeScript/production build and lint.
+- **Exact-SHA QA:** [#46878448402](https://github.com/Taylan789/MobilyaCAD/actions/runs/46878448402) FAILURE — 1049/1050 shared-domain tests passed; the new DOM-324 test failed while building its JSON fixture because `0.1` net area produced a floating-point subtraction result that strict micro-area normalization canonicalized differently.
+- **Exact-SHA Pages:** [#46878448488](https://github.com/Taylan789/MobilyaCAD/actions/runs/46878448488) FAILURE at the required exact-SHA CI/QA gate; build succeeded and deploy was SKIPPED. No failed SHA was published.
+- **Correction:** change only the test fixture to binary-exact `net=0.125`, `gross=0.15625`, `waste=0.03125`; production calculations remain unchanged.
 - **Known limits:** a single validated row is still materialized before its byte length can be measured; the validated JSON envelope keeps that row bounded. Viewport p95/memory, supplier yield, nesting and physical CNC/workshop acceptance remain unverified.
-- **Next:** inspect exact-SHA CI/QA/Pages; correct any real regression before marking DOM-324 verified. Then DOM-325 targets exact exporter UTF-8 boundary coverage.
+- **Next:** verify the fixture correction on a new exact SHA through CI/QA/Pages; only then mark DOM-324 verified. Then DOM-325 targets exact exporter UTF-8 boundary coverage.

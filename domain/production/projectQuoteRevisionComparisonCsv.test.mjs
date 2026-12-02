@@ -1312,7 +1312,7 @@ test("DOM-324 CSV export blocks oversized nested yield metadata without returnin
       thicknessMm: 18,
       partIds: ["part-" + suffix],
       totalQuantity: 1,
-      netAreaM2: 0.1,
+      netAreaM2: 0.125,
       yieldPercent: 80
     };
   });
