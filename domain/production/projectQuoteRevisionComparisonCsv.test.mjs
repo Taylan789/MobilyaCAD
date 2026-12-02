@@ -637,7 +637,7 @@ test("DOM-323 CSV parser enforces exact UTF-8 byte and aggregate record-count bo
   const maxBytes = PROJECT_QUOTE_REVISION_COMPARISON_FILE_MAX_BYTES;
   const exactBytes = parseProjectQuoteRevisionComparisonCsv("x".repeat(maxBytes));
   assert.equal(exactBytes.status, "blocked");
-  assert.match(exactBytes.diagnostics[0], /sütun başlığı/i);
+  assert.match(exactBytes.diagnostics[0], /genel toplam ve altı kategori/i);
   assert.doesNotMatch(exactBytes.diagnostics[0], /1 MiB/i);
 
   const overBytes = parseProjectQuoteRevisionComparisonCsv("x".repeat(maxBytes + 1));

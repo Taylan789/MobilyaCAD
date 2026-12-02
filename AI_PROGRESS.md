@@ -4100,7 +4100,17 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Known limits:** no frontend/** files or adapter/benchmark files changed. UI lifecycle remains INT-003-owned; browser CSV adapter and performance baselines remain INT-002/PERF-001 specialist-owned. No nesting, supplier-yield, CNC machine standard or physical workshop acceptance is claimed.
 - **Next:** DOM-323 — extend multi-group ordering and byte/record-boundary tests; preserve INT-003, INT-002/PERF-001 and QA-003 ownership.
 
-## 2 Aralık 2026 14:29 TRT — DOM-323 implementation (exact-SHA Actions pending)
+## 2 Aralık 2026 14:29 TRT — DOM-323 initial implementation verification
+
+- **Base HEAD:** 115e8ffd65fe61ab0e283cafba8f947d9279abb5 on `dev/github-work`.
+- **Implementation commit:** [79552ea2c4694b16e1228dd994b2648c35bd2024](https://github.com/Taylan789/MobilyaCAD/commit/79552ea2c4694b16e1228dd994b2648c35bd2024).
+- **Delivery:** deterministic CSV v5 multi-material/multi-thickness yield-group ordering and repeat-export stability; exact 1 MiB UTF-8 and 1 byte over checks; 12,008/12,009 aggregate record-count boundary.
+- **Exact-SHA CI:** [#46872685711](https://github.com/Taylan789/MobilyaCAD/actions/runs/46872685711) SUCCESS.
+- **Exact-SHA QA:** [#46872686221](https://github.com/Taylan789/MobilyaCAD/actions/runs/46872686221) FAILURE — 1048/1049 shared-domain tests passed. Multi-group ordering/round-trip, over-byte and record-count checks passed. The only failure was the exact-1-MiB test expecting a header diagnostic; the parser correctly passed the byte gate and then reported that the intentionally single-field input lacked the fixed total/category rows.
+- **Exact-SHA Pages:** [#46872685744](https://github.com/Taylan789/MobilyaCAD/actions/runs/46872685744) FAILURE at the required CI/QA gate; build succeeded, deploy was SKIPPED. No failed SHA was published.
+- **Correction:** change only the exact-limit assertion to expect the actual fixed-row diagnostic while retaining the assertion that no 1 MiB error occurs. No production code, schema, UI, adapter or specialist-owned file changed.
+- **Known limits:** the 10,000 yield-group cap is defensive; 1 MiB may dominate. UI lifecycle/browser adapter, viewport p95/memory, supplier yield, nesting and physical CNC/workshop acceptance remain separate/unverified.
+- **Next:** verify the correction SHA with exact-SHA CI, QA and Pages; then record the final commit SHA and evidence.
 
 - **Base HEAD:** 115e8ffd65fe61ab0e283cafba8f947d9279abb5 on `dev/github-work`.
 - **Implementation commit:** SHA will be recorded in the metadata closeout after the Git commit is created.
@@ -4110,3 +4120,11 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Automatic checks:** exact-SHA CI, QA and Pages have not run for this commit yet; no success is claimed. Local dependency-backed test execution was not available in this run.
 - **Known limits:** 10,000 yield-group is a defensive structural cap; the 1 MiB file ceiling can dominate before a valid CSV reaches that count. UI/browser adapter and specialist-owned performance files were not changed. Viewport p95/memory, supplier yield, nesting and physical CNC/workshop acceptance remain unverified.
 - **Next:** verify exact-SHA CI/QA/Pages, then record their run IDs and final commit SHA; next domain slice DOM-324 targets exporter-side byte-ceiling behavior.
+
+## 2 Aralık 2026 14:36 TRT — DOM-323 assertion correction (exact-SHA Actions pending)
+
+- **Correction commit:** SHA will be recorded after the commit is created.
+- **Changed files:** `domain/production/projectQuoteRevisionComparisonCsv.test.mjs`, `AI_COORDINATION.md`, `PRODUCT_ROADMAP.md`, `AI_PROGRESS.md`.
+- **Fix:** at exactly 1 MiB, assert the parser's missing fixed-row diagnostic, while separately asserting that the 1 MiB byte-limit diagnostic is absent. The 1-byte-over case still must return the byte-limit diagnostic.
+- **Automatic checks:** correction-SHA CI/QA/Pages pending; no success is claimed.
+- **Next:** inspect exact-SHA Actions and only then close DOM-323.

@@ -5950,7 +5950,7 @@ Sonraki küçük görevler:
 
 ## DOM-323 — CSV v5 çoklu grup sırası ve parser sınırları
 
-**Durum:** IMPLEMENTED — exact-SHA CI/QA/Pages doğrulaması bekleniyor.
+**Durum:** CORRECTION IN PROGRESS — initial CI SUCCESS; QA detected one assertion expecting the wrong diagnostic at exactly 1 MiB; Pages deploy was correctly skipped.
 
 - Farklı malzemeler ve aynı malzemenin 8 mm / 16 mm gibi ayrı kalınlık grupları için yield-group satırlarının kanonik materialId + sayısal kalınlık sırasını koruyan round-trip testi eklendi.
 - CSV line satırlarının tamamı yield-group satırlarından önce kalmalı; tekrar export aynı byte dizisini üretmeli.
