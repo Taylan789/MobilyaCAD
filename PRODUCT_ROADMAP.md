@@ -24,7 +24,7 @@ Temel ilke: ekrandaki model, hesaplama motoru, kesim listesi ve dışa aktarıla
 | Malzeme kataloğu | UI CRUD; mobilya varsayılan materialId ve çekmece grubunda varsayılan + dört panel grubu override; domain gövde/kitaplık motorları altı gövde panel grubu için malzeme override'ını doğrular | Gövde panel override'ları henüz frontend JSON v1/CSV ve UI akışına bağlanmadı; fiyat, tedarikçi ve fire henüz yok |
 | Proje dosyası | Yerel JSON v1 indirme/yükleme; saf serializer/parser; round-trip ve eski v1 uyumluluk; JSON v2 envelope domain quoteRevisionHistory read/append/import, bilinmeyen metadata korunumu ve legacy history append/restore regresyonları (DOM-194 verified) | Editör startup/new/save/open entegrasyonu UI-owned INT-003; şema migrasyonu, otomatik kayıt ve kurtarma yok |
 | Teklif/maliyet | Kullanıcı fiyat tablosu malzeme tüketimini materialId + m2, donanımı hardwareId + özgün BOM birimi, kenar bandını edgeBandingId + açık mm/m birimi ile fiyatlandırır; hardware BOM üretici/katalog referansı `hardwareSourceReferences` alanında, donanım fiyat satırının isteğe bağlı `sourceReference` değeri ise exact hardware cost line ve revision cost-line snapshot'ta ayrı izlenir; kullanıcı girdili işçilik/operasyon tarifesi, tek para birimli birleşik teklif ve tarihli fiyat/tarife katalog snapshot'ı, opt-in net-consumption verim fiyatlaması ve nested material-cost-basis snapshot v3 ile revision doğrulaması vardır | Eksik donanım fiyatı teklif snapshot'ını bloklar; fiyat, para birimi veya kaynak referansı varsayılmaz. Frontend/UI ve JSON v1/CSV kalıcı revizyon geçmişi entegrasyonu ayrı sahibindedir; vergi, kur, iskonto, otomatik fire/kâr yüzdesi ve üretim onayı yok |
-| Test/CI | OPS-001 first repair `ebf9d4cebbf366f0d2101ac7e9109cf5e54b0e4b`: CI [#46934009454](https://github.com/Taylan789/MobilyaCAD/actions/runs/46934009454) SUCCESS; QA [#46934009463](https://github.com/Taylan789/MobilyaCAD/actions/runs/46934009463) SUCCESS (deployment contract 2/2, frontend/domain suites, strict domain TS, lint, production build and production audit all passed) | Pages [#46934009455](https://github.com/Taylan789/MobilyaCAD/actions/runs/46934009455) build SUCCESS; verify remains in progress because Actions run-list endpoint returned no exact-SHA rows. Commit-specific Check Runs API exposes CI/QA SUCCESS; second OPS-001 fix uses that endpoint. No deployment claimed; last verified site SHA `636fdc02f380479a9150254bf4d921d97601166f`. Vite chunk warning and viewport p95/memory NOT MEASURED; CNC acceptance human-only. |
+| Test/CI | Final exact-SHA payload `d62af65cb26fc294801df945bcce38eadc0ef686`: CI [#46934274855](https://github.com/Taylan789/MobilyaCAD/actions/runs/46934274855) SUCCESS; QA [#46934274834](https://github.com/Taylan789/MobilyaCAD/actions/runs/46934274834) SUCCESS (715/715 frontend + 1054/1054 shared-domain; deployment contract 2/2; strict domain TS; lint 36 warnings / 0 errors; production build; production audit 0 vulnerabilities); Pages [#46934274833](https://github.com/Taylan789/MobilyaCAD/actions/runs/46934274833) SUCCESS | Deployment log confirms `pages_build_version=d62af65cb26fc294801df945bcce38eadc0ef686` at https://taylan789.github.io/MobilyaCAD/. Vite chunk-size warning remains; viewport p95/memory NOT MEASURED; CNC/workshop acceptance remains human validation. |
 
 ### Bilinen mimari ve veri boşlukları
 
@@ -795,16 +795,16 @@ The Integration/Performance workflow job remains disabled and no specialist bran
 - Code [7205c95d](https://github.com/Taylan789/MobilyaCAD/commit/7205c95d6b583cceffc7398085a29e413dd70917); CI [#44806905679](https://github.com/Taylan789/MobilyaCAD/actions/runs/44806905679), QA [#44806905649](https://github.com/Taylan789/MobilyaCAD/actions/runs/44806905649), Pages [#44806905713](https://github.com/Taylan789/MobilyaCAD/actions/runs/44806905713) all succeeded. QA: 127 frontend and 582 domain tests, type-check, lint, build and production audit 0 vulnerabilities.
 - No production calculation code or frontend files changed; material catalog ID is not yet carried in quote line-source metadata and is DOM-078.
 
-## OPS-001 — Exact-SHA test-site deployment gate (REOPENED — check-run API required)
+## OPS-001 — Exact-SHA test-site deployment gate (VERIFIED AND DEPLOYED)
 
-- The original gate correctly blocked deployment when QA failed, but the positive path exposed an Actions run-list discovery gap.
-- On 2 December 2026, CI [#46924315725](https://github.com/Taylan789/MobilyaCAD/actions/runs/46924315725) and QA [#46924315744](https://github.com/Taylan789/MobilyaCAD/actions/runs/46924315744) succeeded for `3f4df013cf146bc790d9f756240f6d1b84e919e2`, yet Pages [#46924315719](https://github.com/Taylan789/MobilyaCAD/actions/runs/46924315719) timed out waiting for CI. The first repair on `ebf9d4cebbf366f0d2101ac7e9109cf5e54b0e4b` changed to a branch-scoped Actions run list, but that endpoint still returned no exact-SHA rows while the commit-specific Check Runs API exposed CI and QA; Pages [#46934009455](https://github.com/Taylan789/MobilyaCAD/actions/runs/46934009455) remains waiting.
-- The current implementation switches to `GET /commits/{sha}/check-runs`, matches the expected CI/QA check names and exact SHA, then follows each `details_url` to the underlying workflow run and verifies workflow ID, branch and `push` event. It requires both check and workflow-run conclusions to be `success`.
-- All three Pages jobs retain a job-level `refs/heads/dev/github-work` guard, including manual dispatch; QA includes source-contract regressions for this restriction and exact-SHA run validation.
-- Last verified test-site payload remains `636fdc02f380479a9150254bf4d921d97601166f` at https://taylan789.github.io/MobilyaCAD/.
-- Acceptance: exact-SHA CI + QA both succeed; Pages deploy succeeds and its log reports `pages_build_version` equal to the pushed SHA; dispatch from any other ref skips all jobs; failed/missing CI or QA never reaches deploy.
-- Risk: the gate depends on stable CI/QA check-run names and their details URLs; workflow ID validation prevents a similarly named check from being accepted. If job names change, update the contract test and gate together.
-- Next: verify OPS-001 on the exact-SHA Pages run, then resume DOM-329 JSON byte-guard inventory. UI INT-003, specialist INT-002/PERF-001 and read-only QA-003 remain separately owned.
+- The original Actions run-list lookup missed an exact-SHA CI run and blocked a valid deployment; a branch-scoped run-list fallback also returned no exact-SHA rows. Both attempts were kept fail-closed and were not deployed.
+- Final fix [d62af65cb26fc294801df945bcce38eadc0ef686](https://github.com/Taylan789/MobilyaCAD/commit/d62af65cb26fc294801df945bcce38eadc0ef686) reads commit-specific Check Runs, matches the expected CI/QA check names and exact SHA, follows each details URL to its workflow run, and verifies workflow ID, branch and push event. Both check and workflow-run conclusions must be success.
+- QA source-contract tests verify the exact-SHA/check-run matching and all three Pages job guards. Build, verify and deploy run only on `refs/heads/dev/github-work`; manual dispatch from any other ref cannot publish.
+- Exact-SHA CI [#46934274855](https://github.com/Taylan789/MobilyaCAD/actions/runs/46934274855), QA [#46934274834](https://github.com/Taylan789/MobilyaCAD/actions/runs/46934274834) and Pages [#46934274833](https://github.com/Taylan789/MobilyaCAD/actions/runs/46934274833) all succeeded. QA: 715/715 frontend + 1054/1054 shared-domain tests; deployment contract 2/2; strict domain TypeScript; lint 36 warnings / 0 errors; production build; production-only audit 0 vulnerabilities.
+- Pages deployment log reports `pages_build_version=d62af65cb26fc294801df945bcce38eadc0ef686` and `Reported success!`; test site: https://taylan789.github.io/MobilyaCAD/.
+- Acceptance complete: exact-SHA CI and QA are required; the site only deploys the same SHA after both pass; non-dev refs are guarded; no failed or missing CI/QA result reaches deploy.
+- Remaining limits: check-run names and details URLs are a workflow contract and are covered by QA tests; viewport p95/memory remain NOT MEASURED; physical CNC/machine/workshop acceptance remains operator/manufacturer validation.
+- Next: DOM-329 — inventory remaining production JSON byte guards and optimize only verified full-buffer allocations. UI INT-003, specialist INT-002/PERF-001 and read-only QA-003 remain separately owned.
 
 ## DOM-078A — Panel material resource provenance (VERIFIED)
 
@@ -6074,7 +6074,7 @@ Sonraki küçük görevler:
 
 ## DOM-328 — Allocation-free UTF-8 byte guards for quote comparison JSON
 
-**Status:** IMPLEMENTATION COMMITTED — exact-SHA CI/QA/Pages verification pending.
+**Status:** VERIFIED AND DEPLOYED — implementation commit `3f4df013cf146bc790d9f756240f6d1b84e919e2`; final test-site payload `d62af65cb26fc294801df945bcce38eadc0ef686`. Exact-SHA CI [#46934274855](https://github.com/Taylan789/MobilyaCAD/actions/runs/46934274855), QA [#46934274834](https://github.com/Taylan789/MobilyaCAD/actions/runs/46934274834) and Pages [#46934274833](https://github.com/Taylan789/MobilyaCAD/actions/runs/46934274833) all SUCCESS; Pages log confirms exact `pages_build_version`.
 
 - Replaces the serializer and parser's full `TextEncoder().encode(...)` byte-array allocations with a bounded, allocation-free UTF-8 byte counter.
 - The counter matches TextEncoder byte semantics for ASCII, two-byte BMP characters, three-byte BMP characters, valid surrogate pairs (four bytes), and isolated surrogates (replacement character, three bytes).
@@ -6091,14 +6091,9 @@ Sonraki küçük görevler:
 - Human validation: CNC standards, nesting/kerf and physical workshop acceptance remain separate operator/manufacturer checks.
 
 **Sonraki küçük görevler**
-1. OPS-001 — exact-SHA Pages gate positive-path verification and dev-only dispatch guard.
-2. DOM-329 — inventory remaining production JSON byte guards and optimize only verified full-buffer allocations.
-3. INT-003 (UI-owned) — project JSON v2 editor startup/new/save/open lifecycle integration.
-4. INT-002 / PERF-001 (specialist-owned) — browser CSV/JSON adapter round-trip and repeatable viewport p95/scene-update/memory baseline.
-5. QA-003 (read-only) — exact-SHA export/import reconciliation after specialist adapter evidence.
-
-Physical CNC/machine/workshop acceptance remains an operator/manufacturer validation prerequisite; no production-ready claim is made. — inventory other production JSON import/export byte guards and remove only verified full-buffer allocations, preserving each format's existing byte/depth and diagnostic contract.
-2. INT-003 (UI-owned) — complete project JSON v2 envelope lifecycle integration only after the frontend owner resolves App.tsx ownership.
-3. INT-002 / PERF-001 (specialist-owned) — browser CSV/JSON adapter round-trip and repeatable viewport p95/scene-update/memory baseline; the specialist job remains disabled and no specialist branch is present.
+1. DOM-329 — inventory remaining production JSON byte guards and optimize only verified full-buffer allocations, preserving each format's existing size/depth and diagnostic contract.
+2. INT-003 (UI-owned) — complete project JSON v2 envelope editor startup/new/save/open lifecycle integration after the frontend owner resolves App.tsx ownership.
+3. INT-002 / PERF-001 (specialist-owned) — browser CSV/JSON adapter round-trip and repeatable viewport p95/scene-update/memory baseline.
 4. QA-003 (read-only) — exact-SHA export/import reconciliation after specialist adapter evidence.
-5. Physical CNC/machine/workshop acceptance — require manufacturer standards and operator validation; no production-ready claim before that.
+
+Physical CNC/machine/workshop acceptance remains an operator/manufacturer validation prerequisite; no production-ready claim is made.
