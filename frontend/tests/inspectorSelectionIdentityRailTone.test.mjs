@@ -29,3 +29,9 @@ test("selection identity preserves reduced-motion and operating-system high-cont
   assert.match(styles, /background: Canvas !important/);
   assert.match(styles, /border-left-color: Highlight !important/);
 });
+
+
+test("the icon well and live geometry marker retain separate identity slots", () => {
+  assert.match(styles, /\.cad-selected-object-icon[\s\S]*?background: rgba\(126, 166, 191, \.12\) !important/);
+  assert.match(styles, /\.cad-part-live-indicator \{[\s\S]*?grid-column: 3/);
+});
