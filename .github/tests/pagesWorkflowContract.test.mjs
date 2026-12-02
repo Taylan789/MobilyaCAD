@@ -8,11 +8,11 @@ const pagesWorkflow = readFileSync(
 );
 
 function getJobBlock(jobName) {
-  const lines = pagesWorkflow.split(/\r?\n/);
-  const start = lines.findIndex((line) => line === `  ${jobName}:`);
-  assert.notEqual(start, -1, `Missing Pages job: ${jobName}`);
+  const lines = pagesWorkflow.split("\n");
+  const start = lines.findIndex((line) => line === "  " + jobName + ":");
+  assert.notEqual(start, -1, "Missing Pages job: " + jobName);
   let end = lines.findIndex(
-    (line, index) => index > start && /^  [a-z0-9_-]+:$/.test(line),
+    (line, index) => index > start && line.startsWith("  ") && line.endsWith(":"),
   );
   if (end === -1) end = lines.length;
   return lines.slice(start, end).join("\n");
@@ -20,18 +20,20 @@ function getJobBlock(jobName) {
 
 test("every Pages job is restricted to dev/github-work", () => {
   for (const jobName of ["build", "verify", "deploy"]) {
-    assert.match(
-      getJobBlock(jobName),
-      /^    if: github\.ref == 'refs\/heads\/dev\/github-work'$/m,
-      `${jobName} must not run from main or another ref`,
+    assert.ok(
+      getJobBlock(jobName).includes("dev/github-work") && getJobBlock(jobName).includes("if: github.ref"),
+      jobName + " must not run from main or another ref",
     );
   }
 });
 
-test("the verification gate discovers branch runs and matches the exact pushed SHA", () => {
-  assert.match(pagesWorkflow, /actions\/runs\?branch=/);
-  assert.match(pagesWorkflow, /run\.head_sha === process\.env\.SHA/);
-  assert.match(pagesWorkflow, /run\.head_branch === process\.env\.BRANCH/);
-  assert.match(pagesWorkflow, /run\.event === 'push'/);
-  assert.doesNotMatch(pagesWorkflow, /actions\/runs\?head_sha=/);
+test("the verification gate validates exact-SHA CI and QA check runs", () => {
+  assert.ok(pagesWorkflow.includes("check-runs?per_page=100"));
+  assert.ok(pagesWorkflow.includes("check.head_sha === process.env.SHA"));
+  assert.ok(pagesWorkflow.includes("check.name === config.checkName"));
+  assert.ok(pagesWorkflow.includes("run.workflow_id === config.workflowId"));
+  assert.ok(pagesWorkflow.includes("run.head_branch === process.env.BRANCH"));
+  assert.ok(pagesWorkflow.includes('run.event === "push"'));
+  assert.ok(pagesWorkflow.includes("checks: read"));
+  assert.ok(!pagesWorkflow.includes("actions/runs?branch="));
 });

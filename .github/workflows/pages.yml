@@ -9,6 +9,7 @@ on:
 permissions:
   contents: read
   actions: read
+  checks: read
   pages: write
   id-token: write
 
@@ -55,6 +56,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       actions: read
+      checks: read
     steps:
       - name: Wait for exact-commit CI and QA
         env:
@@ -64,54 +66,96 @@ jobs:
           BRANCH: ${{ github.ref_name }}
         run: |
           node <<'NODE'
-          const required = { CI: 417991874, QA: 419079561 };
+          const required = {
+            CI: { workflowId: 417991874, checkName: "Frontend build and lint" },
+            QA: { workflowId: 419079561, checkName: "QA checks" },
+          };
           const deadline = Date.now() + 20 * 60 * 1000;
-          const passed = new Map()
-          async function fetchRuns() {
-            const url = 'https://api.github.com/repos/' + process.env.REPOSITORY + '/actions/runs?branch=' + encodeURIComponent(process.env.BRANCH) + '&per_page=100'
-            const response = await fetch(url, {
-              headers: { authorization: 'Bearer ' + process.env.GH_TOKEN, accept: 'application/vnd.github+json' }
-            })
+          const passed = new Map();
+          const headers = {
+            authorization: "Bearer " + process.env.GH_TOKEN,
+            accept: "application/vnd.github+json",
+          };
+          if (process.env.BRANCH !== "dev/github-work") {
+            console.error("Refusing Pages deployment from " + process.env.BRANCH);
+            process.exit(1);
+          }
+          async function fetchExactShaCheckRuns() {
+            const url = "https://api.github.com/repos/" + process.env.REPOSITORY +
+              "/commits/" + process.env.SHA + "/check-runs?per_page=100";
+            const response = await fetch(url, { headers });
             if (!response.ok) {
-              console.error('Actions API error: ' + response.status + ' ' + response.statusText)
-              process.exit(1)
+              console.error("Check Runs API error: " + response.status + " " + response.statusText);
+              process.exit(1);
             }
-            const payload = await response.json()
-            return Array.isArray(payload.workflow_runs) ? payload.workflow_runs : []
+            const payload = await response.json();
+            return Array.isArray(payload.check_runs) ? payload.check_runs : [];
+          }
+          async function fetchWorkflowRun(checkRun) {
+            const suffix = (checkRun.details_url || "").split("/actions/runs/")[1];
+            const runId = suffix ? suffix.split("/")[0] : "";
+            if (!Number.isSafeInteger(Number(runId)) || Number(runId) <= 0) return null;
+            const url = "https://api.github.com/repos/" + process.env.REPOSITORY + "/actions/runs/" + runId;
+            const response = await fetch(url, { headers });
+            if (!response.ok) {
+              if (response.status === 404) return null;
+              console.error("Workflow run API error: " + response.status + " " + response.statusText);
+              process.exit(1);
+            }
+            return await response.json();
           }
           while (true) {
-            const runs = await fetchRuns()
-            for (const [name, workflowId] of Object.entries(required)) {
-              const matches = runs.filter(run => run.workflow_id === workflowId && run.head_sha === process.env.SHA && run.head_branch === process.env.BRANCH && run.event === 'push')
-              matches.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || b.run_number - a.run_number)
-              const latest = matches[0]
-              if (!latest) {
-                passed.delete(name)
-                const recent = runs.filter(run => run.workflow_id === workflowId).slice(0, 3).map(run => run.head_sha + '/' + run.event + '/' + run.status).join(', ')
-                console.log(name + ': waiting for exact-SHA workflow run; recent branch runs: ' + (recent || 'none'))
-                continue
-              }
-              if (latest.status === 'completed') {
-                if (latest.conclusion !== 'success') {
-                  console.error(name + ' failed for ' + process.env.SHA + ': ' + latest.conclusion + ' (' + latest.html_url + ')')
-                  process.exit(1)
+            const checkRuns = await fetchExactShaCheckRuns();
+            for (const [name, config] of Object.entries(required)) {
+              const candidates = checkRuns.filter((check) =>
+                check.name === config.checkName &&
+                check.head_sha === process.env.SHA &&
+                check.app?.slug === "github-actions",
+              ).sort((a, b) =>
+                Date.parse(b.started_at || b.completed_at || "1970-01-01T00:00:00Z") -
+                Date.parse(a.started_at || a.completed_at || "1970-01-01T00:00:00Z"),
+              );
+              let matched = null;
+              for (const check of candidates) {
+                const run = await fetchWorkflowRun(check);
+                if (run &&
+                  run.workflow_id === config.workflowId &&
+                  run.head_sha === process.env.SHA &&
+                  run.head_branch === process.env.BRANCH &&
+                  run.event === "push") {
+                  matched = { check, run };
+                  break;
                 }
-                passed.set(name, latest.html_url)
-                console.log(name + ' success: ' + latest.html_url)
+              }
+              if (!matched) {
+                passed.delete(name);
+                const recent = candidates.slice(0, 3).map((check) => check.head_sha + "/" + check.status + "/" + check.conclusion).join(", ");
+                console.log(name + ": waiting for exact-SHA check run; candidates: " + (recent || "none"));
+                continue;
+              }
+              const check = matched.check;
+              const run = matched.run;
+              if (run.status === "completed" && check.status === "completed") {
+                if (run.conclusion !== "success" || check.conclusion !== "success") {
+                  console.error(name + " failed for " + process.env.SHA + ": run=" + run.conclusion + ", check=" + check.conclusion + " (" + run.html_url + ")");
+                  process.exit(1);
+                }
+                passed.set(name, run.html_url);
+                console.log(name + " success: " + run.html_url);
               } else {
-                passed.delete(name)
-                console.log(name + ' status ' + latest.status + ': waiting')
+                passed.delete(name);
+                console.log(name + " status " + run.status + " / check " + check.status + ": waiting");
               }
             }
             if (passed.size === Object.keys(required).length) {
-              console.log('Exact commit passed CI and QA. Deployment may proceed.')
-              break
+              console.log("Exact commit passed CI and QA. Deployment may proceed.");
+              break;
             }
             if (Date.now() >= deadline) {
-              console.error('Timed out waiting for same-SHA CI and QA; deployment is blocked.')
-              process.exit(1)
+              console.error("Timed out waiting for same-SHA CI and QA; deployment is blocked.");
+              process.exit(1);
             }
-            await new Promise(resolve => setTimeout(resolve, 30000))
+            await new Promise((resolve) => setTimeout(resolve, 30000));
           }
           NODE
 
