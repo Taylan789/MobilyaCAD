@@ -13,6 +13,7 @@ import {
 } from "./projectQuoteRevision.ts";
 import {
   parseProjectQuoteRevisionComparisonFile,
+  PROJECT_QUOTE_REVISION_COMPARISON_FILE_TYPE,
   serializeProjectQuoteRevisionComparisonFile
 } from "./projectQuoteRevisionComparisonFile.ts";
 import {
@@ -108,6 +109,14 @@ function createYieldQuoteSnapshot(groups, yieldInputs, sourceTask = "dom-282") {
     materialYieldInputs: yieldInputs
   }, sourceTask);
   assert.equal(snapshot.materialCostBasis?.schemaVersion, 3);
+  return snapshot;
+}
+
+function createLegacyYieldQuoteSnapshot(groups, yieldInputs, sourceTask = "dom-320") {
+  const snapshot = structuredClone(createYieldQuoteSnapshot(groups, yieldInputs, sourceTask));
+  const materialYield = snapshot.materialCostBasis.materialYield;
+  materialYield.schemaVersion = 1;
+  for (const line of materialYield.summary.lines) delete line.totalQuantity;
   return snapshot;
 }
 
@@ -269,10 +278,26 @@ test("DOM-282: yield quote comparisons use stable material/thickness order and p
   assert.deepEqual([...toSet].filter(key => !fromSet.has(key)), ["birch@15"]);
   assert.deepEqual(from.inputs.map(input => input.yieldPercent), [80, 70, 75]);
   assert.deepEqual(to.inputs.map(input => input.yieldPercent), [82, 65, 72]);
+  assert.deepEqual(
+    comparison.materialYieldComparison.groupChanges.map(change => [change.type, change.groupId]),
+    [
+      ["changed", "a-mdf@8"],
+      ["added", "birch@15"],
+      ["removed", "z-mdf@8"],
+      ["changed", "z-mdf@18"]
+    ]
+  );
+  assert.ok(comparison.materialYieldComparison.groupChanges[0].changedFields.includes("yieldPercent"));
+  assert.equal(typeof comparison.materialYieldComparison.groupChanges[0].totalQuantityDelta, "number");
+  assert.deepEqual(comparison.materialYieldComparison.groupChanges[1].changedFields, []);
+  assert.equal(comparison.materialYieldComparison.groupChanges[1].totalQuantityDelta, null);
+  assert.deepEqual(comparison.materialYieldComparison.groupChanges[2].changedFields, []);
+  assert.equal(comparison.materialYieldComparison.groupChanges[2].totalQuantityDelta, null);
 
   const serialized = serializeProjectQuoteRevisionComparisonFile(comparisonResult);
   assert.equal(serialized.status, "ready", serialized.diagnostics.join("; "));
   assert.ok(serialized.json);
+  assert.equal(JSON.parse(serialized.json).schemaVersion, 6);
   const parsed = parseProjectQuoteRevisionComparisonFile(serialized.json);
   assert.equal(parsed.status, "ready", parsed.diagnostics.join("; "));
   assert.deepEqual(parsed.comparison, comparison);
@@ -282,6 +307,12 @@ test("DOM-282: yield quote comparisons use stable material/thickness order and p
   const blockedHistory = compareProjectQuoteRevisions(tamperedHistory, "dom-282-r1", "dom-282-r2");
   assert.equal(blockedHistory.status, "blocked");
   assert.equal(blockedHistory.comparison, null);
+
+  const tamperedGroupChanges = JSON.parse(serialized.json);
+  tamperedGroupChanges.comparison.materialYieldComparison.groupChanges[0].totalQuantityDelta += 1;
+  const blockedGroupChanges = parseProjectQuoteRevisionComparisonFile(JSON.stringify(tamperedGroupChanges));
+  assert.equal(blockedGroupChanges.status, "blocked");
+  assert.equal(blockedGroupChanges.comparison, null);
 
   const tamperedFile = JSON.parse(serialized.json);
   tamperedFile.comparison.materialYieldComparison.from.materialYield.inputs.reverse();
@@ -1247,4 +1278,78 @@ test("DOM-287: restored project-v2 history rejects duplicate and malformed yield
   assert.deepEqual(sourceIntegrityAfter.audit, sourceIntegrityBefore.audit);
   assert.ok(Object.isFrozen(restored.history));
   assert.ok(Object.isFrozen(restored.history.revisions[0].pricingSnapshot));
+});
+
+
+test("DOM-320: quote comparison reports stable yield-group deltas and never invents legacy v1 quantity", () => {
+  const groups = [{
+    furnitureId: "dom-320-shared-cabinet",
+    materialId: "mdf-18",
+    material: "MDF Lam 18",
+    thicknessMm: 18
+  }];
+  const legacySnapshot = createLegacyYieldQuoteSnapshot(groups, [
+    { materialId: "mdf-18", thicknessMm: 18, yieldPercent: 80 }
+  ]);
+  const currentSnapshot = createYieldQuoteSnapshot(groups, [
+    { materialId: "mdf-18", thicknessMm: 18, yieldPercent: 75 }
+  ]);
+
+  const first = appendProjectQuoteRevision({
+    schemaVersion: 1,
+    projectId: "dom-320-project",
+    revisions: []
+  }, {
+    revisionId: "dom-320-r1",
+    createdAt: "2026-12-02T08:00:00Z",
+    pricingSnapshot: legacySnapshot
+  });
+  assert.equal(first.status, "ready", first.diagnostics.join("; "));
+  const second = appendProjectQuoteRevision(first.history, {
+    revisionId: "dom-320-r2",
+    createdAt: "2026-12-02T09:00:00Z",
+    pricingSnapshot: currentSnapshot
+  });
+  assert.equal(second.status, "ready", second.diagnostics.join("; "));
+
+  const compared = compareProjectQuoteRevisions(second.history, "dom-320-r1", "dom-320-r2");
+  assert.equal(compared.status, "ready", compared.diagnostics.join("; "));
+  const groupChange = compared.comparison.materialYieldComparison.groupChanges.find(
+    change => change.groupId === "mdf-18@18"
+  );
+  assert.ok(groupChange);
+  assert.equal(groupChange.type, "changed");
+  assert.ok(groupChange.changedFields.includes("yieldPercent"));
+  assert.ok(groupChange.changedFields.includes("totalQuantityAvailability"));
+  assert.ok(!groupChange.changedFields.includes("totalQuantity"));
+  assert.equal(groupChange.totalQuantityDelta, null);
+  assert.equal(Object.hasOwn(groupChange.from, "totalQuantity"), false);
+  assert.equal(Object.hasOwn(groupChange.to, "totalQuantity"), true);
+
+  const serialized = serializeProjectQuoteRevisionComparisonFile(compared);
+  assert.equal(serialized.status, "ready", serialized.diagnostics.join("; "));
+  const envelope = JSON.parse(serialized.json);
+  assert.equal(envelope.schemaVersion, 6);
+  const parsed = parseProjectQuoteRevisionComparisonFile(serialized.json);
+  assert.equal(parsed.status, "ready", parsed.diagnostics.join("; "));
+  assert.deepEqual(parsed.comparison, compared.comparison);
+
+  const tampered = JSON.parse(serialized.json);
+  tampered.comparison.materialYieldComparison.groupChanges[0].totalQuantityDelta = 0;
+  const blocked = parseProjectQuoteRevisionComparisonFile(JSON.stringify(tampered));
+  assert.equal(blocked.status, "blocked");
+  assert.equal(blocked.file, null);
+  assert.equal(blocked.comparison, null);
+
+  const legacyComparison = structuredClone(compared.comparison);
+  delete legacyComparison.materialYieldComparison.groupChanges;
+  const legacyFile = JSON.stringify({
+    fileType: PROJECT_QUOTE_REVISION_COMPARISON_FILE_TYPE,
+    schemaVersion: 5,
+    comparison: legacyComparison
+  });
+  const legacyParsed = parseProjectQuoteRevisionComparisonFile(legacyFile);
+  assert.equal(legacyParsed.status, "ready", legacyParsed.diagnostics.join("; "));
+  assert.equal(legacyParsed.file.schemaVersion, 5);
+  assert.equal(legacyParsed.comparison.materialYieldComparison.groupChanges, undefined);
 });

@@ -1523,10 +1523,37 @@ export interface ProjectQuoteRevisionMaterialYieldBasisSnapshot {
   materialYield: DeepReadonly<ProjectQuoteMaterialYieldSnapshot> | null;
 }
 
+export type ProjectQuoteRevisionMaterialYieldGroupChangedField =
+  | "material"
+  | "partIds"
+  | "netAreaM2"
+  | "yieldPercent"
+  | "grossAreaM2"
+  | "wasteAreaM2"
+  | "totalQuantity"
+  | "totalQuantityAvailability";
+
+export type ProjectQuoteRevisionMaterialYieldGroupLineSnapshot =
+  DeepReadonly<ProjectQuoteMaterialYieldSnapshot["summary"]["lines"][number]>;
+
+export interface ProjectQuoteRevisionMaterialYieldGroupChange {
+  type: "added" | "removed" | "changed";
+  /** Stable materialId + thickness identity; thickness is expressed in mm. */
+  groupId: string;
+  from: ProjectQuoteRevisionMaterialYieldGroupLineSnapshot | null;
+  to: ProjectQuoteRevisionMaterialYieldGroupLineSnapshot | null;
+  /** Canonical field order; quantity availability is distinct from a numeric quantity change. */
+  changedFields: readonly ProjectQuoteRevisionMaterialYieldGroupChangedField[];
+  /** null means an endpoint is absent or at least one legacy v1 endpoint has unknown quantity. */
+  totalQuantityDelta: number | null;
+}
+
 export interface ProjectQuoteRevisionMaterialYieldComparison {
   /** null means the revision has no material cost-basis snapshot. */
   from: DeepReadonly<ProjectQuoteRevisionMaterialYieldBasisSnapshot> | null;
   to: DeepReadonly<ProjectQuoteRevisionMaterialYieldBasisSnapshot> | null;
+  /** Present on newly generated comparisons; absent only on legacy comparison JSON v5. */
+  groupChanges?: readonly DeepReadonly<ProjectQuoteRevisionMaterialYieldGroupChange>[];
 }
 
 export interface ProjectQuoteRevisionComparison {
@@ -1729,6 +1756,97 @@ function revisionMaterialYieldBasisSnapshot(
   };
 }
 
+/**
+ * Produces deterministic material/thickness yield-group changes from validated endpoints.
+ * Legacy nested v1 quantities remain absent: a numeric delta is returned only when both
+ * matching endpoint groups carry explicit v2 totalQuantity provenance.
+ */
+export function compareProjectQuoteRevisionMaterialYieldGroups(
+  from: ProjectQuoteRevisionMaterialYieldBasisSnapshot | null,
+  to: ProjectQuoteRevisionMaterialYieldBasisSnapshot | null
+): ProjectQuoteRevisionMaterialYieldGroupChange[] {
+  const fromLines = from?.materialYield?.summary.lines ?? [];
+  const toLines = to?.materialYield?.summary.lines ?? [];
+  const groupKey = (line: ProjectQuoteRevisionMaterialYieldGroupLineSnapshot): string =>
+    JSON.stringify([line.materialId, Math.round(line.thicknessMm * 10)]);
+  const fromByKey = new Map<string, ProjectQuoteRevisionMaterialYieldGroupLineSnapshot>();
+  const toByKey = new Map<string, ProjectQuoteRevisionMaterialYieldGroupLineSnapshot>();
+  for (const line of fromLines) fromByKey.set(groupKey(line), line);
+  for (const line of toLines) toByKey.set(groupKey(line), line);
+
+  const keys = [...new Set([...fromByKey.keys(), ...toByKey.keys()])];
+  keys.sort((leftKey, rightKey) => {
+    const left = fromByKey.get(leftKey) ?? toByKey.get(leftKey)!;
+    const right = fromByKey.get(rightKey) ?? toByKey.get(rightKey)!;
+    if (left.materialId !== right.materialId) return left.materialId < right.materialId ? -1 : 1;
+    return left.thicknessMm - right.thicknessMm;
+  });
+
+  const changes: ProjectQuoteRevisionMaterialYieldGroupChange[] = [];
+  for (const key of keys) {
+    const fromLine = fromByKey.get(key) ?? null;
+    const toLine = toByKey.get(key) ?? null;
+    const identityLine = fromLine ?? toLine!;
+    const groupId = identityLine.materialId + "@" + String(Math.round(identityLine.thicknessMm * 10) / 10);
+
+    if (fromLine === null) {
+      changes.push({
+        type: "added",
+        groupId,
+        from: null,
+        to: toLine,
+        changedFields: [],
+        totalQuantityDelta: null
+      });
+      continue;
+    }
+    if (toLine === null) {
+      changes.push({
+        type: "removed",
+        groupId,
+        from: fromLine,
+        to: null,
+        changedFields: [],
+        totalQuantityDelta: null
+      });
+      continue;
+    }
+
+    const changedFields: ProjectQuoteRevisionMaterialYieldGroupChangedField[] = [];
+    if (fromLine.material !== toLine.material) changedFields.push("material");
+    if (
+      fromLine.partIds.length !== toLine.partIds.length ||
+      fromLine.partIds.some((partId, index) => partId !== toLine.partIds[index])
+    ) changedFields.push("partIds");
+    if (fromLine.netAreaM2 !== toLine.netAreaM2) changedFields.push("netAreaM2");
+    if (fromLine.yieldPercent !== toLine.yieldPercent) changedFields.push("yieldPercent");
+    if (fromLine.grossAreaM2 !== toLine.grossAreaM2) changedFields.push("grossAreaM2");
+    if (fromLine.wasteAreaM2 !== toLine.wasteAreaM2) changedFields.push("wasteAreaM2");
+
+    const fromQuantityKnown = typeof fromLine.totalQuantity === "number";
+    const toQuantityKnown = typeof toLine.totalQuantity === "number";
+    if (fromQuantityKnown && toQuantityKnown && fromLine.totalQuantity !== toLine.totalQuantity) {
+      changedFields.push("totalQuantity");
+    } else if (fromQuantityKnown !== toQuantityKnown) {
+      changedFields.push("totalQuantityAvailability");
+    }
+
+    if (changedFields.length > 0) {
+      changes.push({
+        type: "changed",
+        groupId,
+        from: fromLine,
+        to: toLine,
+        changedFields,
+        totalQuantityDelta: fromQuantityKnown && toQuantityKnown
+          ? toLine.totalQuantity! - fromLine.totalQuantity!
+          : null
+      });
+    }
+  }
+  return changes;
+}
+
 function blockedComparison(message: string): ProjectQuoteRevisionComparisonResult {
   return deepFreeze({
     status: "blocked" as const,
@@ -1780,7 +1898,11 @@ export function compareProjectQuoteRevisions(
       (fromMaterialYieldBasis !== null && fromMaterialYieldBasis.materialYield !== null) ||
       (toMaterialYieldBasis !== null && toMaterialYieldBasis.materialYield !== null);
     const materialYieldComparison = hasMaterialYieldAssumption
-      ? { from: fromMaterialYieldBasis, to: toMaterialYieldBasis }
+      ? {
+          from: fromMaterialYieldBasis,
+          to: toMaterialYieldBasis,
+          groupChanges: compareProjectQuoteRevisionMaterialYieldGroups(fromMaterialYieldBasis, toMaterialYieldBasis)
+        }
       : undefined;
 
     let currencyCode: string;

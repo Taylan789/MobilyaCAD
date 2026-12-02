@@ -5862,8 +5862,36 @@ Sonraki küçük görevler:
 - İnsan doğrulaması: tedarikçi yield doğruluğu, levha optimizasyonu, CNC ve fiziksel atölye kabulü yapılmadı.
 
 **Sonraki küçük görevler**
-1. DOM-320 — quote comparison için material/thickness bazında açık yield-group added/removed/changed delta özeti; legacy v1 quantity unknown kalmalı.
+1. DOM-321 — standalone quote-history JSON import/export ve project-v2 restore sonrasında v6 yield-group added/removed/changed farklarını ve legacy v1 quantity unknown durumunu doğrula.
 2. INT-003 (UI-owned) — project JSON v2 envelope ile editor startup/new/save/open lifecycle.
 3. INT-002 (specialist-owned) — browser/CSV adapter round-trip, panel geometry ve quantity fidelity.
 4. PERF-001 (specialist-owned) — tekrarlanabilir viewport p95, scene-update ve memory baseline.
 5. QA-003 (read-only) — specialist evidence geldikten sonra exact-SHA adapter/export reconciliation.
+
+
+## DOM-320 — Teklif revizyonlarında malzeme/verim grubu delta özeti
+
+**Durum:** IMPLEMENTED — exact-SHA CI/QA/Pages verification pending.
+
+- `compareProjectQuoteRevisions`, her iki revizyondaki açık material-yield snapshot'larını `materialId + thicknessMm` anahtarıyla deterministik karşılaştırır; yeni/kaldırılan/değişen grupları sıralı olarak sunar.
+- Eşleşen gruplarda malzeme etiketi, Part kimlikleri, net/brüt/fire alanı ve yield yüzdesi değişiklikleri `changedFields` ile açıklanır.
+- `totalQuantityDelta` yalnızca iki endpoint de nested yield v2 adetini taşıyorsa hesaplanır. Legacy v1 tarafında adet bilinmiyor kalır; v1→v2 farkı `totalQuantityAvailability` olarak görünür ve numeric delta `null` olur.
+- Standalone comparison JSON v6 yeni fark listesini endpoint snapshot'larından yeniden hesaplayarak doğrular; v1-v5 dosyaları eski şekilleriyle parse edilmeye devam eder.
+
+**Kabul kriterleri:** deterministik materialId/numeric-thickness sırası; added/removed/changed sınıfları; changedFields sabit sırası; v2-v2 numeric quantity delta; v1-v2 unknown/null quantity; v1-v5 geriye uyumluluk; v6 round-trip ve tamper rejection; immutable history input.
+
+**10/10 checklist delta**
+- Güvenilirlik: karşılaştırma farkları doğrulanmış endpoint snapshot'larından yeniden hesaplanır; kullanıcı tarafından değiştirilmiş fark listesi reddedilir.
+- Üretim/maliyet: adet farkı yalnızca iki tarafta da açık v2 provenance varsa hesaplanır; legacy adet uydurulmaz, fiyat ve parasal toplamlar değişmez.
+- UX/CAD Core: additive `materialYieldComparison.groupChanges` sözleşmesi hazır; UI entegrasyonu yapılmadı ve UI sahibi alanına dokunulmadı.
+- Performans: yalnızca en fazla 10.000 malzeme/kalınlık grubunun deterministik map/sort karşılaştırması; viewport p95, scene-update ve bellek ölçümü hâlâ NOT MEASURED.
+- İnsan doğrulaması: tedarikçi yield doğruluğu, nesting, CNC/makine ve fiziksel atölye kabulü yapılmadı.
+
+**Sonraki küçük görevler**
+1. DOM-321 — standalone quote-history JSON export/import ve project-v2 restore sonrasında v6 yield-group farklarının deterministik kaldığını; v1 quantity'nin bilinmezliğini koruduğunu test et.
+2. INT-003 (UI-owned) — project JSON v2 envelope ile editor startup/new/save/open lifecycle.
+3. INT-002 (specialist-owned) — browser/CSV adapter round-trip, panel geometry ve quantity fidelity; adapter dosyalarına dokunma.
+4. PERF-001 (specialist-owned) — tekrarlanabilir viewport p95, scene-update ve memory baseline.
+5. QA-003 (read-only) — specialist evidence geldikten sonra exact-SHA adapter/export reconciliation.
+
+İnsan doğrulaması: gerçek tedarikçi verimi, levha optimizasyonu, CNC/makine standardı ve fiziksel atölye kabulü bu dilimde üretilmedi/doğrulanmadı.

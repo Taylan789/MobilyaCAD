@@ -2838,3 +2838,19 @@ Kaynak: `domain/production/projectMaterialYield.ts` ve `domain/production/projec
 - `compareProjectQuoteRevisions` remains the comparison contract for monetary and yield endpoints; its nested v1/v2 snapshots carry their exact endpoint data through quote-comparison JSON. `compareProjectQuoteRevisionSourceMaps` and the standalone source-map comparison JSON v1 remain provenance-only and intentionally do not include yield quantities or monetary deltas.
 - The source-map audit field is additive. No quote-history envelope, pricing snapshot, quote-comparison file or source-map comparison file version changes. No frontend, browser/CSV adapter, CNC or machine-specific output is changed.
 - UI handoff: render `materialYield` as a separate per-revision group summary. Show `totalQuantity` only when nested `schemaVersion === 2`; never label the aggregate as an individual Part quantity. UI save/open remains INT-003-owned and browser/CSV fidelity remains INT-002 specialist-owned.
+
+
+## DOM-320 — Teklif revizyonlarında malzeme/verim grubu farkları
+
+```ts
+compareProjectQuoteRevisions(history, fromRevisionId, toRevisionId)
+``` artık açık malzeme verim snapshot'ı bulunan karşılaştırmalarda `materialYieldComparison.groupChanges` alanını üretir.
+
+- Grup kimliği `materialId + thicknessMm` çiftidir; kalınlık mm cinsinden 0.1 mm hassasiyetle doğrulanmış endpoint snapshot'larından alınır.
+- Gruplar malzeme kimliği ve sayısal kalınlığa göre deterministik sıralanır. Her fark `added`, `removed` veya `changed` türünü; başlangıç/hedef satır snapshot'larını ve sabit sıradaki `changedFields` listesini taşır.
+- `totalQuantityDelta`, yalnızca iki eşleşen endpoint satırında da açık nested material-yield v2 `totalQuantity` değeri varsa sayısaldır. Legacy nested v1, eklenmiş veya kaldırılmış gruplar için değer `null` kalır.
+- Bir endpoint v1, diğeri v2 ise `totalQuantityAvailability` bilgi farkı olarak işaretlenir; eski revizyona adet yazılmaz ve sayısal adet farkı hesaplanmaz.
+- Standalone teklif karşılaştırma JSON v6 bu farkları saklar ve parser, gönderilen fark listesini doğrulanmış endpoint snapshot'larından yeniden hesaplayarak karşılaştırır. JSON v1-v5 eski şekilleriyle okunmaya devam eder; v5'te yalnızca `from`/`to` bulunur.
+- Bu alan parasal teklif farkı, tedarikçi verim doğruluğu, levha optimizasyonu, CNC veya üretim onayı değildir. Fiyat ve makine standardı tahmin edilmez.
+
+Frontend entegrasyon sözleşmesi: karşılaştırma paneli `materialYieldComparison.groupChanges` alanı varsa grup türünü, `groupId` değerini, `changedFields` listesini ve `totalQuantityDelta: null` durumunu açıkça gösterebilir. Legacy v5 dosyaları için bu alan bulunmayabilir; tüketici `from`/`to` endpoint'lerini kullanmaya devam etmelidir. UI/JSON project-file adapter dosyaları bu dilimde değiştirilmemiştir.

@@ -1,4 +1,5 @@
 import { preflightJsonDuplicateObjectKeys } from "./jsonDuplicateKeyPreflight.ts";
+import { compareProjectQuoteRevisionMaterialYieldGroups } from "./projectQuoteRevision.ts";
 import { calculateProjectCostLineTotalMinor } from "./projectCostSummary.ts";
 import type {
   ProjectQuoteCostCategory,
@@ -27,7 +28,7 @@ const PROJECT_QUOTE_REVISION_COMPARISON_JSON_SCAN_MAX_DEPTH = 64;
 
 export interface ProjectQuoteRevisionComparisonFile {
   fileType: typeof PROJECT_QUOTE_REVISION_COMPARISON_FILE_TYPE;
-  schemaVersion: 1 | 2 | 3 | 4 | 5;
+  schemaVersion: 1 | 2 | 3 | 4 | 5 | 6;
   comparison: ProjectQuoteRevisionComparison;
 }
 
@@ -1016,9 +1017,15 @@ function validateMaterialYieldBasisSnapshot(
   return { basis, materialCostBasisSchemaVersion, materialYield };
 }
 
-function validateMaterialYieldComparison(value: unknown): ProjectQuoteRevisionMaterialYieldComparison {
+function validateMaterialYieldComparison(
+  value: unknown,
+  allowGroupChanges = false
+): ProjectQuoteRevisionMaterialYieldComparison {
   if (!isRecord(value)) throw new Error("Teklif malzeme verim karşılaştırması geçerli bir nesne olmalıdır.");
-  requireExactKeys(value, materialYieldComparisonKeys, "Teklif malzeme verim karşılaştırması");
+  const keys = allowGroupChanges
+    ? new Set([...materialYieldComparisonKeys, "groupChanges"])
+    : materialYieldComparisonKeys;
+  requireExactKeys(value, keys, "Teklif malzeme verim karşılaştırması");
   const from = validateMaterialYieldBasisSnapshot(value.from, "Başlangıç malzeme verim temeli");
   const to = validateMaterialYieldBasisSnapshot(value.to, "Hedef malzeme verim temeli");
   const hasExplicitYield =
@@ -1027,7 +1034,14 @@ function validateMaterialYieldComparison(value: unknown): ProjectQuoteRevisionMa
   if (!hasExplicitYield) {
     throw new Error("Verim karşılaştırması en az bir açık kullanıcı verim varsayımı içermelidir.");
   }
-  return { from, to };
+  if (!allowGroupChanges) return { from, to };
+
+  const expectedGroupChanges = compareProjectQuoteRevisionMaterialYieldGroups(from, to);
+  if (!Array.isArray(value.groupChanges) ||
+      JSON.stringify(value.groupChanges) !== JSON.stringify(expectedGroupChanges)) {
+    throw new Error("Verim grubu farkları doğrulanmış başlangıç/hedef snapshot'larıyla uzlaşmıyor.");
+  }
+  return { from, to, groupChanges: expectedGroupChanges };
 }
 
 function validateComparison(
@@ -1035,7 +1049,8 @@ function validateComparison(
   allowResourceIdentity: boolean,
   allowHardwareBom: boolean,
   allowStockSheetGroupComparison: boolean,
-  allowMaterialYieldComparison = false
+  allowMaterialYieldComparison = false,
+  allowMaterialYieldGroupChanges = false
 ): ProjectQuoteRevisionComparison {
   if (!isRecord(value)) throw new Error("Teklif revizyon karşılaştırması geçerli bir nesne olmalıdır.");
   const allowedComparisonKeys = new Set([
@@ -1126,7 +1141,7 @@ function validateComparison(
       })
     : undefined;
   const materialYieldComparison = allowMaterialYieldComparison
-    ? validateMaterialYieldComparison(value.materialYieldComparison)
+    ? validateMaterialYieldComparison(value.materialYieldComparison, allowMaterialYieldGroupChanges)
     : undefined;
   if (materialYieldComparison !== undefined &&
       [materialYieldComparison.from, materialYieldComparison.to].some(endpoint => endpoint?.basis === "stock-sheet-purchase") &&
@@ -1178,15 +1193,26 @@ export function serializeProjectQuoteRevisionComparisonFile(
       Object.prototype.hasOwnProperty.call(resultValue.comparison, "stockSheetGroupComparison");
     const hasMaterialYieldComparison = isRecord(resultValue.comparison) &&
       Object.prototype.hasOwnProperty.call(resultValue.comparison, "materialYieldComparison");
+    const yieldComparisonRecord = isRecord(resultValue.comparison) &&
+      isRecord(resultValue.comparison.materialYieldComparison)
+      ? resultValue.comparison.materialYieldComparison
+      : null;
+    const hasMaterialYieldGroupChanges = yieldComparisonRecord !== null &&
+      Object.prototype.hasOwnProperty.call(yieldComparisonRecord, "groupChanges");
     const comparison = validateComparison(
-      resultValue.comparison, true, true, hasStockSheetGroupComparison, hasMaterialYieldComparison
+      resultValue.comparison,
+      true,
+      true,
+      hasStockSheetGroupComparison,
+      hasMaterialYieldComparison,
+      hasMaterialYieldGroupChanges
     );
     const hasHardwareBomMetadata = comparison.lineChanges.some(change =>
       [change.from, change.to].some(line => line !== null && [...hardwareMetadataKeys].some(key => Object.prototype.hasOwnProperty.call(line, key)))
     );
     const file: ProjectQuoteRevisionComparisonFile = {
       fileType: PROJECT_QUOTE_REVISION_COMPARISON_FILE_TYPE,
-      schemaVersion: hasMaterialYieldComparison ? 5 : hasStockSheetGroupComparison ? 4 : hasHardwareBomMetadata ? 3 : 2,
+      schemaVersion: hasMaterialYieldGroupChanges ? 6 : hasMaterialYieldComparison ? 5 : hasStockSheetGroupComparison ? 4 : hasHardwareBomMetadata ? 3 : 2,
       comparison
     };
     const json = JSON.stringify(file);
@@ -1201,7 +1227,7 @@ export function serializeProjectQuoteRevisionComparisonFile(
   }
 }
 
-/** Parses strict legacy JSON v1, resource-aware JSON v2, hardware-BOM JSON v3, stock-sheet JSON v4, and explicit material-yield provenance JSON v5. */
+/** Parses strict legacy JSON v1, resource-aware JSON v2, hardware-BOM JSON v3, stock-sheet JSON v4, yield provenance JSON v5, and yield-group deltas JSON v6. */
 export function parseProjectQuoteRevisionComparisonFile(
   jsonValue: unknown
 ): ProjectQuoteRevisionComparisonFileParseResult {
@@ -1228,10 +1254,10 @@ export function parseProjectQuoteRevisionComparisonFile(
       throw new Error("Dosya türü MobilyaCAD teklif karşılaştırması değildir.");
     }
     if (parsed.schemaVersion !== 1 && parsed.schemaVersion !== 2 && parsed.schemaVersion !== 3 &&
-        parsed.schemaVersion !== 4 && parsed.schemaVersion !== 5) {
+        parsed.schemaVersion !== 4 && parsed.schemaVersion !== 5 && parsed.schemaVersion !== 6) {
       throw new Error("Desteklenmeyen teklif karşılaştırma JSON sürümü.");
     }
-    const schemaVersion = parsed.schemaVersion as 1 | 2 | 3 | 4 | 5;
+    const schemaVersion = parsed.schemaVersion as 1 | 2 | 3 | 4 | 5 | 6;
     const comparisonRecord = isRecord(parsed.comparison) ? parsed.comparison : null;
     const hasStockSheetGroupComparison = comparisonRecord !== null &&
       Object.prototype.hasOwnProperty.call(comparisonRecord, "stockSheetGroupComparison");
@@ -1239,8 +1265,9 @@ export function parseProjectQuoteRevisionComparisonFile(
       parsed.comparison,
       schemaVersion >= 2,
       schemaVersion >= 3,
-      schemaVersion === 4 || (schemaVersion === 5 && hasStockSheetGroupComparison),
-      schemaVersion === 5
+      schemaVersion === 4 || ((schemaVersion === 5 || schemaVersion === 6) && hasStockSheetGroupComparison),
+      schemaVersion === 5 || schemaVersion === 6,
+      schemaVersion === 6
     ));
     const file = deepFreeze({
       fileType: PROJECT_QUOTE_REVISION_COMPARISON_FILE_TYPE,
