@@ -6163,3 +6163,20 @@ Physical CNC/machine/workshop acceptance remains an operator/manufacturer valida
 3. INT-002 / PERF-001 (specialist-owned) — browser adapter round-trip and repeatable viewport p95/scene-update/memory baseline; specialist branch/job unavailable in latest audit.
 4. QA-003 (read-only) — exact-SHA export/import reconciliation after specialist adapter evidence.
 5. Physical CNC/machine/workshop acceptance — manufacturer standards and operator validation remain mandatory.
+
+
+## 3 Aralık 2026 — DOM-332 güvenli sınır değerlendirmesi
+
+- Proje kesim planı JSON v1/v2/v3 zarfı; çoklu malzeme/kalınlık gruplarını, her grupta makine-bağımsız kesim planını ve v2/v3 için tam proje Part snapshot'ını taşır. Parser mevcut duplicate-key preflight'ını JSON.parse öncesinde çalıştırır; nested plan doğrulaması 100.000 fiziksel parça tavanını uygular.
+- Part snapshot kendi kanonik zarfı için 8 MiB UTF-8 toplam sınırına ve 64 seviye derinlik sınırına sahiptir. Bu 8 MiB sınır tüm proje kesim planı dosyasını kapsamaz: çoklu grup kesim planı/placement verisi snapshot dışında kalır.
+- Proje zarfında toplam grup ve seçili kaynak Part kimlikleri için tek bir ortak serialized-byte bütçesi bulunmadığından, yalnızca snapshot sınırını tüm dosyaya uygulamak geçerli büyük çoklu-grup dosyalarını bozabilir. 8 MiB, 16 MiB veya başka bir toplam tavan için mevcut sözleşmeden kanıtlanabilir üst sınır çıkarılamadı.
+- **Karar:** DOM-332 kapsamında keyfî toplam JSON tavanı eklenmedi. Geriye uyumluluk adına mevcut v1/v2/v3 kabul alanı korunur; bu turda güvenli biçimde kod değişikliği yapılamadı.
+- **Önkoşul / sonraki dikey dilim:** DOM-333 — proje kesim planı için aggregate kaynak Part, grup ve fiziksel placement bütçesini tek domain sözleşmesinde tanımla; eski dosyalar için uyumluluk stratejisini belirle; ardından UTF-8 toplam byte tavanını serializer/parser'a atomik olarak uygula. Sınırlar format v1/v2/v3 round-trip, tam byte sınırı ve +1 byte, çoklu grup, boş proje ve 100.000 placement limit testleriyle kanıtlanmadan sabit tavan seçilmemeli.
+
+## Ölçülebilir kalite checklist — 3 Aralık 2026
+
+- **Veri güvenilirliği:** DOM-331 teklif özeti JSON v1 için 5.000.000 UTF-8 byte sınırı ve atomik +1 byte reddi eklendi; DOM-332 incelemesinde proje kesim planı toplam boyutu için kanıtlanmış tavan yok. 10/10 iddiası yapılmıyor.
+- **CAD Core / UX:** bu turda frontend veya görünür CAD davranışı değişmedi; UI sahipliği ayrı ajanda.
+- **Üretim:** çoklu grup kesim planı, Part snapshot ve nesting verisi mevcut; makine bağımsızdır, CNC postprocessor/atölye doğrulaması değildir.
+- **Performans:** byte tavanı uygulanmadığı için bu dosya için bellek/parse performans iyileştirmesi iddia edilmiyor; viewport p95 ve bellek hâlâ ölçülmedi.
+- **İnsan doğrulaması:** levha tedarikçisi, kerf/trim varsayımları, CNC makine standardı ve fiziksel atölye kabulü üretici/operatör onayı gerektirir.
