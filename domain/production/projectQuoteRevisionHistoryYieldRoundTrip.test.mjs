@@ -769,3 +769,85 @@ test("DOM-319 source-map audit exposes nested yield v2 quantity and keeps legacy
   assert.equal(Object.hasOwn(parsedSourceMapFile.comparison, "materialYieldComparison"), false);
   assert.equal(JSON.stringify(history), originalHistoryJson);
 });
+
+
+test("DOM-321: v6 yield-group deltas survive standalone history import and project-v2 restore", () => {
+  const projectId = "dom-321-project";
+  const legacySnapshot = createLegacyV1YieldSnapshot(createNetConsumptionSnapshot(80));
+  const currentSnapshot = createNetConsumptionSnapshot(60);
+  const first = appendRevision({
+    schemaVersion: 1,
+    projectId,
+    revisions: []
+  }, "dom-321-r1", "2026-12-02T11:00:00Z", legacySnapshot);
+  const history = appendRevision(
+    first,
+    "dom-321-r2",
+    "2026-12-02T11:10:00Z",
+    currentSnapshot
+  );
+  const originalHistoryJson = JSON.stringify(history);
+
+  const sourceComparison = compareProjectQuoteRevisions(history, "dom-321-r1", "dom-321-r2");
+  assert.equal(sourceComparison.status, "ready", sourceComparison.diagnostics.join("; "));
+  assert.ok(sourceComparison.comparison?.materialYieldComparison);
+  const sourceGroupChanges = sourceComparison.comparison.materialYieldComparison.groupChanges;
+  assert.equal(sourceGroupChanges.length, 1);
+  const sourceChange = sourceGroupChanges[0];
+  assert.equal(sourceChange.groupId, "mdf-18@18");
+  assert.equal(sourceChange.type, "changed");
+  assert.ok(sourceChange.changedFields.includes("totalQuantityAvailability"));
+  assert.equal(sourceChange.totalQuantityDelta, null);
+  assert.equal(Object.hasOwn(sourceChange.from, "totalQuantity"), false);
+  assert.equal(Object.hasOwn(sourceChange.to, "totalQuantity"), true);
+
+  const historyFile = serializeProjectQuoteRevisionHistoryFile(history);
+  assert.equal(historyFile.status, "ready", historyFile.diagnostics.join("; "));
+  assert.ok(historyFile.json);
+  const parsedHistory = parseProjectQuoteRevisionHistoryFile(historyFile.json);
+  assert.equal(parsedHistory.status, "ready", parsedHistory.diagnostics.join("; "));
+  assert.deepEqual(parsedHistory.history, history);
+
+  const imported = importProjectQuoteRevisionHistoryFileIntoProject(
+    createEmptyProjectV2(projectId),
+    historyFile.json
+  );
+  assert.equal(imported.status, "ready", imported.diagnostics.join("; "));
+  assert.ok(imported.project);
+  const reopenedProject = JSON.parse(JSON.stringify(imported.project));
+  const restored = readProjectQuoteRevisionHistoryFromProjectFile(reopenedProject);
+  assert.equal(restored.status, "ready", restored.diagnostics.join("; "));
+  assert.deepEqual(restored.history, parsedHistory.history);
+
+  const restoredComparison = compareProjectQuoteRevisions(
+    restored.history,
+    "dom-321-r1",
+    "dom-321-r2"
+  );
+  assert.equal(restoredComparison.status, "ready", restoredComparison.diagnostics.join("; "));
+  assert.deepEqual(
+    restoredComparison.comparison.materialYieldComparison.groupChanges,
+    sourceGroupChanges
+  );
+
+  const comparisonFile = serializeProjectQuoteRevisionComparisonFile(restoredComparison);
+  assert.equal(comparisonFile.status, "ready", comparisonFile.diagnostics.join("; "));
+  assert.ok(comparisonFile.json);
+  const comparisonEnvelope = JSON.parse(comparisonFile.json);
+  assert.equal(comparisonEnvelope.schemaVersion, 6);
+  const parsedComparison = parseProjectQuoteRevisionComparisonFile(comparisonFile.json);
+  assert.equal(parsedComparison.status, "ready", parsedComparison.diagnostics.join("; "));
+  assert.deepEqual(
+    parsedComparison.comparison.materialYieldComparison.groupChanges,
+    sourceGroupChanges
+  );
+  assert.equal(
+    parsedComparison.comparison.materialYieldComparison.groupChanges[0].totalQuantityDelta,
+    null
+  );
+  assert.equal(
+    Object.hasOwn(parsedComparison.comparison.materialYieldComparison.groupChanges[0].from, "totalQuantity"),
+    false
+  );
+  assert.equal(JSON.stringify(history), originalHistoryJson);
+});

@@ -5897,3 +5897,28 @@ Sonraki küçük görevler:
 5. QA-003 (read-only) — specialist evidence geldikten sonra exact-SHA adapter/export reconciliation.
 
 İnsan doğrulaması: gerçek tedarikçi verimi, levha optimizasyonu, CNC/makine standardı ve fiziksel atölye kabulü bu dilimde üretilmedi/doğrulanmadı.
+
+
+## DOM-321 — Teklif verim grubu farkları: geçmiş JSON ve proje v2 round-trip
+
+**Durum:** Bu geliştirme diliminde otomatik regresyon kapsamı eklendi; exact-SHA CI/QA/Pages sonucu görülmeden doğrulanmış veya yayımlanmış sayılmaz.
+
+- Legacy nested material-yield v1 ve güncel v2 içeren iki teklif revizyonu oluşturulur.
+- Standalone history JSON v1 serialize/parse ve boş project-v2 zarfına import sonrası JSON save/reopen/read akışı doğrulanır.
+- Geri yüklenen history üzerinden hesaplanan JSON v6 groupChanges çıktısı, ilk karşılaştırmayla bire bir aynı kalmalıdır.
+- Legacy v1 tarafında totalQuantity alanı yoktur; v1→v2 değişiminde totalQuantityAvailability korunur ve sayısal adet farkı null kalır.
+- History JSON v1, project-v2 envelope ve comparison JSON v6 sürümleri değiştirilmez; UI-owned editor save/open veya browser adapter entegrasyonu bu dilimin kapsamı değildir.
+
+**10/10 checklist delta**
+- Güvenilirlik: standalone history import + project-v2 save/reopen sonrasında karşılaştırma farkları yeniden hesaplanıp JSON v6 parse ile doğrulanır.
+- Üretim/maliyet: legacy adet bilgisi uydurulmaz; v2 aggregate quantity yalnızca açık snapshot'ta bulunur.
+- CAD Core / UX: editör save/open entegrasyonu INT-003 UI-owned; bu test domain envelope sınırını doğrular.
+- Performans: yalnızca mevcut history parse/compare akışı; viewport p95, scene-update ve bellek ölçümleri NOT MEASURED.
+- İnsan doğrulaması: tedarikçi verimi, nesting, CNC/makine ve fiziksel atölye kabulü yapılmadı.
+
+**Sıradaki küçük görevler**
+1. DOM-322 — quote comparison CSV v4'ün şu an yalnızca total/category/line satırları taşıdığı doğrulandı; groupChanges için geriye uyumlu, sürümlü CSV temsili ve strict round-trip kapsamını tasarla/uygula.
+2. INT-003 (UI-owned) — project JSON v2 envelope'ını editor startup/new/save/open yaşam döngüsüne bağla; PR #206 entegrasyon tamamlanana kadar draft kalmalı.
+3. INT-002 / PERF-001 (specialist-owned) — browser/CSV adapter round-trip, panel geometry/quantity fidelity ve tekrarlanabilir viewport p95/scene-update/memory baseline; bu dosyalara dokunma.
+4. QA-003 (read-only) — specialist adapter kanıtı geldikten sonra exact-SHA export/import reconciliation.
+5. Gerçek CNC/makine standardı ve fiziksel atölye kabulü — operatör/üretici doğrulaması olmadan üretime hazır iddiası yok.

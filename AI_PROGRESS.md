@@ -4055,3 +4055,15 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Known limits:** frontend does not yet render the new groupChanges summary; UI ownership remains separate. No CNC, nesting, supplier-yield or physical workshop validation is claimed; viewport p95/scene-update/memory remain NOT MEASURED.
 - **Coordination:** UI PR [#386](https://github.com/Taylan789/MobilyaCAD/pull/386) remains open and frontend-only; not merged or modified. No `agent/integration-performance-*` branch/job was found; INT-002/PERF-001 remain specialist-owned, INT-003 UI-owned and QA-003 read-only. AI Developer [#46798154764](https://github.com/Taylan789/MobilyaCAD/actions/runs/46798154764) failed with `Unsupported event type: push`; logs were inspected and rerun was not attempted because it would repeat the unsupported event.
 - **Next:** DOM-321 — verify JSON v6 yield-group deltas after standalone quote-history export/import and project-v2 restore, preserving legacy v1 unknown quantity.
+
+
+## 2 Aralık 2026 12:19 TRT — DOM-321 implementation; exact-SHA verification pending
+
+- **Base HEAD:** 836885d571b47aa95e482d3c994b6002baa9e320 on dev/github-work.
+- **Implementation SHA:** pending until the atomic commit is created; this entry will be closed with the exact SHA and CI/QA/Pages evidence after Actions completes.
+- **Delivery:** Added a domain regression for legacy nested material-yield v1 versus v2. It verifies standalone history JSON v1 serialize/parse, import into a matching empty project-v2 envelope, JSON stringify/parse + history restore, recomputation of DOM-320 yield-group deltas, and comparison JSON v6 serialize/parse.
+- **Compatibility assertion:** legacy v1 keeps no totalQuantity; v1→v2 reports totalQuantityAvailability and totalQuantityDelta: null. No runtime source, schema version, UI, adapter or CNC code changed.
+- **Changed files:** domain/production/projectQuoteRevisionHistoryYieldRoundTrip.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md, AI_PROGRESS.md.
+- **Automatic checks:** pending exact-SHA CI, QA and Pages. The preceding base SHA's CI/QA/Pages were successful; no result for this new commit is claimed.
+- **Known limits:** This is domain envelope coverage, not the UI-owned editor save/open lifecycle (INT-003) or specialist browser/CSV adapter fidelity (INT-002). CNC, nesting, supplier yield and physical workshop acceptance remain unverified.
+- **Next:** DOM-322 — versioned CSV parity for material-yield group changes; preserve UI/specialist ownership boundaries.

@@ -2854,3 +2854,13 @@ compareProjectQuoteRevisions(history, fromRevisionId, toRevisionId)
 - Bu alan parasal teklif farkı, tedarikçi verim doğruluğu, levha optimizasyonu, CNC veya üretim onayı değildir. Fiyat ve makine standardı tahmin edilmez.
 
 Frontend entegrasyon sözleşmesi: karşılaştırma paneli `materialYieldComparison.groupChanges` alanı varsa grup türünü, `groupId` değerini, `changedFields` listesini ve `totalQuantityDelta: null` durumunu açıkça gösterebilir. Legacy v5 dosyaları için bu alan bulunmayabilir; tüketici `from`/`to` endpoint'lerini kullanmaya devam etmelidir. UI/JSON project-file adapter dosyaları bu dilimde değiştirilmemiştir.
+
+
+## DOM-321 — JSON v6 verim grubu farklarının geçmiş dışa/içe aktarma ve proje v2 geri yüklemesinde korunması
+
+- DOM-320'nin materialYieldComparison.groupChanges alanı, standalone teklif geçmişi JSON v1 dosyasına yazılan revizyon snapshot'larından yeniden hesaplanır; geçmiş dosya zarfının sürümü değiştirilmez.
+- Kabul edilen akış: serializeProjectQuoteRevisionHistoryFile → parseProjectQuoteRevisionHistoryFile → boş, aynı projectId değerine sahip proje JSON v2 zarfına importProjectQuoteRevisionHistoryFileIntoProject → JSON stringify/parse → readProjectQuoteRevisionHistoryFromProjectFile → compareProjectQuoteRevisions → karşılaştırma JSON v6 serialize/parse.
+- Her aşamada grup farkı aynı materialId + thicknessMm kimliğini, changedFields sırasını ve endpoint snapshot'larını korumalıdır. Legacy nested material-yield v1 satırında totalQuantity bulunmaz; v1→v2 karşılaştırmasında totalQuantityAvailability bilgi farkı olarak kalır ve totalQuantityDelta null olur.
+- JSON v1 standalone history ve project-v2 envelope sürümleri değişmez; v1 adet bilgisi geriye dönük tahmin edilmez. JSON v6 parser farkları doğrulanmış endpoint snapshot'larından yeniden doğrular.
+- Bu test domain serializer/parser ve project-v2 domain envelope sınırını doğrular; gerçek editör startup/new/save/open yaşam döngüsü UI-owned INT-003 kapsamındadır. Browser/CSV adapter fidelity INT-002 specialist-owned kalır.
+- CNC, nesting, tedarikçi verimi veya fiziksel atölye doğrulaması iddia edilmez.
