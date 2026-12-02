@@ -14,9 +14,10 @@ const css = readFileSync(
 test("transform inspector separates plan coordinates from vertical elevation", () => {
   assert.match(component, /FurnitureTransformFieldsCoordinateGroups\.css/);
   assert.match(component, /data-axis-group="plan"/);
-  assert.match(component, /axes\.filter\(\(axis\) => axis\.key !== "y"\)\.map\(renderAxis\)/);
+  assert.match(component, /axes\.filter\(\(axis\) => axis\.key !== "y"\)\.map\(\(axis\) => \(/);
+  assert.match(component, /<TransformAxisField[\s\S]*?onDraftChange=\{updatePositionDraft\}/);
   assert.match(component, /data-axis-group="elevation"/);
-  assert.match(component, /axes\.filter\(\(axis\) => axis\.key === "y"\)\.map\(renderAxis\)/);
+  assert.match(component, /axes\.filter\(\(axis\) => axis\.key === "y"\)\.map\(\(axis\) => \(/);
 });
 
 test("coordinate group labels span the inspector grid and retain narrow-dock layout", () => {
