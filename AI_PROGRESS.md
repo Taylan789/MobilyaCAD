@@ -4159,13 +4159,15 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Next:** DOM-325 — exact UTF-8 exporter boundary and multibyte field coverage. INT-003 remains UI-owned; INT-002/PERF-001 remain specialist-owned; QA-003 remains read-only. No frontend or adapter files changed.
 
 
-## 2 Aralık 2026 16:08 TRT — DOM-325 exact UTF-8 exporter boundary (verification pending)
+## 2 Aralık 2026 16:08 TRT — DOM-325 fixture correction (exact-SHA verification pending)
 
 - **Base HEAD:** 2ac56637a13b2e5e7f1f68eb42909e0d41356361 on dev/github-work.
-- **Commit SHA:** GitHub resolves the commit SHA after tree creation; the exact value will be recorded in the verification closeout.
-- **Changed files:** domain/production/projectQuoteRevisionComparisonCsv.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md, AI_PROGRESS.md.
-- **Delivery:** a valid 600-group CSV v5 fixture uses 240-code-unit multibyte material labels and a deterministic quote-count search to construct an exact 1,048,576-byte export. The regression checks BOM, CRLF, repeat-export byte stability, exact-boundary parser round-trip, unchanged input, and one additional UTF-8 byte returning blocked with csv=null.
-- **Compatibility:** no production arithmetic, CSV columns/version, JSON schema, v1-v4 parser compatibility, UI, browser adapter, benchmark or machine-specific output changed.
-- **Exact-SHA CI/QA/Pages:** pending; no success is claimed until GitHub Actions completes for the resulting commit.
-- **Known limits:** this verifies the domain serializer contract, not browser download/upload adapter behavior or physical production; viewport p95/memory and CNC/workshop acceptance remain unverified.
-- **Next:** DOM-326 — avoid unnecessary full single-record JSON/CSV allocation at the exporter byte gate while preserving atomic blocking; INT-003 remains UI-owned, INT-002/PERF-001 specialist-owned and QA-003 read-only.
+- **Initial implementation commit:** [abe1a12b6061291913b2508fb0f2cd145672c0aa](https://github.com/Taylan789/MobilyaCAD/commit/abe1a12b6061291913b2508fb0f2cd145672c0aa).
+- **Initial exact-SHA CI:** [#46889697069](https://github.com/Taylan789/MobilyaCAD/actions/runs/46889697069) SUCCESS — TypeScript/production build and lint.
+- **Initial exact-SHA QA:** [#46889696753](https://github.com/Taylan789/MobilyaCAD/actions/runs/46889696753) FAILURE — frontend unit-test step passed; shared-domain tests 1050/1051. The new DOM-325 fixture failed because even 600 groups of 240-code-unit multibyte labels already exceeded the CSV byte ceiling, so the quote-count search had no valid starting export.
+- **Initial Pages:** [#46889696979](https://github.com/Taylan789/MobilyaCAD/actions/runs/46889696979) FAILURE at the exact-SHA CI/QA gate; site build succeeded and deploy was SKIPPED. No failed SHA was published.
+- **Correction:** select a group count dynamically where the all-multibyte fixture is valid and the quote-heavy fixture exceeds the limit; then search the quote count to leave only a small source-reference byte adjustment. Production serializer behavior and test expectations are unchanged.
+- **Changed files in this correction:** domain/production/projectQuoteRevisionComparisonCsv.test.mjs, AI_COORDINATION.md, AI_PROGRESS.md, PRODUCT_ROADMAP.md.
+- **Exact-SHA CI/QA/Pages for the correction:** pending; no success is claimed.
+- **Known limits:** browser download/upload adapter, viewport p95/memory, nesting, supplier-yield accuracy and physical CNC/workshop acceptance remain unverified.
+- **Next:** validate the corrected exact-boundary regression on the new SHA; after success, record final CI/QA/Pages evidence and proceed to DOM-326.

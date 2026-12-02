@@ -1339,9 +1339,9 @@ test("DOM-324 CSV export blocks oversized nested yield metadata without returnin
 
 test("DOM-325 CSV v5 exporter accepts the exact UTF-8 byte ceiling and blocks the next byte", () => {
   const maxBytes = PROJECT_QUOTE_REVISION_COMPARISON_FILE_MAX_BYTES;
-  const groupCount = 600;
+  const maximumGroupCount = 600;
   const materialLength = 240;
-  const buildInput = (totalQuoteCount, sourceReferenceSuffix = "") => {
+  const buildInput = (groupCount, totalQuoteCount, sourceReferenceSuffix = "") => {
     const groups = Array.from({ length: groupCount }, (_, index) => {
       const quoteCount = Math.min(
         materialLength,
@@ -1377,13 +1377,37 @@ test("DOM-325 CSV v5 exporter accepts the exact UTF-8 byte ceiling and blocks th
     return { status: "ready", comparison, diagnostics: [] };
   };
 
+  let lowerGroupCount = 1;
+  let upperGroupCount = maximumGroupCount;
+  let groupCount = 0;
+  while (lowerGroupCount <= upperGroupCount) {
+    const candidateGroupCount = Math.floor((lowerGroupCount + upperGroupCount) / 2);
+    const multibyteOnly = serializeProjectQuoteRevisionComparisonCsv(
+      buildInput(candidateGroupCount, 0)
+    );
+    if (multibyteOnly.status !== "ready") {
+      upperGroupCount = candidateGroupCount - 1;
+      continue;
+    }
+    const quoteHeavy = serializeProjectQuoteRevisionComparisonCsv(
+      buildInput(candidateGroupCount, candidateGroupCount * materialLength)
+    );
+    if (quoteHeavy.status === "blocked") {
+      groupCount = candidateGroupCount;
+    }
+    lowerGroupCount = candidateGroupCount + 1;
+  }
+  assert.ok(groupCount > 0, "Find a group count where multibyte CSV fits but quote-heavy CSV exceeds the limit.");
+
   let low = 0;
   let high = groupCount * materialLength;
   let bestQuoteCount = -1;
   let bestCsv = null;
   while (low <= high) {
     const candidateQuoteCount = Math.floor((low + high) / 2);
-    const candidate = serializeProjectQuoteRevisionComparisonCsv(buildInput(candidateQuoteCount));
+    const candidate = serializeProjectQuoteRevisionComparisonCsv(
+      buildInput(groupCount, candidateQuoteCount)
+    );
     if (candidate.status === "ready" && candidate.csv !== null) {
       bestQuoteCount = candidateQuoteCount;
       bestCsv = candidate.csv;
@@ -1401,7 +1425,7 @@ test("DOM-325 CSV v5 exporter accepts the exact UTF-8 byte ceiling and blocks th
   const remainingBytes = maxBytes - bestBytes;
   assert.ok(remainingBytes <= 480, "One material-label substitution must leave a small exact-boundary adjustment.");
 
-  const exactInput = buildInput(bestQuoteCount, "x".repeat(remainingBytes));
+  const exactInput = buildInput(groupCount, bestQuoteCount, "x".repeat(remainingBytes));
   const exactFile = serializeProjectQuoteRevisionComparisonFile(exactInput);
   assert.equal(exactFile.status, "ready", exactFile.diagnostics.join("; "));
   assert.ok(exactFile.json);
@@ -1425,7 +1449,7 @@ test("DOM-325 CSV v5 exporter accepts the exact UTF-8 byte ceiling and blocks th
   assert.deepEqual(parsed.comparison, exactInput.comparison);
   assert.equal(JSON.stringify(exactInput.comparison), beforeExport);
 
-  const overInput = buildInput(bestQuoteCount, "x".repeat(remainingBytes + 1));
+  const overInput = buildInput(groupCount, bestQuoteCount, "x".repeat(remainingBytes + 1));
   const overFile = serializeProjectQuoteRevisionComparisonFile(overInput);
   assert.equal(overFile.status, "ready", overFile.diagnostics.join("; "));
   assert.ok(encoder.encode(overFile.json).byteLength <= maxBytes);

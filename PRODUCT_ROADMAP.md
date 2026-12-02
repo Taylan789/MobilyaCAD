@@ -6002,9 +6002,9 @@ Sonraki küçük görevler:
 
 ## DOM-325 — CSV v5 exporter exact UTF-8 byte boundary
 
-**Durum:** IMPLEMENTED — exact-SHA CI/QA/Pages pending.
+**Durum:** IN PROGRESS — initial QA rejected fixture sizing; no failed SHA was deployed.
 
-- 600 material/thickness groups with 240-code-unit labels are used to create a valid UTF-8 fixture; quote-vs-multibyte substitutions preserve JSON envelope size while exercising CSV cell escaping.
+- Initial QA proved that 600 all-multibyte groups were already larger than the CSV limit. The correction first selects a bounded group count where all-multibyte labels fit and quote-heavy labels exceed, then quote-vs-multibyte substitutions preserve JSON envelope size while exercising CSV cell escaping.
 - The exporter must return a CSV of exactly 1,048,576 UTF-8 bytes, including BOM and CRLF record delimiters. The parser must round-trip that exact-limit v5 file and preserve all group identities and quantities.
 - A one-byte-larger but still valid JSON envelope input must return status=blocked, csv=null and the 1 MiB diagnostic; no partial CSV is exposed.
 - Repeated exports must be byte-identical and input objects remain unchanged. CSV v5 columns and v1-v4 parser compatibility do not change.
