@@ -6147,3 +6147,19 @@ Physical CNC/machine/workshop acceptance remains an operator/manufacturer valida
 3. INT-002 / PERF-001 (specialist-owned) — browser adapter round-trip and repeatable viewport p95/scene-update/memory baseline; no specialist branch was found and its workflow job was skipped.
 4. QA-003 (read-only) — exact-SHA export/import reconciliation after specialist adapter evidence.
 5. Physical CNC/machine/workshop acceptance — require manufacturer standards and operator validation; no production-ready claim is made.
+
+
+## DOM-331 — Teklif özeti JSON v1 UTF-8 byte sınırı
+
+- `projectQuoteSummaryFile.ts` serializer ve parser, mevcut 5.000.000 UTF-16 code-unit hızlı reddini koruyarak ortak allocation-free `hasUtf8ByteLengthAtMost` ile 5.000.000 UTF-8 byte tavanı uygular.
+- Parser byte kontrolünü JSON.parse öncesinde yapar; serializer JSON metnini dışarı vermeden önce aynı sınırı uygular. V1 zarfı, alan allowlist'leri, hesaplanan toplamlar, tanılar ve legacy küçük dosyalar değişmez.
+- Otomatik regresyon: tam 5.000.000 byte çok baytlı JSON girdisi boyut kontrolünü geçip şema doğrulamasına ulaşır; 5.000.001 byte ve 5 MB code-unit sınırının altında kalan girdi atomik blocked olur.
+- Kabul: UTF-8 boyutu sınır üstündeyse JSON.parse çalıştırılmaz, file/summary null kalır ve mevcut 5 MB tanısı korunur; geçerli küçük v1 dosyaları aynı veriyi round-trip eder.
+- Bu sınır browser file-picker/adapter testi, fiyat doğruluğunun ticari onayı veya CNC/atölye üretim doğrulaması değildir.
+
+**Sonraki küçük görevler**
+1. DOM-332 — sheet-cut-plan JSON v1/v2 dosya adaptörünün şema, sayım ve legacy fixture sınırlarını denetle; savunulabilir UTF-8 byte tavanı varsa testli ekle.
+2. INT-003 (UI-owned) — project JSON v2 editor startup/new/save/open lifecycle integration.
+3. INT-002 / PERF-001 (specialist-owned) — browser adapter round-trip and repeatable viewport p95/scene-update/memory baseline; specialist branch/job unavailable in latest audit.
+4. QA-003 (read-only) — exact-SHA export/import reconciliation after specialist adapter evidence.
+5. Physical CNC/machine/workshop acceptance — manufacturer standards and operator validation remain mandatory.

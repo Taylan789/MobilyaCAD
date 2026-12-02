@@ -4295,3 +4295,14 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **AI Developer:** [#46931257327](https://github.com/Taylan789/MobilyaCAD/actions/runs/46931257327) failed with OpenRouter free-model daily HTTP 429 and zero remaining quota; no active run exists and no rerun was attempted because the same quota failure is deterministic. The integration/performance specialist job was skipped; no `agent/integration-performance-*` branch exists.
 - **Known limits:** no runtime heap benchmark is claimed. Vite's large-chunk warning remains; viewport p95/scene-update/memory are NOT MEASURED. CNC standards, supplier yield, nesting/kerf and physical workshop acceptance still require operator/manufacturer validation.
 - **Next:** DOM-330 — assess remaining unbounded production JSON file adapters and derive one defensible format-specific limit with exact-boundary, +1-byte, legacy and atomic-rejection tests. INT-003 remains UI-owned; INT-002/PERF-001 specialist-owned; QA-003 read-only.
+
+
+## 2 Aralık 2026 23:18 TRT — DOM-331 implementation; exact-SHA verification pending
+
+- **Base HEAD:** `a91321c6bcc7bf8b509f2a4adc9668f6d61e7879`; **implementation commit:** [38e59b46c3f92c715c9f78b97b18893381104b35](https://github.com/Taylan789/MobilyaCAD/commit/38e59b46c3f92c715c9f78b97b18893381104b35).
+- **Delivery:** standalone quote-summary JSON v1 serializer/parser reuse `hasUtf8ByteLengthAtMost` and enforce a 5,000,000-byte UTF-8 ceiling after retaining the existing 5,000,000 UTF-16 code-unit fast reject. Parser checks before `JSON.parse`; serializer checks before returning the JSON payload.
+- **Regression:** a 5,000,000-byte multibyte JSON payload reaches schema validation; a 5,000,001-byte payload whose UTF-16 length is still below 5,000,000 is rejected with the existing 5 MB diagnostic. Legacy v1 schema and small-file round-trip tests remain unchanged.
+- **Files in implementation commit:** `domain/production/projectQuoteSummaryFile.ts`, `domain/production/projectQuoteSummaryFile.test.mjs`. This documentation closeout also updates `AI_COORDINATION.md`, `PRODUCT_ROADMAP.md` and this progress record.
+- **Exact-SHA CI/QA/Pages:** pending; no success or deployment is claimed until the three workflow results and exact Pages payload are checked.
+- **Ownership:** no `frontend/**`, adapter/benchmark-owned files, workflow, secrets/settings, other agent branch/PR or `main` changes. INT-003 remains UI-owned; INT-002/PERF-001 specialist-owned; QA-003 read-only. AI Developer latest observed failure [#46931257327](https://github.com/Taylan789/MobilyaCAD/actions/runs/46931257327); no active AI Developer run exists and no deterministic rerun was started.
+- **Next:** DOM-332 — assess sheet-cut-plan JSON schema/count/legacy constraints before selecting a defensible UTF-8 ceiling.
