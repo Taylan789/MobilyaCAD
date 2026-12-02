@@ -1,7 +1,9 @@
 import type { ProjectEdgeBandingConsumptionSummary } from "./projectMaterialSummary.ts";
 import { preflightJsonDuplicateObjectKeys } from "./jsonDuplicateKeyPreflight.ts";
+import { hasUtf8ByteLengthAtMost } from "./jsonUtf8ByteLimit.ts";
 
 export const PROJECT_EDGE_BANDING_CONSUMPTION_FILE_TYPE = "mobilyacad-edge-banding-consumption-summary" as const;
+export const PROJECT_EDGE_BANDING_CONSUMPTION_FILE_MAX_BYTES = 5_000_000;
 export const PROJECT_EDGE_BANDING_CONSUMPTION_FILE_UNITS = Object.freeze({ totalLengthMm: "mm", totalQuantity: "group.unit" } as const);
 
 export interface ProjectEdgeBandingConsumptionFile {
@@ -108,7 +110,11 @@ export function serializeProjectEdgeBandingConsumptionFile(groups: readonly Proj
   try {
     const file: ProjectEdgeBandingConsumptionFile = { fileType: PROJECT_EDGE_BANDING_CONSUMPTION_FILE_TYPE, schemaVersion: 1, units: PROJECT_EDGE_BANDING_CONSUMPTION_FILE_UNITS, groups: validateGroups(groups) };
     const json = JSON.stringify(file);
-    return json.length > maxJsonLength ? failSerialize("Kenar bandı JSON dosyası 5 MB sınırını aşıyor.") : { status: "ready", json, diagnostics: [] };
+    if (json.length > maxJsonLength) return failSerialize("Kenar bandı JSON dosyası 5 MB sınırını aşıyor.");
+    if (!hasUtf8ByteLengthAtMost(json, PROJECT_EDGE_BANDING_CONSUMPTION_FILE_MAX_BYTES)) {
+      return failSerialize("Kenar bandı JSON dosyası 5 MB UTF-8 sınırını aşıyor.");
+    }
+    return { status: "ready", json, diagnostics: [] };
   } catch (error) { return failSerialize(error instanceof Error ? error.message : "Kenar bandı tüketimi doğrulanamadı."); }
 }
 
@@ -116,6 +122,9 @@ export function serializeProjectEdgeBandingConsumptionFile(groups: readonly Proj
 export function parseProjectEdgeBandingConsumptionFile(input: unknown): ProjectEdgeBandingConsumptionFileParseResult {
   if (typeof input !== "string") return failParse("JSON girdi metin olmalıdır.");
   if (input.length > maxJsonLength) return failParse("Kenar bandı JSON girdisi 5 MB sınırını aşıyor.");
+  if (!hasUtf8ByteLengthAtMost(input, PROJECT_EDGE_BANDING_CONSUMPTION_FILE_MAX_BYTES)) {
+    return failParse("Kenar bandı JSON girdisi 5 MB UTF-8 sınırını aşıyor.");
+  }
   if (preflightJsonDuplicateObjectKeys(input, EDGE_BANDING_CONSUMPTION_JSON_SCAN_MAX_DEPTH) === "duplicate") {
     return failParse("Kenar bandı dosyası yinelenen JSON nesne anahtarı içeriyor.");
   }

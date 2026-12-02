@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { calculateProjectEdgeBandingConsumptionSummary } from "./projectMaterialSummary.ts";
-import { PROJECT_EDGE_BANDING_CONSUMPTION_FILE_TYPE, PROJECT_EDGE_BANDING_CONSUMPTION_FILE_UNITS, parseProjectEdgeBandingConsumptionFile, serializeProjectEdgeBandingConsumptionFile } from "./projectEdgeBandingConsumptionFile.ts";
+import { PROJECT_EDGE_BANDING_CONSUMPTION_FILE_MAX_BYTES, PROJECT_EDGE_BANDING_CONSUMPTION_FILE_TYPE, PROJECT_EDGE_BANDING_CONSUMPTION_FILE_UNITS, parseProjectEdgeBandingConsumptionFile, serializeProjectEdgeBandingConsumptionFile } from "./projectEdgeBandingConsumptionFile.ts";
 
 const fixture = {
   schemaVersion: 1,
@@ -134,6 +134,56 @@ test("DOM-303 keeps the 5 MB character guard ahead of duplicate-key scanning", (
   assert.equal(parsed.file, null);
   assert.equal(parsed.groups, null);
   assert.deepEqual(parsed.diagnostics, ["Kenar bandı JSON girdisi 5 MB sınırını aşıyor."]);
+});
+
+test("DOM-330 accepts the exact 5 MB UTF-8 boundary and blocks one byte over atomically", () => {
+  const group = {
+    edgeBandingId: null, unit: "mm", partLineCount: 1, totalQuantity: 100,
+    totalLengthMm: 100, edgeCount: 1,
+    partIds: ["p" + "漢".repeat(127)], furnitureIds: ["f" + "漢".repeat(127)]
+  };
+  const serialized = serializeProjectEdgeBandingConsumptionFile([group]);
+  assert.equal(serialized.status, "ready", serialized.diagnostics.join("; "));
+  assert.ok(serialized.json);
+  const baseBytes = new TextEncoder().encode(serialized.json).byteLength;
+  const exact = serialized.json + " ".repeat(PROJECT_EDGE_BANDING_CONSUMPTION_FILE_MAX_BYTES - baseBytes);
+  assert.equal(new TextEncoder().encode(exact).byteLength, PROJECT_EDGE_BANDING_CONSUMPTION_FILE_MAX_BYTES);
+  assert.ok(exact.length < PROJECT_EDGE_BANDING_CONSUMPTION_FILE_MAX_BYTES);
+  const accepted = parseProjectEdgeBandingConsumptionFile(exact);
+  assert.equal(accepted.status, "ready", accepted.diagnostics.join("; "));
+  assert.deepEqual(accepted.groups, [group]);
+  const over = exact + " ";
+  assert.ok(over.length < PROJECT_EDGE_BANDING_CONSUMPTION_FILE_MAX_BYTES);
+  const rejected = parseProjectEdgeBandingConsumptionFile(over);
+  assert.equal(rejected.status, "blocked");
+  assert.equal(rejected.file, null);
+  assert.equal(rejected.groups, null);
+  assert.deepEqual(rejected.diagnostics, ["Kenar bandı JSON girdisi 5 MB UTF-8 sınırını aşıyor."]);
+});
+
+test("DOM-330 blocks oversized multibyte v1 export/import before duplicate-key scanning", () => {
+  const partIds = Array.from({ length: 10_000 }, (_, index) => "p" + String(index).padStart(5, "0") + "漢".repeat(122));
+  const furnitureIds = Array.from({ length: 10_000 }, (_, index) => "f" + String(index).padStart(5, "0") + "漢".repeat(122));
+  const group = {
+    edgeBandingId: null, unit: "mm", partLineCount: 10_000, totalQuantity: 10_000,
+    totalLengthMm: 10_000, edgeCount: 10_000, partIds, furnitureIds
+  };
+  const oversized = JSON.stringify({
+    fileType: PROJECT_EDGE_BANDING_CONSUMPTION_FILE_TYPE, schemaVersion: 1,
+    units: PROJECT_EDGE_BANDING_CONSUMPTION_FILE_UNITS, groups: [group]
+  });
+  assert.ok(oversized.length < PROJECT_EDGE_BANDING_CONSUMPTION_FILE_MAX_BYTES);
+  assert.ok(new TextEncoder().encode(oversized).byteLength > PROJECT_EDGE_BANDING_CONSUMPTION_FILE_MAX_BYTES);
+  const serialized = serializeProjectEdgeBandingConsumptionFile([group]);
+  assert.equal(serialized.status, "blocked");
+  assert.equal(serialized.json, null);
+  assert.deepEqual(serialized.diagnostics, ["Kenar bandı JSON dosyası 5 MB UTF-8 sınırını aşıyor."]);
+  const oversizedDuplicate = oversized.replace('"schemaVersion":1', '"schemaVersion":1,"schemaVersion":1');
+  const parsed = parseProjectEdgeBandingConsumptionFile(oversizedDuplicate);
+  assert.equal(parsed.status, "blocked");
+  assert.equal(parsed.file, null);
+  assert.equal(parsed.groups, null);
+  assert.deepEqual(parsed.diagnostics, ["Kenar bandı JSON girdisi 5 MB UTF-8 sınırını aşıyor."]);
 });
 
 

@@ -1,3 +1,17 @@
+## 2 Aralık 2026 22:37 TRT — DOM-330 IMPLEMENTED; exact-SHA validation pending
+
+- **Base HEAD:** 45cd08b9ef81fe1b4a586f0a0b2a985a7cb55039. **Implementation commit:** this commit; the returned SHA will be recorded in the verification closeout after GitHub creates it.
+- **Previous task closeout:** DOM-329 implementation e9e32bd3bebfe1b2e7975808e0ab0886e93375f7 is verified and deployed: CI #46939727787, QA #46939727799, Pages #46939728010 all SUCCESS; Pages exact SHA confirmed. QA: 715/715 frontend + 1056/1056 shared-domain tests, strict domain TypeScript, lint 36 warnings / 0 errors, production build and production-only audit 0 vulnerabilities.
+- **Delivery:** The standalone directional edge-banding consumption JSON v1 adapter now has a 5,000,000-byte UTF-8 ceiling for both import and export. It reuses the allocation-free hasUtf8ByteLengthAtMost helper. Existing 5,000,000 UTF-16 code-unit fast rejection, duplicate-key preflight, 64-frame scan budget, JSON v1 envelope, mm/m units and provenance validation remain unchanged.
+- **Acceptance coverage:** exact 5,000,000 UTF-8 byte input accepted; +1 byte rejected with null file/groups; multibyte payload whose code-unit length remains below 5 MB but UTF-8 bytes exceed the cap is rejected before duplicate-key scanning; oversized export returns json: null. Existing legacy round-trip and malformed-provenance tests are retained.
+- **Changed files:** domain/production/projectEdgeBandingConsumptionFile.ts, domain/production/projectEdgeBandingConsumptionFile.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md, AI_PROGRESS.md.
+- **Base test site:** https://taylan789.github.io/MobilyaCAD/ — Pages #46953085716 SUCCESS, exact deployed SHA 45cd08b9ef81fe1b4a586f0a0b2a985a7cb55039. New commit deployment is pending its own CI/QA/Pages gates.
+- **AI Developer:** #46931257327 failed with OpenRouter free-model daily HTTP 429 (50/50 requests; remaining 0). The rate-limit reset is 3 Dec 2026 03:00 TRT; no rerun before reset, paid fallback, secret or workflow setting change.
+- **Parallel ownership:** no open PR references the selected adapter; no agent/integration-performance-* branch was found and the specialist job was skipped. No frontend/**, specialist-owned adapter/benchmark files, workflow, secrets/settings, other agent branch or main changes.
+- **Known limits:** this is a domain standalone JSON adapter, not the UI file-picker or CSV integration. It adds no price, waste, roll, CNC, machine-standard or physical-workshop claims. Viewport p95/scene-update/memory remain NOT MEASURED.
+- **Next task:** DOM-331 — inspect quote-summary JSON v1 schema/count limits and legacy fixtures before selecting a compatibility-safe UTF-8 ceiling; INT-003 UI-owned, INT-002/PERF-001 specialist-owned, QA-003 read-only.
+
+---
 ## 2 Aralık 2026 08:41 TRT — DOM-317 VERIFIED AND DEPLOYED
 
 - **Base HEAD:** `c8cbcee31e7f2df279ce3a5d6495d1c6d7093495`. **Final implementation:** [025233f8](https://github.com/Taylan789/MobilyaCAD/commit/025233f8b6f63ca9984d69957bee024d4f36bf53), based on the QA correction to the initial [9c8bdffe](https://github.com/Taylan789/MobilyaCAD/commit/9c8bdffe1c292798ebdd2ced1c67f98931b4930d).

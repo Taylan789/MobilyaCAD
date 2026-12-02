@@ -2683,7 +2683,7 @@ Kaynak: `domain/production/projectEdgeBandingConsumptionFile.ts`.
 - Aynı nesne kapsamındaki literal veya JSON escape çözümlemesi sonrası eşit zarf, birim veya grup anahtarları `blocked` döndürür; `file` ve `groups` null kalır. Hiçbir kısmi yönsel tüketim grubu sunulmaz.
 - Tarama bütçesi 64 frame'dir; yalnızca duplicate-key ön taraması içindir ve yeni bir şema derinliği/dosya boyutu politikası değildir. `inconclusive` tarama mevcut `JSON.parse` ve schema doğrulamasına bırakılır.
 - Ayrı yönsel grup nesnelerinde `edgeBandingId`, `unit`, `totalLengthMm`, `partIds` ve diğer ortak alanların tekrarlanması geçerlidir; anahtar kapsamı nesne başına ayrıdır.
-- Mevcut mm/m dönüşümü, 0.1 mm ve 4 ondalık yuvarlama, yön, katalog kimliği, Part/mobilya provenance, kanonik grup sırası ve 5 MB karakter sınırı değişmez. Serializer davranışı aynıdır.
+- Mevcut mm/m dönüşümü, 0.1 mm ve 4 ondalık yuvarlama, yön, katalog kimliği, Part/mobilya provenance, kanonik grup sırası ve 5 MB karakter hızlı reddi korunur. DOM-330 ile serializer ve parser ayrıca aynı 5.000.000 UTF-8 byte ceiling uygular.
 - Bu koruma standalone JSON v1 parser'ı içindir; frontend file-picker/CSV adapter round-trip, fiyat/rulo hesabı, CNC postprocessor veya fiziksel atölye kabulünü tamamlamaz.
 
 
@@ -2891,3 +2891,15 @@ Frontend entegrasyon sözleşmesi: karşılaştırma paneli `materialYieldCompar
 - The exact-limit CSV must retain the BOM and CRLF terminator, remain byte-identical on repeated export, and parse back as v5 with the same comparison, group identities and quantity provenance.
 - Increasing one explicit source-reference field by one ASCII byte creates a valid JSON envelope whose CSV export must fail closed with status=blocked, csv=null and the 1 MiB diagnostic. No partial CSV is returned and the input comparison is not mutated.
 - CSV columns/version and v1-v4 parser compatibility are unchanged. This is a domain serializer contract, not browser download/upload adapter validation; INT-002 remains specialist-owned.
+
+
+## DOM-330 — Yönsel kenar bandı tüketim JSON v1 UTF-8 byte sınırı
+
+Kaynak: domain/production/projectEdgeBandingConsumptionFile.ts.
+
+- PROJECT_EDGE_BANDING_CONSUMPTION_FILE_MAX_BYTES standalone JSON v1 import ve export için 5.000.000 UTF-8 byte ceiling tanımlar.
+- Mevcut 5.000.000 UTF-16 code-unit hızlı reddi korunur; byte sayımı ortak hasUtf8ByteLengthAtMost yardımcısıyla yapılır ve tam Uint8Array kopyası oluşturmaz.
+- Parser, byte sınırını 64-frame duplicate-key preflight ve JSON.parse öncesinde uygular. Serializer aynı sınırı JSON metnini döndürmeden uygular.
+- 5 MB UTF-8 exact boundary kabul edilir; +1 byte veya 5 MB altında UTF-16 uzunluğa sahip fakat byte sınırını aşan çok baytlı içerik blocked ve null file/groups/json ile atomik reddedilir.
+- JSON v1 zarfı, mm/m birimleri, yönsel kimlik/provenance, 1.000 grup ve 10.000 benzersiz Part/mobilya kimliği limitleri, kanonik sıralama ve legacy küçük dosyalar değişmez.
+- Bu standalone JSON sınırı frontend file-picker, CSV adapter, fiyat/fire/rulo hesabı, CNC postprocessor veya fiziksel atölye onayı sağlamaz; bunlar ayrı entegrasyon ve insan doğrulama işleridir.

@@ -24,7 +24,7 @@ Temel ilke: ekrandaki model, hesaplama motoru, kesim listesi ve dışa aktarıla
 | Malzeme kataloğu | UI CRUD; mobilya varsayılan materialId ve çekmece grubunda varsayılan + dört panel grubu override; domain gövde/kitaplık motorları altı gövde panel grubu için malzeme override'ını doğrular | Gövde panel override'ları henüz frontend JSON v1/CSV ve UI akışına bağlanmadı; fiyat, tedarikçi ve fire henüz yok |
 | Proje dosyası | Yerel JSON v1 indirme/yükleme; saf serializer/parser; round-trip ve eski v1 uyumluluk; JSON v2 envelope domain quoteRevisionHistory read/append/import, bilinmeyen metadata korunumu ve legacy history append/restore regresyonları (DOM-194 verified) | Editör startup/new/save/open entegrasyonu UI-owned INT-003; şema migrasyonu, otomatik kayıt ve kurtarma yok |
 | Teklif/maliyet | Kullanıcı fiyat tablosu malzeme tüketimini materialId + m2, donanımı hardwareId + özgün BOM birimi, kenar bandını edgeBandingId + açık mm/m birimi ile fiyatlandırır; hardware BOM üretici/katalog referansı `hardwareSourceReferences` alanında, donanım fiyat satırının isteğe bağlı `sourceReference` değeri ise exact hardware cost line ve revision cost-line snapshot'ta ayrı izlenir; kullanıcı girdili işçilik/operasyon tarifesi, tek para birimli birleşik teklif ve tarihli fiyat/tarife katalog snapshot'ı, opt-in net-consumption verim fiyatlaması ve nested material-cost-basis snapshot v3 ile revision doğrulaması vardır | Eksik donanım fiyatı teklif snapshot'ını bloklar; fiyat, para birimi veya kaynak referansı varsayılmaz. Frontend/UI ve JSON v1/CSV kalıcı revizyon geçmişi entegrasyonu ayrı sahibindedir; vergi, kur, iskonto, otomatik fire/kâr yüzdesi ve üretim onayı yok |
-| Test/CI | Latest exact-SHA base payload `5f4bd1d7a2f2808c600eeb7f225467fc84596e96`: CI [#46934472082](https://github.com/Taylan789/MobilyaCAD/actions/runs/46934472082) SUCCESS; QA [#46934472128](https://github.com/Taylan789/MobilyaCAD/actions/runs/46934472128) SUCCESS (715/715 frontend + 1054/1054 shared-domain; deployment contract 2/2; strict domain TS; lint 36 warnings / 0 errors; production build; production-only audit 0 vulnerabilities); Pages [#46934472168](https://github.com/Taylan789/MobilyaCAD/actions/runs/46934472168) SUCCESS | Pages confirms exact `pages_build_version=5f4bd1d7a2f2808c600eeb7f225467fc84596e96` at https://taylan789.github.io/MobilyaCAD/. Vite chunk-size warning remains; viewport p95/memory NOT MEASURED; CNC/workshop acceptance remains human validation. |
+| Test/CI | Latest exact-SHA base payload 45cd08b9ef81fe1b4a586f0a0b2a985a7cb55039: CI [#46953572218](https://github.com/Taylan789/MobilyaCAD/actions/runs/46953572218) SUCCESS; QA [#46953085684](https://github.com/Taylan789/MobilyaCAD/actions/runs/46953085684) SUCCESS (719/719 frontend + 1056/1056 shared-domain; deployment contract 2/2; strict domain TS; lint 36 warnings / 0 errors; production build; production-only audit 0 vulnerabilities); Pages [#46953085716](https://github.com/Taylan789/MobilyaCAD/actions/runs/46953085716) SUCCESS | Pages log confirms exact pages_build_version=45cd08b9ef81fe1b4a586f0a0b2a985a7cb55039 at https://taylan789.github.io/MobilyaCAD/. Vite chunk-size warning remains; viewport p95/memory NOT MEASURED; CNC/workshop acceptance remains human validation. |
 
 ### Bilinen mimari ve veri boşlukları
 
@@ -6122,3 +6122,28 @@ Physical CNC/machine/workshop acceptance remains an operator/manufacturer valida
 3. INT-002 / PERF-001 (specialist-owned) — browser adapter round-trip and repeatable viewport p95/scene-update/memory baseline; specialist job remains disabled until its first-run failure is diagnosed.
 4. QA-003 (read-only) — exact-SHA export/import reconciliation after specialist adapter evidence.
 5. Physical CNC/machine/workshop acceptance — manufacturer standard and operator validation remain required.
+
+
+## DOM-330 — Yönsel kenar bandı tüketim JSON v1 UTF-8 byte ceiling
+
+**Durum:** IMPLEMENTED — exact-SHA CI/QA/Pages pending; commit SHA verification closeout'unda kaydedilecek.
+
+- Kalan production JSON adapter'ları arasında yönsel kenar bandı tüketim dosyası seçildi: 1.000 grup, ayrı 10.000 benzersiz Part ve 10.000 benzersiz mobilya kimliği, açık mm/m birimi ve 64-frame duplicate-key preflight sınırları mevcut.
+- Serializer ve parser ortak allocation-free UTF-8 sayacını kullanarak 5.000.000 byte sınırı uygular. Mevcut 5.000.000 UTF-16 code-unit hızlı reddi korunur.
+- Kabul kriterleri: 5.000.000 UTF-8 byte exact boundary kabul; +1 byte atomik blok; 5 MB code-unit altında ancak UTF-8 byte üstünde kalan çok baytlı içerik serializer/import tarafında blok; duplicate-key taramasına/JSON.parse'a girmeden reddetme; küçük legacy JSON v1 round-trip korunur.
+- Değişen alanlar: domain/production/projectEdgeBandingConsumptionFile.ts, domain/production/projectEdgeBandingConsumptionFile.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md, AI_PROGRESS.md.
+- UI, CSV, project-v2 envelope, in-memory quote snapshot, fiyat, fire, rulo, CNC veya fiziksel üretim standardı değişmedi.
+
+**10/10 checklist delta**
+- Reliability/export: directional edge-banding JSON v1 gains exact UTF-8 byte-limit and atomic over-limit regression coverage; legacy schema and mm/m provenance stay unchanged.
+- CAD Core / UX: no visible UI or frontend API changes.
+- Performance: avoids a full encoded byte-array allocation and rejects over-limit input before duplicate-key scanning; no heap benchmark is claimed.
+- Performance measurements: viewport p95/scene-update/memory remain NOT MEASURED; Vite chunk warning remains.
+- Human validation: CNC/machine/workshop standards remain operator/manufacturer verification.
+
+**Sıradaki 3–5 küçük görev**
+1. DOM-331 — inspect quote-summary JSON v1 schema/count constraints and legacy fixtures before choosing a safe UTF-8 ceiling.
+2. INT-003 (UI-owned) — project JSON v2 editor startup/new/save/open lifecycle integration.
+3. INT-002 / PERF-001 (specialist-owned) — browser adapter round-trip and repeatable viewport p95/scene-update/memory baseline; no specialist branch was found and its workflow job was skipped.
+4. QA-003 (read-only) — exact-SHA export/import reconciliation after specialist adapter evidence.
+5. Physical CNC/machine/workshop acceptance — require manufacturer standards and operator validation; no production-ready claim is made.
