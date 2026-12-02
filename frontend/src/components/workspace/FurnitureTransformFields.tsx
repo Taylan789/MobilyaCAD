@@ -245,7 +245,8 @@ export function FurnitureTransformFields({
             onCommit={commitAxis}
           />
         ))}
-      </div>      {Object.keys(positionErrors).length > 0 && (
+      </div>
+      {Object.keys(positionErrors).length > 0 && (
         <div className="cad-transform-validation-list">
           {axes.map((axis) => {
             const error = positionErrors[axis.key];
