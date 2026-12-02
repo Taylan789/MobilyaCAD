@@ -1353,3 +1353,133 @@ test("DOM-320: quote comparison reports stable yield-group deltas and never inve
   assert.equal(legacyParsed.file.schemaVersion, 5);
   assert.equal(legacyParsed.comparison.materialYieldComparison.groupChanges, undefined);
 });
+
+
+test("DOM-327: JSON v6 yield-group deltas compare canonically without allocating full serialized trees", () => {
+  const groups = [
+    {
+      furnitureId: "dom-327-mdf-cabinet",
+      materialId: "mdf-18",
+      material: "MDF Lam 18",
+      thicknessMm: 18
+    },
+    {
+      furnitureId: "dom-327-oak-cabinet",
+      materialId: "oak-16",
+      material: "Meşe 16",
+      thicknessMm: 16
+    }
+  ];
+  const legacySnapshot = createLegacyYieldQuoteSnapshot(groups, [
+    { materialId: "mdf-18", thicknessMm: 18, yieldPercent: 80 },
+    { materialId: "oak-16", thicknessMm: 16, yieldPercent: 70 }
+  ]);
+  const currentSnapshot = createYieldQuoteSnapshot(groups, [
+    { materialId: "mdf-18", thicknessMm: 18, yieldPercent: 75 },
+    { materialId: "oak-16", thicknessMm: 16, yieldPercent: 65 }
+  ]);
+
+  const first = appendProjectQuoteRevision({
+    schemaVersion: 1,
+    projectId: "dom-327-project",
+    revisions: []
+  }, {
+    revisionId: "dom-327-r1",
+    createdAt: "2026-12-02T10:00:00Z",
+    pricingSnapshot: legacySnapshot
+  });
+  assert.equal(first.status, "ready", first.diagnostics.join("; "));
+  const second = appendProjectQuoteRevision(first.history, {
+    revisionId: "dom-327-r2",
+    createdAt: "2026-12-02T11:00:00Z",
+    pricingSnapshot: currentSnapshot
+  });
+  assert.equal(second.status, "ready", second.diagnostics.join("; "));
+
+  const compared = compareProjectQuoteRevisions(second.history, "dom-327-r1", "dom-327-r2");
+  assert.equal(compared.status, "ready", compared.diagnostics.join("; "));
+  assert.equal(compared.comparison.materialYieldComparison.groupChanges.length, 2);
+
+  const serialized = serializeProjectQuoteRevisionComparisonFile(compared);
+  assert.equal(serialized.status, "ready", serialized.diagnostics.join("; "));
+  assert.ok(serialized.json);
+  assert.equal(JSON.parse(serialized.json).schemaVersion, 6);
+
+  const reverseObjectKeys = value => {
+    if (Array.isArray(value)) return value.map(reverseObjectKeys);
+    if (value !== null && typeof value === "object") {
+      return Object.fromEntries(
+        Object.entries(value).reverse().map(([key, child]) => [key, reverseObjectKeys(child)])
+      );
+    }
+    return value;
+  };
+  const reordered = structuredClone(compared.comparison);
+  reordered.materialYieldComparison.groupChanges = reverseObjectKeys(
+    reordered.materialYieldComparison.groupChanges
+  );
+  const reorderedResult = serializeProjectQuoteRevisionComparisonFile({
+    status: "ready",
+    comparison: reordered,
+    diagnostics: []
+  });
+  assert.equal(reorderedResult.status, "ready", reorderedResult.diagnostics.join("; "));
+  assert.equal(reorderedResult.json, serialized.json);
+
+  const arrayOrderChanged = structuredClone(compared.comparison);
+  arrayOrderChanged.materialYieldComparison.groupChanges.reverse();
+  const blockedOrder = serializeProjectQuoteRevisionComparisonFile({
+    status: "ready",
+    comparison: arrayOrderChanged,
+    diagnostics: []
+  });
+  assert.equal(blockedOrder.status, "blocked");
+  assert.equal(blockedOrder.json, null);
+
+  const accessor = structuredClone(compared.comparison);
+  let getterCalls = 0;
+  Object.defineProperty(accessor.materialYieldComparison.groupChanges[0], "type", {
+    enumerable: true,
+    configurable: true,
+    get() {
+      getterCalls += 1;
+      return "changed";
+    }
+  });
+  const blockedAccessor = serializeProjectQuoteRevisionComparisonFile({
+    status: "ready",
+    comparison: accessor,
+    diagnostics: []
+  });
+  assert.equal(blockedAccessor.status, "blocked");
+  assert.equal(getterCalls, 0);
+
+  const sparse = structuredClone(compared.comparison);
+  delete sparse.materialYieldComparison.groupChanges[0];
+  const blockedSparse = serializeProjectQuoteRevisionComparisonFile({
+    status: "ready",
+    comparison: sparse,
+    diagnostics: []
+  });
+  assert.equal(blockedSparse.status, "blocked");
+
+  const cyclic = structuredClone(compared.comparison);
+  cyclic.materialYieldComparison.groupChanges[0].self =
+    cyclic.materialYieldComparison.groupChanges[0];
+  const blockedCycle = serializeProjectQuoteRevisionComparisonFile({
+    status: "ready",
+    comparison: cyclic,
+    diagnostics: []
+  });
+  assert.equal(blockedCycle.status, "blocked");
+
+  const duplicateStart = serialized.json.indexOf('"groupChanges":[');
+  assert.notEqual(duplicateStart, -1);
+  const duplicateTypeOffset = serialized.json.indexOf('"type":', duplicateStart);
+  assert.notEqual(duplicateTypeOffset, -1);
+  const duplicateV6Json = serialized.json.slice(0, duplicateTypeOffset) +
+    '"type":"unexpected",' + serialized.json.slice(duplicateTypeOffset);
+  const blockedDuplicate = parseProjectQuoteRevisionComparisonFile(duplicateV6Json);
+  assert.equal(blockedDuplicate.status, "blocked");
+  assert.match(blockedDuplicate.diagnostics[0], /yinelenen JSON nesne anahtarı/);
+});

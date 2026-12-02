@@ -6041,3 +6041,30 @@ Sonraki küçük görevler:
 - CAD Core / UX: no frontend or shared UI contract changed; frontend ownership and specialist adapter ownership are untouched.
 - Performance: avoids the per-record TextEncoder byte-array allocation and defers the large CSV-escaped copy until after the budget check; no heap/p95 benchmark was added, so viewport p95/scene-update/memory remain NOT MEASURED.
 - Human validation: supplier yield, nesting/kerf, CNC machine standards and physical workshop acceptance remain unverified.
+
+
+## DOM-327 — Quote comparison JSON v6 canonical comparison allocation
+
+**Durum:** IMPLEMENTATION COMMITTED — exact-SHA CI/QA/Pages verification pending. The change is limited to the domain comparison validator and its regression test; no frontend or adapter files are touched.
+
+- The v6 yield-group delta validator no longer constructs two complete canonical JSON strings, per-node property strings, and joined array/object copies merely to compare the supplied delta with the delta recomputed from validated endpoint snapshots.
+- A recursive comparator preserves the previous canonical semantics: object key order is ignored, array order is significant, JSON primitive serialization remains exact, and null-prototype/plain objects remain supported.
+- Descriptor checks remain fail-closed: getters are not invoked; sparse arrays, symbols, non-enumerable fields, non-plain objects and cycles are rejected. A v6-specific duplicate decoded-key regression continues to exercise the pre-parse duplicate-key guard.
+- The 1 MiB comparison file ceiling and 64-level duplicate-key preflight are unchanged. Legacy JSON v1-v5 readers and the v6 output schema are unchanged.
+
+**Kabul kriterleri:** reordered object keys serialize to the same canonical v6 output; reordered arrays block; accessor getters remain uncalled; sparse and cyclic data block atomically; duplicate decoded v6 keys block before JSON parsing; existing v1-v5 compatibility and exact file/depth limits remain intact.
+
+**10/10 checklist delta**
+- Reliability/export: canonical comparison remains deterministic and strict without allocating complete intermediate JSON trees; v6 tamper and duplicate-key rejection are covered.
+- Production: yield group IDs, material/thickness, Part IDs, quantities and area provenance remain derived from validated snapshots; no pricing, waste or machine assumptions are added.
+- CAD Core / UX: no frontend or visible behavior changes; the UI-owned integration contract is unchanged.
+- Performance: full canonical string-tree allocation is removed by code inspection; no heap or runtime benchmark is claimed. Viewport p95/scene-update/memory remain NOT MEASURED.
+- Human validation: supplier yield, nesting/kerf, CNC standards and physical workshop acceptance remain operator/manufacturer validation.
+
+**Sonraki küçük görevler**
+1. DOM-328 — audit the quote-comparison JSON serializer's `TextEncoder().encode(json)` byte-limit allocation; preserve exact UTF-8 1 MiB acceptance/rejection and avoid a full byte-array copy if safely measurable.
+2. INT-003 (UI-owned) — project JSON v2 editor startup/new/save/open lifecycle integration.
+3. INT-002 / PERF-001 (specialist-owned) — browser CSV/JSON adapter round-trip, panel geometry/quantity fidelity and repeatable viewport p95/scene-update/memory baseline.
+4. QA-003 (read-only) — exact-SHA export/import reconciliation after specialist adapter evidence.
+5. Physical CNC/machine/workshop acceptance — require manufacturer standard and operator validation; no production-ready claim before that.
+

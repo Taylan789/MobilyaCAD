@@ -4219,3 +4219,17 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Known limits:** this is an allocation guard, not a measured heap benchmark. Browser adapter round-trip and viewport p95/scene-update/memory remain NOT MEASURED. Supplier yield, nesting/kerf, CNC standards and physical workshop acceptance still require external/operational validation.
 - **Current state:** dev/github-work HEAD and Pages test-site SHA are both `23302ef83a919d434a7bf705c28bb679cb935491`. The failed 8149aab SHA was not deployed.
 - **Next domain task:** DOM-327 — audit quote-comparison JSON v6 canonicalization for redundant full-string allocations while preserving exact equality, duplicate-key rejection and the existing 1 MiB/64-depth limits. INT-003 remains UI-owned; INT-002/PERF-001 remain specialist-owned; QA-003 remains read-only.
+
+
+## 2 Aralık 2026 18:21 TRT — DOM-327 implementation committed; exact-SHA verification pending
+
+- **Base HEAD:** `f4d6861a8bad542fd91cf5af2040d36e585ef318`; the branch had no active Actions run before the write.
+- **Implementation commit:** this changeset adds an allocation-light recursive comparison for quote-comparison JSON v6 yield-group deltas. The exact commit SHA is recorded in the verification closeout after GitHub returns it.
+- **Changed code/test files:** `domain/production/projectQuoteRevisionComparisonFile.ts`, `domain/production/projectQuoteRevisionMaterialYieldComparison.test.mjs`.
+- **Acceptance coverage:** object key order remains irrelevant; array order remains significant; JSON primitive serialization semantics are retained; accessors are not invoked; sparse arrays and cycles fail closed; JSON v6 duplicate decoded keys remain rejected.
+- **Limits preserved:** the existing 1 MiB comparison file cap and 64-level duplicate-key preflight are unchanged. No frontend, adapter, workflow, secret, or machine-standard files were changed.
+- **Baseline exact-SHA checks:** base CI [#46904639357](https://github.com/Taylan789/MobilyaCAD/actions/runs/46904639357), QA [#46904639333](https://github.com/Taylan789/MobilyaCAD/actions/runs/46904639333) and Pages [#46904639350](https://github.com/Taylan789/MobilyaCAD/actions/runs/46904639350) were SUCCESS; base test site was `f4d6861a8bad542fd91cf5af2040d36e585ef318` at https://taylan789.github.io/MobilyaCAD/.
+- **AI Developer review:** last observed run [#46798154764](https://github.com/Taylan789/MobilyaCAD/actions/runs/46798154764) failed with deterministic `Unsupported event type: push`; its OpenCode job log was inspected and the integration/performance specialist job was skipped. No active run exists; it was not rerun because the same push-event failure is deterministic.
+- **Verification status:** new exact-SHA CI, QA and Pages runs are pending; no success or deployment claim is made yet.
+- **Next:** DOM-328 — audit the JSON v6 serializer's UTF-8 byte-limit allocation; preserve exact 1 MiB behavior. INT-003 remains UI-owned, INT-002/PERF-001 specialist-owned and QA-003 read-only.
+

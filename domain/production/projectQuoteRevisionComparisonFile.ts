@@ -1017,55 +1017,197 @@ function validateMaterialYieldBasisSnapshot(
   return { basis, materialCostBasisSchemaVersion, materialYield };
 }
 
-function canonicalJsonValue(value: unknown, ancestors = new WeakSet<object>()): string {
+function canonicalJsonPrimitive(value: unknown): string {
   if (value === null || typeof value === "string" || typeof value === "boolean" || typeof value === "number") {
     const serialized = JSON.stringify(value);
     if (serialized === undefined) throw new Error("Verim grubu farkı JSON uyumlu olmayan değer içeriyor.");
     return serialized;
   }
-  if (typeof value !== "object") throw new Error("Verim grubu farkı yalnızca JSON değerleri içerebilir.");
-  if (ancestors.has(value)) throw new Error("Verim grubu farkı döngüsel veri içeriyor.");
-  ancestors.add(value);
-  let serialized: string;
+  throw new Error("Verim grubu farkı yalnızca JSON değerleri içerebilir.");
+}
+
+function requireCanonicalJsonArray(value: unknown[]): void {
+  const keys = Object.keys(value);
+  const ownNames = Object.getOwnPropertyNames(value);
+  if (Object.getPrototypeOf(value) !== Array.prototype ||
+      Object.getOwnPropertySymbols(value).length !== 0 ||
+      keys.length !== value.length ||
+      ownNames.length !== value.length + 1) {
+    throw new Error("Verim grubu farkı yoğun ve düz JSON dizileri içermelidir.");
+  }
+}
+
+function canonicalJsonObjectKeys(value: Record<string, unknown>): string[] {
+  const keys = Object.keys(value);
+  if ((Object.getPrototypeOf(value) !== Object.prototype && Object.getPrototypeOf(value) !== null) ||
+      Object.getOwnPropertyNames(value).length !== keys.length ||
+      Object.getOwnPropertySymbols(value).length !== 0) {
+    throw new Error("Verim grubu farkı düz JSON nesneleri içermelidir.");
+  }
+  return keys;
+}
+
+function validateCanonicalJsonContainer(value: object, ancestors: WeakSet<object>): void {
   if (Array.isArray(value)) {
-    const keys = Object.keys(value);
-    const ownNames = Object.getOwnPropertyNames(value);
-    if (Object.getPrototypeOf(value) !== Array.prototype ||
-        Object.getOwnPropertySymbols(value).length !== 0 ||
-        keys.length !== value.length ||
-        ownNames.length !== value.length + 1) {
-      throw new Error("Verim grubu farkı yoğun ve düz JSON dizileri içermelidir.");
-    }
-    const items: string[] = [];
-    for (let index = 0; index < value.length; index += 1) {
-      const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+    const array = value as unknown[];
+    requireCanonicalJsonArray(array);
+    for (let index = 0; index < array.length; index += 1) {
+      const descriptor = Object.getOwnPropertyDescriptor(array, String(index));
       if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
         throw new Error("Verim grubu farkı accessor veya sparse dizi içeremez.");
       }
-      items.push(canonicalJsonValue(descriptor.value, ancestors));
+      validateCanonicalJsonValue(descriptor.value, ancestors);
     }
-    serialized = "[" + items.join(",") + "]";
-  } else {
-    const prototype = Object.getPrototypeOf(value);
-    const keys = Object.keys(value);
-    if ((prototype !== Object.prototype && prototype !== null) ||
-        Object.getOwnPropertyNames(value).length !== keys.length ||
-        Object.getOwnPropertySymbols(value).length !== 0) {
-      throw new Error("Verim grubu farkı düz JSON nesneleri içermelidir.");
+    return;
+  }
+
+  const record = value as Record<string, unknown>;
+  const keys = canonicalJsonObjectKeys(record);
+  for (const key of keys) {
+    const descriptor = Object.getOwnPropertyDescriptor(record, key);
+    if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
+      throw new Error("Verim grubu farkı accessor alanı içeremez.");
     }
-    keys.sort();
-    const properties: string[] = [];
-    for (const key of keys) {
-      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+    validateCanonicalJsonValue(descriptor.value, ancestors);
+  }
+}
+
+function validateCanonicalJsonValue(value: unknown, ancestors = new WeakSet<object>()): void {
+  if (value === null || typeof value === "string" || typeof value === "boolean" || typeof value === "number") {
+    canonicalJsonPrimitive(value);
+    return;
+  }
+  if (typeof value !== "object") throw new Error("Verim grubu farkı yalnızca JSON değerleri içerebilir.");
+  if (ancestors.has(value)) throw new Error("Verim grubu farkı döngüsel veri içeriyor.");
+  ancestors.add(value);
+  try {
+    validateCanonicalJsonContainer(value, ancestors);
+  } finally {
+    ancestors.delete(value);
+  }
+}
+
+/**
+ * Compares canonical JSON semantics without building a serialized copy of either tree.
+ * Object key order is ignored; array order and JSON primitive serialization remain exact.
+ */
+function canonicalJsonEqual(
+  left: unknown,
+  right: unknown,
+  leftAncestors = new WeakSet<object>(),
+  rightAncestors = new WeakSet<object>()
+): boolean {
+  const leftIsObject = typeof left === "object" && left !== null;
+  const rightIsObject = typeof right === "object" && right !== null;
+
+  if (!leftIsObject && !rightIsObject) {
+    return canonicalJsonPrimitive(left) === canonicalJsonPrimitive(right);
+  }
+  if (!leftIsObject) {
+    canonicalJsonPrimitive(left);
+    validateCanonicalJsonValue(right);
+    return false;
+  }
+  if (!rightIsObject) {
+    validateCanonicalJsonValue(left);
+    canonicalJsonPrimitive(right);
+    return false;
+  }
+
+  if (leftAncestors.has(left) || rightAncestors.has(right)) {
+    throw new Error("Verim grubu farkı döngüsel veri içeriyor.");
+  }
+  leftAncestors.add(left);
+  rightAncestors.add(right);
+  try {
+    const leftIsArray = Array.isArray(left);
+    const rightIsArray = Array.isArray(right);
+    if (leftIsArray !== rightIsArray) {
+      validateCanonicalJsonContainer(left, leftAncestors);
+      validateCanonicalJsonContainer(right, rightAncestors);
+      return false;
+    }
+
+    if (leftIsArray) {
+      const leftArray = left as unknown[];
+      const rightArray = right as unknown[];
+      requireCanonicalJsonArray(leftArray);
+      requireCanonicalJsonArray(rightArray);
+      let equal = leftArray.length === rightArray.length;
+      const sharedLength = Math.min(leftArray.length, rightArray.length);
+
+      for (let index = 0; index < sharedLength; index += 1) {
+        const leftDescriptor = Object.getOwnPropertyDescriptor(leftArray, String(index));
+        const rightDescriptor = Object.getOwnPropertyDescriptor(rightArray, String(index));
+        if (!leftDescriptor || !leftDescriptor.enumerable || !("value" in leftDescriptor) ||
+            !rightDescriptor || !rightDescriptor.enumerable || !("value" in rightDescriptor)) {
+          throw new Error("Verim grubu farkı accessor veya sparse dizi içeremez.");
+        }
+        if (!canonicalJsonEqual(leftDescriptor.value, rightDescriptor.value, leftAncestors, rightAncestors)) {
+          equal = false;
+        }
+      }
+
+      for (let index = sharedLength; index < leftArray.length; index += 1) {
+        const descriptor = Object.getOwnPropertyDescriptor(leftArray, String(index));
+        if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
+          throw new Error("Verim grubu farkı accessor veya sparse dizi içeremez.");
+        }
+        validateCanonicalJsonValue(descriptor.value, leftAncestors);
+        equal = false;
+      }
+      for (let index = sharedLength; index < rightArray.length; index += 1) {
+        const descriptor = Object.getOwnPropertyDescriptor(rightArray, String(index));
+        if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
+          throw new Error("Verim grubu farkı accessor veya sparse dizi içeremez.");
+        }
+        validateCanonicalJsonValue(descriptor.value, rightAncestors);
+        equal = false;
+      }
+      return equal;
+    }
+
+    const leftRecord = left as Record<string, unknown>;
+    const rightRecord = right as Record<string, unknown>;
+    const leftKeys = canonicalJsonObjectKeys(leftRecord);
+    const rightKeys = canonicalJsonObjectKeys(rightRecord);
+    const leftKeySet = new Set(leftKeys);
+    const rightKeySet = new Set(rightKeys);
+    let equal = leftKeys.length === rightKeys.length;
+
+    for (const key of leftKeys) {
+      const leftDescriptor = Object.getOwnPropertyDescriptor(leftRecord, key);
+      if (!leftDescriptor || !leftDescriptor.enumerable || !("value" in leftDescriptor)) {
+        throw new Error("Verim grubu farkı accessor alanı içeremez.");
+      }
+      if (!rightKeySet.has(key)) {
+        validateCanonicalJsonValue(leftDescriptor.value, leftAncestors);
+        equal = false;
+        continue;
+      }
+      const rightDescriptor = Object.getOwnPropertyDescriptor(rightRecord, key);
+      if (!rightDescriptor || !rightDescriptor.enumerable || !("value" in rightDescriptor)) {
+        throw new Error("Verim grubu farkı accessor alanı içeremez.");
+      }
+      if (!canonicalJsonEqual(leftDescriptor.value, rightDescriptor.value, leftAncestors, rightAncestors)) {
+        equal = false;
+      }
+    }
+
+    for (const key of rightKeys) {
+      if (leftKeySet.has(key)) continue;
+      const descriptor = Object.getOwnPropertyDescriptor(rightRecord, key);
       if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
         throw new Error("Verim grubu farkı accessor alanı içeremez.");
       }
-      properties.push(JSON.stringify(key) + ":" + canonicalJsonValue(descriptor.value, ancestors));
+      validateCanonicalJsonValue(descriptor.value, rightAncestors);
+      equal = false;
     }
-    serialized = "{" + properties.join(",") + "}";
+    return equal;
+  } finally {
+    leftAncestors.delete(left);
+    rightAncestors.delete(right);
   }
-  ancestors.delete(value);
-  return serialized;
 }
 
 function validateMaterialYieldComparison(
@@ -1089,7 +1231,7 @@ function validateMaterialYieldComparison(
 
   const expectedGroupChanges = compareProjectQuoteRevisionMaterialYieldGroups(from, to);
   if (!Array.isArray(value.groupChanges) ||
-      canonicalJsonValue(value.groupChanges) !== canonicalJsonValue(expectedGroupChanges)) {
+      !canonicalJsonEqual(value.groupChanges, expectedGroupChanges)) {
     throw new Error("Verim grubu farkları doğrulanmış başlangıç/hedef snapshot'larıyla uzlaşmıyor.");
   }
   return { from, to, groupChanges: expectedGroupChanges };
