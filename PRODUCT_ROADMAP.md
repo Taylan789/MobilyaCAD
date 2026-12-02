@@ -5847,7 +5847,7 @@ Sonraki küçük görevler:
 
 **Durum:** VERIFIED AND DEPLOYED — implementation [9bbbbd56](https://github.com/Taylan789/MobilyaCAD/commit/9bbbbd5687c187de430d8950f26d0e7cd9f4995b); CI [#46832135547](https://github.com/Taylan789/MobilyaCAD/actions/runs/46832135547), QA [#46832134347](https://github.com/Taylan789/MobilyaCAD/actions/runs/46832134347), Pages [#46832134222](https://github.com/Taylan789/MobilyaCAD/actions/runs/46832134222) SUCCESS. Pages payload `pages_build_version=9bbbbd5687c187de430d8950f26d0e7cd9f4995b`; test URL https://taylan789.github.io/MobilyaCAD/.
 
-- `calculateProjectQuoteRevisionSourceMapAudit` artık her revizyon için doğrulanmış `materialYield` snapshot'ını ayrı bir alan olarak sunar. Verim snapshot'ı bulunmayan revizyonda alan `null) olur.
+- `calculateProjectQuoteRevisionSourceMapAudit` artık her revizyon için doğrulanmış `materialYield` snapshot'ını ayrı bir alan olarak sunar. Verim snapshot'ı bulunmayan revizyonda alan `null` olur.
 - Nested v1 satırları quantity alanı olmadan kalır; geçmişe dönük adet üretilmez. Nested v2, materialId + kalınlık grubunun mevcut `totalQuantity` değerini ve aynı Part ID kapsamını aynen taşır.
 - Teklif revizyon karşılaştırması parasal/verim endpoint karşılaştırması olmaya devam eder. Source-map comparison ve bağımsız source-map JSON v1 yalnızca kaynak provenance taşır; yield quantity veya parasal delta eklenmez.
 - Dış quote/history/comparison schema sürümleri değişmez. Frontend, JSON/CSV adapter, CNC ve makine postprocessor dosyalarına dokunulmaz.
