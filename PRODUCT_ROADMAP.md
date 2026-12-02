@@ -24,7 +24,7 @@ Temel ilke: ekrandaki model, hesaplama motoru, kesim listesi ve dışa aktarıla
 | Malzeme kataloğu | UI CRUD; mobilya varsayılan materialId ve çekmece grubunda varsayılan + dört panel grubu override; domain gövde/kitaplık motorları altı gövde panel grubu için malzeme override'ını doğrular | Gövde panel override'ları henüz frontend JSON v1/CSV ve UI akışına bağlanmadı; fiyat, tedarikçi ve fire henüz yok |
 | Proje dosyası | Yerel JSON v1 indirme/yükleme; saf serializer/parser; round-trip ve eski v1 uyumluluk; JSON v2 envelope domain quoteRevisionHistory read/append/import, bilinmeyen metadata korunumu ve legacy history append/restore regresyonları (DOM-194 verified) | Editör startup/new/save/open entegrasyonu UI-owned INT-003; şema migrasyonu, otomatik kayıt ve kurtarma yok |
 | Teklif/maliyet | Kullanıcı fiyat tablosu malzeme tüketimini materialId + m2, donanımı hardwareId + özgün BOM birimi, kenar bandını edgeBandingId + açık mm/m birimi ile fiyatlandırır; hardware BOM üretici/katalog referansı `hardwareSourceReferences` alanında, donanım fiyat satırının isteğe bağlı `sourceReference` değeri ise exact hardware cost line ve revision cost-line snapshot'ta ayrı izlenir; kullanıcı girdili işçilik/operasyon tarifesi, tek para birimli birleşik teklif ve tarihli fiyat/tarife katalog snapshot'ı, opt-in net-consumption verim fiyatlaması ve nested material-cost-basis snapshot v3 ile revision doğrulaması vardır | Eksik donanım fiyatı teklif snapshot'ını bloklar; fiyat, para birimi veya kaynak referansı varsayılmaz. Frontend/UI ve JSON v1/CSV kalıcı revizyon geçmişi entegrasyonu ayrı sahibindedir; vergi, kur, iskonto, otomatik fire/kâr yüzdesi ve üretim onayı yok |
-| Test/CI | Latest verified domain slice: [DOM-312 7cda0a0](https://github.com/Taylan789/MobilyaCAD/commit/7cda0a0261dcc670f3c9892af34060b29d11541b); CI [#46758170779](https://github.com/Taylan789/MobilyaCAD/actions/runs/46758170779), QA [#46758170912](https://github.com/Taylan789/MobilyaCAD/actions/runs/46758170912) and Pages [#46758171020](https://github.com/Taylan789/MobilyaCAD/actions/runs/46758171020) SUCCESS for the exact same SHA. QA: 676/676 frontend + 1023/1023 shared-domain; strict shared-domain TypeScript; lint 36 warnings / 0 errors; production build; production-only audit 0 vulnerabilities; exact pages_build_version deployed to https://taylan789.github.io/MobilyaCAD/ | Full dependency tree previously reported 4 moderate advisories; Vite chunk-size warning (>500 KB) remains; viewport p95/memory NOT MEASURED. UI and specialist-owned tasks remain separate; CNC/machine acceptance requires operator/manufacturer validation. |
+| Test/CI | Latest domain slice DOM-328 at `3f4df013cf146bc790d9f756240f6d1b84e919e2`: CI [#46924315725](https://github.com/Taylan789/MobilyaCAD/actions/runs/46924315725) SUCCESS; QA [#46924315744](https://github.com/Taylan789/MobilyaCAD/actions/runs/46924315744) SUCCESS (715/715 frontend + 1053/1053 shared-domain, strict shared-domain TypeScript, lint 36 warnings / 0 errors, production build, production-only audit 0 vulnerabilities) | Pages [#46924315719](https://github.com/Taylan789/MobilyaCAD/actions/runs/46924315719) failed only in the exact-SHA gate; build succeeded and deploy was skipped. Last verified test-site SHA remains `636fdc02f380479a9150254bf4d921d97601166f`. OPS-001 is reopened. Vite chunk-size warning and viewport p95/memory remain NOT MEASURED; CNC/workshop acceptance remains human validation. |
 
 ### Bilinen mimari ve veri boşlukları
 
@@ -795,12 +795,16 @@ The Integration/Performance workflow job remains disabled and no specialist bran
 - Code [7205c95d](https://github.com/Taylan789/MobilyaCAD/commit/7205c95d6b583cceffc7398085a29e413dd70917); CI [#44806905679](https://github.com/Taylan789/MobilyaCAD/actions/runs/44806905679), QA [#44806905649](https://github.com/Taylan789/MobilyaCAD/actions/runs/44806905649), Pages [#44806905713](https://github.com/Taylan789/MobilyaCAD/actions/runs/44806905713) all succeeded. QA: 127 frontend and 582 domain tests, type-check, lint, build and production audit 0 vulnerabilities.
 - No production calculation code or frontend files changed; material catalog ID is not yet carried in quote line-source metadata and is DOM-078.
 
-## OPS-001 — Exact-SHA test-site deployment gate (VERIFIED)
+## OPS-001 — Exact-SHA test-site deployment gate (REOPENED — positive-path regression)
 
-- Pages waits up to 20 minutes for CI and QA on the exact SHA; failed/missing/timeout blocks deployment.
-- On SHA 0374ba7c, CI passed and QA failed; Pages build succeeded, verify failed, deploy skipped. The gate was verified fail-closed.
-
-
+- The original gate correctly blocked deployment when QA failed, but that negative-path test did not prove it could discover both successful workflows on the same pushed SHA.
+- Regression observed on 2 December 2026: CI [#46924315725](https://github.com/Taylan789/MobilyaCAD/actions/runs/46924315725) and QA [#46924315744](https://github.com/Taylan789/MobilyaCAD/actions/runs/46924315744) both succeeded for `3f4df013cf146bc790d9f756240f6d1b84e919e2`; Pages [#46924315719](https://github.com/Taylan789/MobilyaCAD/actions/runs/46924315719) built successfully but its verify job timed out after 20 minutes waiting for CI, so deploy was skipped.
+- The last verified test-site payload remains `636fdc02f380479a9150254bf4d921d97601166f` at https://taylan789.github.io/MobilyaCAD/.
+- Repair: query the recent `dev/github-work` branch runs, then locally require exact SHA, workflow ID, branch and `push` event; add job-level ref guards to build, verify and deploy so manual dispatch from main/other refs cannot publish.
+- QA adds source-contract regressions for all three dev-only guards and the exact-SHA/branch/event filters. The Pages workflow itself provides the end-to-end positive-path gate.
+- Acceptance: exact-SHA CI + QA both succeed; Pages deploy succeeds and its log reports `pages_build_version` equal to the pushed SHA; dispatch from any other ref skips all jobs; failed/missing CI or QA never reaches deploy.
+- Risk: the branch query reads the newest 100 runs. The just-pushed branch head should be in that page; if run volume later exceeds that window before discovery, add pagination rather than weakening exact-SHA validation.
+- Next: verify OPS-001 on the next exact-SHA Actions cycle, then resume DOM-329 JSON byte-guard inventory. UI INT-003, specialist INT-002/PERF-001 and read-only QA-003 remain separately owned.
 
 ## DOM-078A — Panel material resource provenance (VERIFIED)
 
@@ -6087,7 +6091,13 @@ Sonraki küçük görevler:
 - Human validation: CNC standards, nesting/kerf and physical workshop acceptance remain separate operator/manufacturer checks.
 
 **Sonraki küçük görevler**
-1. DOM-329 — inventory other production JSON import/export byte guards and remove only verified full-buffer allocations, preserving each format's existing byte/depth and diagnostic contract.
+1. OPS-001 — exact-SHA Pages gate positive-path verification and dev-only dispatch guard.
+2. DOM-329 — inventory remaining production JSON byte guards and optimize only verified full-buffer allocations.
+3. INT-003 (UI-owned) — project JSON v2 editor startup/new/save/open lifecycle integration.
+4. INT-002 / PERF-001 (specialist-owned) — browser CSV/JSON adapter round-trip and repeatable viewport p95/scene-update/memory baseline.
+5. QA-003 (read-only) — exact-SHA export/import reconciliation after specialist adapter evidence.
+
+Physical CNC/machine/workshop acceptance remains an operator/manufacturer validation prerequisite; no production-ready claim is made. — inventory other production JSON import/export byte guards and remove only verified full-buffer allocations, preserving each format's existing byte/depth and diagnostic contract.
 2. INT-003 (UI-owned) — complete project JSON v2 envelope lifecycle integration only after the frontend owner resolves App.tsx ownership.
 3. INT-002 / PERF-001 (specialist-owned) — browser CSV/JSON adapter round-trip and repeatable viewport p95/scene-update/memory baseline; the specialist job remains disabled and no specialist branch is present.
 4. QA-003 (read-only) — exact-SHA export/import reconciliation after specialist adapter evidence.

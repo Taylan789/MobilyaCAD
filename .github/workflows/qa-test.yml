@@ -50,6 +50,10 @@ jobs:
           test -d frontend/tests
           echo "Required frontend project files are present."
 
+      - name: Verify test-site deployment safety contract
+        working-directory: .
+        run: node --test .github/tests/*.test.mjs
+
       - name: Run unit tests
         id: tests
         run: |
