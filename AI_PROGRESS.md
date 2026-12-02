@@ -4145,3 +4145,15 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Correction:** change only the test fixture to binary-exact `net=0.125`, `gross=0.15625`, `waste=0.03125`; production calculations remain unchanged.
 - **Known limits:** a single validated row is still materialized before its byte length can be measured; the validated JSON envelope keeps that row bounded. Viewport p95/memory, supplier yield, nesting and physical CNC/workshop acceptance remain unverified.
 - **Next:** verify the fixture correction on a new exact SHA through CI/QA/Pages; only then mark DOM-324 verified. Then DOM-325 targets exact exporter UTF-8 boundary coverage.
+
+
+## 2 Aralık 2026 15:15 TRT — DOM-324 corrected, verified and deployed
+
+- **Implementation commit:** [8b7534e6afb2215a9c1545d38021dc30a5782bbd](https://github.com/Taylan789/MobilyaCAD/commit/8b7534e6afb2215a9c1545d38021dc30a5782bbd).
+- **Correction commit / deployed SHA:** [d62483e286096eaa6864b707fb8261ec574e4e72](https://github.com/Taylan789/MobilyaCAD/commit/d62483e286096eaa6864b707fb8261ec574e4e72).
+- **Correction:** initial QA rejected the test fixture because 0.1 net area produced a floating-point waste value that normalized to a different 0.000001 m² integer. The fixture now uses binary-exact net=0.125, gross=0.15625, waste=0.03125; no production area arithmetic changed.
+- **Exact-SHA CI:** [#46878836190](https://github.com/Taylan789/MobilyaCAD/actions/runs/46878836190) SUCCESS — frontend TypeScript, production build and lint.
+- **Exact-SHA QA:** [#46878836148](https://github.com/Taylan789/MobilyaCAD/actions/runs/46878836148) SUCCESS — 704/704 frontend + 1050/1050 shared-domain tests; DOM-324 regression passed; strict domain TypeScript; lint 36 warnings / 0 errors; production build; production-only dependency audit 0 vulnerabilities.
+- **Exact-SHA Pages:** [#46878836294](https://github.com/Taylan789/MobilyaCAD/actions/runs/46878836294) SUCCESS — build, exact-SHA CI/QA gate and deploy all passed. Deployment log confirms pages_build_version=d62483e286096eaa6864b707fb8261ec574e4e72 at https://taylan789.github.io/MobilyaCAD/.
+- **Failure safety:** implementation SHA 8b7534e passed CI but the initial QA fixture failed; its Pages run skipped deploy. Only the corrected, fully verified SHA above was published.
+- **Next:** DOM-325 — exact UTF-8 exporter boundary and multibyte field coverage. INT-003 remains UI-owned; INT-002/PERF-001 remain specialist-owned; QA-003 remains read-only. No frontend or adapter files changed.

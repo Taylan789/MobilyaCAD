@@ -5854,6 +5854,8 @@ Sonraki küçük görevler:
 
 **Kabul kriterleri:** nested v1 quantity yokluğu; nested v2 adetinin history audit'te bire bir korunması; quote comparison JSON v1/v2 endpoint round-trip; source-map comparison JSON'un yield alanı taşımaması; giriş history nesnesinin değişmezliği.
 
+**Exact-SHA evidence:** CI [#46878836190](https://github.com/Taylan789/MobilyaCAD/actions/runs/46878836190) SUCCESS; QA [#46878836148](https://github.com/Taylan789/MobilyaCAD/actions/runs/46878836148) SUCCESS; Pages [#46878836294](https://github.com/Taylan789/MobilyaCAD/actions/runs/46878836294) SUCCESS. Deployment log confirms `pages_build_version=d62483e286096eaa6864b707fb8261ec574e4e72` at https://taylan789.github.io/MobilyaCAD/. The first test fixture SHA failed QA and correctly skipped deployment; only the corrected SHA was published.
+
 **10/10 checklist delta**
 - Güvenilirlik: legacy v1 ile v2 quantity provenance audit sınırında ayrıştırılır; history nesnesi değiştirilmez.
 - Üretim: material/thickness grup adedi ve Part kimlikleri revizyon denetiminde görünür; per-Part adet dağılımı iddia edilmez.
@@ -5975,13 +5977,13 @@ Sonraki küçük görevler:
 
 ## DOM-324 — CSV v5 export tarafında UTF-8 bellek sınırı
 
-**Durum:** CORRECTION IN PROGRESS — initial CI SUCCESS; QA found one new test-fixture mismatch caused by binary floating-point waste-area representation; Pages build succeeded but the exact-SHA CI/QA gate failed and deploy was skipped.
+**Durum:** VERIFIED AND DEPLOYED — implementation 8b7534e, correction [d62483e](https://github.com/Taylan789/MobilyaCAD/commit/d62483e286096eaa6864b707fb8261ec574e4e72); exact-SHA CI [#46878836190](https://github.com/Taylan789/MobilyaCAD/actions/runs/46878836190), QA [#46878836148](https://github.com/Taylan789/MobilyaCAD/actions/runs/46878836148) and Pages [#46878836294](https://github.com/Taylan789/MobilyaCAD/actions/runs/46878836294) SUCCESS.
 
 - CSV export artık tüm satırları önce bellekte biriktirip en sonda boyut kontrolü yapmaz. BOM ve her CRLF kayıt parçası UTF-8 byte uzunluğuyla ölçülür; bir sonraki kayıt 1 MiB sınırını aşacaksa işlem hemen `blocked` döner.
 - Başarısız export hiçbir kısmi CSV metni döndürmez (`csv: null`). Var olan JSON v6 doğrulaması, CSV v5 kolon/satır sırası, BOM ve CRLF biçimi korunur.
 - Regresyon, 600 adet quote-heavy nested material-yield endpoint grubunun JSON zarfında 1 MiB altında kalmasına rağmen CSV hücre kaçışları nedeniyle limiti aşmasını doğrular; input nesnesi değişmeden kalmalıdır. İlk QA, test fixture'ındaki `0.1` net alanın `0.024999999999999994` fire üretip doğrulanmış `0.025` değerine normalize edilmesi nedeniyle reddetti; fixture artık binary-exact `0.125 / 0.15625 / 0.03125` alanları kullanıyor.
 
-**Kabul kriterleri:** UTF-8 byte hesabı BOM'u içerir; tam limit üstüne çıkmadan kayıt eklenmez; limit aşımında `status=blocked`, `csv=null` ve 1 MiB tanısı döner; normal v5 export byte-stable kalır; CSV v1-v4 parser geriye uyumluluğu değişmez.
+**Kabul kriterleri:** UTF-8 byte hesabı BOM'u içerir; tam limit üstüne çıkmadan kayıt eklenmez; limit aşımında `status=blocked`, `csv=null` ve 1 MiB tanısı döner; normal v5 export byte-stable kalır; CSV v1-v4 parser geriye uyumluluğu değişmez. Exact-SHA QA: 704/704 frontend + 1050/1050 shared-domain test; strict domain TypeScript; lint 36 warnings / 0 errors; production build; production-only dependency audit 0 vulnerabilities.
 
 **10/10 checklist delta**
 - Reliability/export: exporter artık kayıt bazında byte-bounded; oversized nested metadata için atomik fail-closed davranış test kapsamına alındı.
