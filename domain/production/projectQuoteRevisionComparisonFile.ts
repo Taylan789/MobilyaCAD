@@ -26,6 +26,33 @@ export const PROJECT_QUOTE_REVISION_COMPARISON_MAX_LINE_CHANGES = 2_000;
 
 const PROJECT_QUOTE_REVISION_COMPARISON_JSON_SCAN_MAX_DEPTH = 64;
 
+/** Counts TextEncoder-compatible UTF-8 bytes without allocating an encoded Uint8Array. */
+function hasUtf8ByteLengthAtMost(value: string, maximumBytes: number): boolean {
+  let byteLength = 0;
+  for (let index = 0; index < value.length; index += 1) {
+    const codeUnit = value.charCodeAt(index);
+    if (codeUnit >= 0xd800 && codeUnit <= 0xdbff) {
+      const nextCodeUnit = value.charCodeAt(index + 1);
+      if (nextCodeUnit >= 0xdc00 && nextCodeUnit <= 0xdfff) {
+        byteLength += 4;
+        index += 1;
+      } else {
+        byteLength += 3;
+      }
+    } else if (codeUnit >= 0xdc00 && codeUnit <= 0xdfff) {
+      byteLength += 3;
+    } else if (codeUnit <= 0x7f) {
+      byteLength += 1;
+    } else if (codeUnit <= 0x7ff) {
+      byteLength += 2;
+    } else {
+      byteLength += 3;
+    }
+    if (byteLength > maximumBytes) return false;
+  }
+  return true;
+}
+
 export interface ProjectQuoteRevisionComparisonFile {
   fileType: typeof PROJECT_QUOTE_REVISION_COMPARISON_FILE_TYPE;
   schemaVersion: 1 | 2 | 3 | 4 | 5 | 6;
@@ -1411,7 +1438,7 @@ export function serializeProjectQuoteRevisionComparisonFile(
     const json = JSON.stringify(file);
     if (typeof json !== "string") throw new Error("Teklif karşılaştırması JSON metnine dönüştürülemedi.");
     if (json.length > PROJECT_QUOTE_REVISION_COMPARISON_FILE_MAX_BYTES ||
-      new TextEncoder().encode(json).byteLength > PROJECT_QUOTE_REVISION_COMPARISON_FILE_MAX_BYTES) {
+      !hasUtf8ByteLengthAtMost(json, PROJECT_QUOTE_REVISION_COMPARISON_FILE_MAX_BYTES)) {
       throw new Error("Teklif karşılaştırma JSON dosyası 1 MiB sınırını aşamaz.");
     }
     return Object.freeze({ status: "ready" as const, json, diagnostics: Object.freeze([]) });
@@ -1426,7 +1453,7 @@ export function parseProjectQuoteRevisionComparisonFile(
 ): ProjectQuoteRevisionComparisonFileParseResult {
   if (typeof jsonValue !== "string") return blockedParse("Teklif karşılaştırma dosyası JSON metni olmalıdır.");
   if (jsonValue.length > PROJECT_QUOTE_REVISION_COMPARISON_FILE_MAX_BYTES ||
-    new TextEncoder().encode(jsonValue).byteLength > PROJECT_QUOTE_REVISION_COMPARISON_FILE_MAX_BYTES) {
+    !hasUtf8ByteLengthAtMost(jsonValue, PROJECT_QUOTE_REVISION_COMPARISON_FILE_MAX_BYTES)) {
     return blockedParse("Teklif karşılaştırma JSON dosyası 1 MiB sınırını aşamaz.");
   }
   // The supported v1-v5 comparison shape is fixed-depth; this is not a new format depth limit.

@@ -6067,3 +6067,28 @@ Sonraki küçük görevler:
 3. INT-002 / PERF-001 (specialist-owned) — browser CSV/JSON adapter round-trip, panel geometry/quantity fidelity and repeatable viewport p95/scene-update/memory baseline.
 4. QA-003 (read-only) — exact-SHA export/import reconciliation after specialist adapter evidence.
 5. Physical CNC/machine/workshop acceptance — require manufacturer standard and operator validation; no production-ready claim before that.
+
+## DOM-328 — Allocation-free UTF-8 byte guards for quote comparison JSON
+
+**Status:** IMPLEMENTATION COMMITTED — exact-SHA CI/QA/Pages verification pending.
+
+- Replaces the serializer and parser's full `TextEncoder().encode(...)` byte-array allocations with a bounded, allocation-free UTF-8 byte counter.
+- The counter matches TextEncoder byte semantics for ASCII, two-byte BMP characters, three-byte BMP characters, valid surrogate pairs (four bytes), and isolated surrogates (replacement character, three bytes).
+- The existing UTF-16 length fast-reject remains; the UTF-8 counter exits immediately once the 1 MiB ceiling is exceeded.
+- JSON v1-v6 schemas, diagnostics, the 1 MiB limit, duplicate-key preflight and parse/serialize result shapes remain unchanged.
+
+**Acceptance criteria:** a valid multibyte comparison file at exactly 1,048,576 UTF-8 bytes parses; the same file at +1 byte is blocked atomically; serializer rejects a valid multibyte comparison whose UTF-16 length is below the ceiling but whose UTF-8 byte length exceeds it; no full encoded byte array is created by production size checks.
+
+**10/10 checklist delta**
+- Reliability/export: exact UTF-8 byte accounting is exercised at the boundary and one byte over, including supplementary Unicode.
+- Performance: removes a temporary byte array up to 1 MiB from both parser and serializer size checks by code inspection; no heap benchmark is claimed.
+- Compatibility: JSON v1-v6 schema and validation behavior are unchanged.
+- CAD Core / UX: no frontend or editor behavior changes.
+- Human validation: CNC standards, nesting/kerf and physical workshop acceptance remain separate operator/manufacturer checks.
+
+**Sonraki küçük görevler**
+1. DOM-329 — inventory other production JSON import/export byte guards and remove only verified full-buffer allocations, preserving each format's existing byte/depth and diagnostic contract.
+2. INT-003 (UI-owned) — complete project JSON v2 envelope lifecycle integration only after the frontend owner resolves App.tsx ownership.
+3. INT-002 / PERF-001 (specialist-owned) — browser CSV/JSON adapter round-trip and repeatable viewport p95/scene-update/memory baseline; the specialist job remains disabled and no specialist branch is present.
+4. QA-003 (read-only) — exact-SHA export/import reconciliation after specialist adapter evidence.
+5. Physical CNC/machine/workshop acceptance — require manufacturer standards and operator validation; no production-ready claim before that.

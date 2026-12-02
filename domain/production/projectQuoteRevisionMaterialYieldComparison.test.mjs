@@ -13,6 +13,7 @@ import {
 } from "./projectQuoteRevision.ts";
 import {
   parseProjectQuoteRevisionComparisonFile,
+  PROJECT_QUOTE_REVISION_COMPARISON_FILE_MAX_BYTES,
   PROJECT_QUOTE_REVISION_COMPARISON_FILE_TYPE,
   serializeProjectQuoteRevisionComparisonFile
 } from "./projectQuoteRevisionComparisonFile.ts";
@@ -1483,3 +1484,91 @@ test("DOM-327: JSON v6 yield-group deltas compare canonically without allocating
   assert.equal(blockedDuplicate.status, "blocked");
   assert.match(blockedDuplicate.diagnostics[0], /yinelenen JSON nesne anahtarı/);
 });
+
+test("DOM-328: quote comparison JSON byte limits count UTF-8 without a full encoded buffer", () => {
+  const createComparison = lineChanges => ({
+    schemaVersion: 1,
+    projectId: "dom-328-project",
+    fromRevisionId: "dom-328-r1",
+    fromRevisionNumber: 1,
+    toRevisionId: "dom-328-r2",
+    toRevisionNumber: 2,
+    currencyCode: "TRY",
+    fromGrandTotalMinor: 0,
+    toGrandTotalMinor: 0,
+    grandTotalDeltaMinor: 0,
+    categoryDeltasMinor: {
+      material: 0,
+      hardware: 0,
+      labor: 0,
+      operation: 0,
+      waste: 0,
+      profit: 0
+    },
+    lineChanges
+  });
+  const createAddedLineChanges = (count, description) => Array.from({ length: count }, (_, index) => ({
+    type: "added",
+    from: null,
+    to: {
+      category: "labor",
+      description,
+      quantity: 1,
+      unit: "adet",
+      unitPriceMinor: 0,
+      lineTotalMinor: 0,
+      currencyCode: "TRY",
+      sourceType: "quote-adjustment",
+      sourceId: "dom-328-" + String(index).padStart(4, "0")
+    }
+  }));
+
+  const unicodeComparison = createComparison(createAddedLineChanges(1_000, "😀".repeat(120)));
+  const unicodeJson = JSON.stringify({
+    fileType: PROJECT_QUOTE_REVISION_COMPARISON_FILE_TYPE,
+    schemaVersion: 2,
+    comparison: unicodeComparison
+  });
+  const unicodeByteLength = new TextEncoder().encode(unicodeJson).byteLength;
+  assert.ok(unicodeByteLength < PROJECT_QUOTE_REVISION_COMPARISON_FILE_MAX_BYTES);
+  assert.ok(unicodeJson.length < unicodeByteLength);
+
+  const exactJson = unicodeJson + " ".repeat(PROJECT_QUOTE_REVISION_COMPARISON_FILE_MAX_BYTES - unicodeByteLength);
+  assert.equal(
+    new TextEncoder().encode(exactJson).byteLength,
+    PROJECT_QUOTE_REVISION_COMPARISON_FILE_MAX_BYTES
+  );
+  assert.ok(exactJson.length < PROJECT_QUOTE_REVISION_COMPARISON_FILE_MAX_BYTES);
+  const exactParsed = parseProjectQuoteRevisionComparisonFile(exactJson);
+  assert.equal(exactParsed.status, "ready", exactParsed.diagnostics.join("; "));
+
+  const oneByteOverJson = exactJson + " ";
+  assert.equal(
+    new TextEncoder().encode(oneByteOverJson).byteLength,
+    PROJECT_QUOTE_REVISION_COMPARISON_FILE_MAX_BYTES + 1
+  );
+  assert.ok(oneByteOverJson.length < PROJECT_QUOTE_REVISION_COMPARISON_FILE_MAX_BYTES);
+  const blockedParse = parseProjectQuoteRevisionComparisonFile(oneByteOverJson);
+  assert.equal(blockedParse.status, "blocked");
+  assert.equal(blockedParse.file, null);
+  assert.equal(blockedParse.comparison, null);
+  assert.match(blockedParse.diagnostics[0], /1 MiB/);
+
+  const oversizedComparison = createComparison(createAddedLineChanges(1_500, "€".repeat(240)));
+  const oversizedJson = JSON.stringify({
+    fileType: PROJECT_QUOTE_REVISION_COMPARISON_FILE_TYPE,
+    schemaVersion: 2,
+    comparison: oversizedComparison
+  });
+  assert.ok(oversizedJson.length < PROJECT_QUOTE_REVISION_COMPARISON_FILE_MAX_BYTES);
+  assert.ok(new TextEncoder().encode(oversizedJson).byteLength > PROJECT_QUOTE_REVISION_COMPARISON_FILE_MAX_BYTES);
+  const blockedSerialization = serializeProjectQuoteRevisionComparisonFile({
+    status: "ready",
+    comparison: oversizedComparison,
+    diagnostics: []
+  });
+  assert.equal(blockedSerialization.status, "blocked");
+  assert.equal(blockedSerialization.json, null);
+  assert.match(blockedSerialization.diagnostics[0], /1 MiB/);
+});
+
