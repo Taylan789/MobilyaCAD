@@ -1138,3 +1138,49 @@
     background: CanvasText;
   }
 }
+
+
+/* UI-VIEWPORT-READOUT-CONTAINER-561-640-004 — keep live room axes legible in the medium desktop canvas left by side docks. */
+@container cad-viewport (min-width: 561px) and (max-width: 640px) {
+  .cad-viewport-dimension-readout {
+    width: min(252px, calc(100% - 18px));
+    gap: 5px;
+    padding: 6px 7px;
+  }
+
+  .cad-viewport-dimension-readout__dimensions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .cad-viewport-dimension-readout__dimensions > div {
+    min-height: 32px;
+    gap: 2px 4px;
+    padding: 4px 6px;
+  }
+
+  .cad-viewport-dimension-readout__dimensions > div:nth-child(3) {
+    display: grid;
+    min-height: 27px;
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 4px 6px;
+    padding: 4px 7px;
+  }
+
+  .cad-viewport-dimension-readout__dimensions > div:nth-child(3) > span {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .cad-viewport-dimension-readout__dimensions > div:nth-child(3) > strong {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .cad-viewport-dimension-readout__dimensions > div:nth-child(3) > small {
+    grid-column: 3;
+    grid-row: 1;
+  }
+}
