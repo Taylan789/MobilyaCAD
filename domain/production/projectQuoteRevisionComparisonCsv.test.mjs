@@ -1468,7 +1468,7 @@ test("DOM-326 checks a single large yield-group record before allocating its CSV
     materialId: "mdf-18",
     thicknessMm: 18,
     partIds,
-    totalQuantity: 1,
+    totalQuantity: partIds.length,
     netAreaM2: 0.125,
     yieldPercent: 80
   }]);
