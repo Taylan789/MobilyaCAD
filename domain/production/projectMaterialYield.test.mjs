@@ -50,6 +50,7 @@ test("explicit yield converts quantity-weighted net area to gross and waste area
     materialId: "mdf-18",
     thicknessMm: 18,
     partIds: ["panel-a", "panel-b"],
+    totalQuantity: 3,
     netAreaM2: 2,
     status: "ready",
     yieldPercent: 80,

@@ -5752,10 +5752,33 @@ Kabul kriterleri:
 - Üretim kabulü: gerçek tedarikçi yield doğruluğu, nesting, CNC ve fiziksel atölye kabulü insan doğrulaması gerektirir.
 
 Sonraki küçük görevler:
-1. DOM-317 — versioned material-yield JSON v2 içinde açık Part quantity provenance; v1 round-trip geriye uyumluluğu.
+1. [x] DOM-317 — versioned material-yield JSON v2 içinde açık material-group Part quantity provenance; v1 parser geriye uyumluluğu (exact-SHA verification pending).
 2. INT-003 (UI-owned): yield assumptions/report save-open lifecycle and stale state.
 3. INT-002 (specialist-owned): JSON/CSV adapter round-trip, geometry and quantity fidelity.
 4. PERF-001 (specialist-owned): repeatable viewport p95, scene-update and memory baseline.
 5. QA-003 (read-only): exact-SHA adapter export reconciliation after specialist evidence.
 
 İnsan doğrulaması: CNC postprocessor, makine koordinatı, tedarikçi yield değeri ve fiziksel atölye kabulü bu dilimde üretilmedi/doğrulanmadı.
+
+
+## DOM-317 — Material-yield report JSON v2 quantity provenance
+
+Durum: IMPLEMENTED — exact-SHA CI/QA/Pages doğrulaması bekleniyor.
+
+Kullanıcı akışı: Üretim özeti malzeme/kalınlık gruplarına ayrıldığında rapor, bu gruba katkı veren Part satırlarının toplam adetini açık `totalQuantity` alanında saklar. Rapor yeniden açıldığında v2 parser bu adedi doğrular; teklif snapshot uzlaştırması güncel tüketim grubunun adedi değişmişse eski raporu reddeder.
+
+Kabul kriterleri:
+- JSON v2 serializer her satırda pozitif güvenli tam sayı `totalQuantity` ve `pieces` birimini üretir.
+- JSON v2 parser eksik, kesirli, güvensiz adet veya yanlış birimi atomik olarak reddeder.
+- JSON v1 dosyaları mevcut alanlarıyla okunmaya devam eder; eksik quantity geriye dönük olarak uydurulmaz.
+- Reconciliation v2 toplam adet, malzeme kimliği, normalize etiket, kalınlık, Part kimlikleri ve net alanı birlikte doğrular; v1 için önceki doğrulama sözleşmesi korunur.
+- Otomatik testler; v2 round-trip, v1 compatibility, invalid quantity ve stale quantity senaryolarını kapsar.
+
+10/10 checklist delta:
+- Güvenilirlik / veri bütünlüğü: material-group Part quantity artık sürümlü raporda açık ve uzlaştırılabilir; JSON v1 geriye uyumluluğu korunur.
+- Üretim: adet toplamı yalnızca mevcut Part quantity değerlerinden alınır; varsayılan fire/verim/fiyat üretilmez.
+- CAD Core / UX: frontend ve proje save/open adapter değişmedi; INT-003 UI-owned.
+- Performans: yeni işleme grup başına tek tam sayı alanı ekler; viewport p95/scene-update/bellek NOT MEASURED.
+- İnsan doğrulaması: gerçek tedarikçi verimi, levha optimizasyonu, CNC/makine ve fiziksel atölye kabulü yapılmadı.
+
+Sonraki domain adımı: DOM-318 — quote revision yield snapshot history içinde JSON v2 quantity provenance taşımasını incele; legacy snapshot v1 ve outer quote schema sürümlerini değiştirmeden küçük bir round-trip dilimine böl.

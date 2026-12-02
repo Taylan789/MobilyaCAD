@@ -1,3 +1,15 @@
+## 2 Aralık 2026 08:27 TRT — DOM-317 IMPLEMENTED; exact-SHA verification pending
+
+- **Base HEAD:** `c8cbcee31e7f2df279ce3a5d6495d1c6d7093495`. **Implementation commit:** this commit on `dev/github-work`; exact SHA and workflow evidence will be added in the verification closeout.
+- **Teslimat:** Material-yield summary now carries the safe aggregate Part quantity per material/thickness group. New JSON v2 serialization uses `totalQuantity` with explicit `pieces` units; parsing rejects missing, fractional, unsafe or incorrectly unit-tagged values. Fresh-consumption reconciliation now blocks a changed group quantity in addition to material identity, normalized label, thickness, Part IDs and net area.
+- **JSON compatibility:** Strict JSON v1 parsing remains available. V1 reports without quantity data are read and reconciled using their existing evidence only; no missing quantity is inferred. New serialization emits v2.
+- **Changed files:** `domain/production/projectMaterialYield.ts`, `domain/production/projectMaterialYield.test.mjs`, `domain/production/projectMaterialYieldFile.ts`, `domain/production/projectMaterialYieldFile.test.mjs`, `docs/production-domain-contract.md`, `AI_COORDINATION.md`, `PRODUCT_ROADMAP.md`, `AI_PROGRESS.md`.
+- **Acceptance tests added/updated:** v2 quantity round-trip, v1 compatibility/reconciliation, serializer/parser invalid quantity boundaries and stale group quantity rejection. Exact-SHA CI/QA/Pages are pending; no test or deployment is claimed successful yet.
+- **Parallel ownership:** no frontend/**, adapter/benchmark-owned files, secrets/settings, workflow files, other agent branches/PRs or main changes. UI PR #385 remains separate; integration/performance specialist branch was not found and its workflow job is disabled.
+- **AI Developer:** [#46798154764](https://github.com/Taylan789/MobilyaCAD/actions/runs/46798154764) failed deterministically with `Unsupported event type: push`; rerun was not attempted because the same event will repeat the failure. A separate workflow-trigger fix is needed; no paid model, secret or workflow setting was changed.
+- **Known limits:** `totalQuantity` is the aggregate for a material/thickness group, not a per-Part quantity breakdown. UI project save/open remains INT-003; adapter round-trip and viewport performance remain specialist-owned/NOT MEASURED. CNC and physical workshop validation remain human-only.
+- **Next:** DOM-318 — preserve v2 quantity provenance through quote revision history while retaining legacy snapshot v1.
+
 ## 2 Aralık 2026 01:19 TRT — DOM-312 VERIFIED AND DEPLOYED
 
 - **Base HEAD:** `f102caf9e38b319bf2541f99ef5a36187aafb525`. **Implementation commit:** [7cda0a0261dcc670f3c9892af34060b29d11541b](https://github.com/Taylan789/MobilyaCAD/commit/7cda0a0261dcc670f3c9892af34060b29d11541b).

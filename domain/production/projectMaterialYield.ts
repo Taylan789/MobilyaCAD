@@ -17,6 +17,8 @@ export interface ProjectMaterialYieldLine {
   materialId: string | null;
   thicknessMm: number;
   partIds: string[];
+  /** Aggregate quantity of the source Part rows in this material group. */
+  totalQuantity?: number;
   netAreaM2: number;
   status: "ready" | "not-configured";
   yieldPercent: number | null;
@@ -540,6 +542,7 @@ export function calculateProjectMaterialYieldSummary(
           materialId: material.materialId ?? null,
           thicknessMm: material.thicknessMm,
           partIds: [...material.partIds],
+          totalQuantity: material.totalQuantity,
           netAreaM2: areaFromMicros(netMicros, label + " net alanı"),
           status: "not-configured",
           yieldPercent: null,
@@ -563,6 +566,7 @@ export function calculateProjectMaterialYieldSummary(
         materialId: material.materialId ?? null,
         thicknessMm: material.thicknessMm,
         partIds: [...material.partIds],
+        totalQuantity: material.totalQuantity,
         netAreaM2: areaFromMicros(netMicros, label + " net alanı"),
         status: "ready",
         yieldPercent: input.yieldPercent,

@@ -12,17 +12,37 @@ export const PROJECT_MATERIAL_YIELD_FILE_UNITS = Object.freeze({
   yieldPercent: "percent"
 } as const);
 
+/** JSON v2 records the aggregate source-Part quantity for every material group. */
+export const PROJECT_MATERIAL_YIELD_FILE_V2_UNITS = Object.freeze({
+  ...PROJECT_MATERIAL_YIELD_FILE_UNITS,
+  totalQuantity: "pieces"
+} as const);
+
 type ExportableProjectMaterialYieldSummary =
   Omit<ProjectMaterialYieldSummary, "status"> & {
     status: "empty" | "incomplete" | "ready";
   };
 
-export interface ProjectMaterialYieldFile {
+type ExportableProjectMaterialYieldSummaryV2 =
+  Omit<ExportableProjectMaterialYieldSummary, "lines"> & {
+    lines: Array<ProjectMaterialYieldLine & { totalQuantity: number }>;
+  };
+
+export interface ProjectMaterialYieldFileV1 {
   fileType: typeof PROJECT_MATERIAL_YIELD_FILE_TYPE;
   schemaVersion: 1;
   units: typeof PROJECT_MATERIAL_YIELD_FILE_UNITS;
   summary: ExportableProjectMaterialYieldSummary;
 }
+
+export interface ProjectMaterialYieldFileV2 {
+  fileType: typeof PROJECT_MATERIAL_YIELD_FILE_TYPE;
+  schemaVersion: 2;
+  units: typeof PROJECT_MATERIAL_YIELD_FILE_V2_UNITS;
+  summary: ExportableProjectMaterialYieldSummaryV2;
+}
+
+export type ProjectMaterialYieldFile = ProjectMaterialYieldFileV1 | ProjectMaterialYieldFileV2;
 
 export interface ProjectMaterialYieldFileSerializationResult {
   status: "empty" | "incomplete" | "ready" | "blocked";
@@ -45,22 +65,25 @@ export interface ProjectMaterialYieldReconciliationResult {
 }
 
 const envelopeKeys = new Set(["fileType", "schemaVersion", "units", "summary"]);
-const unitKeys = new Set([
+const unitKeysV1 = new Set([
   "thicknessMm", "netAreaM2", "grossAreaM2", "wasteAreaM2", "yieldPercent"
 ]);
+const unitKeysV2 = new Set([...unitKeysV1, "totalQuantity"]);
 const summaryKeys = new Set([
   "status", "lineCount", "configuredLineCount", "unconfiguredLineCount",
   "lines", "totalNetAreaM2", "totalGrossAreaM2", "totalWasteAreaM2", "diagnostics"
 ]);
-const lineKeys = new Set([
+const lineKeysV1 = new Set([
   "material", "materialId", "thicknessMm", "partIds", "netAreaM2", "status",
   "yieldPercent", "grossAreaM2", "wasteAreaM2", "unconfiguredReason"
 ]);
+const lineKeysV2 = new Set([...lineKeysV1, "totalQuantity"]);
 const summaryRequiredKeys = new Set(summaryKeys);
-const lineRequiredKeys = new Set([
+const lineRequiredKeysV1 = new Set([
   "material", "materialId", "thicknessMm", "partIds", "netAreaM2",
   "status", "yieldPercent", "grossAreaM2", "wasteAreaM2"
 ]);
+const lineRequiredKeysV2 = new Set([...lineRequiredKeysV1, "totalQuantity"]);
 const materialIdPattern = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 const maxJsonLength = 5_000_000;
 const maxMaterialGroups = 1_000;
@@ -247,13 +270,40 @@ function hasOwn(value: Record<string, unknown>, key: string): boolean {
   return Object.prototype.hasOwnProperty.call(value, key);
 }
 
+/** Legacy in-memory summaries have no quantity field; mixed v1/v2 lines are invalid. */
+function detectSummaryVersion(value: unknown): 1 | 2 {
+  const summary = copyRecord(value, summaryKeys, summaryRequiredKeys, "Malzeme verim özeti");
+  const lineRows = copyDenseArray(summary.lines, "Malzeme verim satırları", maxMaterialGroups);
+  let detectedVersion: 1 | 2 | undefined;
+  for (let index = 0; index < lineRows.length; index += 1) {
+    const line = copyRecord(
+      lineRows[index],
+      lineKeysV2,
+      new Set<string>(),
+      "Malzeme verim satırının " + (index + 1) + ". kaydı"
+    );
+    const version: 1 | 2 = hasOwn(line, "totalQuantity") ? 2 : 1;
+    if (detectedVersion !== undefined && detectedVersion !== version) {
+      throw createSafeValidationError("Malzeme verim özeti v1 ve v2 satırlarını karışık içeremez.");
+    }
+    detectedVersion = version;
+  }
+  return detectedVersion ?? 2;
+}
+
 function validateLine(
   value: unknown,
   index: number,
-  seenPartIds: Set<string>
+  seenPartIds: Set<string>,
+  schemaVersion: 1 | 2
 ): ProjectMaterialYieldLine {
   const label = "Malzeme verim satırının " + (index + 1) + ". kaydı";
-  const line = copyRecord(value, lineKeys, lineRequiredKeys, label);
+  const line = copyRecord(
+    value,
+    schemaVersion === 1 ? lineKeysV1 : lineKeysV2,
+    schemaVersion === 1 ? lineRequiredKeysV1 : lineRequiredKeysV2,
+    label
+  );
   const material = requireText(line.material, label + " malzeme adı", 256);
   const materialIdValue = line.materialId;
   let materialId: string | null;
@@ -268,6 +318,9 @@ function validateLine(
 
   const thicknessMm = requireThicknessMm(line.thicknessMm, label + " kalınlığı");
   const partIds = copyTextArray(line.partIds, label + " Part kimlikleri", maxPartIds, 1);
+  const totalQuantity = schemaVersion === 2
+    ? requireSafeInteger(line.totalQuantity, label + " toplam Part adedi", partIds.length)
+    : undefined;
   for (let partIndex = 0; partIndex < partIds.length; partIndex += 1) {
     const partId = partIds[partIndex];
     if (partIndex > 0 && compareText(partIds[partIndex - 1], partId) >= 0) {
@@ -301,6 +354,7 @@ function validateLine(
       materialId,
       thicknessMm,
       partIds,
+      ...(totalQuantity === undefined ? {} : { totalQuantity }),
       netAreaM2: areaFromMicros(netMicros, label + " net alanı"),
       status: "ready",
       yieldPercent: yieldInput.value,
@@ -327,6 +381,7 @@ function validateLine(
     materialId,
     thicknessMm,
     partIds,
+    ...(totalQuantity === undefined ? {} : { totalQuantity }),
     netAreaM2: areaFromMicros(netMicros, label + " net alanı"),
     status: "not-configured",
     yieldPercent: null,
@@ -336,7 +391,10 @@ function validateLine(
   };
 }
 
-function validateSummary(value: unknown): ExportableProjectMaterialYieldSummary {
+function validateSummary(
+  value: unknown,
+  schemaVersion: 1 | 2
+): ExportableProjectMaterialYieldSummary {
   const summary = copyRecord(value, summaryKeys, summaryRequiredKeys, "Malzeme verim özeti");
   const statusValue = summary.status;
   if (statusValue !== "empty" && statusValue !== "incomplete" && statusValue !== "ready") {
@@ -355,7 +413,7 @@ function validateSummary(value: unknown): ExportableProjectMaterialYieldSummary 
   let totalWasteMicros = 0n;
 
   for (let index = 0; index < lineRows.length; index += 1) {
-    const line = validateLine(lineRows[index], index, seenPartIds);
+    const line = validateLine(lineRows[index], index, seenPartIds, schemaVersion);
     if (index > 0 && compareLines(lines[index - 1], line) > 0) {
       throw createSafeValidationError("Malzeme verim grupları kanonik malzeme/kimlik/kalınlık sırasında olmalıdır.");
     }
@@ -468,7 +526,7 @@ function validateSummary(value: unknown): ExportableProjectMaterialYieldSummary 
 
 
 const materialConsumptionEvidenceFields = [
-  "material", "materialId", "thicknessMm", "partIds", "partLineCount", "panelAreaM2"
+  "material", "materialId", "thicknessMm", "partIds", "partLineCount", "totalQuantity", "panelAreaM2"
 ] as const;
 
 function copySelectedRecordFields(
@@ -508,9 +566,9 @@ function copySelectedRecordFields(
 
 function copyMaterialConsumptionEvidence(
   value: unknown
-): Map<string, { partIds: string[]; netAreaMicros: bigint }> {
+): Map<string, { partIds: string[]; totalQuantity: number | null; netAreaMicros: bigint }> {
   const rows = copyDenseArray(value, "Malzeme tüketim kanıtı", maxMaterialGroups);
-  const groups = new Map<string, { partIds: string[]; netAreaMicros: bigint }>();
+  const groups = new Map<string, { partIds: string[]; totalQuantity: number | null; netAreaMicros: bigint }>();
   const seenPartIds = new Set<string>();
 
   for (let index = 0; index < rows.length; index += 1) {
@@ -552,6 +610,9 @@ function copyMaterialConsumptionEvidence(
     if (partLineCount !== partIds.length) {
       throw createSafeValidationError(label + " parça satır sayısı Part kimlikleriyle uyuşmuyor.");
     }
+    const totalQuantity = row.totalQuantity === undefined
+      ? null
+      : requireSafeInteger(row.totalQuantity, label + " toplam Part adedi", partIds.length);
     const netAreaMicros = areaToMicros(row.panelAreaM2, label + " net alanı", false);
     const key = JSON.stringify([
       materialId,
@@ -561,7 +622,7 @@ function copyMaterialConsumptionEvidence(
     if (groups.has(key)) {
       throw createSafeValidationError("Malzeme tüketim kanıtında yinelenen malzeme/kalınlık grubu.");
     }
-    groups.set(key, { partIds, netAreaMicros });
+    groups.set(key, { partIds, totalQuantity, netAreaMicros });
   }
   return groups;
 }
@@ -584,7 +645,8 @@ export function reconcileProjectMaterialYieldSummaryWithConsumption(
   consumptionValue: unknown
 ): ProjectMaterialYieldReconciliationResult {
   try {
-    const summary = validateSummary(summaryValue);
+    const schemaVersion = detectSummaryVersion(summaryValue);
+    const summary = validateSummary(summaryValue, schemaVersion);
     const consumption = copyMaterialConsumptionEvidence(consumptionValue);
     if (summary.lines.length !== consumption.size) {
       throw createSafeValidationError(
@@ -608,6 +670,12 @@ export function reconcileProjectMaterialYieldSummaryWithConsumption(
           line.partIds.some((partId, index) => partId !== evidence.partIds[index])) {
         throw createSafeValidationError(
           line.material + " (" + line.thicknessMm + " mm) Part kimlikleri güncel tüketimle uyuşmuyor."
+        );
+      }
+      if (line.totalQuantity !== undefined &&
+          line.totalQuantity !== evidence.totalQuantity) {
+        throw createSafeValidationError(
+          line.material + " (" + line.thicknessMm + " mm) toplam Part adedi güncel tüketimle uyuşmuyor."
         );
       }
       if (areaToMicros(line.netAreaM2, "Malzeme verim net alanı", false) !==
@@ -664,11 +732,11 @@ export function serializeProjectMaterialYieldFile(
   value: unknown
 ): ProjectMaterialYieldFileSerializationResult {
   try {
-    const summary = validateSummary(value);
-    const file: ProjectMaterialYieldFile = {
+    const summary = validateSummary(value, 2) as ExportableProjectMaterialYieldSummaryV2;
+    const file: ProjectMaterialYieldFileV2 = {
       fileType: PROJECT_MATERIAL_YIELD_FILE_TYPE,
-      schemaVersion: 1,
-      units: PROJECT_MATERIAL_YIELD_FILE_UNITS,
+      schemaVersion: 2,
+      units: PROJECT_MATERIAL_YIELD_FILE_V2_UNITS,
       summary
     };
     const json = JSON.stringify(file);
@@ -714,27 +782,41 @@ export function parseProjectMaterialYieldFile(
     if (envelope.fileType !== PROJECT_MATERIAL_YIELD_FILE_TYPE) {
       throw createSafeValidationError("Dosya türü MobilyaCAD malzeme verim raporu değildir.");
     }
-    if (envelope.schemaVersion !== 1) {
+    const schemaVersion = envelope.schemaVersion;
+    if (schemaVersion !== 1 && schemaVersion !== 2) {
       throw createSafeValidationError("Desteklenmeyen malzeme verim JSON sürümü.");
     }
-    const units = copyRecord(envelope.units, unitKeys, unitKeys, "Malzeme verim JSON birimleri");
+    const units = copyRecord(
+      envelope.units,
+      schemaVersion === 1 ? unitKeysV1 : unitKeysV2,
+      schemaVersion === 1 ? unitKeysV1 : unitKeysV2,
+      "Malzeme verim JSON birimleri"
+    );
     if (
       units.thicknessMm !== "mm" ||
       units.netAreaM2 !== "m2" ||
       units.grossAreaM2 !== "m2" ||
       units.wasteAreaM2 !== "m2" ||
-      units.yieldPercent !== "percent"
+      units.yieldPercent !== "percent" ||
+      (schemaVersion === 2 && units.totalQuantity !== "pieces")
     ) {
-      throw createSafeValidationError("Malzeme verim JSON birimleri desteklenen v1 sözleşmesiyle uyuşmuyor.");
+      throw createSafeValidationError("Malzeme verim JSON birimleri desteklenen sürüm sözleşmesiyle uyuşmuyor.");
     }
 
-    const summary = validateSummary(envelope.summary);
-    const file = deepFreeze({
-      fileType: PROJECT_MATERIAL_YIELD_FILE_TYPE,
-      schemaVersion: 1 as const,
-      units: PROJECT_MATERIAL_YIELD_FILE_UNITS,
-      summary
-    });
+    const summary = validateSummary(envelope.summary, schemaVersion);
+    const file: ProjectMaterialYieldFile = schemaVersion === 1
+      ? deepFreeze({
+          fileType: PROJECT_MATERIAL_YIELD_FILE_TYPE,
+          schemaVersion: 1 as const,
+          units: PROJECT_MATERIAL_YIELD_FILE_UNITS,
+          summary
+        })
+      : deepFreeze({
+          fileType: PROJECT_MATERIAL_YIELD_FILE_TYPE,
+          schemaVersion: 2 as const,
+          units: PROJECT_MATERIAL_YIELD_FILE_V2_UNITS,
+          summary: summary as ExportableProjectMaterialYieldSummaryV2
+        });
     return Object.freeze({
       status: summary.status,
       file,

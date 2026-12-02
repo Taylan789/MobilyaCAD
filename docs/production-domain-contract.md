@@ -2808,3 +2808,15 @@ Frontend handoff: before displaying a saved material-yield report as current, re
 - Uzlaştırma blocked dönerse teklif snapshot'ı üretilmez; kısmi snapshot veya brüt/fire toplamı dışarı verilmez. Hesaplama hatası da fail-closed blocked sonucudur.
 - materialYieldInputs verilmediğinde mevcut net tüketim fiyatlaması ve nested material-cost basis schema v1 korunur. Açık yield girdileriyle mevcut nested schema v3 kullanılır; quote snapshot zarfının v1/v2 sürümleri değiştirilmez.
 - incomplete yield ve stock-sheet-purchase kuralları değişmez. Varsayılan verim, fire, fiyat, kur, quantity veya CNC standardı türetilmez.
+
+
+### 2.8 Malzeme verim raporu JSON v2 — Part adet provenance
+
+Kaynak: `domain/production/projectMaterialYield.ts` ve `domain/production/projectMaterialYieldFile.ts`.
+
+- Yeni `serializeProjectMaterialYieldFile` çıktısı `schemaVersion: 2` üretir. Her malzeme/kalınlık satırı, aynı gruba katkı veren üretim Part satırlarının adet toplamını `totalQuantity` alanında taşır; birim `units.totalQuantity: "pieces"` olarak açıkça belirtilir.
+- `totalQuantity`, mevcut `calculateProjectMaterialConsumptionSummary` sonucundaki güvenli tam sayı toplamından alınır. Her Part satırının quantity değeri pozitif güvenli tam sayı olarak doğrulanır; grup toplamı da güvenli tam sayı sınırını aşamaz.
+- JSON v2 parser, `totalQuantity` alanını zorunlu tutar ve değerin Part ID adedinden küçük olmasını, kesirli/güvensiz sayıları veya yanlış birimi reddeder. Teklif verim uzlaştırması, güncel malzeme grubunun `totalQuantity` değeriyle rapor satırını da karşılaştırır.
+- JSON v1 parser geriye dönük olarak korunur. Eski v1 dosyalarında quantity provenance bulunmadığı için v1 raporları önceki malzeme kimliği/kalınlık/Part ID/net alan kontrolleriyle okunup uzlaştırılır; v1 dosyasına var olmayan adet verisi eklenmez.
+- Bu alan malzeme/kalınlık grubu toplamıdır; dosya, tek tek Part satırlarının quantity dağılımını ayrı ayrı sakladığını iddia etmez. UI save/open ve proje JSON bağlantısı UI-owned INT-003; browser/CSV adapter round-trip specialist-owned INT-002 kapsamındadır.
+- Fiyat, fire varsayımı, nesting/kerf, levha standardı, CNC koordinatı veya fiziksel üretim onayı üretilmez.
