@@ -5691,3 +5691,35 @@ Sonraki küçük görevler:
 5. QA-003 (read-only): adapter kanıtı tamamlandığında exact-SHA uçtan uca export uzlaştırması.
 
 İnsan doğrulaması: CNC postprocessor, makine koordinatı ve fiziksel atölye kabulü bu dilimde üretilmedi/doğrulanmadı.
+
+
+## DOM-315 — Material-yield report reconciliation
+
+Durum: IMPLEMENTED — exact-SHA CI/QA/Pages verification pending.
+
+Kullanıcı akışı: Kaydedilmiş material-yield JSON raporu tekrar açıldığında uygulama, raporun üretildiği Part ve net malzeme tüketiminin hâlâ güncel olup olmadığını mevcut proje üretim sonucu üzerinden doğrular. Uyuşmayan rapor güncel üretim verisi gibi sunulmaz.
+
+Teslimat ve kabul kriterleri:
+- `reconcileProjectMaterialYieldSummaryWithConsumption(summary, consumptionGroups)` API'si, DOM-314 raporunu güncel `calculateProjectMaterialConsumptionSummary` çıktısıyla uzlaştırır.
+- Malzeme grubu sayısı, normalize malzeme etiketi, açık `materialId` (legacy null dahil), 0.1 mm kalınlık, sıralı/benzersiz Part ID listesi, Part satır sayısı ve 0.000001 m² net alan aynı olmalıdır.
+- Grupların giriş sırası sonucu değiştirmez; eksik, fazla, yeniden kimliklenmiş veya ölçüsü değişmiş Part/grup raporu atomik `blocked` döndürür. Başarısız durumda summary null ve eşleşmiş kısmi grup sayısı sıfırdır.
+- Evidence nesneleri yalnızca tüketilen own-data descriptor alanlarından okunur; getter çalıştırılmaz, sparse/accessor dizi ve Proxy kaynaklı reflection hataları güvenli biçimde reddedilir.
+- Başarılı sonuç doğrulanmış ve derin dondurulmuş rapor özeti ile tam eşleşen grup sayısını verir. Mevcut JSON v1 dosya şeması ve eski hesap API'leri değişmez.
+
+10/10 checklist delta:
+- Güvenilirlik / import-export: kaydedilmiş yield raporu canlı Part/material/net-area kanıtıyla uzlaştırılmadan güncel kabul edilmez.
+- Üretim / malzeme: materialId + normalize etiket + gerçek kalınlık + Part provenance + net m² birlikte doğrulanır; fiyat, adet, fire veya yield oranı yeniden türetilmez.
+- CAD Core / UX: frontend dosyaları değiştirilmedi; UI tüketicisi için açık `matched/blocked` sözleşmesi bırakıldı.
+- Performans: viewport p95, scene-update ve bellek NOT MEASURED; uzlaştırma 1.000 grup ve toplam 10.000 Part ID ile sınırlandırılır.
+- Üretim kabulü: tedarikçi verim doğruluğu, levha optimizasyonu, CNC/makine ve fiziksel atölye kabulü insan doğrulaması olarak kalır.
+
+Bilinen sınırlar: Bu API quantity toplamını yield dosyasında bulunmadığı için karşılaştırmaz; Part ID ve Part-line count satır kapsamını doğrular. UI save/reopen entegrasyonu INT-003 kapsamında, JSON/CSV adapter round-trip INT-002 specialist-owned kapsamındadır.
+
+Sonraki küçük görevler:
+1. DOM-316 — güncel yield reconciliation sonucunu teklif snapshot kabul kapısına bağlama gereksinimini domain seviyesinde denetle; net-consumption varsayılanını ve mevcut quote snapshot sürümlerini koru.
+2. INT-003 (UI-owned): yield varsayımlarını proje dosyası save/open ve rapor stale durumuna bağla.
+3. INT-002 (specialist-owned): JSON/CSV adapter round-trip ve geometri/quantity sadakati.
+4. PERF-001 (specialist-owned): viewport p95, scene update ve bellek için tekrarlanabilir baseline.
+5. QA-003 (read-only): INT-002 exact-SHA adapter kanıtı tamamlandığında uçtan uca export uzlaştırması.
+
+İnsan doğrulaması: CNC postprocessor, makine koordinatı, tedarikçi yield değeri ve fiziksel atölye kabulü bu dilimde üretilmedi/doğrulanmadı.

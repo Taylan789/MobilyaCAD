@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { calculateProjectMaterialYieldSummary } from "./projectMaterialYield.ts";
+import { calculateProjectMaterialConsumptionSummary } from "./projectMaterialSummary.ts";
 import {
   PROJECT_MATERIAL_YIELD_FILE_TYPE,
   PROJECT_MATERIAL_YIELD_FILE_UNITS,
   parseProjectMaterialYieldFile,
+  reconcileProjectMaterialYieldSummaryWithConsumption,
   serializeProjectMaterialYieldFile
 } from "./projectMaterialYieldFile.ts";
 
@@ -233,4 +235,136 @@ test("DOM-314 parser rejects malformed, unsupported, oversized and duplicate-key
     assert.equal(parsed.summary, null);
     assert.equal(parsed.diagnostics.length, 1);
   }
+});
+
+
+test("DOM-315 yield report reconciliation matches current material groups, Part IDs and net area", () => {
+  const production = createProductionResult([
+    createPart("panel-b", { width: 500, quantity: 2 }),
+    createPart("panel-a"),
+    createPart("panel-8", {
+      width: 500,
+      thickness: 8,
+      material: "MDF Lam 8",
+      materialId: "mdf-8"
+    })
+  ]);
+  const summary = calculateProjectMaterialYieldSummary(
+    production,
+    [{ materialId: "mdf-18", thicknessMm: 18, yieldPercent: 80 }]
+  );
+  const consumption = calculateProjectMaterialConsumptionSummary(production);
+  const result = reconcileProjectMaterialYieldSummaryWithConsumption(
+    summary,
+    [...consumption].reverse()
+  );
+
+  assert.equal(summary.status, "incomplete");
+  assert.equal(result.status, "matched");
+  assert.equal(result.matchedGroupCount, 2);
+  assert.deepEqual(result.summary, summary);
+  assert.deepEqual(result.diagnostics, []);
+  assert.ok(Object.isFrozen(result.summary));
+  assert.ok(Object.isFrozen(result.summary?.lines));
+});
+
+test("DOM-315 reconciliation blocks stale Part identity, material, thickness, net area and missing groups", () => {
+  const production = createProductionResult([
+    createPart("panel-a"),
+    createPart("panel-b", { width: 500, quantity: 2 }),
+    createPart("panel-8", {
+      width: 500,
+      thickness: 8,
+      material: "MDF Lam 8",
+      materialId: "mdf-8"
+    })
+  ]);
+  const summary = calculateProjectMaterialYieldSummary(
+    production,
+    [{ materialId: "mdf-18", thicknessMm: 18, yieldPercent: 80 }]
+  );
+  const consumption = calculateProjectMaterialConsumptionSummary(production);
+  const mismatches = [];
+
+  const changedPart = JSON.parse(JSON.stringify(consumption));
+  changedPart.find((group) => group.materialId === "mdf-18").partIds[0] = "panel-0";
+  mismatches.push(changedPart);
+
+  const changedMaterial = JSON.parse(JSON.stringify(consumption));
+  changedMaterial.find((group) => group.materialId === "mdf-18").materialId = "mdf-renamed";
+  mismatches.push(changedMaterial);
+
+  const changedThickness = JSON.parse(JSON.stringify(consumption));
+  changedThickness.find((group) => group.materialId === "mdf-18").thicknessMm = 18.1;
+  mismatches.push(changedThickness);
+
+  const changedArea = JSON.parse(JSON.stringify(consumption));
+  changedArea.find((group) => group.materialId === "mdf-18").panelAreaM2 += 0.000001;
+  mismatches.push(changedArea);
+
+  mismatches.push(consumption.slice(1));
+
+  for (const evidence of mismatches) {
+    const result = reconcileProjectMaterialYieldSummaryWithConsumption(summary, evidence);
+    assert.equal(result.status, "blocked");
+    assert.equal(result.summary, null);
+    assert.equal(result.matchedGroupCount, 0);
+    assert.equal(result.diagnostics.length, 1);
+  }
+});
+
+test("DOM-315 reconciliation rejects accessors and sparse evidence without invoking getters", () => {
+  const production = createProductionResult([createPart("panel-a")]);
+  const summary = calculateProjectMaterialYieldSummary(
+    production,
+    [{ materialId: "mdf-18", thicknessMm: 18, yieldPercent: 80 }]
+  );
+  const consumption = calculateProjectMaterialConsumptionSummary(production);
+  let getterCalls = 0;
+  const accessorGroup = { ...consumption[0] };
+  Object.defineProperty(accessorGroup, "panelAreaM2", {
+    enumerable: true,
+    configurable: true,
+    get() {
+      getterCalls += 1;
+      return consumption[0].panelAreaM2;
+    }
+  });
+  const accessorSummary = { ...summary };
+  Object.defineProperty(accessorSummary, "status", {
+    enumerable: true,
+    configurable: true,
+    get() {
+      getterCalls += 1;
+      return summary.status;
+    }
+  });
+
+  const accessorResult = reconcileProjectMaterialYieldSummaryWithConsumption(
+    summary, [accessorGroup]
+  );
+  const summaryResult = reconcileProjectMaterialYieldSummaryWithConsumption(
+    accessorSummary, consumption
+  );
+  const sparseResult = reconcileProjectMaterialYieldSummaryWithConsumption(
+    summary, new Array(1)
+  );
+
+  let proxyGetCalls = 0;
+  const proxyGroup = new Proxy(consumption[0], {
+    get(target, key, receiver) {
+      proxyGetCalls += 1;
+      return Reflect.get(target, key, receiver);
+    }
+  });
+  const proxyResult = reconcileProjectMaterialYieldSummaryWithConsumption(
+    summary, [proxyGroup]
+  );
+
+  assert.equal(accessorResult.status, "blocked");
+  assert.equal(summaryResult.status, "blocked");
+  assert.equal(sparseResult.status, "blocked");
+  assert.equal(proxyResult.status, "matched");
+  assert.equal(getterCalls, 0);
+  assert.equal(proxyGetCalls, 0);
 });

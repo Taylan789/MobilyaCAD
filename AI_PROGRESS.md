@@ -3942,3 +3942,14 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **AI Developer:** run [#46798154764](https://github.com/Taylan789/MobilyaCAD/actions/runs/46798154764) failed with Unsupported event type: push; no rerun because the same push event cannot be handled and no workflow-dispatch action is available. Earlier [#46781720798](https://github.com/Taylan789/MobilyaCAD/actions/runs/46781720798) failed on OpenRouter free-model HTTP 429; no paid fallback, secret or setting was changed.
 - **Known limits:** no frontend wiring/browser file picker, JSON/CSV application adapter, CNC postprocessor or physical workshop acceptance was added. No price, currency or machine standard is inferred.
 - **Next:** DOM-315 — reconcile material-yield report group/Part identities with material-consumption evidence while leaving UI and specialist-owned adapters untouched.
+
+
+## 2 Aralık 2026 06:53 TRT — DOM-315 IMPLEMENTED (exact-SHA verification pending)
+
+- **Implementation commit:** pending Git object creation; exact SHA will be recorded in the verification close-out.
+- **Changed files:** `domain/production/projectMaterialYieldFile.ts`, `domain/production/projectMaterialYieldFile.test.mjs`, `docs/production-domain-contract.md`, `AI_COORDINATION.md`, `PRODUCT_ROADMAP.md`, `AI_PROGRESS.md`.
+- **Delivery:** `reconcileProjectMaterialYieldSummaryWithConsumption` validates a saved DOM-314 yield summary against a fresh material-consumption summary. It requires matching normalized material identity, exact catalogue ID/legacy-null identity, 0.1 mm thickness, sorted unique Part IDs, Part-line count and 0.000001 m² net area. Evidence is read through own-data descriptors; malformed, sparse, accessor, stale, missing or extra groups return an atomic blocked result.
+- **Acceptance:** reordered evidence groups match; stale Part/material/thickness/net-area and missing-group evidence blocks with null summary and zero partial matches; accessors do not execute; successful summaries are deeply frozen.
+- **Automatic checks:** no local repository execution was available in this run. Exact-SHA CI, QA and Pages results are pending; no test is claimed successful before Actions evidence.
+- **Known limits:** quantity totals are not part of the DOM-314 yield report and are not inferred; UI save/open remains INT-003-owned, JSON/CSV adapters INT-002-specialist-owned, viewport performance unmeasured, and CNC/workshop acceptance requires human validation.
+- **Next:** DOM-316 — audit the quote-snapshot acceptance boundary for current yield reconciliation while preserving the existing net-consumption default; keep INT-003, INT-002/PERF-001 and QA-003 in their assigned lanes.

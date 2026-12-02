@@ -1,6 +1,7 @@
 import type { ProjectMaterialYieldLine, ProjectMaterialYieldSummary } from "./projectMaterialYield.ts";
 import { preflightJsonDuplicateObjectKeys } from "./jsonDuplicateKeyPreflight.ts";
 import { createSafeValidationError, safeThrownMessage } from "./safeThrownMessage.ts";
+import { normalizeMaterialCatalogLabel } from "./materialIdentity.ts";
 
 export const PROJECT_MATERIAL_YIELD_FILE_TYPE = "mobilyacad-material-yield-summary" as const;
 export const PROJECT_MATERIAL_YIELD_FILE_UNITS = Object.freeze({
@@ -33,6 +34,13 @@ export interface ProjectMaterialYieldFileParseResult {
   status: "empty" | "incomplete" | "ready" | "blocked";
   file: ProjectMaterialYieldFile | null;
   summary: ExportableProjectMaterialYieldSummary | null;
+  diagnostics: readonly string[];
+}
+
+export interface ProjectMaterialYieldReconciliationResult {
+  status: "matched" | "blocked";
+  summary: ExportableProjectMaterialYieldSummary | null;
+  matchedGroupCount: number;
   diagnostics: readonly string[];
 }
 
@@ -456,6 +464,172 @@ function validateSummary(value: unknown): ExportableProjectMaterialYieldSummary 
     totalWasteAreaM2: null,
     diagnostics
   };
+}
+
+
+const materialConsumptionEvidenceFields = [
+  "material", "materialId", "thicknessMm", "partIds", "partLineCount", "panelAreaM2"
+] as const;
+
+function copySelectedRecordFields(
+  value: unknown,
+  fields: readonly string[],
+  label: string
+): Record<string, unknown> {
+  if (typeof value !== "object" || value === null ||
+      inspect(() => Array.isArray(value), label)) {
+    throw createSafeValidationError(label + " düz JSON nesnesi olmalıdır.");
+  }
+  const prototype = inspect(() => Object.getPrototypeOf(value), label);
+  if (prototype !== Object.prototype && prototype !== null) {
+    throw createSafeValidationError(label + " düz JSON nesnesi olmalıdır.");
+  }
+  const copied = Object.create(null) as Record<string, unknown>;
+  for (const key of fields) {
+    const descriptor = inspect(
+      () => Object.getOwnPropertyDescriptor(value, key),
+      label + "." + key
+    );
+    if (!descriptor) continue;
+    if (!descriptor.enumerable || !("value" in descriptor)) {
+      throw createSafeValidationError(
+        label + "." + key + " own enumerable data property olmalıdır."
+      );
+    }
+    Object.defineProperty(copied, key, {
+      value: descriptor.value,
+      enumerable: true,
+      configurable: true,
+      writable: true
+    });
+  }
+  return copied;
+}
+
+function copyMaterialConsumptionEvidence(
+  value: unknown
+): Map<string, { partIds: string[]; netAreaMicros: bigint }> {
+  const rows = copyDenseArray(value, "Malzeme tüketim kanıtı", maxMaterialGroups);
+  const groups = new Map<string, { partIds: string[]; netAreaMicros: bigint }>();
+  const seenPartIds = new Set<string>();
+
+  for (let index = 0; index < rows.length; index += 1) {
+    const label = "Malzeme tüketim kanıtının " + (index + 1) + ". grubu";
+    const row = copySelectedRecordFields(
+      rows[index], materialConsumptionEvidenceFields, label
+    );
+    const material = requireText(row.material, label + " malzeme adı", 256);
+    const materialIdValue = row.materialId;
+    let materialId: string | null = null;
+    if (materialIdValue !== undefined) {
+      if (typeof materialIdValue !== "string" ||
+          materialIdValue.trim() !== materialIdValue ||
+          !materialIdPattern.test(materialIdValue)) {
+        throw createSafeValidationError(label + " katalog malzeme kimliği geçersiz.");
+      }
+      materialId = materialIdValue;
+    }
+
+    const thicknessMm = requireThicknessMm(row.thicknessMm, label + " kalınlığı");
+    const partIds = copyTextArray(row.partIds, label + " Part kimlikleri", maxPartIds, 1);
+    for (let partIndex = 0; partIndex < partIds.length; partIndex += 1) {
+      const partId = partIds[partIndex];
+      if (partIndex > 0 && compareText(partIds[partIndex - 1], partId) >= 0) {
+        throw createSafeValidationError(label + " Part kimlikleri sıralı ve benzersiz olmalıdır.");
+      }
+      if (seenPartIds.has(partId)) {
+        throw createSafeValidationError(
+          "Birden fazla malzeme tüketim grubunda aynı Part kimliği bulunuyor: " + partId + "."
+        );
+      }
+      seenPartIds.add(partId);
+      if (seenPartIds.size > maxPartIds) {
+        throw createSafeValidationError("Malzeme tüketim kanıtındaki toplam Part kimliği 10.000 sınırını aşıyor.");
+      }
+    }
+
+    const partLineCount = requireSafeInteger(row.partLineCount, label + " parça satır sayısı", 1);
+    if (partLineCount !== partIds.length) {
+      throw createSafeValidationError(label + " parça satır sayısı Part kimlikleriyle uyuşmuyor.");
+    }
+    const netAreaMicros = areaToMicros(row.panelAreaM2, label + " net alanı", false);
+    const key = JSON.stringify([
+      materialId,
+      normalizeMaterialCatalogLabel(material),
+      thicknessMm
+    ]);
+    if (groups.has(key)) {
+      throw createSafeValidationError("Malzeme tüketim kanıtında yinelenen malzeme/kalınlık grubu.");
+    }
+    groups.set(key, { partIds, netAreaMicros });
+  }
+  return groups;
+}
+
+function blockedReconciliation(message: string): ProjectMaterialYieldReconciliationResult {
+  return Object.freeze({
+    status: "blocked" as const,
+    summary: null,
+    matchedGroupCount: 0,
+    diagnostics: Object.freeze([message])
+  });
+}
+
+/**
+ * Reconciles a saved yield report against a fresh material-consumption summary.
+ * Both group identity and net consumption must match before a report is accepted.
+ */
+export function reconcileProjectMaterialYieldSummaryWithConsumption(
+  summaryValue: unknown,
+  consumptionValue: unknown
+): ProjectMaterialYieldReconciliationResult {
+  try {
+    const summary = validateSummary(summaryValue);
+    const consumption = copyMaterialConsumptionEvidence(consumptionValue);
+    if (summary.lines.length !== consumption.size) {
+      throw createSafeValidationError(
+        "Malzeme verim raporu grup sayısı güncel malzeme tüketimiyle uyuşmuyor."
+      );
+    }
+
+    for (const line of summary.lines) {
+      const key = JSON.stringify([
+        line.materialId,
+        normalizeMaterialCatalogLabel(line.material),
+        line.thicknessMm
+      ]);
+      const evidence = consumption.get(key);
+      if (!evidence) {
+        throw createSafeValidationError(
+          line.material + " (" + line.thicknessMm + " mm) verim grubu güncel malzeme tüketiminde bulunamadı."
+        );
+      }
+      if (line.partIds.length !== evidence.partIds.length ||
+          line.partIds.some((partId, index) => partId !== evidence.partIds[index])) {
+        throw createSafeValidationError(
+          line.material + " (" + line.thicknessMm + " mm) Part kimlikleri güncel tüketimle uyuşmuyor."
+        );
+      }
+      if (areaToMicros(line.netAreaM2, "Malzeme verim net alanı", false) !==
+          evidence.netAreaMicros) {
+        throw createSafeValidationError(
+          line.material + " (" + line.thicknessMm + " mm) net alanı güncel tüketimle uyuşmuyor."
+        );
+      }
+    }
+
+    return Object.freeze({
+      status: "matched" as const,
+      summary: deepFreeze(summary),
+      matchedGroupCount: summary.lines.length,
+      diagnostics: Object.freeze([])
+    });
+  } catch (error) {
+    return blockedReconciliation(safeThrownMessage(
+      error,
+      "Malzeme verim raporu güncel tüketim kanıtıyla güvenli biçimde uzlaştırılamadı."
+    ));
+  }
 }
 
 function deepFreeze<T>(value: T): T {

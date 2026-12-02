@@ -2786,3 +2786,16 @@ Source: domain/production/projectMaterialYieldFile.ts.
 - Serializer input is read through own enumerable data descriptors and dense bounded arrays. Accessors, custom prototypes, symbols, unknown keys, sparse/extended arrays and Proxy reflection failures fail closed without partial JSON.
 - Parser rejects unsupported versions/units, unknown fields, malformed JSON, duplicate decoded object keys and files above 5 MB. Limits are 1,000 material groups and 10,000 total Part IDs.
 - No price, currency, default yield, waste percentage, stock-sheet size, CNC coordinate or machine standard is inferred. UI file-picker/save lifecycle and JSON/CSV application adapters remain separately owned; physical workshop acceptance is not claimed.
+
+
+## DOM-315 — Material-yield report / current consumption reconciliation
+
+API: `reconcileProjectMaterialYieldSummaryWithConsumption(summary, consumptionGroups)`.
+
+- The caller supplies a validated yield summary (normally `parseProjectMaterialYieldFile(json).summary`) and a fresh `calculateProjectMaterialConsumptionSummary(currentProductionResult)` result from the current project snapshot.
+- A match requires the same number of material groups, normalized material label, exact catalogue `materialId` (or the explicit legacy null identity), 0.1 mm thickness, sorted unique Part IDs, Part-line count and net panel area at 0.000001 m² precision.
+- Evidence rows are read only through own enumerable data descriptors for the consumed fields. Dense bounded arrays, valid material identities and unique Part provenance are required; accessors, malformed rows, stale/missing/extra groups and mismatched net area return one atomic `blocked` result with `summary: null` and no partial match count.
+- Successful reconciliation returns a frozen validated summary and the exact matched group count. Input order of the consumption groups is irrelevant.
+- The report does not contain quantity totals, so this check does not invent or compare quantities; Part IDs and the source summary's Part-line count establish row coverage. Supplier yield accuracy, prices, board dimensions, kerf, CNC standards and physical utilization are not verified.
+
+Frontend handoff: before displaying a saved material-yield report as current, rebuild the material-consumption summary from the same live production result and require `status === "matched"`. A blocked result must remain visible as stale/unverified and must not expose a partial accepted summary. This domain API does not change JSON v1 or any browser file-picker/save workflow.
