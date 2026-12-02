@@ -1017,6 +1017,57 @@ function validateMaterialYieldBasisSnapshot(
   return { basis, materialCostBasisSchemaVersion, materialYield };
 }
 
+function canonicalJsonValue(value: unknown, ancestors = new WeakSet<object>()): string {
+  if (value === null || typeof value === "string" || typeof value === "boolean" || typeof value === "number") {
+    const serialized = JSON.stringify(value);
+    if (serialized === undefined) throw new Error("Verim grubu farkı JSON uyumlu olmayan değer içeriyor.");
+    return serialized;
+  }
+  if (typeof value !== "object") throw new Error("Verim grubu farkı yalnızca JSON değerleri içerebilir.");
+  if (ancestors.has(value)) throw new Error("Verim grubu farkı döngüsel veri içeriyor.");
+  ancestors.add(value);
+  let serialized: string;
+  if (Array.isArray(value)) {
+    const keys = Object.keys(value);
+    const ownNames = Object.getOwnPropertyNames(value);
+    if (Object.getPrototypeOf(value) !== Array.prototype ||
+        Object.getOwnPropertySymbols(value).length !== 0 ||
+        keys.length !== value.length ||
+        ownNames.length !== value.length + 1) {
+      throw new Error("Verim grubu farkı yoğun ve düz JSON dizileri içermelidir.");
+    }
+    const items: string[] = [];
+    for (let index = 0; index < value.length; index += 1) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+      if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
+        throw new Error("Verim grubu farkı accessor veya sparse dizi içeremez.");
+      }
+      items.push(canonicalJsonValue(descriptor.value, ancestors));
+    }
+    serialized = "[" + items.join(",") + "]";
+  } else {
+    const prototype = Object.getPrototypeOf(value);
+    const keys = Object.keys(value);
+    if ((prototype !== Object.prototype && prototype !== null) ||
+        Object.getOwnPropertyNames(value).length !== keys.length ||
+        Object.getOwnPropertySymbols(value).length !== 0) {
+      throw new Error("Verim grubu farkı düz JSON nesneleri içermelidir.");
+    }
+    keys.sort();
+    const properties: string[] = [];
+    for (const key of keys) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
+        throw new Error("Verim grubu farkı accessor alanı içeremez.");
+      }
+      properties.push(JSON.stringify(key) + ":" + canonicalJsonValue(descriptor.value, ancestors));
+    }
+    serialized = "{" + properties.join(",") + "}";
+  }
+  ancestors.delete(value);
+  return serialized;
+}
+
 function validateMaterialYieldComparison(
   value: unknown,
   allowGroupChanges = false
@@ -1038,7 +1089,7 @@ function validateMaterialYieldComparison(
 
   const expectedGroupChanges = compareProjectQuoteRevisionMaterialYieldGroups(from, to);
   if (!Array.isArray(value.groupChanges) ||
-      JSON.stringify(value.groupChanges) !== JSON.stringify(expectedGroupChanges)) {
+      canonicalJsonValue(value.groupChanges) !== canonicalJsonValue(expectedGroupChanges)) {
     throw new Error("Verim grubu farkları doğrulanmış başlangıç/hedef snapshot'larıyla uzlaşmıyor.");
   }
   return { from, to, groupChanges: expectedGroupChanges };
