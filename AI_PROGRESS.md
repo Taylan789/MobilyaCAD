@@ -4157,3 +4157,15 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Exact-SHA Pages:** [#46878836294](https://github.com/Taylan789/MobilyaCAD/actions/runs/46878836294) SUCCESS — build, exact-SHA CI/QA gate and deploy all passed. Deployment log confirms pages_build_version=d62483e286096eaa6864b707fb8261ec574e4e72 at https://taylan789.github.io/MobilyaCAD/.
 - **Failure safety:** implementation SHA 8b7534e passed CI but the initial QA fixture failed; its Pages run skipped deploy. Only the corrected, fully verified SHA above was published.
 - **Next:** DOM-325 — exact UTF-8 exporter boundary and multibyte field coverage. INT-003 remains UI-owned; INT-002/PERF-001 remain specialist-owned; QA-003 remains read-only. No frontend or adapter files changed.
+
+
+## 2 Aralık 2026 16:08 TRT — DOM-325 exact UTF-8 exporter boundary (verification pending)
+
+- **Base HEAD:** 2ac56637a13b2e5e7f1f68eb42909e0d41356361 on dev/github-work.
+- **Commit SHA:** GitHub resolves the commit SHA after tree creation; the exact value will be recorded in the verification closeout.
+- **Changed files:** domain/production/projectQuoteRevisionComparisonCsv.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md, AI_PROGRESS.md.
+- **Delivery:** a valid 600-group CSV v5 fixture uses 240-code-unit multibyte material labels and a deterministic quote-count search to construct an exact 1,048,576-byte export. The regression checks BOM, CRLF, repeat-export byte stability, exact-boundary parser round-trip, unchanged input, and one additional UTF-8 byte returning blocked with csv=null.
+- **Compatibility:** no production arithmetic, CSV columns/version, JSON schema, v1-v4 parser compatibility, UI, browser adapter, benchmark or machine-specific output changed.
+- **Exact-SHA CI/QA/Pages:** pending; no success is claimed until GitHub Actions completes for the resulting commit.
+- **Known limits:** this verifies the domain serializer contract, not browser download/upload adapter behavior or physical production; viewport p95/memory and CNC/workshop acceptance remain unverified.
+- **Next:** DOM-326 — avoid unnecessary full single-record JSON/CSV allocation at the exporter byte gate while preserving atomic blocking; INT-003 remains UI-owned, INT-002/PERF-001 specialist-owned and QA-003 read-only.

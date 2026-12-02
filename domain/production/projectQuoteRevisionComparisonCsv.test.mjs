@@ -1335,3 +1335,102 @@ test("DOM-324 CSV export blocks oversized nested yield metadata without returnin
   assert.match(exported.diagnostics[0], /1 MiB/);
   assert.deepEqual(comparison.materialYieldComparison, originalYieldComparison);
 });
+
+
+test("DOM-325 CSV v5 exporter accepts the exact UTF-8 byte ceiling and blocks the next byte", () => {
+  const maxBytes = PROJECT_QUOTE_REVISION_COMPARISON_FILE_MAX_BYTES;
+  const groupCount = 600;
+  const materialLength = 240;
+  const buildInput = (totalQuoteCount, sourceReferenceSuffix = "") => {
+    const groups = Array.from({ length: groupCount }, (_, index) => {
+      const quoteCount = Math.min(
+        materialLength,
+        Math.max(0, totalQuoteCount - index * materialLength)
+      );
+      const suffix = String(index).padStart(4, "0");
+      return {
+        material: '"'.repeat(quoteCount) + "é".repeat(materialLength - quoteCount),
+        materialId: "mat-" + suffix,
+        thicknessMm: 18,
+        partIds: ["part-" + suffix],
+        totalQuantity: 1,
+        netAreaM2: 0.125,
+        yieldPercent: 80
+      };
+    });
+    const to = materialYieldBasisSnapshotWithGroups(groups);
+    const comparison = readyComparisonResult().comparison;
+    const firstChange = comparison.lineChanges[0];
+    assert.ok(firstChange.to);
+    comparison.lineChanges[0] = {
+      ...firstChange,
+      to: {
+        ...firstChange.to,
+        sourceReference: firstChange.to.sourceReference + sourceReferenceSuffix
+      }
+    };
+    comparison.materialYieldComparison = {
+      from: null,
+      to,
+      groupChanges: compareProjectQuoteRevisionMaterialYieldGroups(null, to)
+    };
+    return { status: "ready", comparison, diagnostics: [] };
+  };
+
+  let low = 0;
+  let high = groupCount * materialLength;
+  let bestQuoteCount = -1;
+  let bestCsv = null;
+  while (low <= high) {
+    const candidateQuoteCount = Math.floor((low + high) / 2);
+    const candidate = serializeProjectQuoteRevisionComparisonCsv(buildInput(candidateQuoteCount));
+    if (candidate.status === "ready" && candidate.csv !== null) {
+      bestQuoteCount = candidateQuoteCount;
+      bestCsv = candidate.csv;
+      low = candidateQuoteCount + 1;
+    } else {
+      high = candidateQuoteCount - 1;
+    }
+  }
+
+  assert.ok(bestQuoteCount >= 0, "A valid multi-group UTF-8 CSV must fit below the byte ceiling.");
+  assert.ok(bestCsv);
+  const encoder = new TextEncoder();
+  const bestBytes = encoder.encode(bestCsv).byteLength;
+  assert.ok(bestBytes < maxBytes);
+  const remainingBytes = maxBytes - bestBytes;
+  assert.ok(remainingBytes <= 480, "One material-label substitution must leave a small exact-boundary adjustment.");
+
+  const exactInput = buildInput(bestQuoteCount, "x".repeat(remainingBytes));
+  const exactFile = serializeProjectQuoteRevisionComparisonFile(exactInput);
+  assert.equal(exactFile.status, "ready", exactFile.diagnostics.join("; "));
+  assert.ok(exactFile.json);
+  assert.ok(encoder.encode(exactFile.json).byteLength <= maxBytes);
+
+  const beforeExport = JSON.stringify(exactInput.comparison);
+  const exact = serializeProjectQuoteRevisionComparisonCsv(exactInput);
+  assert.equal(exact.status, "ready", exact.diagnostics.join("; "));
+  assert.ok(exact.csv);
+  assert.equal(encoder.encode(exact.csv).byteLength, maxBytes);
+  assert.ok(exact.csv.startsWith("\uFEFF"));
+  assert.ok(exact.csv.endsWith("\r\n"));
+  assert.ok(exact.csv.includes("é"), "The exported nested JSON must retain multibyte material labels.");
+
+  const repeated = serializeProjectQuoteRevisionComparisonCsv(exactInput);
+  assert.equal(repeated.status, "ready", repeated.diagnostics.join("; "));
+  assert.equal(repeated.csv, exact.csv);
+  const parsed = parseProjectQuoteRevisionComparisonCsv(exact.csv);
+  assert.equal(parsed.status, "ready", parsed.diagnostics.join("; "));
+  assert.equal(parsed.formatVersion, 5);
+  assert.deepEqual(parsed.comparison, exactInput.comparison);
+  assert.equal(JSON.stringify(exactInput.comparison), beforeExport);
+
+  const overInput = buildInput(bestQuoteCount, "x".repeat(remainingBytes + 1));
+  const overFile = serializeProjectQuoteRevisionComparisonFile(overInput);
+  assert.equal(overFile.status, "ready", overFile.diagnostics.join("; "));
+  assert.ok(encoder.encode(overFile.json).byteLength <= maxBytes);
+  const over = serializeProjectQuoteRevisionComparisonCsv(overInput);
+  assert.equal(over.status, "blocked");
+  assert.equal(over.csv, null);
+  assert.match(over.diagnostics[0], /1 MiB/i);
+});

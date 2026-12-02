@@ -2882,3 +2882,12 @@ Frontend entegrasyon sözleşmesi: karşılaştırma paneli `materialYieldCompar
 - UTF-8 parser sınırı tam 1 MiB ve 1 byte üzeri olarak test edilir. Aggregate record collector sınırı 8 sabit kayıt + 2.000 line + 10.000 yield-group = 12.008; 12.008 kayıt sınır hatası üretmez, 12.009 kayıt fail-closed reddedilir.
 - 10.000 yield-group sınırı savunma amaçlı yapısal üst sınırdır; 1 MiB dosya limiti gerçek CSV'de bu sayıya ulaşılmadan önce devreye girebilir. Bu nedenle 10.000 adet grubun tek dosyada taşınabildiği iddia edilmez.
 - CSV sürümü, JSON şeması, fiyat/quantity varsayımları ve CNC sözleşmesi değişmez; v1-v4 okuma uyumluluğu korunur.
+
+
+## DOM-325 — CSV v5 exporter exact UTF-8 boundary
+
+- The quote-comparison CSV v5 exporter counts UTF-8 bytes for each appended record, including the three-byte BOM and CRLF delimiters. The total output ceiling remains 1,048,576 bytes.
+- A valid 600-group material-yield comparison with 240-code-unit multibyte material labels is used to construct an exact-limit export. Quote substitutions keep the JSON endpoint envelope bounded while exercising CSV cell escaping.
+- The exact-limit CSV must retain the BOM and CRLF terminator, remain byte-identical on repeated export, and parse back as v5 with the same comparison, group identities and quantity provenance.
+- Increasing one explicit source-reference field by one ASCII byte creates a valid JSON envelope whose CSV export must fail closed with status=blocked, csv=null and the 1 MiB diagnostic. No partial CSV is returned and the input comparison is not mutated.
+- CSV columns/version and v1-v4 parser compatibility are unchanged. This is a domain serializer contract, not browser download/upload adapter validation; INT-002 remains specialist-owned.

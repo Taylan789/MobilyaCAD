@@ -5998,3 +5998,27 @@ Sonraki küçük görevler:
 3. INT-002 / PERF-001 (specialist-owned) — browser CSV/JSON adapter round-trip, geometry/quantity fidelity ve viewport p95/scene-update/memory baseline.
 4. QA-003 (read-only) — specialist adapter kanıtı geldikten sonra exact-SHA export/import reconciliation.
 5. Gerçek CNC/makine standardı ve fiziksel atölye kabulü — operatör/üretici doğrulaması olmadan üretime hazır iddiası yok.
+
+
+## DOM-325 — CSV v5 exporter exact UTF-8 byte boundary
+
+**Durum:** IMPLEMENTED — exact-SHA CI/QA/Pages pending.
+
+- 600 material/thickness groups with 240-code-unit labels are used to create a valid UTF-8 fixture; quote-vs-multibyte substitutions preserve JSON envelope size while exercising CSV cell escaping.
+- The exporter must return a CSV of exactly 1,048,576 UTF-8 bytes, including BOM and CRLF record delimiters. The parser must round-trip that exact-limit v5 file and preserve all group identities and quantities.
+- A one-byte-larger but still valid JSON envelope input must return status=blocked, csv=null and the 1 MiB diagnostic; no partial CSV is exposed.
+- Repeated exports must be byte-identical and input objects remain unchanged. CSV v5 columns and v1-v4 parser compatibility do not change.
+
+**10/10 checklist delta**
+- Reliability/export: exact 1 MiB exporter acceptance, multi-byte UTF-8 labels, BOM/CRLF accounting, deterministic repeat export, parser round-trip and one-byte-over atomic rejection are covered by one domain regression.
+- Production: material IDs, thickness, Part IDs, quantity and m² arithmetic remain sourced from validated snapshots; no prices, yield assumptions or machine data are inferred.
+- CAD Core / UX: no frontend or editor behavior changed; browser adapter and visible UI remain in their assigned owner lanes.
+- Performance: output byte ceiling remains bounded; viewport p95/scene-update/memory remain NOT MEASURED.
+- Human validation: supplier yield accuracy, nesting/kerf, CNC standards and physical workshop acceptance remain unverified.
+
+**Sonraki küçük görevler**
+1. DOM-326 — reduce duplicate allocation for an individual large yield-group JSON/CSV record before the byte-budget append, retaining fail-closed csv=null.
+2. INT-003 (UI-owned) — project JSON v2 editor startup/new/save/open lifecycle integration.
+3. INT-002 / PERF-001 (specialist-owned) — browser CSV/JSON adapter round-trip, geometry/quantity fidelity and repeatable viewport p95/scene-update/memory baseline.
+4. QA-003 (read-only) — exact-SHA export/import reconciliation after specialist adapter evidence.
+5. Physical CNC/machine/workshop acceptance — require manufacturer standard and operator validation; no production-ready claim before that.
