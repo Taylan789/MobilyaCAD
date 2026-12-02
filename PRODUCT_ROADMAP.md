@@ -5950,7 +5950,7 @@ Sonraki küçük görevler:
 
 ## DOM-323 — CSV v5 çoklu grup sırası ve parser sınırları
 
-**Durum:** CORRECTION IN PROGRESS — initial CI SUCCESS; QA detected one assertion expecting the wrong diagnostic at exactly 1 MiB; Pages deploy was correctly skipped.
+**Durum:** VERIFIED AND DEPLOYED — correction commit [776c766](https://github.com/Taylan789/MobilyaCAD/commit/776c766cd88b9e5cc08a6be845c419b204f1108e); exact-SHA CI [#46872992393](https://github.com/Taylan789/MobilyaCAD/actions/runs/46872992393), QA [#46872992313](https://github.com/Taylan789/MobilyaCAD/actions/runs/46872992313) and Pages [#46872992396](https://github.com/Taylan789/MobilyaCAD/actions/runs/46872992396) SUCCESS.
 
 - Farklı malzemeler ve aynı malzemenin 8 mm / 16 mm gibi ayrı kalınlık grupları için yield-group satırlarının kanonik materialId + sayısal kalınlık sırasını koruyan round-trip testi eklendi.
 - CSV line satırlarının tamamı yield-group satırlarından önce kalmalı; tekrar export aynı byte dizisini üretmeli.

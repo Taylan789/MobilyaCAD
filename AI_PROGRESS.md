@@ -4121,10 +4121,12 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Known limits:** 10,000 yield-group is a defensive structural cap; the 1 MiB file ceiling can dominate before a valid CSV reaches that count. UI/browser adapter and specialist-owned performance files were not changed. Viewport p95/memory, supplier yield, nesting and physical CNC/workshop acceptance remain unverified.
 - **Next:** verify exact-SHA CI/QA/Pages, then record their run IDs and final commit SHA; next domain slice DOM-324 targets exporter-side byte-ceiling behavior.
 
-## 2 Aralık 2026 14:36 TRT — DOM-323 assertion correction (exact-SHA Actions pending)
+## 2 Aralık 2026 14:36 TRT — DOM-323 corrected and verified
 
-- **Correction commit:** SHA will be recorded after the commit is created.
+- **Correction commit:** [776c766cd88b9e5cc08a6be845c419b204f1108e](https://github.com/Taylan789/MobilyaCAD/commit/776c766cd88b9e5cc08a6be845c419b204f1108e).
 - **Changed files:** `domain/production/projectQuoteRevisionComparisonCsv.test.mjs`, `AI_COORDINATION.md`, `PRODUCT_ROADMAP.md`, `AI_PROGRESS.md`.
 - **Fix:** at exactly 1 MiB, assert the parser's missing fixed-row diagnostic, while separately asserting that the 1 MiB byte-limit diagnostic is absent. The 1-byte-over case still must return the byte-limit diagnostic.
-- **Automatic checks:** correction-SHA CI/QA/Pages pending; no success is claimed.
-- **Next:** inspect exact-SHA Actions and only then close DOM-323.
+- **Exact-SHA CI:** [#46872992393](https://github.com/Taylan789/MobilyaCAD/actions/runs/46872992393) SUCCESS — frontend production build and lint.
+- **Exact-SHA QA:** [#46872992313](https://github.com/Taylan789/MobilyaCAD/actions/runs/46872992313) SUCCESS — 704/704 frontend + 1049/1049 shared-domain tests; strict domain TypeScript; lint 36 warnings / 0 errors; production build; production-only dependency audit 0 vulnerabilities.
+- **Exact-SHA Pages:** [#46872992396](https://github.com/Taylan789/MobilyaCAD/actions/runs/46872992396) SUCCESS — build, exact-SHA CI/QA gate and deploy; log confirms `pages_build_version=776c766cd88b9e5cc08a6be845c419b204f1108e` at https://taylan789.github.io/MobilyaCAD/.
+- **Next:** DOM-324 — add exporter-side byte-ceiling and large nested endpoint metadata fail-closed regressions; preserve CSV v1-v4 and the 1 MiB contract.
