@@ -5659,7 +5659,7 @@ Sonraki görevler: DOM-314 explicit material-yield report file round-trip; INT-0
 
 ## DOM-314 — Material-yield report JSON v1
 
-Durum: IMPLEMENTED — exact-SHA CI/QA/Pages pending.
+Durum: VERIFIED AND DEPLOYED — implementation [aec58f6](https://github.com/Taylan789/MobilyaCAD/commit/aec58f6ae4c2005d42b342db4494ec87920fb5fc); restored full tree [fc90742](https://github.com/Taylan789/MobilyaCAD/commit/fc907422abd2205cb91feb27dae698a83342b2e4); CI #46797765274/#46798154742, QA #46797765288/#46798154683 and Pages #46797765441/#46798154727 SUCCESS. QA: 682/682 frontend + 1037/1037 shared-domain; DOM-314 5/5; strict TypeScript, lint 36 warnings/0 errors, production build, production-only audit 0 vulnerabilities; exact restored-head Pages SHA deployed.
 
 Kullanıcı akışı: Üretim raporundaki açık kullanıcı yield varsayımları, malzeme ve kalınlık grupları ile Part kaynak kimlikleri tek bir sürümlü JSON dosyasında saklanıp yeniden açılabilir. Eksik verim ayarı görünür kalır; eksik rapordan brüt/fire toplamı üretilmez.
 
