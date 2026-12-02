@@ -5871,7 +5871,7 @@ Sonraki küçük görevler:
 
 ## DOM-320 — Teklif revizyonlarında malzeme/verim grubu delta özeti
 
-**Durum:** IMPLEMENTED — exact-SHA CI/QA/Pages verification pending.
+**Durum:** VERIFIED AND DEPLOYED — final implementation SHA `9e5d402a4858f63bee223558bdcfc88549f6c607`; CI #46844605678, QA #46844605802 and Pages #46844605711 all SUCCESS.
 
 - `compareProjectQuoteRevisions`, her iki revizyondaki açık material-yield snapshot'larını `materialId + thicknessMm` anahtarıyla deterministik karşılaştırır; yeni/kaldırılan/değişen grupları sıralı olarak sunar.
 - Eşleşen gruplarda malzeme etiketi, Part kimlikleri, net/brüt/fire alanı ve yield yüzdesi değişiklikleri `changedFields` ile açıklanır.
@@ -5879,6 +5879,8 @@ Sonraki küçük görevler:
 - Standalone comparison JSON v6 yeni fark listesini endpoint snapshot'larından yeniden hesaplayarak doğrular; v1-v5 dosyaları eski şekilleriyle parse edilmeye devam eder.
 
 **Kabul kriterleri:** deterministik materialId/numeric-thickness sırası; added/removed/changed sınıfları; changedFields sabit sırası; v2-v2 numeric quantity delta; v1-v2 unknown/null quantity; v1-v5 geriye uyumluluk; v6 round-trip ve tamper rejection; immutable history input.
+
+**Exact-SHA evidence:** CI [#46844605678](https://github.com/Taylan789/MobilyaCAD/actions/runs/46844605678) SUCCESS; QA [#46844605802](https://github.com/Taylan789/MobilyaCAD/actions/runs/46844605802) SUCCESS (692/692 frontend, 1044/1044 shared-domain, strict TypeScript, lint 36 warnings/0 errors, production build and production-only audit 0 vulnerabilities); Pages [#46844605711](https://github.com/Taylan789/MobilyaCAD/actions/runs/46844605711) SUCCESS with `pages_build_version=9e5d402a4858f63bee223558bdcfc88549f6c607`. Test site: https://taylan789.github.io/MobilyaCAD/.
 
 **10/10 checklist delta**
 - Güvenilirlik: karşılaştırma farkları doğrulanmış endpoint snapshot'larından yeniden hesaplanır; kullanıcı tarafından değiştirilmiş fark listesi reddedilir.
