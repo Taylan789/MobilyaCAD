@@ -2874,3 +2874,11 @@ Frontend entegrasyon sözleşmesi: karşılaştırma paneli `materialYieldCompar
 - CSV v1-v4 başlıkları geriye dönük okunmaya devam eder. Legacy nested yield v1 adet alanı olmayan biçimde korunur; v1→v2 karşılaştırmasında totalQuantityAvailability kalır ve totalQuantityDelta null olur.
 - Dosya boyutu 1 MiB, teklif satır farkı 2.000 ve verim grubu farkı 10.000 kayıt sınırları korunur. Bilinmeyen adet, tedarikçi verimi, fiyat veya CNC standardı türetilmez.
 - UI entegrasyonu ve tarayıcı download/upload adapter'ı bu domain CSV sözleşmesinin parçası değildir; INT-003 UI-owned, INT-002 specialist-owned kalır.
+
+## DOM-323 — CSV v5 çoklu verim grubu sırası ve parser sınırları
+
+- Farklı malzeme kimlikleri ve aynı malzemenin farklı kalınlıkları için yield-group satırları domain karşılaştırmasının kanonik materialId, ardından sayısal thicknessMm sırasını korur. Tüm teklif line satırları, yield-group satırlarından önce kalır.
+- Çoklu grup CSV v5 export/import ve tekrar export byte-stability regresyonları, eklenen/kaldırılan/değişen grupların kimliğini ve nested v2 quantity değerlerini kayıpsız doğrular.
+- UTF-8 parser sınırı tam 1 MiB ve 1 byte üzeri olarak test edilir. Aggregate record collector sınırı 8 sabit kayıt + 2.000 line + 10.000 yield-group = 12.008; 12.008 kayıt sınır hatası üretmez, 12.009 kayıt fail-closed reddedilir.
+- 10.000 yield-group sınırı savunma amaçlı yapısal üst sınırdır; 1 MiB dosya limiti gerçek CSV'de bu sayıya ulaşılmadan önce devreye girebilir. Bu nedenle 10.000 adet grubun tek dosyada taşınabildiği iddia edilmez.
+- CSV sürümü, JSON şeması, fiyat/quantity varsayımları ve CNC sözleşmesi değişmez; v1-v4 okuma uyumluluğu korunur.

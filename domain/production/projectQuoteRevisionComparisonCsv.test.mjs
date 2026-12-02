@@ -216,6 +216,46 @@ function materialYieldBasisSnapshot(schemaVersion, partIds, totalQuantity, netAr
   };
 }
 
+function materialYieldBasisSnapshotWithGroups(groups) {
+  const first = groups[0];
+  const snapshot = materialYieldBasisSnapshot(2, first.partIds, first.totalQuantity, first.netAreaM2);
+  const yieldSnapshot = snapshot.materialYield;
+  const lines = groups.map(group => {
+    const grossAreaM2 = group.netAreaM2 * 100 / group.yieldPercent;
+    return {
+      material: group.material,
+      materialId: group.materialId,
+      thicknessMm: group.thicknessMm,
+      partIds: [...group.partIds],
+      totalQuantity: group.totalQuantity,
+      netAreaM2: group.netAreaM2,
+      status: "ready",
+      yieldPercent: group.yieldPercent,
+      grossAreaM2,
+      wasteAreaM2: grossAreaM2 - group.netAreaM2
+    };
+  });
+  yieldSnapshot.inputs = groups.map(group => ({
+    materialId: group.materialId,
+    thicknessMm: group.thicknessMm,
+    yieldPercent: group.yieldPercent
+  }));
+  yieldSnapshot.summary = {
+    ...yieldSnapshot.summary,
+    status: "ready",
+    lineCount: lines.length,
+    configuredLineCount: lines.length,
+    unconfiguredLineCount: 0,
+    lines,
+    totalNetAreaM2: lines.reduce((sum, line) => sum + line.netAreaM2, 0),
+    totalGrossAreaM2: lines.reduce((sum, line) => sum + line.grossAreaM2, 0),
+    totalWasteAreaM2: lines.reduce((sum, line) => sum + line.wasteAreaM2, 0),
+    diagnostics: []
+  };
+  return snapshot;
+}
+
+
 test("CSV v5 carries strict yield-group rows and preserves legacy unknown quantity", () => {
   const original = readyComparisonResult();
   const from = materialYieldBasisSnapshot(1, ["part-a"], undefined, 1);
@@ -270,6 +310,58 @@ test("CSV v5 carries strict yield-group rows and preserves legacy unknown quanti
   assert.equal(alteredParsed.status, "blocked");
   assert.equal(alteredParsed.comparison, null);
   assert.match(alteredParsed.diagnostics[0], /Verim grubu farkları doğrulanmış/i);
+});
+
+
+test("DOM-323 CSV v5 keeps multi-material and multi-thickness yield rows in canonical order", () => {
+  const fromBasis = materialYieldBasisSnapshotWithGroups([
+    { material: "Birch", materialId: "a-birch", thicknessMm: 12, partIds: ["part-a"], totalQuantity: 2, netAreaM2: 0.5, yieldPercent: 80 },
+    { material: "MDF 8", materialId: "m-mdf", thicknessMm: 8, partIds: ["part-m8"], totalQuantity: 1, netAreaM2: 0.25, yieldPercent: 80 },
+    { material: "MDF 16", materialId: "m-mdf", thicknessMm: 16, partIds: ["part-m16"], totalQuantity: 4, netAreaM2: 1, yieldPercent: 80 },
+    { material: "Plywood", materialId: "z-ply", thicknessMm: 18, partIds: ["part-z"], totalQuantity: 3, netAreaM2: 0.75, yieldPercent: 80 }
+  ]);
+  const toBasis = materialYieldBasisSnapshotWithGroups([
+    { material: "Oak", materialId: "b-oak", thicknessMm: 15, partIds: ["part-b"], totalQuantity: 1, netAreaM2: 0.375, yieldPercent: 80 },
+    { material: "MDF 8", materialId: "m-mdf", thicknessMm: 8, partIds: ["part-m8"], totalQuantity: 2, netAreaM2: 0.375, yieldPercent: 80 },
+    { material: "MDF 16", materialId: "m-mdf", thicknessMm: 16, partIds: ["part-m16"], totalQuantity: 5, netAreaM2: 1.25, yieldPercent: 80 },
+    { material: "Plywood", materialId: "z-ply", thicknessMm: 18, partIds: ["part-z"], totalQuantity: 3, netAreaM2: 0.75, yieldPercent: 80 }
+  ]);
+  const comparison = readyComparisonResult().comparison;
+  comparison.materialYieldComparison = {
+    from: fromBasis,
+    to: toBasis,
+    groupChanges: compareProjectQuoteRevisionMaterialYieldGroups(fromBasis, toBasis)
+  };
+
+  const serialized = serializeProjectQuoteRevisionComparisonCsv({ status: "ready", comparison, diagnostics: [] });
+  assert.equal(serialized.status, "ready", serialized.diagnostics.join("; "));
+  assert.ok(serialized.csv);
+  const records = parseCsvRecordsForTest(serialized.csv);
+  const header = records[0];
+  const rowTypeIndex = header.indexOf("rowType");
+  const groupJsonIndex = header.indexOf("yieldGroupJson");
+  const groupRows = records.filter(row => row[rowTypeIndex] === "yield-group");
+  assert.deepEqual(
+    groupRows.map(row => JSON.parse(row[groupJsonIndex]).groupId),
+    ["a-birch@12", "b-oak@15", "m-mdf@8", "m-mdf@16"]
+  );
+
+  const rowTypesAfterFixedRows = records.slice(8).map(row => row[rowTypeIndex]);
+  const firstGroupIndex = rowTypesAfterFixedRows.indexOf("yield-group");
+  assert.ok(firstGroupIndex > 0);
+  assert.ok(rowTypesAfterFixedRows.slice(0, firstGroupIndex).every(rowType => rowType === "line"));
+  assert.ok(rowTypesAfterFixedRows.slice(firstGroupIndex).every(rowType => rowType === "yield-group"));
+
+  const parsed = parseProjectQuoteRevisionComparisonCsv(serialized.csv);
+  assert.equal(parsed.status, "ready", parsed.diagnostics.join("; "));
+  assert.deepEqual(
+    parsed.comparison.materialYieldComparison.groupChanges.map(change => change.groupId),
+    ["a-birch@12", "b-oak@15", "m-mdf@8", "m-mdf@16"]
+  );
+  assert.deepEqual(parsed.comparison.materialYieldComparison.groupChanges, comparison.materialYieldComparison.groupChanges);
+  const repeated = serializeProjectQuoteRevisionComparisonCsv(parsed);
+  assert.equal(repeated.status, "ready", repeated.diagnostics.join("; "));
+  assert.equal(repeated.csv, serialized.csv);
 });
 
 test("CSV v5 preserves catalog identity and blocks partial or mismatched metadata", () => {
@@ -538,6 +630,29 @@ test("DOM-099 CSV comparison import enforces UTF-8 size and line-change limits w
   assert.equal(parsedRows.status, "blocked");
   assert.equal(parsedRows.comparison, null);
   assert.match(parsedRows.diagnostics[0], /2\.000/);
+});
+
+
+test("DOM-323 CSV parser enforces exact UTF-8 byte and aggregate record-count boundaries", () => {
+  const maxBytes = PROJECT_QUOTE_REVISION_COMPARISON_FILE_MAX_BYTES;
+  const exactBytes = parseProjectQuoteRevisionComparisonCsv("x".repeat(maxBytes));
+  assert.equal(exactBytes.status, "blocked");
+  assert.match(exactBytes.diagnostics[0], /sütun başlığı/i);
+  assert.doesNotMatch(exactBytes.diagnostics[0], /1 MiB/i);
+
+  const overBytes = parseProjectQuoteRevisionComparisonCsv("x".repeat(maxBytes + 1));
+  assert.equal(overBytes.status, "blocked");
+  assert.match(overBytes.diagnostics[0], /1 MiB/i);
+
+  const maximumRecords = 8 + PROJECT_QUOTE_REVISION_COMPARISON_MAX_LINE_CHANGES + 10_000;
+  const exactRecords = parseProjectQuoteRevisionComparisonCsv(Array(maximumRecords).fill("x").join("\n"));
+  assert.equal(exactRecords.status, "blocked");
+  assert.match(exactRecords.diagnostics[0], /sütun başlığı/i);
+  assert.doesNotMatch(exactRecords.diagnostics[0], /kayıt sınırını/i);
+
+  const overRecords = parseProjectQuoteRevisionComparisonCsv(Array(maximumRecords + 1).fill("x").join("\n"));
+  assert.equal(overRecords.status, "blocked");
+  assert.match(overRecords.diagnostics[0], /kayıt sınırını/i);
 });
 
 test("CSV rejects inconsistent category deltas, malformed quoting and unknown headers", () => {

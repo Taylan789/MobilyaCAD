@@ -5947,3 +5947,27 @@ Sonraki küçük görevler:
 - CAD Core / UX: no frontend behavior changed; visible UI and browser adapter remain owner-lane work.
 - Performance: CSV record cap bounded; viewport p95/scene-update/memory remain NOT MEASURED.
 - Human validation: supplier yield accuracy, nesting/kerf, CNC standard and physical workshop acceptance remain unverified.
+
+## DOM-323 — CSV v5 çoklu grup sırası ve parser sınırları
+
+**Durum:** IMPLEMENTED — exact-SHA CI/QA/Pages doğrulaması bekleniyor.
+
+- Farklı malzemeler ve aynı malzemenin 8 mm / 16 mm gibi ayrı kalınlık grupları için yield-group satırlarının kanonik materialId + sayısal kalınlık sırasını koruyan round-trip testi eklendi.
+- CSV line satırlarının tamamı yield-group satırlarından önce kalmalı; tekrar export aynı byte dizisini üretmeli.
+- Parser tam 1 MiB UTF-8 girdiyi boyut sınırından geçirmeli, 1 byte üzerini 1 MiB tanısıyla reddetmeli.
+- Aggregate record collector sınırı 8 sabit + 2.000 line + 10.000 yield-group = 12.008 kayıttır; 12.009 kayıt limit tanısıyla reddedilmelidir.
+- 10.000 yield-group sayısı savunma amaçlı üst sınırdır; 1 MiB dosya limiti geçerli CSV'de bu sayıya ulaşılmadan önce devreye girebilir. 10.000 grubun tek dosyaya sığdığı iddia edilmez.
+
+**10/10 checklist delta**
+- Güvenilirlik/export: çoklu materialId/thickness sırası, repeat-export byte stability, UTF-8 byte ve toplam kayıt sınırları otomatik regresyonlarla kapsandı.
+- Üretim: grup kimliği ve nested quantity doğrulanmış endpoint snapshot'larından gelir; fiyat, fire veya makine varsayımı eklenmez.
+- CAD Core / UX: frontend ve browser adapter değişmedi; UI-owned INT-003 ve specialist-owned INT-002 ayrı kalır.
+- Performans: parser sınırları test edildi; viewport p95/scene-update/bellek NOT MEASURED.
+- İnsan doğrulaması: tedarikçi verimi, nesting/kerf, CNC standardı ve fiziksel atölye kabulü yapılmadı.
+
+**Sonraki küçük görevler**
+1. DOM-324 — CSV v5 export-side byte ceiling ve büyük nested endpoint metadata için atomik blocked sonucu; mevcut 1 MiB sözleşmesini koru.
+2. INT-003 (UI-owned) — project JSON v2 envelope editor startup/new/save/open lifecycle entegrasyonu.
+3. INT-002 / PERF-001 (specialist-owned) — browser CSV/JSON adapter round-trip, panel geometry/quantity fidelity ve viewport p95/scene-update/memory baseline.
+4. QA-003 (read-only) — specialist adapter kanıtı geldikten sonra exact-SHA export/import reconciliation.
+5. Gerçek CNC/makine standardı ve fiziksel atölye kabulü — operatör/üretici doğrulaması olmadan üretime hazır iddiası yok.

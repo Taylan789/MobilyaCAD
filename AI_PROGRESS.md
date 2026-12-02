@@ -4100,3 +4100,13 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Known limits:** no frontend/** files or adapter/benchmark files changed. UI lifecycle remains INT-003-owned; browser CSV adapter and performance baselines remain INT-002/PERF-001 specialist-owned. No nesting, supplier-yield, CNC machine standard or physical workshop acceptance is claimed.
 - **Next:** DOM-323 — extend multi-group ordering and byte/record-boundary tests; preserve INT-003, INT-002/PERF-001 and QA-003 ownership.
 
+## 2 Aralık 2026 14:29 TRT — DOM-323 implementation (exact-SHA Actions pending)
+
+- **Base HEAD:** 115e8ffd65fe61ab0e283cafba8f947d9279abb5 on `dev/github-work`.
+- **Implementation commit:** SHA will be recorded in the metadata closeout after the Git commit is created.
+- **Delivery:** Added deterministic CSV v5 multi-material/multi-thickness yield-group ordering and repeat-export stability regressions. Added exact 1 MiB UTF-8 and 1 byte over parser checks, plus the 12,008/12,009 aggregate record-count boundary.
+- **Compatibility:** No runtime implementation or schema version changed. CSV v1-v4 reading and legacy nested v1 quantity semantics remain unchanged.
+- **Changed files:** `domain/production/projectQuoteRevisionComparisonCsv.test.mjs`, `docs/production-domain-contract.md`, `AI_COORDINATION.md`, `PRODUCT_ROADMAP.md`, `AI_PROGRESS.md`.
+- **Automatic checks:** exact-SHA CI, QA and Pages have not run for this commit yet; no success is claimed. Local dependency-backed test execution was not available in this run.
+- **Known limits:** 10,000 yield-group is a defensive structural cap; the 1 MiB file ceiling can dominate before a valid CSV reaches that count. UI/browser adapter and specialist-owned performance files were not changed. Viewport p95/memory, supplier yield, nesting and physical CNC/workshop acceptance remain unverified.
+- **Next:** verify exact-SHA CI/QA/Pages, then record their run IDs and final commit SHA; next domain slice DOM-324 targets exporter-side byte-ceiling behavior.
