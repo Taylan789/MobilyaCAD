@@ -4241,7 +4241,7 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 ## 2 Aralık 2026 19:11 TRT — DOM-328 implementation committed; exact-SHA verification pending
 
 - **Base HEAD:** `636fdc02f380479a9150254bf4d921d97601166f` on `dev/github-work`; no active CI, QA or AI Developer job was present before the write.
-- **Implementation SHA:** this commit; the exact GitHub SHA and exact-SHA run evidence will be recorded in the verification closeout.
+- **Implementation SHA:** [5ab3c20243c8dca5f33ce7bd373f8a4b0b38c9bb](https://github.com/Taylan789/MobilyaCAD/commit/5ab3c20243c8dca5f33ce7bd373f8a4b0b38c9bb). The initial Git-data ref update did not produce observable Actions runs; exact-SHA CI/QA/Pages remain pending and no success is claimed.
 - **Changed files:** `domain/production/projectQuoteRevisionComparisonFile.ts`, `domain/production/projectQuoteRevisionMaterialYieldComparison.test.mjs`, `AI_COORDINATION.md`, `PRODUCT_ROADMAP.md`, `AI_PROGRESS.md`.
 - **Delivery:** the quote-comparison JSON parser and serializer now count UTF-8 bytes incrementally and stop at the existing 1 MiB ceiling without allocating a complete `Uint8Array`. Valid surrogate pairs count as four UTF-8 bytes; isolated surrogates match TextEncoder replacement semantics.
 - **Acceptance coverage:** exact 1,048,576-byte multibyte JSON parse; +1-byte atomic rejection while UTF-16 length remains under the ceiling; serializer rejection of a valid comparison whose UTF-8 size exceeds 1 MiB while its UTF-16 length remains below the ceiling.
