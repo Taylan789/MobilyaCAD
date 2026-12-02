@@ -4057,13 +4057,17 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Next:** DOM-321 — verify JSON v6 yield-group deltas after standalone quote-history export/import and project-v2 restore, preserving legacy v1 unknown quantity.
 
 
-## 2 Aralık 2026 12:19 TRT — DOM-321 implementation; exact-SHA verification pending
+## 2 Aralık 2026 12:19 TRT — DOM-321 VERIFIED AND DEPLOYED
 
-- **Base HEAD:** 836885d571b47aa95e482d3c994b6002baa9e320 on dev/github-work.
-- **Implementation SHA:** pending until the atomic commit is created; this entry will be closed with the exact SHA and CI/QA/Pages evidence after Actions completes.
-- **Delivery:** Added a domain regression for legacy nested material-yield v1 versus v2. It verifies standalone history JSON v1 serialize/parse, import into a matching empty project-v2 envelope, JSON stringify/parse + history restore, recomputation of DOM-320 yield-group deltas, and comparison JSON v6 serialize/parse.
-- **Compatibility assertion:** legacy v1 keeps no totalQuantity; v1→v2 reports totalQuantityAvailability and totalQuantityDelta: null. No runtime source, schema version, UI, adapter or CNC code changed.
-- **Changed files:** domain/production/projectQuoteRevisionHistoryYieldRoundTrip.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md, AI_PROGRESS.md.
-- **Automatic checks:** pending exact-SHA CI, QA and Pages. The preceding base SHA's CI/QA/Pages were successful; no result for this new commit is claimed.
-- **Known limits:** This is domain envelope coverage, not the UI-owned editor save/open lifecycle (INT-003) or specialist browser/CSV adapter fidelity (INT-002). CNC, nesting, supplier yield and physical workshop acceptance remain unverified.
-- **Next:** DOM-322 — versioned CSV parity for material-yield group changes; preserve UI/specialist ownership boundaries.
+- **Base HEAD:** 836885d571b47aa95e482d3c994b6002baa9e320. **Implementation commit:** [4c4745fe4bf5bfb3ae7601a3a9474ffa8c94de80](https://github.com/Taylan789/MobilyaCAD/commit/4c4745fe4bf5bfb3ae7601a3a9474ffa8c94de80) on dev/github-work.
+- **Delivery:** Added an end-to-end domain regression for quote revision material-yield comparison across standalone history JSON v1 serialize/parse, import into a matching empty project-v2 envelope, JSON stringify/parse and history restore, recomputed comparison groupChanges, and comparison JSON v6 serialize/parse.
+- **Compatibility:** Legacy nested material-yield v1 keeps totalQuantity absent. A v1→v2 group transition retains totalQuantityAvailability and totalQuantityDelta null. No runtime source or file schema version changed.
+- **Changed files:** domain/production/projectQuoteRevisionHistoryYieldRoundTrip.test.mjs; docs/production-domain-contract.md; AI_COORDINATION.md; PRODUCT_ROADMAP.md; AI_PROGRESS.md.
+- **Exact-SHA CI:** [#46850565981](https://github.com/Taylan789/MobilyaCAD/actions/runs/46850565981) SUCCESS — TypeScript/production build and lint.
+- **Exact-SHA QA:** [#46850566141](https://github.com/Taylan789/MobilyaCAD/actions/runs/46850566141) SUCCESS — 692/692 frontend unit tests and 1045/1045 shared-domain tests; DOM-321 regression passed; strict shared-domain TypeScript; lint 36 warnings/0 errors; production build; production-only dependency audit 0 vulnerabilities.
+- **Test-site deployment:** [Pages #46850565969](https://github.com/Taylan789/MobilyaCAD/actions/runs/46850565969) SUCCESS; deployment log confirms pages_build_version=4c4745fe4bf5bfb3ae7601a3a9474ffa8c94de80 and https://taylan789.github.io/MobilyaCAD/.
+- **Failure review:** Prior DOM-320 intermediate QA #46844406925 failed strict TypeScript because nullable materialId was not narrowed; the final DOM-320 commit 9e5d402 fixed the guard and exact-SHA QA #46844605802 passed. The AI Developer run [#46798154764](https://github.com/Taylan789/MobilyaCAD/actions/runs/46798154764) failed deterministically with Unsupported event type: push; rerun was not attempted because it would repeat the same unsupported event. No active AI Developer run was present.
+- **Parallel ownership:** UI PR #388 remains CSS-only on its separate branch; INT-003 PR #206 remains draft because App/editor lifecycle wiring is deferred. No integration-performance specialist branch/job was found; INT-002/PERF-001 remain specialist-owned and QA-003 read-only. No frontend/**, adapter/benchmark, workflow, secrets/settings, other agent branch/PR or main changes.
+- **Known limits:** This verifies domain JSON contracts, not the actual UI editor startup/new/save/open lifecycle, browser/CSV adapter fidelity, viewport p95/memory, nesting, supplier yield, CNC or physical workshop acceptance.
+- **Next:** DOM-322 — add versioned CSV representation and strict round-trip for material-yield groupChanges while preserving CSV v1-v4 compatibility; keep UI and specialist ownership separate.
+

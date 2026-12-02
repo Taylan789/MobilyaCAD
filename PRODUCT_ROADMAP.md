@@ -5901,7 +5901,7 @@ Sonraki küçük görevler:
 
 ## DOM-321 — Teklif verim grubu farkları: geçmiş JSON ve proje v2 round-trip
 
-**Durum:** Bu geliştirme diliminde otomatik regresyon kapsamı eklendi; exact-SHA CI/QA/Pages sonucu görülmeden doğrulanmış veya yayımlanmış sayılmaz.
+**Durum:** VERIFIED AND DEPLOYED — implementation [4c4745fe](https://github.com/Taylan789/MobilyaCAD/commit/4c4745fe4bf5bfb3ae7601a3a9474ffa8c94de80); CI [#46850565981](https://github.com/Taylan789/MobilyaCAD/actions/runs/46850565981), QA [#46850566141](https://github.com/Taylan789/MobilyaCAD/actions/runs/46850566141) ve Pages [#46850565969](https://github.com/Taylan789/MobilyaCAD/actions/runs/46850565969) SUCCESS. QA: 692/692 frontend + 1045/1045 shared-domain; strict TypeScript, lint 36 warnings/0 errors, production build, production-only audit 0 vulnerabilities. Pages payload exact implementation SHA ile yayımlandı.
 
 - Legacy nested material-yield v1 ve güncel v2 içeren iki teklif revizyonu oluşturulur.
 - Standalone history JSON v1 serialize/parse ve boş project-v2 zarfına import sonrası JSON save/reopen/read akışı doğrulanır.
