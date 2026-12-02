@@ -124,24 +124,6 @@ export function FurnitureTransformFields({
     onPositionCommit(nextPosition);
   }
 
-  function commitRotation() {
-    const parsedValue = Number(rotationDraft);
-
-    if (
-      rotationDraft.trim() === "" ||
-      !Number.isFinite(parsedValue) ||
-      parsedValue < 0 ||
-      parsedValue > 359
-    ) {
-      setRotationError("Dönüş açısı 0–359° aralığında olmalı; geçerli değer girilene kadar önceki açı uygulanır.");
-      return;
-    }
-
-    setRotationError(null);
-    setRotationDirty(false);
-    onRotationCommit(parsedValue);
-  }
-
   const renderAxis = (axis: (typeof axes)[number]) => {
     const inputId = `furniture-position-${axis.key}`;
 
@@ -192,6 +174,26 @@ export function FurnitureTransformFields({
       </div>
     );
   };
+
+  function commitRotation() {
+    const parsedValue = Number(rotationDraft);
+
+    if (
+      rotationDraft.trim() === "" ||
+      !Number.isFinite(parsedValue) ||
+      parsedValue < 0 ||
+      parsedValue > 359
+    ) {
+      setRotationError("Dönüş açısı 0–359° aralığında olmalı; geçerli değer girilene kadar önceki açı uygulanır.");
+      return;
+    }
+
+    setRotationError(null);
+    setRotationDirty(false);
+    onRotationCommit(parsedValue);
+  }
+
+
 
   return (
     <section className="cad-property-section cad-transform-panel space-y-3">
