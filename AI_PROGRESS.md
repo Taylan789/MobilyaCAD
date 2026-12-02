@@ -4076,10 +4076,21 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 ## 2 Aralık 2026 13:27 TRT — DOM-322 CSV v5 implementation
 
 - **Base HEAD:** 467f8b9acb06fb26a168a93a78d1591a1bdbc27d on dev/github-work.
-- **Commit SHA:** pending Git commit creation in this change set; exact SHA and Actions links will be added after the commit is created and verified.
+- **Implementation commit:** 72e8a969f866848d4084b63ca40262bc0a80ff0e (this entry's source/test implementation).
+- **Exact-SHA CI:** [#46862626419](https://github.com/Taylan789/MobilyaCAD/actions/runs/46862626419) SUCCESS — TypeScript/production build and lint.
+- **Exact-SHA QA:** [#46862606787](https://github.com/Taylan789/MobilyaCAD/actions/runs/46862606787) FAILURE — 1,035 passed / 12 failed. The DOM-322 v5 group-change/legacy-v1 test and v4 compatibility test passed; 10 failures were stale current-version assertions in projectQuoteRevision.test.mjs, one CSV test's corruption mutation became a no-op after the version bump, and one legacy-import assertion still expected version 4.
+- **Exact-SHA Pages:** [#46862606809](https://github.com/Taylan789/MobilyaCAD/actions/runs/46862606809) FAILURE at the CI/QA gate; build artifact succeeded, deploy job was SKIPPED. No deployment occurred.
 - **Delivery:** quote-comparison CSV advances from v4 to v5. The total row carries validated from/to yield-basis JSON metadata; each material/thickness groupChanges entry has a separate yield-group row. CSV v1-v4 headers remain readable.
 - **Safety:** JSON cells are duplicate-key preflighted before parsing; reconstructed comparisons pass the existing JSON v6 domain validator, which recomputes groupChanges from endpoint snapshots. Legacy nested v1 quantity stays absent and numeric delta stays null.
 - **Changed files:** domain/production/projectQuoteRevisionComparisonCsv.ts, domain/production/projectQuoteRevisionComparisonCsv.test.mjs, docs/production-domain-contract.md, AI_COORDINATION.md, PRODUCT_ROADMAP.md, AI_PROGRESS.md.
 - **Automatic checks:** new v5 round-trip, v1→v2 unknown quantity, duplicate-key rejection, group-delta tamper rejection and v4 compatibility regressions added. GitHub Actions exact-SHA CI/QA/Pages pending; no local or remote test result is claimed yet.
 - **Known limits:** UI/browser file adapter is not changed; viewport performance is NOT MEASURED; nesting, supplier yield and physical CNC/workshop acceptance are not claimed.
 - **Next:** DOM-323 — expand multi-group ordering and record/byte-limit boundary tests; keep INT-003 UI-owned and INT-002/PERF-001 specialist-owned.
+
+
+## 2 Aralık 2026 — DOM-322 QA correction
+
+- **Base HEAD:** 72e8a969f866848d4084b63ca40262bc0a80ff0e.
+- **Correction:** update ten dependent domain tests to expect CSV v5; keep explicit legacy v4 parser assertion at version 4; restore DOM-100's corruption mutation to change row version 5 to unsupported 6; update the canonical legacy-import expectation to v5.
+- **Changed files:** domain/production/projectQuoteRevision.test.mjs; domain/production/projectQuoteRevisionComparisonCsv.test.mjs; AI_COORDINATION.md; PRODUCT_ROADMAP.md; AI_PROGRESS.md.
+- **Verification:** corrective commit SHA and its CI/QA/Pages outcomes pending. The first run showed CI success, 1,035/1,047 QA tests passing, and Pages deployment correctly blocked by the failed QA gate.

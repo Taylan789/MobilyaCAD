@@ -5926,7 +5926,7 @@ Sonraki küçük görevler:
 
 ## DOM-322 — Teklif karşılaştırma CSV v5 verim grubu parity
 
-**Durum:** Uygulandı; exact-SHA CI/QA/Pages doğrulaması bekleniyor.
+**Durum:** CSV v5 kodu ve yeni yield-group regresyonu eklendi. Exact-SHA CI #46862626419 SUCCESS; ilk QA #46862606787, 12 eski v4 beklentisi nedeniyle FAILED. Pages #46862606809 güvenlik kapısı gereği deploy adımını SKIPPED bıraktı. Düzeltme commit'i bu turda hazırlanıyor.
 
 - CSV v5, mevcut total/category/line kayıtlarına ek olarak doğrulanmış yield endpoint metadata'sı ve her materialId + 0.1 mm thickness groupChanges öğesi için ayrı yield-group satırı taşır.
 - JSON hücreleri duplicate-key preflight ile taranır; parser karşılaştırmayı JSON v6 domain validator'ına verir ve grup farklarını endpoint snapshot'larından yeniden hesaplatır.

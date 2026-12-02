@@ -855,7 +855,7 @@ test("DOM-100 JSON v2 and CSV v5 preserve comparison data across cross-format ro
 
   const corruptedCsv = csvExport.csv.replaceAll(
     '"MobilyaCADQuoteRevisionComparisonCsv","5","line"',
-    '"MobilyaCADQuoteRevisionComparisonCsv","5","line"'
+    '"MobilyaCADQuoteRevisionComparisonCsv","6","line"'
   );
   assert.notEqual(corruptedCsv, csvExport.csv);
   const rejectedCsv = parseProjectQuoteRevisionComparisonCsv(corruptedCsv);
@@ -1143,7 +1143,7 @@ test("DOM-105/106 legacy CSV v1/v2 imports preserve supported metadata across ca
     const canonicalHeader = PROJECT_QUOTE_REVISION_COMPARISON_CSV_COLUMNS.map(column => '"' + column + '"').join(",");
     assert.ok(canonical.csv.slice(1).startsWith(canonicalHeader + "\r\n"));
     const canonicalRows = parseCsvRecordsForTest(canonical.csv);
-    assert.ok(canonicalRows.slice(1).every(row => row[1] === "4"));
+    assert.ok(canonicalRows.slice(1).every(row => row[1] === "5"));
 
     const importedBeforeExport = structuredClone(imported.comparison);
     const repeatedCanonical = serializeProjectQuoteRevisionComparisonCsv(imported);
