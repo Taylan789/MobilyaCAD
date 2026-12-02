@@ -5590,11 +5590,11 @@ Kabul kriterleri:
 Bilinen sınırlar: JSON v2/UI save-load entegrasyonu ayrı UI-owned INT-003 kapsamındadır; CSV/browser adapter round-trip ve profiling specialist-owned INT-002/PERF-001 kapsamındadır.
 
 Sonraki küçük görevler:
-1. DOM-313: doğrudan teklif malzeme verim/yield girdilerinin descriptor, Proxy, sparse-array, derinlik/boyut ve mm/quantity sınırlarını çapraz denetle.
-2. INT-003 (UI-owned): JSON v2 project-file save/reopen ve edge-band catalogue/material override persistence.
-3. INT-002 (specialist-owned): JSON/CSV adapter round-trip, geometri ve quantity sadakati; adapter dosyalarına dokunma.
-4. PERF-001 (specialist-owned): viewport p95, scene-update ve bellek için tekrarlanabilir baseline.
-5. QA-003 (read-only): INT-002 kanıtı tamamlandığında exact-SHA uçtan uca export uzlaştırması.
+1. DOM-313 — doğrudan material-yield API'sinde üretim zarfı, furniture/Part dizileri ve nested geometry için getter çalıştırmayan descriptor-safe sınır; exact-SHA CI/QA/Pages kanıtını tamamla.
+2. DOM-314 — explicit material-yield report file contract ve strict round-trip; fiyat, currency, yield veya CNC varsayımı ekleme.
+3. INT-003 (UI-owned): JSON v2 project-file save/reopen ve edge-band catalogue/material override persistence.
+4. INT-002 (specialist-owned): JSON/CSV adapter round-trip, geometri ve quantity sadakati; adapter dosyalarına dokunma.
+5. PERF-001 (specialist-owned) ve QA-003 (read-only): ölçülen viewport baseline ve INT-002 exact-SHA export reconciliation.
 
 İnsan doğrulaması: CNC postprocessor, makine koordinatı ve fiziksel atölye kabulü bu dilimde üretilmedi/doğrulanmadı.
 
@@ -5632,3 +5632,26 @@ Sonraki küçük görevler:
 5. QA-003 (read-only): INT-002 kanıtı tamamlandığında exact-SHA uçtan uca export uzlaştırması.
 
 İnsan doğrulaması: CNC postprocessor, makine koordinatı ve fiziksel atölye kabulü bu dilimde üretilmedi/doğrulanmadı.
+
+
+## DOM-313 — Doğrudan malzeme verim API'si üretim girdisi güvenliği
+
+Durum: IMPLEMENTED — exact-SHA CI/QA/Pages pending.
+
+Kullanıcı akışı: Proje malzeme verim özeti UI dışında doğrudan çağrıldığında da üretim Part verisini ve kullanıcı yield girdilerini güvenli biçimde okur. Geçersiz üretim nesnesi veya sonraki bir Part satırı kısmi net/brüt/fire toplamı oluşturamaz.
+
+Kabul kriterleri:
+- Üretim zarfı, furniture ve Part satırları gereken alanlarla sınırlı own-data descriptor kopyasından geçirilir; ilgisiz metadata okunmaz.
+- Furniture/Part dizileri standart, yoğun, ek özelliksiz ve en fazla 100.000 satırdır; Part accessor'ları ve dizi accessor slotları çalıştırılmaz.
+- İç içe kenar bandı ve panel geometrisi plain JSON/null-prototype data olmalı; Proxy reflection hatası, döngü, 32 seviyeden derin veri, 1.000.000 düğüm üstü ve 100.000 eleman üstü dizi fail-closed reddedilir.
+- Geçerli Proxy data kayıtlarında `get` trap çalışmaz; descriptor değerleri kopyalanarak mevcut malzeme özeti validator'ı kullanılır.
+- 0.1 mm kalınlık, integer quantity, açık katalog kimliği, yield yüzdesi hassasiyeti ve altı ondalık m² half-up hesabı korunur. Eksik yield hâlâ `incomplete`; fiyat/kur/CNC standardı türetilmez.
+
+10/10 checklist delta:
+- Güvenilirlik / veri bütünlüğü: doğrudan yield hesaplayıcısında production envelope, Part listesi ve nested geometry accessor/Proxy/cycle sınırları.
+- Üretim / malzeme: geçerli quantity, mm kalınlığı ve yield hesabı aynı tüketim özetiyle çalışır; bozuk girdide atomik blocked sonuç.
+- CAD Core / UX: değişmedi; frontend sahipliği korunur.
+- Performans: viewport p95/bellek ölçümü bu domain diliminde yapılmadı; veri kopyası 1.000.000 nested-node sınırıyla bounded.
+- Üretim kabulü: CNC/makine ve fiziksel atölye doğrulaması yapılmadı.
+
+Sonraki görevler: DOM-314 explicit material-yield report file round-trip; INT-003 UI-owned save/reopen; INT-002/PERF-001 specialist-owned; QA-003 read-only and blocked until adapter evidence.

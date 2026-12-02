@@ -303,3 +303,100 @@ test("DOM-313 fractional and unsafe Part quantities block yield totals atomicall
     assert.equal(summary.totalWasteAreaM2, null);
   }
 });
+
+
+test("DOM-313 production Part accessors are rejected without invoking getters", () => {
+  const part = createPart("panel-production-accessor");
+  let getterCalls = 0;
+  Object.defineProperty(part, "id", {
+    enumerable: true, configurable: true,
+    get() { getterCalls += 1; return "panel-production-accessor"; }
+  });
+  const summary = calculateProjectMaterialYieldSummary(
+    createProductionResult([part]),
+    [{ materialId: "mdf-18", thicknessMm: 18, yieldPercent: 80 }]
+  );
+  assert.equal(summary.status, "blocked");
+  assert.equal(summary.lines.length, 0);
+  assert.equal(summary.totalNetAreaM2, null);
+  assert.equal(summary.totalGrossAreaM2, null);
+  assert.equal(summary.totalWasteAreaM2, null);
+  assert.equal(getterCalls, 0);
+});
+
+test("DOM-313 production envelope and Part arrays reject accessors and sparse rows atomically", () => {
+  let getterCalls = 0;
+  const accessorEnvelope = createProductionResult([]);
+  Object.defineProperty(accessorEnvelope, "parts", {
+    enumerable: true, configurable: true,
+    get() { getterCalls += 1; return []; }
+  });
+  const sparseParts = new Array(1);
+  const accessorParts = new Array(1);
+  Object.defineProperty(accessorParts, "0", {
+    enumerable: true, configurable: true,
+    get() { getterCalls += 1; return createPart("panel-array-accessor"); }
+  });
+  for (const production of [
+    accessorEnvelope,
+    createProductionResult(sparseParts),
+    createProductionResult(accessorParts)
+  ]) {
+    const summary = calculateProjectMaterialYieldSummary(
+      production,
+      [{ materialId: "mdf-18", thicknessMm: 18, yieldPercent: 80 }]
+    );
+    assert.equal(summary.status, "blocked");
+    assert.equal(summary.lines.length, 0);
+    assert.equal(summary.totalNetAreaM2, null);
+    assert.equal(summary.totalGrossAreaM2, null);
+    assert.equal(summary.totalWasteAreaM2, null);
+  }
+  assert.equal(getterCalls, 0);
+});
+
+test("DOM-313 nested panel geometry accessors and cyclic records fail closed", () => {
+  const accessorPart = createPart("panel-geometry-accessor");
+  let getterCalls = 0;
+  const geometry = {
+    schemaVersion: 1, widthMm: 1000, lengthMm: 1000,
+    thicknessMm: 18, outerEdgeBanding: noBanding
+  };
+  Object.defineProperty(geometry, "cutouts", {
+    enumerable: true, configurable: true,
+    get() { getterCalls += 1; return []; }
+  });
+  accessorPart.panelGeometry = geometry;
+  const cyclicPart = createPart("panel-geometry-cycle");
+  const cyclicGeometry = {};
+  cyclicGeometry.self = cyclicGeometry;
+  cyclicPart.panelGeometry = cyclicGeometry;
+  for (const part of [accessorPart, cyclicPart]) {
+    const summary = calculateProjectMaterialYieldSummary(
+      createProductionResult([part]),
+      [{ materialId: "mdf-18", thicknessMm: 18, yieldPercent: 80 }]
+    );
+    assert.equal(summary.status, "blocked");
+    assert.equal(summary.lines.length, 0);
+    assert.equal(summary.totalNetAreaM2, null);
+  }
+  assert.equal(getterCalls, 0);
+});
+
+test("DOM-313 production proxies are read through descriptors without invoking get traps", () => {
+  let getTrapCalls = 0;
+  const part = new Proxy(createPart("panel-production-proxy"), {
+    get() { getTrapCalls += 1; throw new Error("production Part get trap"); }
+  });
+  const production = new Proxy(createProductionResult([part]), {
+    get() { getTrapCalls += 1; throw new Error("production envelope get trap"); }
+  });
+  const summary = calculateProjectMaterialYieldSummary(production, [
+    { materialId: "mdf-18", thicknessMm: 18, yieldPercent: 80 }
+  ]);
+  assert.equal(summary.status, "ready");
+  assert.equal(summary.totalNetAreaM2, 1);
+  assert.equal(summary.totalGrossAreaM2, 1.25);
+  assert.equal(summary.totalWasteAreaM2, 0.25);
+  assert.equal(getTrapCalls, 0);
+});

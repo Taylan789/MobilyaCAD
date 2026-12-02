@@ -53,6 +53,228 @@ function inspect<T>(read: () => T, label: string): T {
   }
 }
 
+const maxProductionArrayLength = 100_000;
+const maxProductionNestedDataDepth = 32;
+const maxProductionNestedDataNodes = 1_000_000;
+const maxProductionObjectKeys = 100_000;
+
+type ProductionCopyState = {
+  nodes: number;
+  active: WeakSet<object>;
+};
+
+const productionPartFields = [
+  "id", "furnitureId", "name", "width", "length", "thickness", "quantity",
+  "material", "materialId", "edgeBanding", "edgeBandingMaterialId",
+  "edgeBandingUnit", "edgeBandingByEdge", "panelGeometry"
+];
+const nestedProductionPartFields = new Set([
+  "edgeBanding", "edgeBandingByEdge", "panelGeometry"
+]);
+
+/** Bounded plain-data clone; property getters and array iterators are never invoked. */
+function copyPlainProductionData(
+  value: unknown,
+  label: string,
+  state: ProductionCopyState,
+  depth = 0
+): unknown {
+  state.nodes += 1;
+  if (state.nodes > maxProductionNestedDataNodes) {
+    throw createSafeValidationError(label + " güvenli veri boyutu sınırını aşıyor.");
+  }
+  if (depth > maxProductionNestedDataDepth) {
+    throw createSafeValidationError(label + " iç içe veri derinliği sınırını aşıyor.");
+  }
+  if (value === null || value === undefined || typeof value === "string" ||
+      typeof value === "number" || typeof value === "boolean") return value;
+  if (typeof value !== "object") {
+    throw createSafeValidationError(label + " yalnızca JSON uyumlu veri içerebilir.");
+  }
+
+  const objectValue = value as object;
+  if (state.active.has(objectValue)) {
+    throw createSafeValidationError(label + " döngüsel veri içeremez.");
+  }
+  state.active.add(objectValue);
+  try {
+    if (inspect(() => Array.isArray(value), label)) {
+      const input = value as unknown[];
+      if (inspect(() => Object.getPrototypeOf(input), label) !== Array.prototype) {
+        throw createSafeValidationError(label + " standart dizi olmalıdır.");
+      }
+      const lengthDescriptor = inspect(
+        () => Object.getOwnPropertyDescriptor(input, "length"), label
+      );
+      const length = lengthDescriptor && "value" in lengthDescriptor
+        ? lengthDescriptor.value : undefined;
+      if (typeof length !== "number" || !Number.isSafeInteger(length) ||
+          length < 0 || length > maxProductionArrayLength) {
+        throw createSafeValidationError(label + " en fazla 100.000 elemanlı güvenli bir dizi olmalıdır.");
+      }
+      const keys = inspect(() => Reflect.ownKeys(input), label);
+      if (keys.length !== length + 1) {
+        throw createSafeValidationError(label + " yoğun ve ek özelliksiz olmalıdır.");
+      }
+      for (const key of keys) {
+        if (key !== "length" &&
+            (typeof key !== "string" || !/^(0|[1-9]\d*)$/.test(key) || Number(key) >= length)) {
+          throw createSafeValidationError(label + " yalnızca sıralı dizi indeksleri içerebilir.");
+        }
+      }
+      const copied: unknown[] = [];
+      for (let index = 0; index < length; index += 1) {
+        const descriptor = inspect(
+          () => Object.getOwnPropertyDescriptor(input, String(index)), label
+        );
+        if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
+          throw createSafeValidationError(label + " own enumerable data indeksleri içermelidir.");
+        }
+        copied.push(copyPlainProductionData(
+          descriptor.value, label + "[" + index + "]", state, depth + 1
+        ));
+      }
+      return copied;
+    }
+
+    const prototype = inspect(() => Object.getPrototypeOf(value), label);
+    if (prototype !== Object.prototype && prototype !== null) {
+      throw createSafeValidationError(label + " düz JSON nesnesi olmalıdır.");
+    }
+    const keys = inspect(() => Reflect.ownKeys(value), label);
+    if (keys.length > maxProductionObjectKeys) {
+      throw createSafeValidationError(label + " çok fazla alan içeriyor.");
+    }
+    const copied = Object.create(null) as Record<string, unknown>;
+    for (const key of keys) {
+      if (typeof key !== "string") {
+        throw createSafeValidationError(label + " sembol anahtarı içeremez.");
+      }
+      const descriptor = inspect(
+        () => Object.getOwnPropertyDescriptor(value, key), label + "." + key
+      );
+      if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
+        throw createSafeValidationError(label + "." + key + " own enumerable data property olmalıdır.");
+      }
+      Object.defineProperty(copied, key, {
+        value: copyPlainProductionData(
+          descriptor.value, label + "." + key, state, depth + 1
+        ),
+        enumerable: true, configurable: true, writable: true
+      });
+    }
+    return copied;
+  } finally {
+    state.active.delete(objectValue);
+  }
+}
+
+function copyProductionRecordFields(
+  value: unknown,
+  fields: readonly string[],
+  nestedFields: ReadonlySet<string>,
+  label: string,
+  state: ProductionCopyState
+): Record<string, unknown> {
+  if (typeof value !== "object" || value === null ||
+      inspect(() => Array.isArray(value), label)) {
+    throw createSafeValidationError(label + " düz JSON nesnesi olmalıdır.");
+  }
+  const prototype = inspect(() => Object.getPrototypeOf(value), label);
+  if (prototype !== Object.prototype && prototype !== null) {
+    throw createSafeValidationError(label + " düz JSON nesnesi olmalıdır.");
+  }
+  const copied = Object.create(null) as Record<string, unknown>;
+  for (const key of fields) {
+    const descriptor = inspect(
+      () => Object.getOwnPropertyDescriptor(value, key), label + "." + key
+    );
+    if (!descriptor) continue;
+    if (!descriptor.enumerable || !("value" in descriptor)) {
+      throw createSafeValidationError(label + "." + key + " own enumerable data property olmalıdır.");
+    }
+    Object.defineProperty(copied, key, {
+      value: nestedFields.has(key)
+        ? copyPlainProductionData(descriptor.value, label + "." + key, state)
+        : descriptor.value,
+      enumerable: true, configurable: true, writable: true
+    });
+  }
+  return copied;
+}
+
+function copyProductionRows(
+  value: unknown,
+  label: string,
+  copyRow: (row: unknown, index: number) => Record<string, unknown>
+): Record<string, unknown>[] {
+  if (!inspect(() => Array.isArray(value), label)) {
+    throw createSafeValidationError(label + " bir liste olmalıdır.");
+  }
+  const input = value as unknown[];
+  if (inspect(() => Object.getPrototypeOf(input), label) !== Array.prototype) {
+    throw createSafeValidationError(label + " standart bir liste olmalıdır.");
+  }
+  const lengthDescriptor = inspect(
+    () => Object.getOwnPropertyDescriptor(input, "length"), label
+  );
+  const length = lengthDescriptor && "value" in lengthDescriptor
+    ? lengthDescriptor.value : undefined;
+  if (typeof length !== "number" || !Number.isSafeInteger(length) ||
+      length < 0 || length > maxProductionArrayLength) {
+    throw createSafeValidationError(label + " en fazla 100.000 satırlık güvenli bir liste olmalıdır.");
+  }
+  const keys = inspect(() => Reflect.ownKeys(input), label);
+  if (keys.length !== length + 1) {
+    throw createSafeValidationError(label + " yoğun ve ek özelliksiz olmalıdır.");
+  }
+  for (const key of keys) {
+    if (key !== "length" &&
+        (typeof key !== "string" || !/^(0|[1-9]\d*)$/.test(key) || Number(key) >= length)) {
+      throw createSafeValidationError(label + " yalnızca sıralı indeks içermelidir.");
+    }
+  }
+  const copied: Record<string, unknown>[] = [];
+  for (let index = 0; index < length; index += 1) {
+    const descriptor = inspect(
+      () => Object.getOwnPropertyDescriptor(input, String(index)), label
+    );
+    if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
+      throw createSafeValidationError(label + " yoğun own enumerable data satırları içermelidir.");
+    }
+    copied.push(copyRow(descriptor.value, index));
+  }
+  return copied;
+}
+
+/** Copies only fields consumed by the material summary; unrelated metadata is not read. */
+function copyProductionResultForYield(value: unknown): CabinetProjectProductionResult {
+  const state: ProductionCopyState = { nodes: 0, active: new WeakSet<object>() };
+  const project = copyProductionRecordFields(
+    value, ["schemaVersion", "furniture", "parts"], new Set(),
+    "Proje üretim sonucu", state
+  );
+  if (project.furniture !== undefined) {
+    project.furniture = copyProductionRows(
+      project.furniture, "Proje mobilya sonuçları",
+      (row, index) => copyProductionRecordFields(
+        row, ["furnitureId"], new Set(),
+        "Projenin " + (index + 1) + ". mobilya sonucu", state
+      )
+    );
+  }
+  if (project.parts !== undefined) {
+    project.parts = copyProductionRows(
+      project.parts, "Proje üretim parçaları",
+      (row, index) => copyProductionRecordFields(
+        row, productionPartFields, nestedProductionPartFields,
+        "Proje üretim listesinin " + (index + 1) + ". parçası", state
+      )
+    );
+  }
+  return project as unknown as CabinetProjectProductionResult;
+}
+
 function copyYieldInputRecord(value: unknown, index: number): Record<string, unknown> {
   const label = "Malzeme verim girdisinin " + (index + 1) + ". satırı";
   if (typeof value !== "object" || value === null) {
@@ -263,9 +485,8 @@ export function calculateProjectMaterialYieldSummary(
   yieldInputs: unknown = []
 ): ProjectMaterialYieldSummary {
   try {
-    const materials = calculateProjectMaterialConsumptionSummary(
-      productionResult as CabinetProjectProductionResult
-    );
+    const safeProductionResult = copyProductionResultForYield(productionResult);
+    const materials = calculateProjectMaterialConsumptionSummary(safeProductionResult);
     const inputs = validateYieldInputs(yieldInputs);
     if (materials.length === 0 && inputs.length === 0) return emptySummary();
 

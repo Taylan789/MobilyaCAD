@@ -2762,3 +2762,13 @@ Kaynaklar: domain/production/projectPricedConsumption.ts ve domain/production/pr
 - Non-array girişler için mevcut Türkçe tanı metinleri korunur. Fiyatın para birimi ve kaynak referansı, süre/fiyat hassasiyeti, açık sıfır fiyat, özgün birim, kategori eşleşmesi ve eksik tarife davranışları değişmez; dakika-saat veya para birimi dönüşümü yapılmaz.
 - Teklif snapshot API'sinin mevcut bounded JSON kopyası korunur; bu görev doğrudan domain hesaplayıcılarını da aynı güvenli liste sınırına taşır.
 - Fiyat, tarife, kur, işçilik süresi, fire veya makine standardı varsayılmaz. UI, JSON/CSV adapter, CNC ve fiziksel atölye kabulü bu domain-only dilimin kapsamı değildir.
+
+
+## DOM-313 — Doğrudan malzeme verim API'si üretim girdisi güvenliği
+
+- `calculateProjectMaterialYieldSummary`, tüketim özetinin kullandığı `schemaVersion`, `furniture[].furnitureId` ve Part alanlarını güvenli descriptor kopyası üzerinden geçirir; ilgisiz üst seviye ve Part metadata alanları okunmaz.
+- Mobilya ve Part dizileri standart, yoğun, ek özelliksiz ve en fazla 100.000 satır olmalıdır. Part alanları yalnızca own enumerable data descriptor üzerinden okunur; getter'lar ve dizi iterator'ları çalıştırılmaz.
+- `edgeBanding`, `edgeBandingByEdge` ve `panelGeometry` içindeki iç içe kayıtlar düz JSON/null-prototype veri olarak kopyalanır; accessor, sembol, özel prototype, sparse/ek alanlı dizi, döngüsel veri, 32 seviyeden derin yapı, 1.000.000 düğüm üst sınırı ve 100.000 elemandan uzun dizi fail-closed reddedilir.
+- Proxy reflection hataları güvenli `blocked` sonucuna çevrilir. Proxy `get` trap'i çağrılmaz; yalnızca gereken own data descriptor değerleri kopyalanır. Bozuk üretim girdisi veya yield satırı varsa Part satırları ve net/brüt/fire toplamları atomik olarak boş/null kalır.
+- Mevcut 0.1 mm kalınlık, pozitif güvenli tam sayı Part quantity, katalog malzeme/kalınlık eşlemesi, 0.01 yüzde puanı yield hassasiyeti, altı ondalık m² half-up yuvarlama ve eksik yield için `incomplete` davranışı değişmez. Varsayılan yield, fiyat, para birimi, fire oranı veya CNC standardı türetilmez.
+- Bu sınır yalnızca domain yield API'sidir; frontend, JSON/CSV adapter, CNC postprocessor ve fiziksel atölye kabulü değildir.
