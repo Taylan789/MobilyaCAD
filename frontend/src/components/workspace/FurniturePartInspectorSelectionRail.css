@@ -127,3 +127,32 @@
     outline: 1px solid CanvasText;
   }
 }
+
+
+/* UI-INSPECTOR-SELECTION-RESPONSIVE-001 — preserve the selected-part identity rail in compact desktop inspectors. */
+@media (min-width: 761px) and (max-width: 1180px) {
+  .cad-part-inspector .cad-selected-object {
+    grid-template-columns: 30px minmax(0, 1fr) 7px;
+    gap: 3px 8px;
+    padding: 8px 9px;
+  }
+
+  .cad-part-inspector .cad-selected-object-icon {
+    width: 30px;
+    height: 30px;
+  }
+
+  .cad-part-inspector .cad-selected-object > div:nth-child(2) > strong {
+    font-size: 10px;
+  }
+
+  .cad-part-inspector .cad-selected-object > div:nth-child(2) > small {
+    font-size: 7px;
+  }
+}
+
+@media (forced-colors: active) {
+  .cad-part-inspector .cad-selected-object::before {
+    color: CanvasText;
+  }
+}
