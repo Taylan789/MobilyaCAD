@@ -18,6 +18,7 @@ import "./MaterialPanelThicknessSelector.css";
 import "./MaterialCatalogManagerContainerLayout.css";
 import "./MaterialCatalogUsageTrace.css";
 import "./MaterialCatalogEditingContext.css";
+import "./MaterialCatalogManagerInventoryDensity.css";
 
 interface MaterialCatalogManagerProps {
   materials: MaterialCatalogEntry[];
