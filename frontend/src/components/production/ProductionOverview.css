@@ -1200,3 +1200,64 @@
     color: CanvasText;
   }
 }
+
+
+/* UI-PRODUCTION-READINESS-RAIL-001 — align live production readiness with the graphite CAD workspace. */
+.mc-production-studio .mc-production__readiness {
+  position: relative;
+  overflow: hidden;
+  padding: 12px 13px;
+  background: linear-gradient(105deg, rgba(39, 57, 68, .94), rgba(22, 34, 42, .94));
+  border-color: rgba(125, 158, 177, .28);
+  border-radius: 7px;
+  box-shadow: inset 0 1px rgba(226, 239, 246, .035);
+}
+
+.mc-production-studio .mc-production__readiness::before {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 2px;
+  background: #789caf;
+  content: "";
+}
+
+.mc-production-studio .mc-production__readiness--ready::before { background: #75a98b; }
+.mc-production-studio .mc-production__readiness--partial::before,
+.mc-production-studio .mc-production__readiness--blocked::before { background: #c79a65; }
+.mc-production-studio .mc-production__readiness--empty::before { background: #8296a2; }
+
+.mc-production-studio .mc-production__readiness-icon {
+  color: #b6d0df;
+  background: rgba(117, 151, 171, .13);
+  border-color: rgba(145, 180, 202, .24);
+  border-radius: 6px;
+}
+
+.mc-production-studio .mc-production__readiness--ready .mc-production__readiness-icon {
+  color: #a8d3b8;
+  background: rgba(94, 145, 112, .15);
+  border-color: rgba(117, 169, 139, .28);
+}
+
+.mc-production-studio .mc-production__readiness--partial .mc-production__readiness-icon,
+.mc-production-studio .mc-production__readiness--blocked .mc-production__readiness-icon {
+  color: #e0bd91;
+  background: rgba(163, 119, 66, .15);
+  border-color: rgba(199, 154, 101, .28);
+}
+
+.mc-production-studio .mc-production__readiness strong { color: #e0eaf0; }
+.mc-production-studio .mc-production__readiness span { color: #a9bbc5; }
+
+@media (forced-colors: active) {
+  .mc-production-studio .mc-production__readiness,
+  .mc-production-studio .mc-production__readiness-icon {
+    border-color: CanvasText;
+    background: Canvas;
+  }
+
+  .mc-production-studio .mc-production__readiness::before { background: CanvasText; }
+  .mc-production-studio .mc-production__readiness strong,
+  .mc-production-studio .mc-production__readiness span,
+  .mc-production-studio .mc-production__readiness-icon { color: CanvasText; }
+}
