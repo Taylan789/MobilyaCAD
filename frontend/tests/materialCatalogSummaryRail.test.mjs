@@ -6,7 +6,9 @@ const css = readFileSync(
   new URL("../src/components/production/MaterialCatalogManager.css", import.meta.url),
   "utf8"
 );
-const rail = css.slice(css.indexOf("/* UI-MATERIAL-SUMMARY-RAIL-001"));
+const rail = css
+  .slice(css.indexOf("/* UI-MATERIAL-SUMMARY-RAIL-001"))
+  .split("/* UI-MATERIAL-EMPTY-REGISTER-001")[0];
 
 test("material inventory counts share one compact technical register", () => {
   assert.ok(rail.includes(".mc-material-library__metrics {"));
