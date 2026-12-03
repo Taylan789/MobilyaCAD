@@ -1,4 +1,4 @@
-/* UI-BRAND-IDENTITY-MARK-003 — original M-panel monogram with drafting references. */
+/* UI-BRAND-MARK-REFINEMENT-001 — restrained architectural drafting finish. */
 .mc-brand__mark-art {
   display: block;
   width: 100%;
@@ -8,57 +8,65 @@
 }
 
 .mc-brand__mark-art .mc-brand-mark__backplate {
-  fill: #17232b;
-  stroke: #526b78;
-  stroke-width: 1.2;
+  fill: #151f27;
+  stroke: #607887;
+  stroke-width: 1;
 }
 
 .mc-brand__mark-art .mc-brand-mark__carcass {
-  stroke: #e8f0f5;
-  stroke-width: 2.25;
+  stroke: #edf3f6;
+  stroke-width: 2.6;
   stroke-linecap: square;
   stroke-linejoin: bevel;
 }
 
 .mc-brand__mark-art .mc-brand-mark__top {
-  stroke: #91b8d0;
-  stroke-width: 2;
+  stroke: #9fc5dc;
+  stroke-width: 2.1;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
 .mc-brand__mark-art .mc-brand-mark__interior {
-  stroke: #c5d5df;
-  stroke-width: 1.35;
+  stroke: #d2dfe6;
+  stroke-width: 1.55;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
 .mc-brand__mark-art .mc-brand-mark__shelf {
-  stroke: #b2d1e2;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  stroke: #9fc5dc;
+  stroke-width: 1.9;
+  stroke-linecap: square;
+  stroke-linejoin: bevel;
 }
 
 .mc-brand__mark-art .mc-brand-mark__dimension-ticks,
 .mc-brand__mark-art .mc-brand-mark__dimension-vertical,
 .mc-brand__mark-art .mc-brand-mark__dimension-base {
-  stroke: #8eb5ce;
-  stroke-width: 1.35;
+  stroke: #7898aa;
+  stroke-width: 1.15;
   stroke-linecap: square;
-  stroke-linejoin: round;
+  stroke-linejoin: miter;
 }
 
 .mc-brand__mark-art .mc-brand-mark__joint {
   fill: #d4a47f;
-  stroke: #17232b;
-  stroke-width: 0.8;
+  stroke: #151f27;
+  stroke-width: 1;
+}
+
+.mc-brand__mark-art path,
+.mc-brand__mark-art rect,
+.mc-brand__mark-art circle {
+  vector-effect: non-scaling-stroke;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mc-brand__mark {
+  .mc-brand__mark,
+  .mc-brand__mark-art {
     transition: none;
+    animation: none;
   }
 }
 
