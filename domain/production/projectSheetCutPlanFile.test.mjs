@@ -434,3 +434,23 @@ test("DOM-235 serializer never inspects opaque thrown Proxy values", () => {
     getOwnPropertyDescriptor: 0
   });
 });
+
+test("DOM-333 seçili kaynak Part sayısından fazla grup import ve export sırasında erken reddedilir", () => {
+  const cutPlan = makeCutPlan({ id: "part-only" });
+  const validGroup = group(cutPlan);
+  const invalidResult = {
+    schemaVersion: 1,
+    sourcePartIds: ["part-only"],
+    groups: [validGroup, { ...validGroup, groupId: JSON.stringify(["second-material", 180]) }]
+  };
+  const serialized = serializeProjectSheetCutPlanJson(report(invalidResult));
+  assert.equal(serialized.status, "blocked");
+  assert.equal(serialized.json, null);
+  assert.match(serialized.diagnostics.join(" "), /grup sayısı seçili kaynak Part sayısını aşamaz/);
+  const parsed = parseProjectSheetCutPlanJson(JSON.stringify({
+    format: "MobilyaCADProjectSheetCutPlan", formatVersion: 1, result: invalidResult
+  }));
+  assert.equal(parsed.status, "blocked");
+  assert.equal(parsed.result, null);
+  assert.match(parsed.diagnostics.join(" "), /grup sayısı seçili kaynak Part sayısını aşamaz/);
+});

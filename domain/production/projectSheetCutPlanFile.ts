@@ -93,6 +93,10 @@ function validateProjectSheetCutPlanFileResult(value: unknown): ProjectSheetCutP
     if (!Array.isArray(result.groups)) {
       throw createSafeValidationError("Proje kesim planı grupları bir liste olmalıdır.");
     }
+    // Every valid group owns at least one unique selected Part; reject impossible arrays early.
+    if (result.groups.length > result.sourcePartIds.length) {
+      throw createSafeValidationError("Kesim planı grup sayısı seçili kaynak Part sayısını aşamaz.");
+    }
 
     const sourcePartIds = result.sourcePartIds.map((rawId, index) =>
       identifier(rawId, "Seçili " + (index + 1) + ". proje Part ID")
