@@ -454,3 +454,22 @@ test("DOM-333 seçili kaynak Part sayısından fazla grup import ve export sıra
   assert.equal(parsed.result, null);
   assert.match(parsed.diagnostics.join(" "), /grup sayısı seçili kaynak Part sayısını aşamaz/);
 });
+
+
+test("DOM-333 proje kesim planı 100.000 seçili kaynak Part sınırını import ve export için uygular", () => {
+  const sourcePartIds = Array.from({ length: 100_001 }, (_, index) => "part-" + index);
+  const invalidResult = { schemaVersion: 1, sourcePartIds, groups: [] };
+  const serialized = serializeProjectSheetCutPlanJson(report(invalidResult));
+  assert.equal(serialized.status, "blocked");
+  assert.equal(serialized.json, null);
+  assert.match(serialized.diagnostics.join(" "), /kaynak Part sayısı 100\\.000 sınırını aşamaz/);
+
+  const parsed = parseProjectSheetCutPlanJson(JSON.stringify({
+    format: "MobilyaCADProjectSheetCutPlan",
+    formatVersion: 1,
+    result: invalidResult
+  }));
+  assert.equal(parsed.status, "blocked");
+  assert.equal(parsed.result, null);
+  assert.match(parsed.diagnostics.join(" "), /kaynak Part sayısı 100\\.000 sınırını aşamaz/);
+});

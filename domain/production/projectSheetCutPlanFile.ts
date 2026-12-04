@@ -1,5 +1,6 @@
 import { preflightJsonDuplicateObjectKeys } from "./jsonDuplicateKeyPreflight.ts";
 import { calculateProjectSheetCutPlanAreaSummary } from "./projectSheetCutPlanAreaSummary.ts";
+import { MAX_SHEET_NESTING_LAYOUT_PIECES } from "./sheetNestingLayout.ts";
 import { createSafeValidationError, safeThrownMessage } from "./safeThrownMessage.ts";
 import { validateProjectPartSnapshot, type ProjectPartSnapshot } from "./projectPartSnapshot.ts";
 import {
@@ -72,6 +73,8 @@ function blocked(message: string): ProjectSheetCutPlanFileReport {
 }
 
 const PROJECT_SHEET_CUT_PLAN_JSON_SCAN_MAX_DEPTH = 64;
+// Reuse the existing per-input nesting ceiling for the complete project source-Part list.
+const PROJECT_SHEET_CUT_PLAN_MAX_SOURCE_PARTS = MAX_SHEET_NESTING_LAYOUT_PIECES;
 const validationFallback = "Proje kesim planı JSON içeriği güvenli biçimde doğrulanamadı.";
 const serializationFallback = "Proje kesim planı JSON serileştirmesi güvenli biçimde tamamlanamadı.";
 
@@ -94,6 +97,9 @@ function validateProjectSheetCutPlanFileResult(value: unknown): ProjectSheetCutP
       throw createSafeValidationError("Proje kesim planı grupları bir liste olmalıdır.");
     }
     // Every valid group owns at least one unique selected Part; reject impossible arrays early.
+    if (result.sourcePartIds.length > PROJECT_SHEET_CUT_PLAN_MAX_SOURCE_PARTS) {
+      throw createSafeValidationError("Proje kesim planı seçili kaynak Part sayısı 100.000 sınırını aşamaz.");
+    }
     if (result.groups.length > result.sourcePartIds.length) {
       throw createSafeValidationError("Kesim planı grup sayısı seçili kaynak Part sayısını aşamaz.");
     }

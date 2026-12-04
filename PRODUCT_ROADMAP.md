@@ -6181,3 +6181,11 @@ Physical CNC/machine/workshop acceptance remains an operator/manufacturer valida
 - **Performans:** byte tavanı uygulanmadığı için bu dosya için bellek/parse performans iyileştirmesi iddia edilmiyor; viewport p95 ve bellek hâlâ ölçülmedi.
 - **İnsan doğrulaması:** levha tedarikçisi, kerf/trim varsayımları, CNC makine standardı ve fiziksel atölye kabulü üretici/operatör onayı gerektirir.
 \n\n## DOM-332 — proje kesim planı JSON toplam byte bütçesi değerlendirmesi\n\n**Durum:** İnceleme tamamlandı; kod değişikliği yapılmadı. Mevcut 8 MiB sınır yalnızca canonical Part snapshot'ını kapsar; toplam çoklu grup planı/placement verisi için kanıtlanmış üst sınır değildir. 100.000 physical placement sınırı tek başına serialized envelope boyutunu sınırlamaz. Keyfî 8/16 MiB toplam tavanı geriye uyumluluğu bozabileceğinden uygulanmadı.\n\n**Sonraki görev DOM-333:** aggregate group, unique source-Part, placement, snapshot ve identifier/metadata byte bütçelerini açık domain sözleşmesi haline getir; eski v1/v2/v3 dosyaları için uyumluluk stratejisi ve atomik fail-closed davranışı test et.\n
+
+## DOM-333 — proje kesim planı kaynak kimliği bütçesi
+
+**Durum:** Uygulandı; exact-SHA Actions doğrulaması bekleniyor. Proje kesim planı zarfındaki seçili kaynak Part kimliği sayısı, tek bir nesting girdisinin mevcut 100.000 öğe sınırıyla aynı tavana bağlandı. Böylece grup sayısının kaynak Part sayısını aşmaması kuralı grup sayısını da dolaylı olarak sınırlar. Import ve export aynı doğrulama yolunu kullanır ve aşımda kısmi sonuç/JSON üretmez.
+
+**Kapsam dışı:** Bu adım aggregate physical placement sayısını, kimlik/metadata UTF-8 baytlarını veya tüm zarfın toplam boyutunu sınırlamaz. Mevcut 8 MiB snapshot tavanı yalnızca snapshot içindir; genel dosya tavanı olarak yorumlanmamalıdır.
+
+**Sonraki görev DOM-334:** Çoklu grup kesim planındaki totalPieceCount toplamını tek 100.000 öğe bütçesiyle sınırla; v1/v2/v3 parser/serializer için iki grubun toplam placement sınırını aşması ve sınırda round-trip regresyonlarını ekle. Sonraki dilimde kimlik/provenance metadata byte bütçesi tasarlanacak.
