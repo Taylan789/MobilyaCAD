@@ -6189,3 +6189,20 @@ Physical CNC/machine/workshop acceptance remains an operator/manufacturer valida
 **Kapsam dışı:** Bu adım aggregate physical placement sayısını, kimlik/metadata UTF-8 baytlarını veya tüm zarfın toplam boyutunu sınırlamaz. Mevcut 8 MiB snapshot tavanı yalnızca snapshot içindir; genel dosya tavanı olarak yorumlanmamalıdır.
 
 **Sonraki görev DOM-334:** Çoklu grup kesim planındaki totalPieceCount toplamını tek 100.000 öğe bütçesiyle sınırla; v1/v2/v3 parser/serializer için iki grubun toplam placement sınırını aşması ve sınırda round-trip regresyonlarını ekle. Sonraki dilimde kimlik/provenance metadata byte bütçesi tasarlanacak.
+
+
+## DOM-334 — çoklu grup aggregate fiziksel placement bütçesi
+
+- Proje kesim planı v1/v2/v3 zarfındaki tüm grupların doğrulanmış levha placement sayıları birlikte sayılır.
+- Tek nesting girdisinde kullanılan 100.000 fiziksel parça tavanı proje zarfı toplamına da uygulanır; 100.001'inci placement import/export sırasında atomik olarak reddedilir.
+- Her nested plan önce mevcut v1 doğrulamasından geçer; kısmi grup/JSON sonucu üretilmez. Eski format sürümleri ve alanlar değişmez.
+- Kabul: birden çok grupta toplam 100.000 altı/limit kabul edilir; toplam 100.000 üzeri hem parser hem serializer tarafından blocked edilir.
+- Kapsam dışı: kimlik/provenance UTF-8 byte bütçesi ve bütün zarf için toplam byte tavanı henüz tanımlı değildir; 8 MiB sınırı yalnızca Part snapshot içindir.
+
+**Sonraki görevler**
+1. DOM-335 — kaynak Part ID, grup kimliği, levha sourceId/revision ve snapshot dışı metadata için savunulabilir aggregate UTF-8 byte bütçesi tasarla; geriye uyumluluk ve import/export atomikliği testleri ekle.
+2. INT-003 UI-owned — project JSON v2 startup/new/save/open lifecycle.
+3. INT-002 / PERF-001 specialist-owned — adapter round-trip ve viewport p95/scene-update/memory baseline; uzman branch/job kanıtı bekleniyor.
+4. QA-003 read-only — exact-SHA export/import reconciliation.
+5. Fiziksel CNC/atölye kabulü — üretici standardı ve operatör doğrulaması zorunlu.
+

@@ -109,6 +109,7 @@ function validateProjectSheetCutPlanFileResult(value: unknown): ProjectSheetCutP
     );
     const groups: ProjectSheetCutPlanFileGroup[] = [];
     const summaryGroups: Array<Record<string, unknown>> = [];
+    let totalPhysicalPlacements = 0;
 
     for (let index = 0; index < result.groups.length; index += 1) {
       const rawGroup = record(result.groups[index], "Kesim planı grubunun " + (index + 1) + ". kaydı");
@@ -145,6 +146,12 @@ function validateProjectSheetCutPlanFileResult(value: unknown): ProjectSheetCutP
       }));
       if (parsedPlan.status !== "ready" || parsedPlan.result === null) {
         throw createSafeValidationError(groupId + " grubu ready bir kesim planı taşımıyor: " + parsedPlan.diagnostics.join(" "));
+      }
+      for (const sheet of parsedPlan.result.sheets) {
+        totalPhysicalPlacements += sheet.placements.length;
+        if (totalPhysicalPlacements > MAX_SHEET_NESTING_LAYOUT_PIECES) {
+          throw createSafeValidationError("Proje kesim planı toplam fiziksel yerleşim sayısı 100.000 sınırını aşamaz.");
+        }
       }
 
       groups.push({

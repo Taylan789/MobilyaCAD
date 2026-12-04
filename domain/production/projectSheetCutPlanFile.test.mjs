@@ -473,3 +473,44 @@ test("DOM-333 proje kesim planı 100.000 seçili kaynak Part sınırını import
   assert.equal(parsed.result, null);
   assert.match(parsed.diagnostics.join(" "), /kaynak Part sayısı 100\.000 sınırını aşamaz/);
 });
+
+
+test("DOM-334 çoklu grup toplam fiziksel placement sayısı 100.000 sınırını import ve export için uygular", () => {
+  const first = makeCutPlan({
+    id: "part-first",
+    materialId: "mdf-18",
+    quantity: 50_001,
+    partWidthMm: 1,
+    partLengthMm: 1,
+    sheetWidthMm: 1_000_000,
+    sheetLengthMm: 1_000_000
+  });
+  const second = makeCutPlan({
+    id: "part-second",
+    materialId: "plywood-8",
+    thicknessMm: 8,
+    quantity: 50_000,
+    partWidthMm: 1,
+    partLengthMm: 1,
+    sheetWidthMm: 1_000_000,
+    sheetLengthMm: 1_000_000
+  });
+  const invalidResult = {
+    schemaVersion: 1,
+    sourcePartIds: ["part-first", "part-second"],
+    groups: [group(first), group(second)]
+  };
+  const serialized = serializeProjectSheetCutPlanJson(report(invalidResult));
+  assert.equal(serialized.status, "blocked");
+  assert.equal(serialized.json, null);
+  assert.match(serialized.diagnostics.join(" "), /toplam fiziksel yerleşim sayısı 100\.000 sınırını aşamaz/);
+
+  const parsed = parseProjectSheetCutPlanJson(JSON.stringify({
+    format: "MobilyaCADProjectSheetCutPlan",
+    formatVersion: 1,
+    result: invalidResult
+  }));
+  assert.equal(parsed.status, "blocked");
+  assert.equal(parsed.result, null);
+  assert.match(parsed.diagnostics.join(" "), /toplam fiziksel yerleşim sayısı 100\.000 sınırını aşamaz/);
+});
