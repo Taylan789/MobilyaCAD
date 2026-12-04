@@ -462,7 +462,7 @@ test("DOM-333 proje kesim planı 100.000 seçili kaynak Part sınırını import
   const serialized = serializeProjectSheetCutPlanJson(report(invalidResult));
   assert.equal(serialized.status, "blocked");
   assert.equal(serialized.json, null);
-  assert.match(serialized.diagnostics.join(" "), /kaynak Part sayısı 100\\.000 sınırını aşamaz/);
+  assert.match(serialized.diagnostics.join(" "), /kaynak Part sayısı 100\.000 sınırını aşamaz/);
 
   const parsed = parseProjectSheetCutPlanJson(JSON.stringify({
     format: "MobilyaCADProjectSheetCutPlan",
@@ -471,5 +471,5 @@ test("DOM-333 proje kesim planı 100.000 seçili kaynak Part sınırını import
   }));
   assert.equal(parsed.status, "blocked");
   assert.equal(parsed.result, null);
-  assert.match(parsed.diagnostics.join(" "), /kaynak Part sayısı 100\\.000 sınırını aşamaz/);
+  assert.match(parsed.diagnostics.join(" "), /kaynak Part sayısı 100\.000 sınırını aşamaz/);
 });
