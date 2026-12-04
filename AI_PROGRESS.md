@@ -1,3 +1,16 @@
+## 4 Aralık 2026 19:16 TRT — DOM-333 IMPLEMENTED; exact-SHA validation pending
+
+- **Base HEAD:** ef732829535e28425ada40826f20b07d0e2a6f30. **Implementation commit:** [5b78f907](https://github.com/Taylan789/MobilyaCAD/commit/5b78f9073143c79c523a77610e4517cfb4ddadc6).
+- **Teslimat:** Çoklu grup proje kesim planı JSON v1/v2/v3 ortak doğrulama yoluna seçili kaynak Part listesi için 100.000 öğe tavanı eklendi. Tavan mevcut nesting girdisi 100.000 öğe sınırını yeniden kullanır; böylece mevcut grup sayısı ≤ seçili kaynak Part sayısı invariantı grup sayısını da sınırlar. Aşım, import ve export sırasında ID eşleme/nested plan doğrulamasından önce atomik blocked/null sonuç üretir.
+- **Regresyon testi:** 100.001 Part ID ile serializer ve parser ayrı ayrı blocked/null davranışı ve tanı metni doğrulanıyor. Önceki grup sayısı > kaynak Part sayısı regresyonu korunuyor.
+- **Değişen dosyalar:** domain/production/projectSheetCutPlanFile.ts, domain/production/projectSheetCutPlanFile.test.mjs, AI_COORDINATION.md, PRODUCT_ROADMAP.md. Frontend, adapter/benchmark, workflow, secrets, diğer ajan branch'leri ve main değiştirilmedi.
+- **Exact-SHA CI/QA/Pages:** Bu kayıt yazılırken henüz run görünmedi; doğrulama bekliyor, başarı iddiası yok. Önceki HEAD ef732829 için CI [#47288448546](https://github.com/Taylan789/MobilyaCAD/actions/runs/47288448546), QA [#47288448511](https://github.com/Taylan789/MobilyaCAD/actions/runs/47288448511) ve Pages [#47288448496](https://github.com/Taylan789/MobilyaCAD/actions/runs/47288448496) SUCCESS idi; bu yeni SHA'nın yerine geçmez.
+- **AI Developer:** [#47310170932](https://github.com/Taylan789/MobilyaCAD/actions/runs/47310170932) OpenRouter free-model daily HTTP 429 ile başarısız; log incelendi. Integration/performance specialist job aynı run'da skipped; mevcut specialist branch/job kanıtı yok. Tekrar eden aynı 429 için kör rerun yapılmadı; ücretli servis/secret/ayar değiştirilmedi.
+- **Bilinen sınırlar:** Bu dilim toplam physical placement, ID/provenance metadata UTF-8 byte bütçesi veya tüm JSON zarfı byte tavanı getirmez. Mevcut 8 MiB Part snapshot sınırı yalnızca snapshot içindir. CNC/atölye doğrulaması yok.
+- **Sonraki görev DOM-334:** Çoklu grup totalPieceCount toplamını tek 100.000 öğe bütçesiyle sınırla ve sınır/taşma regresyonlarını v1/v2/v3 için kapsa; ardından metadata byte bütçesi ve bütün zarf UTF-8 tavanını geriye uyumlu tasarla.
+
+---
+
 ## 2 Aralık 2026 22:37 TRT — DOM-330 IMPLEMENTED; exact-SHA validation pending
 
 - **Base HEAD:** 45cd08b9ef81fe1b4a586f0a0b2a985a7cb55039. **Implementation commit:** de314eedaf191314b91569959aea28dcc7b16da9.
