@@ -6206,3 +6206,11 @@ Physical CNC/machine/workshop acceptance remains an operator/manufacturer valida
 4. QA-003 read-only — exact-SHA export/import reconciliation.
 5. Fiziksel CNC/atölye kabulü — üretici standardı ve operatör doğrulaması zorunlu.
 
+
+
+## DOM-334 QA fixture correction — 5 Aralık 2026 02:26 TRT
+
+- İlk uygulama commit'i 40bbbd85bafc8880b9737a5fa2ea4b0fda0f6496 üzerindeki QA, 1.062 shared-domain testinden 1.061'ini geçti; DOM-334 regresyon fixture'ı makeCutPlan önkoşulunda başarısız oldu. Kök neden: her tekil nesting girdisinin gerçek üst sınırı 50.000 iken test ilk gruba 50.001 adet veriyordu; aggregate sınırı test edilmeden fixture reddediliyordu.
+- Düzeltme: iki ayrı geçerli grup 25.001 + 25.000 placement ile oluşturuluyor. Her grup kendi 50.000 sınırının altında, proje toplamı 50.001 olduğu için yalnızca yeni aggregate proje sınırı tarafından reddedilmeli. Üretim davranışı ve mevcut test beklentileri değiştirilmedi.
+- Değişiklik yalnızca domain/production/projectSheetCutPlanFile.test.mjs fixture'ında; UI, adapter, benchmark, workflow ve diğer ajan dosyalarına dokunulmadı.
+- Yeni commit: CI/QA/Pages exact-SHA sonuçları bekleniyor; başarısı henüz iddia edilmiyor. Sonraki adım: QA sonucunu incele; başarılıysa Pages deployment exact SHA'sını doğrula, değilse gerçek regresyonu düzelt.

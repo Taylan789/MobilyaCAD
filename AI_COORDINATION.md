@@ -2184,3 +2184,11 @@ Bu dosya dört geliştirme/denetim rolünün ortak görev panosu ve entegrasyon 
 
 
 | DOM-334 | Bound aggregate physical placements across every group in a project sheet-cut-plan JSON envelope | Ürün Geliştirme | Implemented on `8131e2aa` base; exact-SHA CI/QA/Pages pending | Sum validated nested sheet placements across groups and fail atomically above the existing 100,000 nesting ceiling. Import and export share the validator; legacy v1/v2/v3 envelopes retain their format. | Next: DOM-335 define bounded UTF-8 accounting for identifiers and user provenance metadata before claiming a whole-envelope byte ceiling. INT-003 UI-owned; INT-002/PERF-001 specialist-owned; QA-003 read-only. |
+
+
+## DOM-334 QA fixture correction — 5 Aralık 2026 02:26 TRT
+
+- İlk uygulama commit'i 40bbbd85bafc8880b9737a5fa2ea4b0fda0f6496 üzerindeki QA, 1.062 shared-domain testinden 1.061'ini geçti; DOM-334 regresyon fixture'ı makeCutPlan önkoşulunda başarısız oldu. Kök neden: her tekil nesting girdisinin gerçek üst sınırı 50.000 iken test ilk gruba 50.001 adet veriyordu; aggregate sınırı test edilmeden fixture reddediliyordu.
+- Düzeltme: iki ayrı geçerli grup 25.001 + 25.000 placement ile oluşturuluyor. Her grup kendi 50.000 sınırının altında, proje toplamı 50.001 olduğu için yalnızca yeni aggregate proje sınırı tarafından reddedilmeli. Üretim davranışı ve mevcut test beklentileri değiştirilmedi.
+- Değişiklik yalnızca domain/production/projectSheetCutPlanFile.test.mjs fixture'ında; UI, adapter, benchmark, workflow ve diğer ajan dosyalarına dokunulmadı.
+- Yeni commit: CI/QA/Pages exact-SHA sonuçları bekleniyor; başarısı henüz iddia edilmiyor. Sonraki adım: QA sonucunu incele; başarılıysa Pages deployment exact SHA'sını doğrula, değilse gerçek regresyonu düzelt.

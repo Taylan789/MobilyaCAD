@@ -479,7 +479,7 @@ test("DOM-334 çoklu grup toplam fiziksel placement sayısı 100.000 sınırın�
   const first = makeCutPlan({
     id: "part-first",
     materialId: "mdf-18",
-    quantity: 50_001,
+    quantity: 25_001,
     partWidthMm: 1,
     partLengthMm: 1,
     sheetWidthMm: 1_000_000,
@@ -489,7 +489,7 @@ test("DOM-334 çoklu grup toplam fiziksel placement sayısı 100.000 sınırın�
     id: "part-second",
     materialId: "plywood-8",
     thicknessMm: 8,
-    quantity: 50_000,
+    quantity: 25_000,
     partWidthMm: 1,
     partLengthMm: 1,
     sheetWidthMm: 1_000_000,
