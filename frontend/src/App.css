@@ -6058,3 +6058,47 @@ button:focus-visible, input:focus-visible, select:focus-visible {
     border-color: CanvasText !important;
   }
 }
+
+
+/* UI-LIBRARY-SEARCH-FOCUS-001 — clear, keyboard-visible catalog search */
+.cad-search {
+  min-width: 0;
+  border-radius: 6px;
+  transition: box-shadow 140ms ease, border-color 140ms ease;
+}
+
+.cad-search:focus-within {
+  outline: 1px solid color-mix(in srgb, var(--cad-accent) 78%, transparent);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 3px var(--cad-accent-soft);
+}
+
+.cad-search input {
+  min-width: 0;
+  width: 100%;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.cad-search input::placeholder {
+  color: #82919d;
+  opacity: 1;
+}
+
+.cad-search input:focus-visible {
+  outline: none;
+  border-color: var(--cad-accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cad-search,
+  .cad-search input {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .cad-search:focus-within {
+    outline: 2px solid Highlight;
+    box-shadow: none;
+  }
+}
