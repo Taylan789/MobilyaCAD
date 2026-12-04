@@ -1,3 +1,14 @@
+## 4 Aralık 2026 23:49 TRT — DOM-333 QA regresyon matcher düzeltmesi
+
+- **Base:** `daff2655da20f7c54d1514a31bb9d4266108cf54` (test düzeltmesi commit'i).
+- **Bulgular:** Önceki exact-SHA QA [#47374575635](https://github.com/Taylan789/MobilyaCAD/actions/runs/47374575635) shared-domain testlerinde 1060/1061 geçti. Üretim davranışı doğru biçimde 100.000 sınır tanısını üretti; yeni testteki regex iki ters eğik çizgiyi literal beklediği için eşleşmedi.
+- **Düzeltme:** Yalnızca `domain/production/projectSheetCutPlanFile.test.mjs` içindeki iki assertion matcher'ı gerçek nokta karakterini kaçışlayan tek ters eğik çizgiye düzeltildi. Üretim kodu ve test kapsamı değiştirilmedi/zayıflatılmadı.
+- **Test commit:** [daff2655](https://github.com/Taylan789/MobilyaCAD/commit/daff2655da20f7c54d1514a31bb9d4266108cf54).
+- **Exact-SHA CI/QA/Pages:** Bu commit sonrası sonuçlar henüz alınmadı; doğrulama bekleniyor. Önceki Pages [#47374575601](https://github.com/Taylan789/MobilyaCAD/actions/runs/47374575601) QA kapısında durdu, deploy adımı çalışmadı.
+- **AI Developer:** [#47397821793](https://github.com/Taylan789/MobilyaCAD/actions/runs/47397821793) OpenRouter free-model günlük kotası HTTP 429 (50/50, kalan 0) nedeniyle başarısız; rerun yapılmadı. Integration/performance job skipped; bu turda uzman branch/job kanıtı yok.
+- **Sahiplik:** Frontend, adapter/benchmark, workflow/secrets, diğer ajan branch/PR'ları ve main değiştirilmedi.
+- **Sonraki:** DOM-334 aggregate physical placement bütçesi; ancak önce bu düzeltmenin exact-SHA CI/QA/Pages sonuçları doğrulanacak.
+
 ## 4 Aralık 2026 19:16 TRT — DOM-333 IMPLEMENTED; exact-SHA validation pending
 
 - **Base HEAD:** ef732829535e28425ada40826f20b07d0e2a6f30. **Implementation commit:** [5b78f907](https://github.com/Taylan789/MobilyaCAD/commit/5b78f9073143c79c523a77610e4517cfb4ddadc6).
