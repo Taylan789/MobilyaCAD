@@ -6188,16 +6188,17 @@ Physical CNC/machine/workshop acceptance remains an operator/manufacturer valida
 
 **Kapsam dışı:** Bu adım aggregate physical placement sayısını, kimlik/metadata UTF-8 baytlarını veya tüm zarfın toplam boyutunu sınırlamaz. Mevcut 8 MiB snapshot tavanı yalnızca snapshot içindir; genel dosya tavanı olarak yorumlanmamalıdır.
 
-**Sonraki görev DOM-334:** Çoklu grup kesim planındaki totalPieceCount toplamını tek 100.000 öğe bütçesiyle sınırla; v1/v2/v3 parser/serializer için iki grubun toplam placement sınırını aşması ve sınırda round-trip regresyonlarını ekle. Sonraki dilimde kimlik/provenance metadata byte bütçesi tasarlanacak.
+**DOM-334 tamamlandı:** Aggregate physical placement bütçesi exact-SHA CI/QA/Pages ile doğrulandı. Sonraki dilim DOM-335: snapshot dışı ID/provenance metadata için geriye uyumlu aggregate UTF-8 byte bütçesi tasarla; bütün envelope için keyfî toplam byte tavanı seçme.
 
 
 ## DOM-334 — çoklu grup aggregate fiziksel placement bütçesi
 
-- Proje kesim planı v1/v2/v3 zarfındaki tüm grupların doğrulanmış levha placement sayıları birlikte sayılır.
-- Tek nesting girdisinde kullanılan 100.000 fiziksel parça tavanı proje zarfı toplamına da uygulanır; 100.001'inci placement import/export sırasında atomik olarak reddedilir.
-- Her nested plan önce mevcut v1 doğrulamasından geçer; kısmi grup/JSON sonucu üretilmez. Eski format sürümleri ve alanlar değişmez.
-- Kabul: birden çok grupta toplam 100.000 altı/limit kabul edilir; toplam 100.000 üzeri hem parser hem serializer tarafından blocked edilir.
-- Kapsam dışı: kimlik/provenance UTF-8 byte bütçesi ve bütün zarf için toplam byte tavanı henüz tanımlı değildir; 8 MiB sınırı yalnızca Part snapshot içindir.
+**Durum: VERIFIED AND DEPLOYED.** `domain/production/projectSheetCutPlanFile.ts` her nested planı mevcut v1 doğrulamasından geçirdikten sonra tüm grupların sheet placement adetlerini toplar; toplam 100.000'i aşarsa parser ve serializer aynı güvenli tanıyla atomik `blocked/null` döndürür. v1/v2/v3 envelope alanları değişmedi.
+
+- **Regresyon:** İki ayrı, kendi başına geçerli grup 25.001 + 25.000 placement üretir; 50.000 tek-plan sınırı aşılmadan 50.001 proje toplamı reddedilir. Import ve export ayrı ayrı doğrulanır.
+- **Kod:** [40bbbd85](https://github.com/Taylan789/MobilyaCAD/commit/40bbbd85bafc8880b9737a5fa2ea4b0fda0f6496); fixture düzeltmesi [9e4b2cfd](https://github.com/Taylan789/MobilyaCAD/commit/9e4b2cfd9cd7d765736d8b00478a7d0441b9aae5).
+- **Exact-SHA doğrulama:** CI [#47446870261](https://github.com/Taylan789/MobilyaCAD/actions/runs/47446870261), QA [#47446870282](https://github.com/Taylan789/MobilyaCAD/actions/runs/47446870282), Pages [#47446870214](https://github.com/Taylan789/MobilyaCAD/actions/runs/47446870214) SUCCESS; Pages build SHA `9e4b2cfd9cd7d765736d8b00478a7d0441b9aae5`.
+- **Sınır:** ID/provenance metadata UTF-8 bütçesi ve tüm envelope için toplam byte tavanı hâlâ yok; 8 MiB yalnızca Part snapshot'ına uygulanır.
 
 **Sonraki görevler**
 1. DOM-335 — kaynak Part ID, grup kimliği, levha sourceId/revision ve snapshot dışı metadata için savunulabilir aggregate UTF-8 byte bütçesi tasarla; geriye uyumluluk ve import/export atomikliği testleri ekle.
