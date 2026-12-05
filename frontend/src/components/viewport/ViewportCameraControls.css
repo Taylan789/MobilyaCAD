@@ -396,3 +396,9 @@
     background: HighlightText;
   }
 }
+
+
+/* UI-VIEWPORT-DOCK-CONTAINER-FIT-001 — size the camera rail to the actual viewport left by side docks, not the browser window. */
+.cad-viewport-camera-tools {
+  max-width: min(620px, calc(100% - 20px));
+}
