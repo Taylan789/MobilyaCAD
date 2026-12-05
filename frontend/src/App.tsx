@@ -81,6 +81,7 @@ import "./styles/ui-production-dock-empty-state-001.css";
 import "./styles/cad-production-dock-collapse-001.css";
 import "./styles/ui-workspace-vertical-rhythm-001.css";
 import "./styles/ui-workspace-selection-readout-001.css";
+import "./styles/ui-inspector-empty-library-entry-001.css";
 
 import Scene3D from "./components/viewport/Scene3D";
 import { DrawerBoxConfigurator } from "./components/production/DrawerBoxConfigurator";
@@ -2226,6 +2227,18 @@ function App() {
                             Özelliklerini düzenlemek için 3D sahneden veya
                             proje listesinden bir mobilya seç.
                           </p>
+                          <button
+                            type="button"
+                            className="cad-inspector-empty__action"
+                            onClick={() => {
+                              setLeftPanelMode("catalog");
+                              setLeftDockCollapsed(false);
+                              setMobilePanel(isCompactViewport ? "catalog" : null);
+                            }}
+                          >
+                            <Package aria-hidden="true" />
+                            <span>Kütüphaneyi aç</span>
+                          </button>
                         </div>
                       )}
                     </TabsContent>
