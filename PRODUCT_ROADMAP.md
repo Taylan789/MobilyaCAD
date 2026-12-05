@@ -6215,3 +6215,10 @@ Physical CNC/machine/workshop acceptance remains an operator/manufacturer valida
 - Düzeltme: iki ayrı geçerli grup 25.001 + 25.000 placement ile oluşturuluyor. Her grup kendi 50.000 sınırının altında, proje toplamı 50.001 olduğu için yalnızca yeni aggregate proje sınırı tarafından reddedilmeli. Üretim davranışı ve mevcut test beklentileri değiştirilmedi.
 - Değişiklik yalnızca domain/production/projectSheetCutPlanFile.test.mjs fixture'ında; UI, adapter, benchmark, workflow ve diğer ajan dosyalarına dokunulmadı.
 - Yeni commit: CI/QA/Pages exact-SHA sonuçları bekleniyor; başarısı henüz iddia edilmiyor. Sonraki adım: QA sonucunu incele; başarılıysa Pages deployment exact SHA'sını doğrula, değilse gerçek regresyonu düzelt.
+
+
+## DOM-335 — uyumluluk kanıtı bekleyen metadata byte bütçesi
+
+**Durum (6 Aralık 2026): BLOCKED — kod değişikliği yok.** Proje kesim planı zarfında kaynak Part ID, grup kimliği ve opsiyonel levha sourceId/revision alanları için aggregate UTF-8 byte tavanı bulunmuyor. 100.000 adetlik kaynak/placement sınırları string uzunluğunu sınırlamaz; 8 MiB sınırı yalnızca canonical Part snapshot'ına uygulanır. Keyfî bir toplam limit eski geçerli v1/v2/v3 dosyalarını reddedebilir.
+
+**Önkoşul:** Gerçek dosya örnekleri ve mevcut format sözleşmesinden maksimum identifier/provenance uzunluklarını envanterle; uyumluluk gerekçesi olmadan limit ekleme. Ardından parser ve serializer için ortak UTF-8 bütçesi, tam sınır/+1 byte, legacy round-trip ve atomik rejection testleri ekle.

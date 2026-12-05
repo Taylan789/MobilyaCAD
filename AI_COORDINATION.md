@@ -2192,3 +2192,6 @@ Bu dosya dört geliştirme/denetim rolünün ortak görev panosu ve entegrasyon 
 - Düzeltme: iki ayrı geçerli grup 25.001 + 25.000 placement ile oluşturuluyor. Her grup kendi 50.000 sınırının altında, proje toplamı 50.001 olduğu için yalnızca yeni aggregate proje sınırı tarafından reddedilmeli. Üretim davranışı ve mevcut test beklentileri değiştirilmedi.
 - Değişiklik yalnızca domain/production/projectSheetCutPlanFile.test.mjs fixture'ında; UI, adapter, benchmark, workflow ve diğer ajan dosyalarına dokunulmadı.
 - Yeni commit: CI/QA/Pages exact-SHA sonuçları bekleniyor; başarısı henüz iddia edilmiyor. Sonraki adım: QA sonucunu incele; başarılıysa Pages deployment exact SHA'sını doğrula, değilse gerçek regresyonu düzelt.
+
+
+| DOM-335 | Define a backward-compatible aggregate UTF-8 budget for project sheet-cut-plan IDs and stock provenance | Ürün Geliştirme | BLOCKED — no code change on 6 Dec 2026; current 8 MiB applies only to Part snapshot and count ceilings do not bound metadata bytes | Do not introduce an arbitrary cap that rejects valid legacy files. First inventory real identifier/provenance length contracts and compatibility evidence; then add one shared parser/export budget with exact-boundary, +1-byte, legacy round-trip and atomic-rejection tests. | Continue evidence inventory; UI-owned INT-003, specialist-owned INT-002/PERF-001, QA-003 read-only. |
