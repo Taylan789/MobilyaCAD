@@ -1,0 +1,48 @@
+/* UI-VIEWPORT-REFERENCE-FRAME-001 — passive CAD viewport registration marks */
+.cad-viewport {
+  position: relative;
+  isolation: isolate;
+}
+
+.cad-viewport::before {
+  position: absolute;
+  z-index: 2;
+  inset: 11px;
+  border: 1px solid transparent;
+  background:
+    linear-gradient(var(--cad-accent, #78a9d1), var(--cad-accent, #78a9d1)) left top / 18px 1px no-repeat,
+    linear-gradient(var(--cad-accent, #78a9d1), var(--cad-accent, #78a9d1)) left top / 1px 18px no-repeat,
+    linear-gradient(var(--cad-accent, #78a9d1), var(--cad-accent, #78a9d1)) right top / 18px 1px no-repeat,
+    linear-gradient(var(--cad-accent, #78a9d1), var(--cad-accent, #78a9d1)) right top / 1px 18px no-repeat,
+    linear-gradient(var(--cad-accent, #78a9d1), var(--cad-accent, #78a9d1)) left bottom / 18px 1px no-repeat,
+    linear-gradient(var(--cad-accent, #78a9d1), var(--cad-accent, #78a9d1)) left bottom / 1px 18px no-repeat,
+    linear-gradient(var(--cad-accent, #78a9d1), var(--cad-accent, #78a9d1)) right bottom / 18px 1px no-repeat,
+    linear-gradient(var(--cad-accent, #78a9d1), var(--cad-accent, #78a9d1)) right bottom / 1px 18px no-repeat;
+  content: "";
+  opacity: .62;
+  pointer-events: none;
+}
+
+@media (max-width: 900px) {
+  .cad-viewport::before {
+    inset: 8px;
+    background-size: 14px 1px, 1px 14px, 14px 1px, 1px 14px,
+      14px 1px, 1px 14px, 14px 1px, 1px 14px;
+    opacity: .48;
+  }
+}
+
+@media (forced-colors: active) {
+  .cad-viewport::before {
+    background: none;
+    border-color: CanvasText;
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cad-viewport::before {
+    transition: none;
+    animation: none;
+  }
+}
