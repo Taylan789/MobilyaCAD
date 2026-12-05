@@ -1090,3 +1090,87 @@
     box-shadow: none;
   }
 }
+
+
+/* UI-CAD-WORKSPACE-DETAIL-002 — sharpen the real dock hierarchy without changing layout or behavior. */
+@media (min-width: 761px) {
+  .cad-sidebar,
+  .cad-inspector {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .cad-sidebar::after,
+  .cad-inspector::before {
+    position: absolute;
+    z-index: 2;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    pointer-events: none;
+    background: linear-gradient(
+      180deg,
+      rgba(145, 180, 202, .02),
+      rgba(145, 180, 202, .28) 18%,
+      rgba(145, 180, 202, .08) 78%,
+      rgba(145, 180, 202, .02)
+    );
+    content: "";
+  }
+
+  .cad-sidebar::after { right: 0; }
+  .cad-inspector::before { left: 0; }
+
+  .cad-sidebar-heading,
+  .cad-inspector-header,
+  .cad-bottom-dock-title {
+    letter-spacing: .015em;
+  }
+
+  .cad-sidebar [role="tablist"] button,
+  .cad-inspector-tab-list button,
+  .cad-bottom-dock-tabs button {
+    transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease;
+  }
+
+  .cad-sidebar [role="tablist"] button:focus-visible,
+  .cad-inspector-tab-list button:focus-visible,
+  .cad-bottom-dock-tabs button:focus-visible {
+    outline: 2px solid #91b8d2;
+    outline-offset: -2px;
+  }
+
+  .cad-bottom-dock {
+    border-top: 1px solid #405664;
+    box-shadow: 0 -8px 24px rgba(0, 0, 0, .12);
+  }
+
+  .cad-bottom-dock-header {
+    background: linear-gradient(180deg, #1c2932, #18242c);
+  }
+
+  .cad-bottom-dock-tabs button[aria-selected="true"] {
+    color: #e8f2f8;
+    border-bottom-color: #8eb5d0;
+    background: rgba(87, 126, 151, .16);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cad-sidebar [role="tablist"] button,
+  .cad-inspector-tab-list button,
+  .cad-bottom-dock-tabs button {
+    transition: none !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .cad-sidebar::after,
+  .cad-inspector::before {
+    background: CanvasText;
+  }
+  .cad-bottom-dock-tabs button[aria-selected="true"] {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+}
