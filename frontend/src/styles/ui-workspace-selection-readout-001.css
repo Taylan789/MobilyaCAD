@@ -141,3 +141,89 @@
     font-size: 6px;
   }
 }
+
+
+/* UI-SELECTION-STATUS-MOBILE-PRIORITY-001 — keep the live selected object readable in the compact status rail. */
+@media (max-width: 760px) {
+  .cad-app .cad-statusbar {
+    display: flex !important;
+    min-width: 0 !important;
+    gap: 8px !important;
+    overflow: hidden !important;
+    padding-inline: 9px !important;
+  }
+
+  .cad-app .cad-statusbar > .cad-status-item:not(.cad-status-selection),
+  .cad-app .cad-statusbar > [data-orientation="vertical"] {
+    display: none !important;
+  }
+
+  .cad-app .cad-statusbar .cad-status-selection {
+    display: flex !important;
+    min-width: 0 !important;
+    flex: 1 1 auto !important;
+    gap: 4px !important;
+    overflow: hidden !important;
+  }
+
+  .cad-app .cad-status-selection__label {
+    display: none !important;
+  }
+
+  .cad-app .cad-status-selection__value {
+    min-width: 0 !important;
+    flex: 1 1 auto !important;
+    gap: 5px !important;
+  }
+
+  .cad-app .cad-status-selection__kind {
+    flex: 0 0 auto !important;
+    padding: 2px 4px !important;
+    font-size: 6px !important;
+  }
+
+  .cad-app .cad-status-selection__name {
+    flex: 1 1 auto !important;
+    font-size: 8px !important;
+  }
+
+  .cad-app .cad-status-selection__dimensions {
+    display: block !important;
+    max-width: min(38vw, 120px) !important;
+    overflow: hidden !important;
+    padding-left: 6px !important;
+    font-size: 7px !important;
+    text-overflow: ellipsis !important;
+  }
+
+  .cad-app .cad-status-right {
+    flex: 0 0 auto !important;
+    padding-left: 8px !important;
+    border-left: 1px solid #40515d !important;
+    font-size: 7px !important;
+  }
+}
+
+@media (max-width: 420px) {
+  .cad-app .cad-status-selection__kind {
+    display: none !important;
+  }
+
+  .cad-app .cad-status-selection__dimensions {
+    max-width: 84px !important;
+    padding-left: 5px !important;
+    font-size: 6px !important;
+  }
+
+  .cad-app .cad-statusbar {
+    gap: 5px !important;
+    padding-inline: 7px !important;
+  }
+}
+
+@media (forced-colors: active) and (max-width: 760px) {
+  .cad-app .cad-status-selection__dimensions,
+  .cad-app .cad-status-right {
+    border-left-color: CanvasText !important;
+  }
+}
