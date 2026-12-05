@@ -1,0 +1,111 @@
+/* UI-PRODUCTION-REGISTER-DENSITY-001 — readable, compact live production register. */
+@media (min-width: 761px) {
+  .cad-app .cad-bottom-dock-body {
+    min-height: 0;
+    background: #151f27;
+  }
+
+  .cad-app .cad-dock-table-wrap {
+    max-height: min(25vh, 216px);
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    border-top: 1px solid #344955;
+  }
+
+  .cad-app .cad-dock-table {
+    width: 100%;
+    min-width: 760px;
+    border-collapse: separate;
+    border-spacing: 0;
+    color: #cbd8e0;
+    font-size: 10px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cad-app .cad-dock-table thead {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+
+  .cad-app .cad-dock-table th {
+    height: 29px;
+    padding: 0 11px;
+    color: #9fb5c3;
+    background: #202e38;
+    border-bottom: 1px solid #496171;
+    text-align: left;
+    white-space: nowrap;
+    font-size: 8px;
+    font-weight: 750;
+    letter-spacing: .075em;
+  }
+
+  .cad-app .cad-dock-table td {
+    height: 31px;
+    padding: 5px 11px;
+    border-bottom: 1px solid rgba(69, 91, 104, .48);
+    white-space: nowrap;
+  }
+
+  .cad-app .cad-dock-table tbody tr:nth-child(even) {
+    background: rgba(117, 151, 171, .045);
+  }
+
+  .cad-app .cad-dock-table tbody tr:hover {
+    background: rgba(116, 158, 185, .12);
+  }
+
+  .cad-app .cad-dock-table td:first-child strong {
+    color: #e0eaf0;
+    font-weight: 650;
+  }
+
+  .cad-app .cad-dock-table td:nth-child(3),
+  .cad-app .cad-dock-table td:nth-child(4),
+  .cad-app .cad-dock-table td:nth-child(5),
+  .cad-app .cad-dock-table td:nth-child(6) {
+    color: #b8cbd6;
+    text-align: right;
+  }
+
+  .cad-app .cad-dock-table th:nth-child(3),
+  .cad-app .cad-dock-table th:nth-child(4),
+  .cad-app .cad-dock-table th:nth-child(5),
+  .cad-app .cad-dock-table th:nth-child(6) {
+    text-align: right;
+  }
+}
+
+@media (min-width: 761px) and (max-width: 1280px) {
+  .cad-app .cad-dock-table {
+    min-width: 720px;
+    font-size: 9px;
+  }
+
+  .cad-app .cad-dock-table th,
+  .cad-app .cad-dock-table td {
+    padding-inline: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cad-app .cad-dock-table tbody tr {
+    scroll-behavior: auto;
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .cad-app .cad-dock-table th,
+  .cad-app .cad-dock-table td {
+    border-color: CanvasText;
+  }
+
+  .cad-app .cad-dock-table tbody tr:hover {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+}
