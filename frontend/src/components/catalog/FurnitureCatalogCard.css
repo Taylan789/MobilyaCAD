@@ -219,3 +219,59 @@
   letter-spacing: .06em;
   white-space: nowrap;
 }
+
+
+/* UI-CATALOG-CONTRAST-001 — keep real specimen data legible in OS high-contrast modes. */
+@media (prefers-contrast: more) {
+  .cad-catalog-card.mc-catalog-card {
+    border-color: #a8bdca !important;
+    box-shadow: none !important;
+  }
+
+  .mc-catalog-card__category,
+  .mc-catalog-card__dimensions,
+  .mc-catalog-card__details,
+  .mc-catalog-card__serial {
+    color: #e0e9ef !important;
+  }
+
+  .mc-catalog-card__visual {
+    border-right-color: #8fa5b3;
+  }
+}
+
+@media (forced-colors: active) {
+  .cad-catalog-card.mc-catalog-card {
+    color: CanvasText !important;
+    background: Canvas !important;
+    border: 1px solid ButtonText !important;
+    box-shadow: none !important;
+    forced-color-adjust: auto;
+  }
+
+  .mc-catalog-card__category,
+  .mc-catalog-card__dimensions,
+  .mc-catalog-card__details,
+  .mc-catalog-card__serial,
+  .mc-catalog-card__axis-label {
+    color: CanvasText !important;
+  }
+
+  .mc-catalog-card__visual {
+    background: Canvas !important;
+    border-right: 1px solid ButtonText;
+  }
+
+  .cad-catalog-card.mc-catalog-card:focus-visible {
+    outline: 2px solid Highlight !important;
+    outline-offset: 3px !important;
+  }
+
+  .mc-catalog-card__add {
+    color: ButtonText;
+    background: ButtonFace;
+    border: 1px solid ButtonText;
+    opacity: 1;
+    transform: none;
+  }
+}
