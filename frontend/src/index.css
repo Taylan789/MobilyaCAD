@@ -2,6 +2,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/geist";
+@import "./styles/ui-desktop-density-001.css";
 
 @custom-variant dark (&:is(.dark *));
 
