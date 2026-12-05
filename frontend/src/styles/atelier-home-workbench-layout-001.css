@@ -993,3 +993,116 @@
     border-left: 1px solid CanvasText !important;
   }
 }
+
+
+/* UI-LAUNCHER-SHORT-DESKTOP-001 — preserve the real project-entry actions on compact desktop-height displays. */
+@media (min-width: 1101px) and (min-height: 560px) and (max-height: 719px) {
+  .atelier-home-main {
+    display: grid !important;
+    grid-template-columns: minmax(280px, .72fr) minmax(0, 1.28fr) !important;
+    grid-template-rows: minmax(0, 1fr) auto !important;
+    align-content: stretch !important;
+    gap: 12px 18px !important;
+    padding: 12px clamp(18px, 2.4vw, 34px) 12px !important;
+  }
+
+  .atelier-welcome {
+    grid-column: 1 !important;
+    grid-row: 1 / span 2 !important;
+    min-height: 0 !important;
+    padding: 17px 18px !important;
+  }
+
+  .atelier-welcome h1 {
+    font-size: clamp(34px, 3vw, 44px) !important;
+    line-height: 1.02 !important;
+  }
+
+  .atelier-welcome-copy > p {
+    font-size: 11px !important;
+    line-height: 1.55 !important;
+  }
+
+  .atelier-welcome-actions {
+    gap: 7px 9px !important;
+    margin-top: 14px !important;
+  }
+
+  .atelier-primary-action,
+  .atelier-open-action {
+    min-height: 36px !important;
+    height: 36px !important;
+  }
+
+  .atelier-start-section {
+    grid-column: 2 !important;
+    grid-row: 1 !important;
+    min-height: 0 !important;
+    align-self: stretch !important;
+  }
+
+  .atelier-section-heading {
+    margin-bottom: 7px !important;
+  }
+
+  .atelier-section-heading h2 {
+    font-size: 16px !important;
+  }
+
+  .atelier-start-grid {
+    min-height: 0 !important;
+    height: clamp(210px, 40vh, 270px) !important;
+    grid-template-columns: minmax(0, 1.12fr) minmax(190px, .88fr) !important;
+    grid-template-rows: repeat(2, minmax(0, 1fr)) !important;
+    gap: 7px !important;
+  }
+
+  .atelier-start-card {
+    min-height: 0 !important;
+    padding: 8px !important;
+  }
+
+  .atelier-start-card-wide {
+    grid-row: 1 / span 2 !important;
+    grid-template-rows: 16px minmax(0, 1fr) auto !important;
+    gap: 6px !important;
+  }
+
+  .atelier-card-visual {
+    min-height: 0 !important;
+  }
+
+  .atelier-bottom-row {
+    grid-column: 2 !important;
+    grid-row: 2 !important;
+    display: block !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding-top: 8px !important;
+  }
+
+  .atelier-recent .atelier-section-heading {
+    margin-bottom: 5px !important;
+  }
+
+  .atelier-empty-project {
+    min-height: 52px !important;
+    padding: 7px 10px !important;
+  }
+
+  .atelier-empty-plus {
+    width: 29px !important;
+    height: 29px !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .atelier-home .atelier-start-card,
+  .atelier-home .atelier-primary-action,
+  .atelier-home .atelier-open-action,
+  .atelier-home .atelier-empty-project {
+    transition: none !important;
+    animation: none !important;
+    transform: none !important;
+  }
+}
