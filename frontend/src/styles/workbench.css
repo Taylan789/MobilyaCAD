@@ -1,3 +1,4 @@
+@import "./ui-statusbar-compact-001.css";
 /* MOBİLYACAD — ATELIER WORKBENCH DESIGN SYSTEM */
 :root{--mc-void:#0d1318;--mc-shell:#121b22;--mc-panel:#18242d;--mc-panel-raised:#202e38;--mc-panel-hover:#293a45;--mc-line:#354955;--mc-line-soft:rgba(143,174,192,.15);--mc-text:#e6edf1;--mc-muted:#a3b0b9;--mc-dim:#7e8e99;--mc-steel:#91b4ca;--mc-steel-strong:#668da6;--mc-copper:#c39470;--mc-wood:#92745d;--mc-good:#82b29a;--mc-warn:#d0a36e;--mc-bad:#c77f7b;--mc-shadow-panel:0 16px 42px rgba(0,0,0,.22);--mc-shadow-float:0 24px 70px rgba(0,0,0,.36)}
 .cad-app,.atelier-home{color:var(--mc-text);font-family:"Geist Variable","Segoe UI",sans-serif;font-feature-settings:"ss01" 1,"cv11" 1;font-variant-numeric:tabular-nums}
