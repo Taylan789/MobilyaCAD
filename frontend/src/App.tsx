@@ -81,6 +81,7 @@ import "./styles/ui-production-dock-empty-state-001.css";
 import "./styles/cad-production-dock-collapse-001.css";
 import "./styles/ui-workspace-vertical-rhythm-001.css";
 import "./styles/ui-workspace-selection-readout-001.css";
+import "./styles/ui-workspace-inspector-rail-001.css";
 
 import Scene3D from "./components/viewport/Scene3D";
 import { DrawerBoxConfigurator } from "./components/production/DrawerBoxConfigurator";
