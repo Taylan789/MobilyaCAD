@@ -9,14 +9,14 @@ type MobilyaCadLogoProps = {
 export function MobilyaCadLogo({
   className = "",
   tone = "light",
-  descriptor = "STUDIO",
+  descriptor = "TASARIM · İMALAT",
 }: MobilyaCadLogoProps) {
   const classes = ["mc-brand", `mc-brand--${tone}`, className]
     .filter(Boolean)
     .join(" ");
 
   return (
-    <div className={classes} role="img" aria-label="MobilyaCAD Studio">
+    <div className={classes} role="img" aria-label="MobilyaCAD · Tasarım ve İmalat">
       <span className="mc-brand__mark" aria-hidden="true">
         <svg
           className="mc-brand__mark-art"
