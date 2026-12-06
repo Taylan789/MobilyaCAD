@@ -1,0 +1,18 @@
+/* UI-KEYBOARD-FOCUS-RAIL-001 — predictable keyboard navigation in the CAD workbench. */
+.cad-app :where(button, [role="button"], a, input, select, textarea, [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: 2px solid var(--ring, #8bb4d1);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--background, #121a21) 78%, transparent);
+}
+
+.cad-app :where(button, [role="button"], a, input, select, textarea, [tabindex]:not([tabindex="-1"])):focus:not(:focus-visible) {
+  outline: none;
+}
+
+@media (forced-colors: active) {
+  .cad-app :where(button, [role="button"], a, input, select, textarea, [tabindex]:not([tabindex="-1"])):focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+    box-shadow: none;
+  }
+}
