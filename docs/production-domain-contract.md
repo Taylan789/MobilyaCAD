@@ -2903,3 +2903,17 @@ Kaynak: domain/production/projectEdgeBandingConsumptionFile.ts.
 - 5 MB UTF-8 exact boundary kabul edilir; +1 byte veya 5 MB altında UTF-16 uzunluğa sahip fakat byte sınırını aşan çok baytlı içerik blocked ve null file/groups/json ile atomik reddedilir.
 - JSON v1 zarfı, mm/m birimleri, yönsel kimlik/provenance, 1.000 grup ve 10.000 benzersiz Part/mobilya kimliği limitleri, kanonik sıralama ve legacy küçük dosyalar değişmez.
 - Bu standalone JSON sınırı frontend file-picker, CSV adapter, fiyat/fire/rulo hesabı, CNC postprocessor veya fiziksel atölye onayı sağlamaz; bunlar ayrı entegrasyon ve insan doğrulama işleridir.
+
+
+## 2.6 Proje kesim planı JSON — identifier/provenance boyut sözleşmesi (DOM-335)
+
+İncelenen kaynaklar: `domain/production/projectSheetCutPlanFile.ts`, `domain/production/sheetCutPlan.ts`, `domain/production/projectPartSnapshot.ts` ve `domain/production/sheetNestingLayout.ts`.
+
+- Proje kesim planı `identifier()` doğrulaması yalnızca değerin string olmasını, boş olmamasını ve baş/son whitespace içermemesini ister. `sourcePartIds`, grup `materialId`, nested plan Part/material kimlikleri ve opsiyonel `stockSheetSource.sourceId/revision` için ayrı bir karakter veya UTF-8 byte uzunluk tavanı bulunmaz.
+- `groupId` bağımsız serbest metadata değildir: malzeme kimliği ve 0.1 mm kalınlık ondalığından `JSON.stringify([materialId, normalizedThicknessTenthsMm])` ile türetilir ve yeniden hesaplanan grup anahtarıyla karşılaştırılır. Dolayısıyla uzun `materialId` aynı zamanda türetilmiş grup kimliğini de uzatır.
+- Kaynak Part kimlikleri grup listeleri ve nested plan içindeki kaynaklarla eşleştirilir; JSON zarfı boyunca yinelenen/uyumsuz kimlikler reddedilir. Bu ilişkisel doğrulama string boyutunu sınırlamaz.
+- Nested sheet planındaki Part/material kimlikleri de mevcut `identifier()` sözleşmesini kullanır. Fiziksel placement ve kaynak Part adet tavanları, ID string boyutuna üst sınır sağlamaz.
+- `projectPartSnapshot` kendi canonical JSON içeriği için 8 MiB UTF-8 ve 64 derinlik sınırı uygular; snapshot entry ID'leri bu 8 MiB bütçesine dahildir. Bu bütçe, proje kesim planı zarfındaki diğer ID'leri, grup anahtarlarını veya levha sourceId/revision metadatasını kapsamaz.
+- Mevcut JSON v1/v2/v3 dosyaları için gerçek maksimum ID/provenance uzunluğu veya üretici kaynaklı sözleşme kanıtı bulunmadığından bu incelemede yeni bir limit eklenmemiştir. Keyfî tavan eski geçerli dosyaları reddedebilir.
+
+**DOM-335 çıkış kriteri:** Temsilî legacy v1/v2/v3 dosya korpusu veya yetkili üretici uzunluk sözleşmesi edin; tüm kimlik/provenance alanlarının aggregate UTF-8 hesabını parser ve serializer'da ortak uygula; tam sınır, +1 byte, legacy round-trip ve atomik blocked/null testlerini ekle. CNC/atölye formatı veya fiziksel üretim onayı bu byte bütçesinin kapsamı değildir.

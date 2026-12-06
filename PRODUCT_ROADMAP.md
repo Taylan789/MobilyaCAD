@@ -6222,3 +6222,15 @@ Physical CNC/machine/workshop acceptance remains an operator/manufacturer valida
 **Durum (6 Aralık 2026): BLOCKED — kod değişikliği yok.** Proje kesim planı zarfında kaynak Part ID, grup kimliği ve opsiyonel levha sourceId/revision alanları için aggregate UTF-8 byte tavanı bulunmuyor. 100.000 adetlik kaynak/placement sınırları string uzunluğunu sınırlamaz; 8 MiB sınırı yalnızca canonical Part snapshot'ına uygulanır. Keyfî bir toplam limit eski geçerli v1/v2/v3 dosyalarını reddedebilir.
 
 **Önkoşul:** Gerçek dosya örnekleri ve mevcut format sözleşmesinden maksimum identifier/provenance uzunluklarını envanterle; uyumluluk gerekçesi olmadan limit ekleme. Ardından parser ve serializer için ortak UTF-8 bütçesi, tam sınır/+1 byte, legacy round-trip ve atomik rejection testleri ekle.
+
+
+## DOM-335 — kimlik/provenance UTF-8 bütçesi
+
+**Durum:** Sözleşme envanteri tamamlandı; uygulama uyumluluk kanıtı gelene kadar bloklu. `identifier()` proje ve nested kesim planı kimliklerinde yalnızca non-empty/trimmed string doğrular. `groupId`, `materialId` ve normalize kalınlıktan türetilir. `stockSheetSource.sourceId/revision` serbest metindir. Placement ve kaynak Part adet sınırları metin uzunluğunu sınırlamaz. Ayrı canonical Part snapshot'ı 8 MiB UTF-8 ile sınırlıdır; bu, dış zarf metadata'sına uygulanmaz.
+
+**Gerekli kanıt:** Temsilî legacy JSON v1/v2/v3 dosyaları veya kimlik/provenance uzunluklarını tanımlayan yetkili üretici sözleşmesi. Bu kanıt olmadan keyfî limit uygulanmayacak.
+
+**Sonraki küçük görevler**
+1. Legacy fixture/korpus ve üretici ID uzunluk sözleşmesini envanterle; kaynak ve tarih bilgisini kaydet.
+2. Tüm identifier/provenance alanlarını kapsayan ortak allocation-bounded UTF-8 sayacı ve atomik parser/export kapısını tasarla.
+3. Tam sınır, +1 byte, v1/v2/v3 round-trip ve blocked/null regresyonlarını ekle.

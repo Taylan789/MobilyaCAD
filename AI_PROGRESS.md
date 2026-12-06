@@ -4386,3 +4386,13 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **AI Developer:** [#47549612932](https://github.com/Taylan789/MobilyaCAD/actions/runs/47549612932) OpenRouter free-model daily quota HTTP 429 nedeniyle başarısız; log doğrulandı. Rerun kota engelini çözmeyeceğinden yapılmadı; secret, ücretli servis veya workflow ayarı değiştirilmedi. Integration/performance specialist job skipped ve `agent/integration-performance-*` branch bulunmadı.
 - **Sahiplik:** UI PR'ları ayrı kaldı; frontend/**, adapter/benchmark, workflow, secrets, başka ajan branch/PR'ları ve main değiştirilmedi.
 - **Sonraki adım:** DOM-335 için önce format başına kabul edilen maksimum ID/provenance uzunlukları ve mevcut gerçek dosya örneklerinden uyumluluk envanteri çıkar; sonra ortak UTF-8 bütçesini açık sözleşmeye bağlayıp exact-boundary, +1-byte, legacy round-trip ve atomik rejection testlerini ekle. İnsan kararı gerekmez; ürün sözleşmesi kanıtı gerekir.
+
+
+## 6 Aralık 2026 10:30 TRT — DOM-335 identifier/provenance sözleşme envanteri
+
+- **Base HEAD:** `c3da28bcd1f828c2a3ddaa8128861ca3155b227a`. **Commit:** bu kayıt hazırlanırken oluşturuluyor; exact SHA aşağıdaki commit kaydıyla sabitlenecek.
+- **İnceleme:** `projectSheetCutPlanFile.ts`, `sheetCutPlan.ts`, `sheetNestingLayout.ts` ve `projectPartSnapshot.ts` okundu. Mevcut identifier validator sadece non-empty, trimmed string şartı koyuyor. Grup kimliği malzeme ID + normalize kalınlıktan türetiliyor. Levha sourceId/revision serbest metin; nested Part/material ID'leri de uzunluk sınırı taşımıyor. Snapshot'ın 8 MiB sınırı kendi canonical payload'ına ait; dış kesim planı metadata'sını kapsamıyor.
+- **Teslimat:** DOM-335 için doğrulanmış sözleşme envanteri `docs/production-domain-contract.md`, `PRODUCT_ROADMAP.md` ve `AI_COORDINATION.md` içine işlendi. Keyfî bir cap eklenmedi; legacy uyumluluk korunuyor.
+- **Otomatik kontroller:** Bu turda kod/test davranışı değişmedi; yeni test çalıştırılmadı. Exact-SHA CI/QA/Pages sonuçları commit sonrasında kontrol edilecek.
+- **Bilinen kısıt:** Gerçek legacy JSON v1/v2/v3 dosya korpusu veya yetkili üretici maksimum ID/provenance uzunluk sözleşmesi yok. Bu kanıt gelmeden byte tavanı belirlemek güvenli değil.
+- **Sonraki görev:** Kanıtı edinip tüm metadata alanları için ortak aggregate UTF-8 bütçesi ve parser/serializer tam-sınır/+1/legacy-round-trip/atomik-rejection testleri eklemek. UI ve specialist-owned dosyalara dokunulmadı.
