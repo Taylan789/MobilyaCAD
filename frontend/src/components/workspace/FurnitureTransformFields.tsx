@@ -6,6 +6,7 @@ import { Label } from "../ui/label";
 import type { PlacedFurniture } from "../../types/placedFurniture";
 import "./FurnitureTransformFields.css";
 import "./FurnitureTransformFieldsCoordinateGroups.css";
+import "./FurnitureTransformFieldsReadout.css";
 
 type Axis = "x" | "y" | "z";
 type PositionDraft = Record<Axis, string>;
