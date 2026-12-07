@@ -1,0 +1,160 @@
+/* UI-TRANSFORM-READOUT-001 — precise, scannable transform inspector */
+.cad-transform-panel {
+  border-top: 1px solid hsl(var(--border) / .72);
+  padding-top: .8rem;
+}
+.cad-transform-panel__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 1.6rem;
+  color: hsl(var(--foreground) / .88);
+  font-size: .67rem;
+  font-weight: 700;
+  letter-spacing: .105em;
+}
+.cad-transform-panel__heading svg {
+  width: .9rem;
+  height: .9rem;
+  color: hsl(207 48% 62%);
+  stroke-width: 1.8;
+}
+.cad-transform-axis-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .55rem .65rem;
+}
+.cad-transform-axis-group-label {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: .42rem .55rem .34rem;
+  border-bottom: 1px solid hsl(var(--border) / .58);
+  color: hsl(var(--muted-foreground));
+  font-size: .58rem;
+  font-weight: 700;
+  letter-spacing: .09em;
+}
+.cad-transform-axis-group-label small {
+  color: hsl(207 42% 65%);
+  font: 600 .58rem ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: .08em;
+}
+.cad-transform-axis-field {
+  min-width: 0;
+  padding: .48rem;
+  border: 1px solid hsl(var(--border) / .68);
+  border-radius: .35rem;
+  background: linear-gradient(155deg, hsl(var(--background) / .52), hsl(var(--muted) / .22));
+}
+.cad-transform-axis-field:focus-within {
+  border-color: hsl(207 48% 55% / .85);
+  box-shadow: 0 0 0 2px hsl(207 48% 55% / .13);
+}
+.cad-transform-axis-label {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+  font-size: .58rem !important;
+  letter-spacing: .07em !important;
+}
+.cad-transform-axis-label__letter {
+  display: inline-grid;
+  width: 1.15rem;
+  height: 1.15rem;
+  place-items: center;
+  border: 1px solid currentColor;
+  border-radius: .2rem;
+  font: 700 .62rem ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.cad-transform-axis-value input,
+.cad-transform-rotation__value input {
+  height: 2rem;
+  padding-inline: .5rem;
+  font-size: .78rem;
+  font-variant-numeric: tabular-nums;
+}
+.cad-transform-axis-field[data-dirty="true"] {
+  border-color: hsl(207 58% 57% / .9);
+  background: hsl(207 38% 28% / .2);
+}
+.cad-transform-rotation {
+  padding: .55rem;
+  border: 1px solid hsl(var(--border) / .68);
+  border-radius: .35rem;
+  background: hsl(var(--muted) / .18);
+}
+.cad-transform-rotation__label {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+}
+.cad-transform-rotation__range {
+  margin-left: auto;
+  color: hsl(var(--muted-foreground));
+  font: 600 .58rem ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.cad-transform-reference-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+}
+.cad-transform-reference-unit {
+  color: hsl(var(--muted-foreground));
+  font: 600 .57rem ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: .08em;
+}
+.cad-transform-reference summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  padding: .48rem .55rem;
+  border: 1px solid hsl(var(--border) / .58);
+  border-radius: .3rem;
+  color: hsl(var(--muted-foreground));
+  cursor: pointer;
+  font-size: .68rem;
+}
+.cad-transform-reference summary:hover,
+.cad-transform-reference summary:focus-visible {
+  color: hsl(var(--foreground));
+  border-color: hsl(207 48% 55% / .75);
+}
+.cad-transform-reference__hint {
+  font: 600 .55rem ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: .07em;
+}
+.cad-transform-reference__content {
+  padding: .55rem .6rem;
+  color: hsl(var(--muted-foreground));
+  font-size: .66rem;
+  line-height: 1.55;
+}
+.cad-transform-reference__content p + p { margin-top: .35rem; }
+@media (max-width: 1120px) {
+  .cad-transform-axis-grid { gap: .42rem; }
+  .cad-transform-axis-field { padding: .4rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cad-transform-panel *, .cad-transform-panel *::before, .cad-transform-panel *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    transition-duration: .01ms !important;
+  }
+}
+@media (forced-colors: active) {
+  .cad-transform-axis-field, .cad-transform-rotation, .cad-transform-reference summary {
+    border: 1px solid CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+  .cad-transform-axis-field:focus-within,
+  .cad-transform-reference summary:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+    box-shadow: none;
+  }
+}
