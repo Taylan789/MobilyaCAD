@@ -1,0 +1,83 @@
+/* UI-CATALOG-CARD-SPEC-HIERARCHY-001 — clarify real library-item hierarchy. */
+.cad-catalog-card {
+  position: relative;
+  gap: 0;
+  padding: 11px;
+  background:
+    linear-gradient(145deg, rgba(112, 151, 178, .075), transparent 58%),
+    #222d36;
+  border-color: #3b4a56;
+  border-radius: 5px;
+  box-shadow: inset 0 1px 0 rgba(220, 235, 245, .035);
+  transition: background-color .14s ease, border-color .14s ease, box-shadow .14s ease;
+}
+
+.cad-catalog-card:hover {
+  background:
+    linear-gradient(145deg, rgba(126, 171, 202, .13), transparent 62%),
+    #293743;
+  border-color: #7898af;
+  box-shadow: inset 2px 0 0 #83a9c4;
+}
+
+.cad-catalog-card:focus-visible {
+  outline: 2px solid #9bbfd9;
+  outline-offset: 2px;
+  border-color: #9bbfd9;
+}
+
+.cad-catalog-card-icon {
+  width: 34px;
+  height: 34px;
+  margin-bottom: 10px;
+  background: #304554;
+  border-color: #4a6477;
+  border-radius: 5px;
+}
+
+.cad-catalog-card strong {
+  color: #edf2f6;
+  font-size: 10.5px;
+  letter-spacing: .01em;
+}
+
+.cad-catalog-card small {
+  display: block;
+  max-width: 100%;
+  margin-top: 6px;
+  color: #a0afbb;
+  font-size: 9px;
+  line-height: 1.4;
+}
+
+.cad-catalog-card-add {
+  top: 9px;
+  right: 9px;
+  width: 23px;
+  height: 23px;
+  color: #d2e1eb;
+  background: #354754;
+  border: 1px solid #526a7b;
+  border-radius: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cad-catalog-card {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .cad-catalog-card,
+  .cad-catalog-card:hover,
+  .cad-catalog-card:focus-visible {
+    background: Canvas;
+    border: 1px solid CanvasText;
+    box-shadow: none;
+  }
+  .cad-catalog-card strong,
+  .cad-catalog-card small,
+  .cad-catalog-card-icon {
+    color: CanvasText;
+  }
+}
