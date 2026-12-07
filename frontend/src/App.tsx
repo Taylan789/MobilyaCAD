@@ -91,6 +91,7 @@ import { FurnitureTransformFields } from "./components/workspace/FurnitureTransf
 import { FurniturePartInspector } from "./components/workspace/FurniturePartInspector";
 import { FurnitureCatalogCard } from "./components/catalog/FurnitureCatalogCard";
 import "./components/catalog/FurnitureCatalogCard.css";
+import "./styles/ui-catalog-card-spec-hierarchy-001.css";
 import type { MaterialCatalogEntry } from "./engine/materialCatalog";
 import type { MaterialUsageLocation } from "./types/materialUsage";
 import { furnitureCatalog } from "./data/furnitureCatalog";
