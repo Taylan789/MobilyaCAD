@@ -21,7 +21,7 @@ test("production report uses the scoped industrial workbench register", () => {
 test("production status remains tied to existing readiness states", () => {
   for (const state of ["ready", "partial", "blocked", "empty"]) {
     assert.match(stylesheet, new RegExp("mc-production__status--" + state));
-    assert.match(component, new RegExp('"' + state + '":'));
+    assert.match(component, new RegExp(state + ":"));
   }
   assert.match(component, /production\.exportBlockReason/);
   assert.match(component, /production\.unsupportedFurniture/);
