@@ -797,3 +797,26 @@
     font-size: 0;
   }
 }
+
+
+/* UI-PRODUCTION-FOCUS-ACCESSIBILITY-001 — visible keyboard location across the production workspace. */
+.mc-production-studio__navigation button:focus-visible,
+.mc-production-studio__back:focus-visible,
+.mc-production-studio .mc-production__export:focus-visible,
+.mc-production-studio .cad-property-section input:focus-visible,
+.mc-production-studio .cad-property-section select:focus-visible {
+  outline: 2px solid #b8d9ea;
+  outline-offset: 2px;
+  position: relative;
+  z-index: 1;
+}
+
+@media (forced-colors: active) {
+  .mc-production-studio__navigation button:focus-visible,
+  .mc-production-studio__back:focus-visible,
+  .mc-production-studio .mc-production__export:focus-visible,
+  .mc-production-studio .cad-property-section input:focus-visible,
+  .mc-production-studio .cad-property-section select:focus-visible {
+    outline-color: Highlight;
+  }
+}
