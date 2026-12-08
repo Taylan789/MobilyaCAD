@@ -1,0 +1,90 @@
+/* UI-MATERIAL-REGISTER-METRICS-001 — present real inventory counts as one compact technical register, not dashboard cards. */
+.mc-material-library__metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid rgba(151, 177, 193, .2);
+  border-radius: 5px;
+  background: linear-gradient(110deg, rgba(20, 33, 42, .96), rgba(27, 42, 51, .88));
+}
+
+.mc-material-library__metric {
+  min-width: 0;
+  min-height: 58px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  align-content: center;
+  gap: 3px 12px;
+  padding: 9px 13px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.mc-material-library__metric + .mc-material-library__metric {
+  border-left: 1px solid rgba(151, 177, 193, .2);
+}
+
+.mc-material-library__metric > span {
+  grid-column: 1;
+  grid-row: 1;
+  overflow: hidden;
+  color: #91a5b0;
+  font-size: 8px;
+  letter-spacing: .105em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mc-material-library__metric > strong {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  align-self: center;
+  color: #e5edf1;
+  font-size: 19px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.mc-material-library__metric > small {
+  grid-column: 1;
+  grid-row: 2;
+  overflow: hidden;
+  color: #8296a1;
+  font-size: 8px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mc-material-library__metric--used > strong { color: #b5d0df; }
+
+@container material-catalog (max-width: 720px) {
+  .mc-material-library__metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .mc-material-library__metric { padding: 8px 9px; gap: 3px; }
+  .mc-material-library__metric > strong { font-size: 17px; }
+  .mc-material-library__metric > span { font-size: 7px; letter-spacing: .06em; }
+}
+
+@container material-catalog (max-width: 520px) {
+  .mc-material-library__metrics { grid-template-columns: minmax(0, 1fr); }
+  .mc-material-library__metric { min-height: 44px; }
+  .mc-material-library__metric + .mc-material-library__metric {
+    border-top: 1px solid rgba(151, 177, 193, .2);
+    border-left: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mc-material-library__metrics,
+  .mc-material-library__metric { scroll-behavior: auto; }
+}
+
+@media (forced-colors: active) {
+  .mc-material-library__metrics { border-color: CanvasText; background: Canvas; }
+  .mc-material-library__metric + .mc-material-library__metric { border-color: CanvasText; }
+  .mc-material-library__metric > span,
+  .mc-material-library__metric > strong,
+  .mc-material-library__metric > small { color: CanvasText; }
+}
