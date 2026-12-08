@@ -4,6 +4,7 @@ import type { FurnitureCatalogItem } from "../../data/furnitureCatalog";
 import "./FurnitureCatalogCardAction.css";
 import "./FurnitureCatalogCardDragFeedback.css";
 import "./FurnitureCatalogCardConstruction.css";
+import "./FurnitureCatalogCardCompactRail.css";
 
 interface FurnitureCatalogCardProps {
   item: FurnitureCatalogItem;
