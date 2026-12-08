@@ -6249,3 +6249,11 @@ Physical CNC/machine/workshop acceptance remains an operator/manufacturer valida
 - **Durum:** İlk uygulama SHA'sında CI/QA TS18046 nedeniyle başarısız oldu; dense kopya dizileri oluşturulduktan sonra sonraki kontrollerde ham `unknown` alanlara tekrar başvuruluyordu. Kod artık `rawSourcePartIds` ve `rawGroups` kopyalarını kullanıyor.
 - **Kabul:** Shared-domain type-check ve production build başarılı; sparse/accessor regresyonları korunmuş; v1/v2/v3 JSON biçimi değişmemiş; exact-SHA CI, QA ve Pages gate geçmeli.
 - **Sonraki görevler:** (1) DOM-336 exact-SHA doğrulamasını kapat. (2) DOM-337 üretim domain sınırlarında array descriptor/Proxy davranışını denetle. (3) DOM-335 için legacy korpus/üretici ID sözleşmesi kanıtını bekle; keyfî byte tavanı koyma. (4) INT-003 UI-owned project lifecycle entegrasyon sözleşmesini izle. (5) Specialist-owned INT-002/PERF-001 benchmark kanıtını izle.
+
+
+## DOM-337 — proje kesim planı alan özetinde sparse/accessor kaynak listeleri
+
+- **Teslimat:** Proje alan özeti, seçili Part ID / grup / grup kaynak Part ID dizilerini own data descriptor ile dense listeye çevirmeden doğrulamıyor; sparse veya accessor öğe atomik blocked/null sonuç veriyor ve getter çalıştırılmıyor. Önceden sparse üst liste delikli `sourcePartIds` ile ready dönebiliyordu.
+- **Uyumluluk:** Geçerli dense girdiler, mm² brüt/trim/kullanılabilir/yerleşen alan toplamları ve grup kimlikleri değişmedi; JSON v1/v2/v3 değişmedi.
+- **Kabul/test:** DOM-337 regresyonu üç listede sparse ve iki listede accessor + sıfır getter çalışması; yerel shared-domain 1065/1065.
+- **Sonraki adım:** DOM-338 komşu üretim sınır denetimi; DOM-335 legacy korpus olmadan kap uydurmadan bloklu kalır.

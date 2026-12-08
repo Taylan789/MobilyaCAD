@@ -64,6 +64,19 @@ function identifier(value: unknown, label: string): string {
   return value;
 }
 
+function denseDataArray(value: unknown, label: string): unknown[] {
+  if (!Array.isArray(value)) throw createSafeValidationError(label + " bir liste olmalıdır.");
+  const items: unknown[] = [];
+  for (let index = 0; index < value.length; index += 1) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+    if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, "value")) {
+      throw createSafeValidationError(label + " boş veya erişimci içeren öğe taşıyamaz.");
+    }
+    items.push(descriptor.value);
+  }
+  return items;
+}
+
 function normalizeThickness(value: unknown, label: string): { mm: number; ticks: number } {
   if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
     throw createSafeValidationError(label + " sıfırdan büyük ve sonlu bir mm değeri olmalıdır.");
@@ -135,14 +148,10 @@ export function calculateProjectSheetCutPlanAreaSummary(value: unknown): Project
     if (request.schemaVersion !== 1) {
       throw createSafeValidationError("Desteklenmeyen proje kesim planı alan özeti şema sürümü.");
     }
-    if (!Array.isArray(request.sourcePartIds)) {
-      throw createSafeValidationError("Proje seçili Part ID listesi bir liste olmalıdır.");
-    }
-    if (!Array.isArray(request.groups)) {
-      throw createSafeValidationError("Proje kesim planı grupları bir liste olmalıdır.");
-    }
+    const rawSourcePartIds = denseDataArray(request.sourcePartIds, "Proje seçili Part ID listesi");
+    const rawGroups = denseDataArray(request.groups, "Proje kesim planı grupları");
 
-    const sourcePartIds = request.sourcePartIds.map((rawId, index) =>
+    const sourcePartIds = rawSourcePartIds.map((rawId, index) =>
       identifier(rawId, "Seçili " + (index + 1) + ". proje Part ID")
     );
     const selectedIds = new Set<string>();
@@ -153,7 +162,7 @@ export function calculateProjectSheetCutPlanAreaSummary(value: unknown): Project
       selectedIds.add(id);
     }
 
-    if (sourcePartIds.length === 0 && request.groups.length === 0) {
+    if (sourcePartIds.length === 0 && rawGroups.length === 0) {
       return {
         schemaVersion: 1,
         status: "empty",
@@ -167,7 +176,7 @@ export function calculateProjectSheetCutPlanAreaSummary(value: unknown): Project
         diagnostics: []
       };
     }
-    if (sourcePartIds.length === 0 || request.groups.length === 0) {
+    if (sourcePartIds.length === 0 || rawGroups.length === 0) {
       throw createSafeValidationError("Seçili proje Part ID'leri ile kesim planı grupları birlikte ve eksiksiz sağlanmalıdır.");
     }
 
@@ -176,8 +185,8 @@ export function calculateProjectSheetCutPlanAreaSummary(value: unknown): Project
     const diagnostics: string[] = [];
     const groups: ProjectSheetCutPlanAreaGroupSummary[] = [];
 
-    for (let index = 0; index < request.groups.length; index += 1) {
-      const rawGroup = record(request.groups[index], "Kesim planı grubunun " + (index + 1) + ". kaydı");
+    for (let index = 0; index < rawGroups.length; index += 1) {
+      const rawGroup = record(rawGroups[index], "Kesim planı grubunun " + (index + 1) + ". kaydı");
       closed(
         rawGroup,
         ["materialId", "thicknessMm", "sourcePartIds", "cutPlanReport"],
@@ -192,10 +201,11 @@ export function calculateProjectSheetCutPlanAreaSummary(value: unknown): Project
       }
       seenGroupIds.add(groupId);
 
-      if (!Array.isArray(rawGroup.sourcePartIds) || rawGroup.sourcePartIds.length === 0) {
+      const rawGroupPartIds = denseDataArray(rawGroup.sourcePartIds, groupId + " kaynak Part ID listesi");
+      if (rawGroupPartIds.length === 0) {
         throw createSafeValidationError(groupId + " grubu boş olmayan kaynak Part ID listesi taşımalıdır.");
       }
-      const groupPartIds = rawGroup.sourcePartIds.map((rawId, partIndex) =>
+      const groupPartIds = rawGroupPartIds.map((rawId, partIndex) =>
         identifier(rawId, groupId + " grubunun " + (partIndex + 1) + ". kaynak Part ID'si")
       );
       const groupPartSet = new Set<string>();

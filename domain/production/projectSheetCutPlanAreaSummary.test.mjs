@@ -306,6 +306,49 @@ test("DOM-120 mixed-stock project area summary reconciles against per-sheet cut-
 });
 
 
+test("DOM-337 proje alan özeti sparse ve accessor kaynak listelerini getter çalıştırmadan atomik reddeder", () => {
+  const plan = makeCutPlan({ id: "part-a", materialId: "mdf-18", thicknessMm: 18, quantity: 1 });
+  const valid = { schemaVersion: 1, sourcePartIds: ["part-a"], groups: [group(plan)] };
+
+  const sparseProjectIds = [];
+  sparseProjectIds.length = 2;
+  sparseProjectIds[1] = "part-a";
+  assertBlocked({ ...valid, sourcePartIds: sparseProjectIds }, /boş veya erişimci/);
+
+  const sparseGroups = [];
+  sparseGroups.length = 2;
+  sparseGroups[1] = group(plan);
+  assertBlocked({ ...valid, groups: sparseGroups }, /boş veya erişimci/);
+
+  const sparseGroupIds = [];
+  sparseGroupIds.length = 2;
+  sparseGroupIds[1] = "part-a";
+  assertBlocked({ ...valid, groups: [group(plan, { sourcePartIds: sparseGroupIds })] }, /boş veya erişimci/);
+
+  let getterRuns = 0;
+  const accessorIds = [];
+  Object.defineProperty(accessorIds, "0", {
+    enumerable: true,
+    get() { getterRuns += 1; return "part-a"; }
+  });
+  accessorIds.length = 1;
+  assertBlocked({ ...valid, sourcePartIds: accessorIds }, /boş veya erişimci/);
+  assert.equal(getterRuns, 0);
+
+  const accessorGroupIds = [];
+  Object.defineProperty(accessorGroupIds, "0", {
+    enumerable: true,
+    get() { getterRuns += 1; return "part-a"; }
+  });
+  accessorGroupIds.length = 1;
+  assertBlocked(
+    { ...valid, groups: [group(plan, { sourcePartIds: accessorGroupIds })] },
+    /boş veya erişimci/
+  );
+  assert.equal(getterRuns, 0);
+});
+
+
 test("DOM-236 project area-summary boundary hides opaque thrown Proxy values", () => {
   const trapCalls = { getPrototypeOf: 0, get: 0, ownKeys: 0, getOwnPropertyDescriptor: 0 };
   const opaqueThrown = new Proxy({}, {

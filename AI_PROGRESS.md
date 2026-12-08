@@ -4420,3 +4420,13 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Önceki SHA doğrulaması:** CI [#48129063469](https://github.com/Taylan789/MobilyaCAD/actions/runs/48129063469) FAILED (TS18046 satır 112 ve 123); QA [#48129063540](https://github.com/Taylan789/MobilyaCAD/actions/runs/48129063540) FAILED aynı shared-domain type-check aşamasında. Pages [#48129064136](https://github.com/Taylan789/MobilyaCAD/actions/runs/48129064136) FAILED güvenlik kapısı nedeniyle deploy etmedi.
 - **Kısıtlar:** Bu yeni commit için CI/QA/Pages henüz çalışmadı. Test sitesi önceki yayımlanmış SHA `979ba5adacfae9a40e5927fb1b9bc0b3669a28c3` seviyesinde kalıyor.
 - **Sonraki adım:** Yeni SHA'da CI + QA + production build başarılarını, ardından exact-SHA Pages deployment'ını doğrula. Sonrasında DOM-337 domain boundary audit.
+
+
+## DOM-337 — proje kesim planı alan özetinde dense-array doğrulaması
+
+- **Base HEAD:** `2a5c874c6cef22981415cedd37e4086efd1fc532` on `dev/github-work`.
+- **Bulgu:** `calculateProjectSheetCutPlanAreaSummary`, seçili Part ID listesini `.map`/`.filter` ile işliyordu; sparse (delikli) üst liste `ready` sonuçta delik taşıyordu, accessor öğeler getter çalıştırıyordu. Grup kaynak ID accessor'ı da getter çalıştırıp ready dönebiliyordu.
+- **Teslimat:** Seçili Part ID, grup ve grup kaynak Part ID listeleri DOM-336 desenindeki own-data descriptor kopyasından doğrulanıyor; sparse/accessor öğeler `boş veya erişimci içeren öğe taşıyamaz` tanısıyla atomik blocked/null sonuç veriyor, getter çalıştırılmıyor. mm² toplamları, 0.1 mm grup kimliği ve formatlar değişmedi.
+- **Doğrulama:** Yerel `node --experimental-strip-types --test domain/production/*.test.mjs` 1065/1065 passed; hedef test dosyası 8/8 passed. Exact-SHA CI/QA/Pages bu commit sonrası bekleniyor; başarılı olduğu iddia edilmiyor.
+- **Sahiplik:** frontend/**, adapter/benchmark, workflow/secrets, başka ajan branch/PR'ları ve main değiştirilmedi.
+- **Sonraki görev:** DOM-338 — komşu üretim sınırlarında (ör. projectSheetCutPlan kimlik/tanı listeleri) aynı sparse/accessor denetimini sürdür; DOM-335 legacy korpus beklediği için bloklu.
