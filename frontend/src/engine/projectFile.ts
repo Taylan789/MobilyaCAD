@@ -258,7 +258,13 @@ export function parseProjectFile(content: string): MobilyaCadProjectFile {
     furniture: parsed.furniture as PlacedFurniture[],
     ...(materials === undefined ? {} : { materials }),
   };
-  if (parsed.formatVersion === 1) return { ...core, formatVersion: 1 };
+  if (parsed.formatVersion === 1) {
+    const legacyEnvelope = readProjectQuoteRevisionHistoryFromProjectFile(parsed);
+    if (legacyEnvelope.status === "blocked") {
+      throw new Error(legacyEnvelope.diagnostics[0] ?? "Proje JSON v1 zarfı doğrulanamadı.");
+    }
+    return { ...core, formatVersion: 1 };
+  }
 
   const history = readProjectQuoteRevisionHistoryFromProjectFile(parsed);
   if (history.status === "blocked" || history.history === null || history.projectId === null) {
