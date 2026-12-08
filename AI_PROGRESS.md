@@ -4408,3 +4408,15 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Kısıtlar:** Gerçek legacy metadata ID uzunluk korpusu bulunmadığından DOM-335 byte budget hâlâ bloklu. CNC/makine/atölye doğrulaması yapılmadı; viewport p95/memory ölçülmedi.
 - **Sahiplik:** frontend/**, adapter/benchmark, başka ajan branch/PR'ları, workflow/secrets ve main değiştirilmedi.
 - **Sonraki görev:** DOM-337 — üretim domain API'lerinde array descriptor/Proxy sınırlarını denetle; yalnızca doğrulanabilir güvenlik açığı için küçük testli düzeltme yap.
+
+
+## 8 Aralık 2026 22:10 TRT — DOM-336 TypeScript daraltma düzeltmesi
+
+- **Base HEAD:** `1ffb8df06b9532fe08820089925604c345261dfa`.
+- **Bulgu:** CI ve QA, `record()` dönüşündeki `unknown` alanların dense own-data kopyaları oluşturulduktan sonra hâlâ doğrudan `result.sourcePartIds` / `result.groups` üzerinden `.length` ve döngü sınırı okunması nedeniyle TS18046 ile durdu. Aynı doğrulama sonrası oluşturulan `rawSourcePartIds` ve `rawGroups` dizileri kullanılarak güvenli daraltma tamamlandı; getter/accessor çalıştırılmıyor.
+- **Kabul:** TypeScript shared-domain + frontend production build geçmeli; sparse/accessor regresyonları korunmalı; JSON v1/v2/v3 wire format değişmemeli.
+- **Değişen dosyalar:** `domain/production/projectSheetCutPlanFile.ts`, `AI_COORDINATION.md`, `PRODUCT_ROADMAP.md`, `AI_PROGRESS.md`. Test dosyası ve frontend/** değiştirilmedi.
+- **Commit:** oluşturuluyor; exact SHA aşağıdaki Actions kayıtlarıyla sabitlenecek.
+- **Önceki SHA doğrulaması:** CI [#48129063469](https://github.com/Taylan789/MobilyaCAD/actions/runs/48129063469) FAILED (TS18046 satır 112 ve 123); QA [#48129063540](https://github.com/Taylan789/MobilyaCAD/actions/runs/48129063540) FAILED aynı shared-domain type-check aşamasında. Pages [#48129064136](https://github.com/Taylan789/MobilyaCAD/actions/runs/48129064136) FAILED güvenlik kapısı nedeniyle deploy etmedi.
+- **Kısıtlar:** Bu yeni commit için CI/QA/Pages henüz çalışmadı. Test sitesi önceki yayımlanmış SHA `979ba5adacfae9a40e5927fb1b9bc0b3669a28c3` seviyesinde kalıyor.
+- **Sonraki adım:** Yeni SHA'da CI + QA + production build başarılarını, ardından exact-SHA Pages deployment'ını doğrula. Sonrasında DOM-337 domain boundary audit.

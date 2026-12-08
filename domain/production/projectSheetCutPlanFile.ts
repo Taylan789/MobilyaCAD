@@ -109,7 +109,7 @@ function validateProjectSheetCutPlanFileResult(value: unknown): ProjectSheetCutP
     if (rawSourcePartIds.length > PROJECT_SHEET_CUT_PLAN_MAX_SOURCE_PARTS) {
       throw createSafeValidationError("Proje kesim planı seçili kaynak Part sayısı 100.000 sınırını aşamaz.");
     }
-    if (rawGroups.length > result.sourcePartIds.length) {
+    if (rawGroups.length > rawSourcePartIds.length) {
       throw createSafeValidationError("Kesim planı grup sayısı seçili kaynak Part sayısını aşamaz.");
     }
 
@@ -120,7 +120,7 @@ function validateProjectSheetCutPlanFileResult(value: unknown): ProjectSheetCutP
     const summaryGroups: Array<Record<string, unknown>> = [];
     let totalPhysicalPlacements = 0;
 
-    for (let index = 0; index < result.groups.length; index += 1) {
+    for (let index = 0; index < rawGroups.length; index += 1) {
       const rawGroup = record(rawGroups[index], "Kesim planı grubunun " + (index + 1) + ". kaydı");
       closed(
         rawGroup,

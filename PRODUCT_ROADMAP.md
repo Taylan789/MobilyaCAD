@@ -6242,3 +6242,10 @@ Physical CNC/machine/workshop acceptance remains an operator/manufacturer valida
 - **Uyumluluk:** JSON dosyaları zaten dense array üretir; JSON v1/v2/v3 wire formatı ve geçerli dosya davranışı değişmez. Koruma doğrudan domain API çağrılarındaki bozuk in-memory nesneleri hedefler.
 - **Kabul/test:** sparse root ID, sparse group ID ve yan etki oluşturabilecek throwing getter regresyonları; blocked durumda JSON null ve tanı.
 - **Sonraki adım:** DOM-337 — diğer üretim domain dosya sınırlarında array descriptor/Proxy davranışını envanterle; yalnızca kanıtlanmış eksiklikleri testli düzelt.
+
+
+## DOM-336 — dense-array doğrulaması ve CI type-narrowing düzeltmesi
+
+- **Durum:** İlk uygulama SHA'sında CI/QA TS18046 nedeniyle başarısız oldu; dense kopya dizileri oluşturulduktan sonra sonraki kontrollerde ham `unknown` alanlara tekrar başvuruluyordu. Kod artık `rawSourcePartIds` ve `rawGroups` kopyalarını kullanıyor.
+- **Kabul:** Shared-domain type-check ve production build başarılı; sparse/accessor regresyonları korunmuş; v1/v2/v3 JSON biçimi değişmemiş; exact-SHA CI, QA ve Pages gate geçmeli.
+- **Sonraki görevler:** (1) DOM-336 exact-SHA doğrulamasını kapat. (2) DOM-337 üretim domain sınırlarında array descriptor/Proxy davranışını denetle. (3) DOM-335 için legacy korpus/üretici ID sözleşmesi kanıtını bekle; keyfî byte tavanı koyma. (4) INT-003 UI-owned project lifecycle entegrasyon sözleşmesini izle. (5) Specialist-owned INT-002/PERF-001 benchmark kanıtını izle.
