@@ -42,7 +42,7 @@ export function createProjectFileEnvelopeState(): ProjectFileEnvelopeState {
   };
 }
 
-export interface MobilyaCadProjectFileV2 extends MobilyaCadProjectFileV1 {
+export interface MobilyaCadProjectFileV2 extends Omit<MobilyaCadProjectFileV1, "formatVersion"> {
   formatVersion: 2;
   projectId: string;
   quoteRevisionHistory: ProjectQuoteRevisionHistory;
