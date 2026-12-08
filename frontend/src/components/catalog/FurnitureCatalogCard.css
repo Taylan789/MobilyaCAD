@@ -219,3 +219,140 @@
   letter-spacing: .06em;
   white-space: nowrap;
 }
+
+
+/* UI-CATALOG-CARD-CONTAINER-DENSITY-001 — keep real furniture specs readable inside the live library dock. */
+.cad-catalog-grid {
+  container: catalog-list / inline-size;
+}
+
+.mc-catalog-card__construction {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+  margin-top: 3px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(125, 157, 176, .18);
+}
+
+.mc-catalog-card__construction-label {
+  color: #8299a7;
+  font-size: 6px;
+  font-weight: 780;
+  letter-spacing: .12em;
+  line-height: 1.2;
+}
+
+.mc-catalog-card__construction-entries {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 7px;
+}
+
+.mc-catalog-card__construction-entry {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.mc-catalog-card__construction-entry-label {
+  flex: 0 0 auto;
+  color: #8299a7;
+  font-size: 6px;
+  font-weight: 760;
+  letter-spacing: .04em;
+}
+
+.mc-catalog-card__construction-entry-value {
+  min-width: 0;
+  overflow: hidden;
+  color: #c2d0d8;
+  font-size: 8px;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mc-catalog-card__construction-entry--material .mc-catalog-card__construction-entry-value {
+  color: #a9c7d8;
+}
+
+@container catalog-list (max-width: 286px) {
+  .cad-catalog-card.mc-catalog-card {
+    grid-template-columns: 88px minmax(0, 1fr) !important;
+    min-height: 100px !important;
+  }
+
+  .mc-catalog-card__visual {
+    min-height: 100px;
+  }
+
+  .mc-catalog-card__visual svg {
+    max-width: 98px;
+    height: 80px;
+  }
+
+  .mc-catalog-card__content {
+    gap: 3px;
+    padding: 8px 9px;
+  }
+
+  .mc-catalog-card__dimensions {
+    flex-wrap: wrap;
+    gap: 3px;
+    overflow: visible;
+    font-size: 8px;
+    white-space: normal;
+  }
+
+  .mc-catalog-card__details {
+    display: -webkit-box;
+    overflow: hidden;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .mc-catalog-card__construction-entries {
+    gap: 3px 5px;
+  }
+}
+
+@container catalog-list (max-width: 242px) {
+  .cad-catalog-card.mc-catalog-card {
+    grid-template-columns: 76px minmax(0, 1fr) !important;
+    min-height: 94px !important;
+  }
+
+  .mc-catalog-card__visual {
+    min-height: 94px;
+  }
+
+  .mc-catalog-card__visual svg {
+    max-width: 82px;
+    height: 70px;
+  }
+
+  .mc-catalog-card__content {
+    padding: 7px 8px;
+  }
+
+  .mc-catalog-card__construction-entries {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
+  }
+}
+
+@media (forced-colors: active) {
+  .mc-catalog-card__construction {
+    border-top-color: CanvasText;
+  }
+
+  .mc-catalog-card__construction-label,
+  .mc-catalog-card__construction-entry-label,
+  .mc-catalog-card__construction-entry-value {
+    color: CanvasText;
+  }
+}
