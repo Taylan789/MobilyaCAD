@@ -336,7 +336,7 @@ export function DrawerBoxConfigurator({
 
   return (
     <div className="cad-drawer-configurator">
-      <div className="cad-production-summary">
+      <div className="cad-production-summary" role="status" aria-live="polite" aria-atomic="true">
         <span>Tanımlı çekmece adedi</span>
         <strong>{configuredCount} / {expectedDrawerCount}</strong>
         {expectedDrawerCount > 0 && (
