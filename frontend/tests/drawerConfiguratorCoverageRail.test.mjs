@@ -9,7 +9,7 @@ const css = await readFile(resolve(here, "../src/components/production/DrawerBox
 const component = await readFile(resolve(here, "../src/components/production/DrawerBoxConfigurator.tsx"), "utf8");
 
 test("drawer coverage rail is driven by the real configured and expected counts", () => {
-  const summary = component.match(/<div className="cad-production-summary">([\s\S]*?)<\/div>/)?.[1] ?? "";
+  const summary = component.match(/<div className="cad-production-summary"[^>]*>([\s\S]*?)<\/div>/)?.[1] ?? "";
   assert.match(component, /const configuredCount = configs\.reduce\([\s\S]*?config\.spec\.quantity/);
   assert.match(
     summary,
