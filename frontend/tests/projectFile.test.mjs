@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseProjectFile, serializeProjectFile } from "../src/engine/projectFile.ts";
+import { createProjectFileEnvelopeState, parseProjectFile, serializeProjectFile } from "../src/engine/projectFile.ts";
 import { removeMaterialCatalogEntry } from "../src/engine/materialCatalog.ts";
 
 const noBanding = () => ({ top: false, bottom: false, left: false, right: false });
@@ -232,4 +232,46 @@ test("projede kullanılan malzeme katalogdan silinemez", () => {
     () => removeMaterialCatalogEntry(materialCatalog, "mdf-white", ["mdf-white"]),
     /tarafından kullanılıyor/
   );
+});
+
+
+test("JSON v2 proje zarfı teklif geçmişini ve bilinmeyen metadata alanlarını kaydet/aç/kaydet boyunca korur", () => {
+  const envelope = createProjectFileEnvelopeState();
+  envelope.metadata = {
+    futureEnvelopeField: { source: "external", flags: [true, 3, "not" ] },
+    nestedUnknown: { revision: 4, label: "Atölye" },
+  };
+  const firstJson = serializeProjectFile(room, [createFurniture()], savedAt, materialCatalog, envelope);
+  const first = JSON.parse(firstJson);
+  assert.equal(first.formatVersion, 2);
+  assert.equal(first.projectId, envelope.projectId);
+  assert.deepEqual(first.quoteRevisionHistory, {
+    schemaVersion: 1,
+    projectId: envelope.projectId,
+    revisions: [],
+  });
+
+  const opened = parseProjectFile(firstJson);
+  assert.equal(opened.formatVersion, 2);
+  assert.deepEqual(opened.envelopeMetadata, envelope.metadata);
+  const reopenedEnvelope = {
+    projectId: opened.projectId,
+    quoteRevisionHistory: opened.quoteRevisionHistory,
+    metadata: opened.envelopeMetadata,
+  };
+  const second = JSON.parse(
+    serializeProjectFile(opened.room, opened.furniture, savedAt, opened.materials, reopenedEnvelope)
+  );
+  assert.deepEqual(second.futureEnvelopeField, first.futureEnvelopeField);
+  assert.deepEqual(second.nestedUnknown, first.nestedUnknown);
+  assert.deepEqual(second.quoteRevisionHistory, first.quoteRevisionHistory);
+});
+
+test("JSON v1 legacy dosyası okunur ve v1 serialization sözleşmesi değişmez", () => {
+  const legacy = JSON.parse(serializeProjectFile(room, [createFurniture()], savedAt));
+  assert.equal(legacy.formatVersion, 1);
+  assert.equal("projectId" in legacy, false);
+  const parsed = parseProjectFile(JSON.stringify(legacy));
+  assert.equal(parsed.formatVersion, 1);
+  assert.equal("envelopeMetadata" in parsed, false);
 });
