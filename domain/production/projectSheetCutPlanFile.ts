@@ -68,6 +68,19 @@ function identifier(value: unknown, label: string): string {
   return value;
 }
 
+function denseDataArray(value: unknown, label: string): unknown[] {
+  if (!Array.isArray(value)) throw createSafeValidationError(label + " bir liste olmalıdır.");
+  const items: unknown[] = [];
+  for (let index = 0; index < value.length; index += 1) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+    if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, "value")) {
+      throw createSafeValidationError(label + " boş veya erişimci içeren öğe taşıyamaz.");
+    }
+    items.push(descriptor.value);
+  }
+  return items;
+}
+
 function blocked(message: string): ProjectSheetCutPlanFileReport {
   return { schemaVersion: 1, status: "blocked", result: null, diagnostics: [message] };
 }
@@ -90,21 +103,17 @@ function validateProjectSheetCutPlanFileResult(value: unknown): ProjectSheetCutP
     if (result.schemaVersion !== 1) {
       throw createSafeValidationError("Desteklenmeyen proje kesim planı sonuç şema sürümü.");
     }
-    if (!Array.isArray(result.sourcePartIds)) {
-      throw createSafeValidationError("Proje kesim planı kaynak Part ID listesi bir liste olmalıdır.");
-    }
-    if (!Array.isArray(result.groups)) {
-      throw createSafeValidationError("Proje kesim planı grupları bir liste olmalıdır.");
-    }
+    const rawSourcePartIds = denseDataArray(result.sourcePartIds, "Proje kesim planı kaynak Part ID listesi");
+    const rawGroups = denseDataArray(result.groups, "Proje kesim planı grupları");
     // Every valid group owns at least one unique selected Part; reject impossible arrays early.
-    if (result.sourcePartIds.length > PROJECT_SHEET_CUT_PLAN_MAX_SOURCE_PARTS) {
+    if (rawSourcePartIds.length > PROJECT_SHEET_CUT_PLAN_MAX_SOURCE_PARTS) {
       throw createSafeValidationError("Proje kesim planı seçili kaynak Part sayısı 100.000 sınırını aşamaz.");
     }
-    if (result.groups.length > result.sourcePartIds.length) {
+    if (rawGroups.length > result.sourcePartIds.length) {
       throw createSafeValidationError("Kesim planı grup sayısı seçili kaynak Part sayısını aşamaz.");
     }
 
-    const sourcePartIds = result.sourcePartIds.map((rawId, index) =>
+    const sourcePartIds = rawSourcePartIds.map((rawId, index) =>
       identifier(rawId, "Seçili " + (index + 1) + ". proje Part ID")
     );
     const groups: ProjectSheetCutPlanFileGroup[] = [];
@@ -112,7 +121,7 @@ function validateProjectSheetCutPlanFileResult(value: unknown): ProjectSheetCutP
     let totalPhysicalPlacements = 0;
 
     for (let index = 0; index < result.groups.length; index += 1) {
-      const rawGroup = record(result.groups[index], "Kesim planı grubunun " + (index + 1) + ". kaydı");
+      const rawGroup = record(rawGroups[index], "Kesim planı grubunun " + (index + 1) + ". kaydı");
       closed(
         rawGroup,
         ["groupId", "materialId", "thicknessMm", "sourcePartIds", "cutPlan", "stockSheetSource"],
@@ -121,10 +130,11 @@ function validateProjectSheetCutPlanFileResult(value: unknown): ProjectSheetCutP
 
       const groupId = identifier(rawGroup.groupId, "Kesim planı grup kimliği");
       const materialId = identifier(rawGroup.materialId, "Kesim planı grup malzeme kimliği");
-      if (!Array.isArray(rawGroup.sourcePartIds) || rawGroup.sourcePartIds.length === 0) {
+      const rawGroupPartIds = denseDataArray(rawGroup.sourcePartIds, groupId + " kaynak Part ID listesi");
+      if (rawGroupPartIds.length === 0) {
         throw createSafeValidationError(groupId + " grubu boş olmayan kaynak Part ID listesi taşımalıdır.");
       }
-      const groupPartIds = rawGroup.sourcePartIds.map((rawId, partIndex) =>
+      const groupPartIds = rawGroupPartIds.map((rawId, partIndex) =>
         identifier(rawId, groupId + " grubunun " + (partIndex + 1) + ". kaynak Part ID'si")
       );
       const stockSheetSource = rawGroup.stockSheetSource === undefined

@@ -6234,3 +6234,11 @@ Physical CNC/machine/workshop acceptance remains an operator/manufacturer valida
 1. Legacy fixture/korpus ve üretici ID uzunluk sözleşmesini envanterle; kaynak ve tarih bilgisini kaydet.
 2. Tüm identifier/provenance alanlarını kapsayan ortak allocation-bounded UTF-8 sayacı ve atomik parser/export kapısını tasarla.
 3. Tam sınır, +1 byte, v1/v2/v3 round-trip ve blocked/null regresyonlarını ekle.
+
+
+## DOM-336 — proje kesim planı kaynak listelerinde dense-array doğrulaması
+
+- **Teslimat:** Domain parser/serializer sınırında proje kaynak Part ID, grup ve grup kaynak Part ID listeleri artık her indeks için own data descriptor ister. Sparse (delikli) veya getter/accessor taşıyan listeler güvenli tanıyla blocked olur; getter çalıştırılmaz. Descriptor değerleri doğrulama öncesinde yeni dense listeye kopyalanır.
+- **Uyumluluk:** JSON dosyaları zaten dense array üretir; JSON v1/v2/v3 wire formatı ve geçerli dosya davranışı değişmez. Koruma doğrudan domain API çağrılarındaki bozuk in-memory nesneleri hedefler.
+- **Kabul/test:** sparse root ID, sparse group ID ve yan etki oluşturabilecek throwing getter regresyonları; blocked durumda JSON null ve tanı.
+- **Sonraki adım:** DOM-337 — diğer üretim domain dosya sınırlarında array descriptor/Proxy davranışını envanterle; yalnızca kanıtlanmış eksiklikleri testli düzelt.

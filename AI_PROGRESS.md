@@ -4396,3 +4396,15 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Otomatik kontroller:** Bu turda kod/test davranışı değişmedi; yeni test çalıştırılmadı. Exact-SHA CI/QA/Pages sonuçları commit sonrasında kontrol edilecek.
 - **Bilinen kısıt:** Gerçek legacy JSON v1/v2/v3 dosya korpusu veya yetkili üretici maksimum ID/provenance uzunluk sözleşmesi yok. Bu kanıt gelmeden byte tavanı belirlemek güvenli değil.
 - **Sonraki görev:** Kanıtı edinip tüm metadata alanları için ortak aggregate UTF-8 bütçesi ve parser/serializer tam-sınır/+1/legacy-round-trip/atomik-rejection testleri eklemek. UI ve specialist-owned dosyalara dokunulmadı.
+
+
+## 8 Aralık 2026 21:18 TRT — DOM-336 dense-array güvenlik dilimi
+
+- **Başlangıç HEAD:** `979ba5adacfae9a40e5927fb1b9bc0b3669a28c3` (dev/github-work). Önceki exact-SHA CI [#48117854687](https://github.com/Taylan789/MobilyaCAD/actions/runs/48117854687), QA [#48117854837](https://github.com/Taylan789/MobilyaCAD/actions/runs/48117854837) ve Pages [#48117854689](https://github.com/Taylan789/MobilyaCAD/actions/runs/48117854689) SUCCESS.
+- **Teslimat:** `projectSheetCutPlanFile.ts` proje kaynak ID, grup ve grup kaynak ID dizilerini own data descriptor üzerinden dense kopyaya dönüştürüyor; sparse/accessor öğeler güvenli şekilde reddediliyor ve getter çalıştırılmıyor.
+- **Regresyonlar:** `projectSheetCutPlanFile.test.mjs` root sparse ID, group sparse ID ve throwing getter senaryolarını ekliyor. JSON v1/v2/v3 wire formatı değişmedi.
+- **Değişen dosyalar:** `domain/production/projectSheetCutPlanFile.ts`, `domain/production/projectSheetCutPlanFile.test.mjs`, `AI_COORDINATION.md`, `PRODUCT_ROADMAP.md`, `AI_PROGRESS.md`.
+- **Doğrulama:** Bu commit için CI/QA/Pages henüz tetiklenmedi; başarılı olduğu iddia edilmiyor.
+- **Kısıtlar:** Gerçek legacy metadata ID uzunluk korpusu bulunmadığından DOM-335 byte budget hâlâ bloklu. CNC/makine/atölye doğrulaması yapılmadı; viewport p95/memory ölçülmedi.
+- **Sahiplik:** frontend/**, adapter/benchmark, başka ajan branch/PR'ları, workflow/secrets ve main değiştirilmedi.
+- **Sonraki görev:** DOM-337 — üretim domain API'lerinde array descriptor/Proxy sınırlarını denetle; yalnızca doğrulanabilir güvenlik açığı için küçük testli düzeltme yap.

@@ -209,6 +209,30 @@ test("eksik/çift grup, yinelenen Part ID ve kaynak kapsamı dışı kimlik kıs
   }), /seçili proje listesinde bulunmayan Part ID/);
 });
 
+test("DOM-336 proje kesim planı kaynak listelerindeki sparse ve accessor öğeleri atomik reddeder", () => {
+  const plan = makeCutPlan({ id: "part-a" });
+  const valid = { schemaVersion: 1, sourcePartIds: ["part-a"], groups: [group(plan)] };
+
+  const sparseProjectIds = [];
+  sparseProjectIds.length = 1;
+  assertBlocked(report({ ...valid, sourcePartIds: sparseProjectIds }), /boş veya erişimci/);
+
+  const sparseGroupIds = [];
+  sparseGroupIds.length = 1;
+  assertBlocked(report({
+    ...valid,
+    groups: [group(plan, { sourcePartIds: sparseGroupIds })]
+  }), /boş veya erişimci/);
+
+  const accessorIds = [];
+  Object.defineProperty(accessorIds, "0", {
+    enumerable: true,
+    get() { throw new Error("ID getter must not execute"); }
+  });
+  accessorIds.length = 1;
+  assertBlocked(report({ ...valid, sourcePartIds: accessorIds }), /boş veya erişimci/);
+});
+
 test("normalize malzeme/kalınlık grup kimliği zorunludur ve aynı grup iki kez verilemez", () => {
   const first = makeCutPlan({ id: "part-a", materialId: "mdf-18", thicknessMm: 18 });
   const second = makeCutPlan({ id: "part-b", materialId: "mdf-18", thicknessMm: 18 });
