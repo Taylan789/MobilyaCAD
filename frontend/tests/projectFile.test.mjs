@@ -275,3 +275,13 @@ test("JSON v1 legacy dosyası okunur ve v1 serialization sözleşmesi değişmez
   assert.equal(parsed.formatVersion, 1);
   assert.equal("envelopeMetadata" in parsed, false);
 });
+
+
+test("JSON v1 cannot silently discard a quoteRevisionHistory extension", () => {
+  const legacy = JSON.parse(serializeProjectFile(room, [], savedAt));
+  legacy.quoteRevisionHistory = { schemaVersion: 1, projectId: "legacy", revisions: [] };
+  assert.throws(
+    () => parseProjectFile(JSON.stringify(legacy)),
+    /JSON v1 quoteRevisionHistory alanını desteklemez/
+  );
+});
