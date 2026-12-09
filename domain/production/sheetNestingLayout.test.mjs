@@ -242,3 +242,61 @@ test("DOM-342 sparse ve accessor batch parça listelerini getter çalıştırmad
   blocked({ ...input, parts: accessorParts }, /Levha nesting batch parçaları boş veya erişimci/);
   assert.equal(getterRuns, 0);
 });
+
+test("DOM-382 zarf, levha, parça ve trim alanlarındaki accessor/sınıf/sembol girdilerini getter çalıştırmadan atomik reddeder", () => {
+  const input = batch();
+  let getterRuns = 0;
+  const withAccessor = (target, key, value) => {
+    const copy = { ...target };
+    Object.defineProperty(copy, key, {
+      enumerable: true,
+      get() { getterRuns += 1; return value; }
+    });
+    return copy;
+  };
+
+  blocked(withAccessor(input, "schemaVersion", 1), /own enumerable data property/);
+  blocked(withAccessor(input, "totalPieceCount", input.totalPieceCount), /own enumerable data property/);
+  blocked(withAccessor(input, "kerfMm", input.kerfMm), /own enumerable data property/);
+  blocked({ ...input, sheet: withAccessor(input.sheet, "widthMm", input.sheet.widthMm) }, /own enumerable data property/);
+  blocked({ ...input, parts: [withAccessor(input.parts[0], "quantity", 1)] }, /own enumerable data property/);
+  blocked(
+    { ...input, edgeTrimMm: withAccessor({ left: 0, right: 0, top: 0, bottom: 0 }, "left", 0) },
+    /own enumerable data property/
+  );
+  assert.equal(getterRuns, 0);
+
+  class Wrap {
+    constructor(value) { Object.assign(this, value); }
+  }
+  blocked(new Wrap({ ...input, sheet: new Wrap(input.sheet), parts: [new Wrap(input.parts[0])] }), /düz JSON nesnesi/);
+
+  const symbolInput = { ...input, sheet: { ...input.sheet } };
+  symbolInput.sheet[Symbol("extra")] = 1;
+  blocked(symbolInput, /yalnızca metin anahtarı/);
+
+  const extended = { ...input, parts: [...input.parts] };
+  extended.parts.extra = 1;
+  blocked(extended, /boş veya erişimci/);
+  class SubArray extends Array {}
+  blocked({ ...input, parts: SubArray.from(input.parts) }, /standart yoğun dizi/);
+
+  const secret = "gizli-proxy-ileti";
+  const throwingProxy = new Proxy({}, {
+    ownKeys() { throw new Error(secret); },
+    getOwnPropertyDescriptor() { throw new Error(secret); },
+    getPrototypeOf() { throw new Error(secret); }
+  });
+  const proxyReport = calculateSheetNestingLayout(throwingProxy);
+  assert.equal(proxyReport.status, "blocked");
+  assert.equal(proxyReport.result, null);
+  assert.ok(!proxyReport.diagnostics.join(" ").includes(secret));
+
+  const before = JSON.stringify(input);
+  const ready = calculateSheetNestingLayout(input);
+  assert.equal(ready.status, "ready");
+  assert.equal(ready.result?.sheet.widthMm, input.sheet.widthMm);
+  assert.equal(ready.result?.totalPieceCount, input.totalPieceCount);
+  assert.equal(ready.result?.sheets[0].placements[0].sourcePartId, "part-1");
+  assert.equal(JSON.stringify(input), before);
+});

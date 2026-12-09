@@ -182,7 +182,7 @@ test("opaque thrown Proxy values are not inspected by sheet nesting diagnostics"
 
   assert.equal(report.status, "blocked");
   assert.equal(report.result, null);
-  assert.deepEqual(report.diagnostics, ["Levha yerleşim girdisi güvenli biçimde doğrulanamadı."]);
+  assert.deepEqual(report.diagnostics, ["Levha yerleşim girdisi güvenli biçimde incelenemedi."]);
   assert.deepEqual(trapCalls, { getPrototypeOf: 0, get: 0, ownKeys: 0, getOwnPropertyDescriptor: 0 });
 });
 
@@ -202,4 +202,79 @@ test("DOM-341 sparse ve accessor parça listelerini getter çalıştırmadan ato
   accessorParts.length = 1;
   assertBlocked(createInput({ parts: accessorParts }), /boş veya erişimci/);
   assert.equal(getterRuns, 0);
+});
+
+test("DOM-382 zarf, levha ve parça alanlarındaki accessor/sınıf/sembol girdilerini getter çalıştırmadan atomik reddeder", () => {
+  let getterRuns = 0;
+  const withAccessor = (target, key, value) => {
+    Object.defineProperty(target, key, {
+      enumerable: true,
+      get() { getterRuns += 1; return value; }
+    });
+    return target;
+  };
+
+  const envelope = createInput();
+  withAccessor(envelope, "schemaVersion", 1);
+  assertBlocked(envelope, /own enumerable data property/);
+
+  const sheetAccessor = createInput();
+  withAccessor(sheetAccessor.sheet, "widthMm", 2800);
+  assertBlocked(sheetAccessor, /own enumerable data property/);
+
+  const partAccessor = createInput();
+  withAccessor(partAccessor.parts[0], "quantity", 2);
+  assertBlocked(partAccessor, /own enumerable data property/);
+
+  const kerfAccessor = createInput();
+  withAccessor(kerfAccessor, "kerfMm", 3.2);
+  assertBlocked(kerfAccessor, /own enumerable data property/);
+  assert.equal(getterRuns, 0);
+
+  class Wrap {
+    constructor(value) { Object.assign(this, value); }
+  }
+  const classInput = createInput();
+  assertBlocked(
+    new Wrap({ ...classInput, sheet: new Wrap(classInput.sheet), parts: [new Wrap(classInput.parts[0])] }),
+    /düz JSON nesnesi/
+  );
+
+  const symbolInput = createInput();
+  symbolInput.sheet[Symbol("extra")] = 1;
+  assertBlocked(symbolInput, /yalnızca metin anahtarı/);
+
+  const nonEnumerable = createInput();
+  const partCopy = { ...basePart };
+  delete partCopy.quantity;
+  Object.defineProperty(partCopy, "quantity", { enumerable: false, value: 2 });
+  nonEnumerable.parts = [partCopy];
+  assertBlocked(nonEnumerable, /own enumerable data property/);
+
+  const extended = createInput();
+  extended.parts.extra = 1;
+  assertBlocked(extended, /boş veya erişimci/);
+  class SubArray extends Array {}
+  assertBlocked({ ...createInput(), parts: SubArray.from([{ ...basePart }]) }, /standart yoğun dizi/);
+
+  const secret = "gizli-proxy-ileti";
+  const throwingProxy = new Proxy({}, {
+    ownKeys() { throw new Error(secret); },
+    getOwnPropertyDescriptor() { throw new Error(secret); },
+    getPrototypeOf() { throw new Error(secret); }
+  });
+  const proxyReport = validateSheetNestingInput(throwingProxy);
+  assert.equal(proxyReport.status, "blocked");
+  assert.equal(proxyReport.result, null);
+  assert.ok(!proxyReport.diagnostics.join(" ").includes(secret));
+
+  const valid = createInput({ part: { quantity: 3 } });
+  const before = JSON.stringify(valid);
+  const ready = validateSheetNestingInput(valid);
+  assert.equal(ready.status, "ready");
+  assert.equal(ready.result?.sheet.widthMm, 2800);
+  assert.equal(ready.result?.sheet.lengthMm, 2070);
+  assert.equal(ready.result?.parts[0].quantity, 3);
+  assert.equal(ready.result?.totalPieceCount, 3);
+  assert.equal(JSON.stringify(valid), before);
 });

@@ -54,25 +54,51 @@ export type SheetNestingInputReport =
 const MATERIAL_ID_PATTERN = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 const ALLOWED_ROTATIONS: readonly SheetNestingRotation[] = [0, 90];
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+const REQUEST_KEYS = new Set(["schemaVersion", "sheet", "kerfMm", "parts"]);
+const SHEET_KEYS = new Set(["materialId", "widthMm", "lengthMm", "thicknessMm", "grainDirection"]);
+const PART_KEYS = new Set([
+  "id", "materialId", "widthMm", "lengthMm", "thicknessMm",
+  "quantity", "grainDirection", "geometry"
+]);
+const MAX_SHEET_NESTING_PARTS = 100_000;
 
-function requireRecord(value: unknown, label: string): Record<string, unknown> {
-  if (!isRecord(value)) {
-    throw createSafeValidationError(label + " geçerli bir nesne olmalıdır.");
-  }
-  return value;
-}
-
-function rejectUnknownKeys(
-  value: Record<string, unknown>,
-  allowed: readonly string[],
-  label: string
-): void {
-  const unknownKey = Object.keys(value).find((key) => !allowed.includes(key));
-  if (unknownKey !== undefined) {
-    throw createSafeValidationError(label + " için desteklenmeyen alan: " + unknownKey + ".");
+function copyDataRecord(
+  value: unknown,
+  label: string,
+  allowedKeys: ReadonlySet<string>
+): Record<string, unknown> {
+  try {
+    if (typeof value !== "object" || value === null || Array.isArray(value)) {
+      throw createSafeValidationError(label + " geçerli bir nesne olmalıdır.");
+    }
+    const prototype = Object.getPrototypeOf(value);
+    if (prototype !== Object.prototype && prototype !== null) {
+      throw createSafeValidationError(label + " düz JSON nesnesi olmalıdır.");
+    }
+    const copy = Object.create(null) as Record<string, unknown>;
+    for (const key of Reflect.ownKeys(value)) {
+      if (typeof key !== "string") {
+        throw createSafeValidationError(label + " alanları yalnızca metin anahtarı içermelidir.");
+      }
+      if (!allowedKeys.has(key)) {
+        throw createSafeValidationError(label + " için desteklenmeyen alan: " + key + ".");
+      }
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
+        throw createSafeValidationError(label + " alanları own enumerable data property olmalıdır.");
+      }
+      Object.defineProperty(copy, key, {
+        value: descriptor.value,
+        enumerable: true,
+        configurable: true,
+        writable: true
+      });
+    }
+    return copy;
+  } catch (error) {
+    const message = safeThrownMessage(error, "");
+    if (message !== "") throw createSafeValidationError(message);
+    throw createSafeValidationError(label + " güvenli biçimde incelenemedi.");
   }
 }
 
@@ -118,16 +144,47 @@ function normalizeMm(value: unknown, label: string, allowZero: boolean): number 
 }
 
 function denseDataArray(value: unknown, label: string): unknown[] {
-  if (!Array.isArray(value)) throw createSafeValidationError(label + " bir liste olmalıdır.");
-  const items: unknown[] = [];
-  for (let index = 0; index < value.length; index += 1) {
-    const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
-    if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, "value")) {
+  try {
+    if (!Array.isArray(value)) throw createSafeValidationError(label + " bir liste olmalıdır.");
+    if (Object.getPrototypeOf(value) !== Array.prototype) {
+      throw createSafeValidationError(label + " standart yoğun dizi olmalıdır.");
+    }
+    const lengthDescriptor = Object.getOwnPropertyDescriptor(value, "length");
+    const length = lengthDescriptor && "value" in lengthDescriptor ? lengthDescriptor.value : undefined;
+    if (typeof length !== "number" || !Number.isSafeInteger(length) || length < 0) {
       throw createSafeValidationError(label + " boş veya erişimci içeren öğe taşıyamaz.");
     }
-    items.push(descriptor.value);
+    if (length > MAX_SHEET_NESTING_PARTS) {
+      throw createSafeValidationError(label + " liste olmalı ve " + MAX_SHEET_NESTING_PARTS + " satırı aşmamalıdır.");
+    }
+    const arrayKeys = Reflect.ownKeys(value);
+    if (arrayKeys.length !== length + 1) {
+      throw createSafeValidationError(label + " boş veya erişimci içeren öğe taşıyamaz.");
+    }
+    for (const key of arrayKeys) {
+      if (key === "length") continue;
+      if (
+        typeof key !== "string" ||
+        !/^(0|[1-9]\d*)$/.test(key) ||
+        Number(key) >= length
+      ) {
+        throw createSafeValidationError(label + " boş veya erişimci içeren öğe taşıyamaz.");
+      }
+    }
+    const items: unknown[] = [];
+    for (let index = 0; index < length; index += 1) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+      if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
+        throw createSafeValidationError(label + " boş veya erişimci içeren öğe taşıyamaz.");
+      }
+      items.push(descriptor.value);
+    }
+    return items;
+  } catch (error) {
+    const message = safeThrownMessage(error, "");
+    if (message !== "") throw createSafeValidationError(message);
+    throw createSafeValidationError(label + " güvenli biçimde incelenemedi.");
   }
-  return items;
 }
 
 function readGrainDirection(value: unknown, label: string): SheetGrainDirection {
@@ -171,23 +228,13 @@ function fitsSheetEnvelope(
  */
 export function validateSheetNestingInput(value: unknown): SheetNestingInputReport {
   try {
-    const request = requireRecord(value, "Levha yerleşim girdisi");
-    rejectUnknownKeys(
-      request,
-      ["schemaVersion", "sheet", "kerfMm", "parts"],
-      "Levha yerleşim girdisi"
-    );
+    const request = copyDataRecord(value, "Levha yerleşim girdisi", REQUEST_KEYS);
 
     if (request.schemaVersion !== 1) {
       throw createSafeValidationError("Desteklenmeyen levha yerleşim girdisi şema sürümü.");
     }
 
-    const rawSheet = requireRecord(request.sheet, "Levha");
-    rejectUnknownKeys(
-      rawSheet,
-      ["materialId", "widthMm", "lengthMm", "thicknessMm", "grainDirection"],
-      "Levha"
-    );
+    const rawSheet = copyDataRecord(request.sheet, "Levha", SHEET_KEYS);
 
     const sheet: SheetNestingSheet = {
       materialId: requireMaterialId(rawSheet.materialId, "Levha malzeme kimliği"),
@@ -205,15 +252,7 @@ export function validateSheetNestingInput(value: unknown): SheetNestingInputRepo
 
     const parts: SheetNestingNormalizedPart[] = rawParts.map((rawPart, index) => {
       const label = "Levha yerleşim parçasının " + (index + 1) + ". kaydı";
-      const part = requireRecord(rawPart, label);
-      rejectUnknownKeys(
-        part,
-        [
-          "id", "materialId", "widthMm", "lengthMm", "thicknessMm",
-          "quantity", "grainDirection", "geometry"
-        ],
-        "Levha yerleşim parçası"
-      );
+      const part = copyDataRecord(rawPart, label, PART_KEYS);
 
       const id = requireIdentifier(part.id, "Levha yerleşim parçası kimliği");
       if (seenIds.has(id)) {

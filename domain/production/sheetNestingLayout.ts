@@ -1,6 +1,6 @@
 import type { SheetNestingBatchResult, SheetNestingRotation } from "./sheetNestingInput.ts";
 import { validateSheetNestingInput } from "./sheetNestingInput.ts";
-import { createSafeValidationError } from "./safeThrownMessage.ts";
+import { createSafeValidationError, safeThrownMessage } from "./safeThrownMessage.ts";
 
 export const MAX_SHEET_NESTING_LAYOUT_PIECES = 50_000;
 export interface SheetNestingEdgeTrimMm {
@@ -36,24 +36,60 @@ type ExistingCandidate = Oriented & {
 };
 type NewRowCandidate = Oriented & { sheetIndex: number; yMm: number; horizontalSlackMm: number };
 
-function isRecord(value: unknown): value is Rec {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-function requireRecord(value: unknown, label: string): Rec {
-  if (!isRecord(value)) throw new Error(label + " geçerli bir nesne olmalıdır.");
-  return value;
-}
-function rejectUnknown(value: Rec, allowed: readonly string[], label: string): void {
-  const key = Object.keys(value).find((candidate) => !allowed.includes(candidate));
-  if (key !== undefined) throw new Error(label + " için desteklenmeyen alan: " + key + ".");
-}
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+const INPUT_KEYS = new Set([
+  "schemaVersion", "sheet", "kerfMm", "parts", "totalPieceCount", "edgeTrimMm"
+]);
+const SHEET_KEYS = new Set(["materialId", "widthMm", "lengthMm", "thicknessMm", "grainDirection"]);
+const PART_KEYS = new Set([
+  "id", "materialId", "widthMm", "lengthMm", "thicknessMm", "quantity",
+  "grainDirection", "geometry", "allowedRotationsDeg"
+]);
+const TRIM_KEYS = new Set(["left", "right", "top", "bottom"]);
+const MAX_SHEET_NESTING_BATCH_PARTS = 100_000;
+
+function copyDataRecord(
+  value: unknown,
+  label: string,
+  allowedKeys: ReadonlySet<string>
+): Rec {
+  try {
+    if (typeof value !== "object" || value === null || Array.isArray(value)) {
+      throw createSafeValidationError(label + " geçerli bir nesne olmalıdır.");
+    }
+    const prototype = Object.getPrototypeOf(value);
+    if (prototype !== Object.prototype && prototype !== null) {
+      throw createSafeValidationError(label + " düz JSON nesnesi olmalıdır.");
+    }
+    const copy = Object.create(null) as Rec;
+    for (const key of Reflect.ownKeys(value)) {
+      if (typeof key !== "string") {
+        throw createSafeValidationError(label + " alanları yalnızca metin anahtarı içermelidir.");
+      }
+      if (!allowedKeys.has(key)) {
+        throw createSafeValidationError(label + " için desteklenmeyen alan: " + key + ".");
+      }
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
+        throw createSafeValidationError(label + " alanları own enumerable data property olmalıdır.");
+      }
+      Object.defineProperty(copy, key, {
+        value: descriptor.value,
+        enumerable: true,
+        configurable: true,
+        writable: true
+      });
+    }
+    return copy;
+  } catch (error) {
+    const message = safeThrownMessage(error, "");
+    if (message !== "") throw createSafeValidationError(message);
+    throw createSafeValidationError(label + " güvenli biçimde incelenemedi.");
+  }
 }
 function roundMm(value: number, label: string): number {
   const scaled = value * 10;
   if (!Number.isFinite(value) || !Number.isFinite(scaled)) {
-    throw new Error(label + " sonlu 0.1 mm koordinat aralığını aşıyor.");
+    throw createSafeValidationError(label + " sonlu 0.1 mm koordinat aralığını aşıyor.");
   }
   return Math.round(scaled + Number.EPSILON * 10) / 10;
 }
@@ -69,37 +105,67 @@ function orient(part: Part, rotationDeg: SheetNestingRotation): Oriented {
   };
 }
 function denseDataArray(value: unknown, label: string): unknown[] {
-  if (!Array.isArray(value)) throw createSafeValidationError(label + " bir liste olmalıdır.");
-  const items: unknown[] = [];
-  for (let index = 0; index < value.length; index += 1) {
-    const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
-    if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, "value")) {
+  try {
+    if (!Array.isArray(value)) throw createSafeValidationError(label + " bir liste olmalıdır.");
+    if (Object.getPrototypeOf(value) !== Array.prototype) {
+      throw createSafeValidationError(label + " standart yoğun dizi olmalıdır.");
+    }
+    const lengthDescriptor = Object.getOwnPropertyDescriptor(value, "length");
+    const length = lengthDescriptor && "value" in lengthDescriptor ? lengthDescriptor.value : undefined;
+    if (typeof length !== "number" || !Number.isSafeInteger(length) || length < 0) {
       throw createSafeValidationError(label + " boş veya erişimci içeren öğe taşıyamaz.");
     }
-    items.push(descriptor.value);
+    if (length > MAX_SHEET_NESTING_BATCH_PARTS) {
+      throw createSafeValidationError(label + " liste olmalı ve " + MAX_SHEET_NESTING_BATCH_PARTS + " satırı aşmamalıdır.");
+    }
+    const arrayKeys = Reflect.ownKeys(value);
+    if (arrayKeys.length !== length + 1) {
+      throw createSafeValidationError(label + " boş veya erişimci içeren öğe taşıyamaz.");
+    }
+    for (const key of arrayKeys) {
+      if (key === "length") continue;
+      if (
+        typeof key !== "string" ||
+        !/^(0|[1-9]\d*)$/.test(key) ||
+        Number(key) >= length
+      ) {
+        throw createSafeValidationError(label + " boş veya erişimci içeren öğe taşıyamaz.");
+      }
+    }
+    const items: unknown[] = [];
+    for (let index = 0; index < length; index += 1) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+      if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
+        throw createSafeValidationError(label + " boş veya erişimci içeren öğe taşıyamaz.");
+      }
+      items.push(descriptor.value);
+    }
+    return items;
+  } catch (error) {
+    const message = safeThrownMessage(error, "");
+    if (message !== "") throw createSafeValidationError(message);
+    throw createSafeValidationError(label + " güvenli biçimde incelenemedi.");
   }
-  return items;
 }
 function normalizeEdgeTrimMm(
   value: unknown,
   sheet: SheetNestingBatchResult["sheet"]
 ): SheetNestingEdgeTrimMm {
-  const trim = requireRecord(value, "Levha kenar trim payı");
-  rejectUnknown(trim, ["left", "right", "top", "bottom"], "Levha kenar trim payı");
+  const trim = copyDataRecord(value, "Levha kenar trim payı", TRIM_KEYS);
   const read = (candidate: unknown, label: string): number => {
     if (typeof candidate !== "number" || !Number.isFinite(candidate) || candidate < 0) {
-      throw new Error(label + " sıfır veya pozitif ve sonlu bir mm değeri olmalıdır.");
+      throw createSafeValidationError(label + " sıfır veya pozitif ve sonlu bir mm değeri olmalıdır.");
     }
     const scaled = candidate * 10;
     if (!Number.isFinite(scaled) || Math.abs(scaled) > Number.MAX_SAFE_INTEGER) {
-      throw new Error(label + " güvenli 0.1 mm hassasiyet aralığını aşıyor.");
+      throw createSafeValidationError(label + " güvenli 0.1 mm hassasiyet aralığını aşıyor.");
     }
     if (!Number.isInteger(scaled)) {
-      throw new Error(label + " 0.1 mm hassasiyetinde normalize edilmiş olmalıdır.");
+      throw createSafeValidationError(label + " 0.1 mm hassasiyetinde normalize edilmiş olmalıdır.");
     }
     const normalized = Math.round(scaled + Number.EPSILON * 10) / 10;
     if (normalized !== candidate) {
-      throw new Error(label + " 0.1 mm hassasiyetinde normalize edilmiş olmalıdır.");
+      throw createSafeValidationError(label + " 0.1 mm hassasiyetinde normalize edilmiş olmalıdır.");
     }
     return normalized === 0 ? 0 : normalized;
   };
@@ -110,10 +176,10 @@ function normalizeEdgeTrimMm(
   const horizontalTicks = left * 10 + right * 10;
   const verticalTicks = top * 10 + bottom * 10;
   if (!Number.isSafeInteger(horizontalTicks) || horizontalTicks >= sheet.widthMm * 10) {
-    throw new Error("Sol/sağ trim payları levhada pozitif kullanılabilir genişlik bırakmalıdır.");
+    throw createSafeValidationError("Sol/sağ trim payları levhada pozitif kullanılabilir genişlik bırakmalıdır.");
   }
   if (!Number.isSafeInteger(verticalTicks) || verticalTicks >= sheet.lengthMm * 10) {
-    throw new Error("Üst/alt trim payları levhada pozitif kullanılabilir uzunluk bırakmalıdır.");
+    throw createSafeValidationError("Üst/alt trim payları levhada pozitif kullanılabilir uzunluk bırakmalıdır.");
   }
   return { left, right, top, bottom };
 }
@@ -121,18 +187,11 @@ function normalizeLayoutInput(value: unknown): {
   batch: SheetNestingBatchResult;
   edgeTrimMm?: SheetNestingEdgeTrimMm;
 } {
-  const input = requireRecord(value, "Levha nesting batch sonucu");
-  rejectUnknown(input, [
-    "schemaVersion", "sheet", "kerfMm", "parts", "totalPieceCount", "edgeTrimMm"
-  ], "Levha nesting batch sonucu");
-  if (input.schemaVersion !== 1) throw new Error("Desteklenmeyen levha nesting batch şema sürümü.");
+  const input = copyDataRecord(value, "Levha nesting batch sonucu", INPUT_KEYS);
+  if (input.schemaVersion !== 1) throw createSafeValidationError("Desteklenmeyen levha nesting batch şema sürümü.");
   const rawParts = denseDataArray(input.parts, "Levha nesting batch parçaları");
   const parts = rawParts.map((raw, index) => {
-    const part = requireRecord(raw, "Levha nesting batch parçasının " + (index + 1) + ". kaydı");
-    rejectUnknown(part, [
-      "id", "materialId", "widthMm", "lengthMm", "thicknessMm", "quantity",
-      "grainDirection", "geometry", "allowedRotationsDeg"
-    ], "Levha nesting batch parçası");
+    const part = copyDataRecord(raw, "Levha nesting batch parçasının " + (index + 1) + ". kaydı", PART_KEYS);
     // Recompute derived rotations instead of trusting caller-provided data.
     return {
       id: part.id, materialId: part.materialId, widthMm: part.widthMm,
@@ -141,15 +200,15 @@ function normalizeLayoutInput(value: unknown): {
     };
   });
   const validated = validateSheetNestingInput({
-    schemaVersion: 1, sheet: input.sheet, kerfMm: input.kerfMm, parts
+    schemaVersion: 1, sheet: copyDataRecord(input.sheet, "Levha", SHEET_KEYS), kerfMm: input.kerfMm, parts
   });
   if (validated.status === "blocked" || validated.result === null) {
-    throw new Error(validated.diagnostics.join(" "));
+    throw createSafeValidationError(validated.diagnostics.join(" "));
   }
   if (typeof input.totalPieceCount !== "number" ||
       !Number.isSafeInteger(input.totalPieceCount) ||
       input.totalPieceCount !== validated.result.totalPieceCount) {
-    throw new Error("Levha nesting batch toplam parça adedi içerikle eşleşmiyor.");
+    throw createSafeValidationError("Levha nesting batch toplam parça adedi içerikle eşleşmiyor.");
   }
   const edgeTrimMm = input.edgeTrimMm === undefined
     ? undefined
@@ -193,10 +252,10 @@ export function calculateSheetNestingLayout(value: unknown): SheetNestingLayoutR
     const usableWidthMm = roundMm(usableRightMm - trim.left, "Net levha genişliği");
     const usableLengthMm = roundMm(usableBottomMm - trim.top, "Net levha uzunluğu");
     if (usableWidthMm <= 0 || usableLengthMm <= 0) {
-      throw new Error("Trim payları levhada pozitif kullanılabilir alan bırakmalıdır.");
+      throw createSafeValidationError("Trim payları levhada pozitif kullanılabilir alan bırakmalıdır.");
     }
     if (batch.totalPieceCount > MAX_SHEET_NESTING_LAYOUT_PIECES) {
-      throw new Error("Yerleşim tek seferde en fazla " + MAX_SHEET_NESTING_LAYOUT_PIECES + " fiziksel parçayı destekler.");
+      throw createSafeValidationError("Yerleşim tek seferde en fazla " + MAX_SHEET_NESTING_LAYOUT_PIECES + " fiziksel parçayı destekler.");
     }
     const pieces: Piece[] = [];
     for (const part of batch.parts) {
@@ -226,11 +285,11 @@ export function calculateSheetNestingLayout(value: unknown): SheetNestingLayoutR
       if (existing.length > 0) {
         existing.sort(compareExisting);
         const candidate = existing[0];
-        if (!candidate) throw new Error("Yerleşim sıra adayı kayboldu.");
+        if (!candidate) throw createSafeValidationError("Yerleşim sıra adayı kayboldu.");
         const target = sheets[candidate.sheetIndex - 1];
-        if (!target) throw new Error("Yerleşim levhası bulunamadı.");
+        if (!target) throw createSafeValidationError("Yerleşim levhası bulunamadı.");
         const row = target.rows[candidate.rowIndex];
-        if (!row) throw new Error("Yerleşim sırası bulunamadı.");
+        if (!row) throw createSafeValidationError("Yerleşim sırası bulunamadı.");
         row.usedWidthMm = candidate.endXmm;
         target.placements.push(placement(piece, candidate, candidate.xMm, row.yMm));
         target.pieceCount += 1;
@@ -256,9 +315,9 @@ export function calculateSheetNestingLayout(value: unknown): SheetNestingLayoutR
       if (newRows.length > 0) {
         newRows.sort(compareNewRow);
         const candidate = newRows[0];
-        if (!candidate) throw new Error("Yeni yerleşim sırası adayı kayboldu.");
+        if (!candidate) throw createSafeValidationError("Yeni yerleşim sırası adayı kayboldu.");
         const target = sheets[candidate.sheetIndex - 1];
-        if (!target) throw new Error("Yeni yerleşim levhası bulunamadı.");
+        if (!target) throw createSafeValidationError("Yeni yerleşim levhası bulunamadı.");
         target.rows.push({
           yMm: candidate.yMm,
           heightMm: candidate.lengthMm,
@@ -278,7 +337,7 @@ export function calculateSheetNestingLayout(value: unknown): SheetNestingLayoutR
           asc(a.rotationDeg, b.rotationDeg)
         );
       const first = orientations[0];
-      if (!first) throw new Error(piece.part.id + " parçası damar yönüne izin verilen dönüşlerde levha sınırlarına sığmıyor.");
+      if (!first) throw createSafeValidationError(piece.part.id + " parçası damar yönüne izin verilen dönüşlerde levha sınırlarına sığmıyor.");
       sheets.push({
         index: sheets.length + 1,
         rows: [{
@@ -291,7 +350,7 @@ export function calculateSheetNestingLayout(value: unknown): SheetNestingLayoutR
     }
 
     const placed = sheets.reduce((sum, sheet) => sum + sheet.pieceCount, 0);
-    if (placed !== batch.totalPieceCount) throw new Error("Yerleşim tüm fiziksel parçaları kayıpsız yerleştiremedi.");
+    if (placed !== batch.totalPieceCount) throw createSafeValidationError("Yerleşim tüm fiziksel parçaları kayıpsız yerleştiremedi.");
     const result: SheetNestingLayoutResult = {
       schemaVersion: 1, strategy: "deterministic-shelf-v1", sheet: { ...batch.sheet },
       kerfMm: batch.kerfMm,
@@ -303,6 +362,6 @@ export function calculateSheetNestingLayout(value: unknown): SheetNestingLayoutR
     };
     return { schemaVersion: 1, status: placed === 0 ? "empty" : "ready", result, diagnostics: [] };
   } catch (error) {
-    return { schemaVersion: 1, status: "blocked", result: null, diagnostics: [errorMessage(error)] };
+    return { schemaVersion: 1, status: "blocked", result: null, diagnostics: [safeThrownMessage(error, "Levha nesting yerleşimi güvenli biçimde hesaplanamadı.")] };
   }
 }
