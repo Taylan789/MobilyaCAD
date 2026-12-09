@@ -357,3 +357,129 @@ testFn("DOM-359 roll-cost CSV rejects sparse/accessor line-source, cost-line and
   assert.equal(exported.status, "ready");
   assert.deepEqual(parse(exported.csv).summary, source);
 });
+
+testFn("DOM-378 roll-cost CSV rejects accessor record fields, Proxy/class/symbol records and extended lists without executing getters or leaking trap messages", () => {
+  const accessorStatus = readySummary();
+  let statusGetterRuns = 0;
+  Object.defineProperty(accessorStatus, "status", {
+    enumerable: true,
+    get() {
+      statusGetterRuns += 1;
+      return "ready";
+    }
+  });
+  const accessorStatusResult = serialize(accessorStatus);
+  assert.equal(accessorStatusResult.status, "blocked");
+  assert.equal(accessorStatusResult.csv, null);
+  assert.equal(statusGetterRuns, 0);
+
+  const accessorRollCount = readySummary();
+  let rollCountGetterRuns = 0;
+  Object.defineProperty(accessorRollCount.lineSources[0], "rollCount", {
+    enumerable: true,
+    get() {
+      rollCountGetterRuns += 1;
+      return 2;
+    }
+  });
+  assert.equal(serialize(accessorRollCount).status, "blocked");
+  assert.equal(rollCountGetterRuns, 0);
+
+  const accessorQuantity = readySummary();
+  let quantityGetterRuns = 0;
+  Object.defineProperty(accessorQuantity.costSummary.lines[0], "quantity", {
+    enumerable: true,
+    get() {
+      quantityGetterRuns += 1;
+      return 2;
+    }
+  });
+  assert.equal(serialize(accessorQuantity).status, "blocked");
+  assert.equal(quantityGetterRuns, 0);
+
+  const accessorCategoryTotal = readySummary();
+  let categoryGetterRuns = 0;
+  const grandTotal = accessorCategoryTotal.costSummary.grandTotalMinor;
+  Object.defineProperty(accessorCategoryTotal.costSummary.categoryTotalsMinor, "material", {
+    enumerable: true,
+    get() {
+      categoryGetterRuns += 1;
+      return grandTotal;
+    }
+  });
+  assert.equal(serialize(accessorCategoryTotal).status, "blocked");
+  assert.equal(categoryGetterRuns, 0);
+
+  const accessorDiagnostics = readySummary({ status: "blocked" });
+  let diagnosticsGetterRuns = 0;
+  Object.defineProperty(accessorDiagnostics, "diagnostics", {
+    enumerable: true,
+    get() {
+      diagnosticsGetterRuns += 1;
+      return ["blocked-diag"];
+    }
+  });
+  const accessorDiagnosticsResult = serialize(accessorDiagnostics);
+  assert.equal(accessorDiagnosticsResult.status, "blocked");
+  assert.equal(diagnosticsGetterRuns, 0);
+  assert.doesNotMatch(accessorDiagnosticsResult.diagnostics.join("; "), /blocked-diag/);
+
+  const secret = "SECRET-TRAP-MSG-378";
+  const throwingProxy = new Proxy(readySummary(), {
+    get() {
+      throw new Error(secret);
+    },
+    ownKeys() {
+      throw new Error(secret);
+    },
+    getOwnPropertyDescriptor() {
+      throw new Error(secret);
+    }
+  });
+  const proxyResult = serialize(throwingProxy);
+  assert.equal(proxyResult.status, "blocked");
+  assert.equal(proxyResult.csv, null);
+  assert.doesNotMatch(proxyResult.diagnostics.join("; "), /SECRET-TRAP-MSG-378/);
+  assert.doesNotMatch(proxyResult.diagnostics.join("; "), /Cannot read properties/);
+
+  const extendedSources = readySummary();
+  const extendedLineSources = [...extendedSources.lineSources];
+  extendedLineSources.extra = 1;
+  extendedSources.lineSources = extendedLineSources;
+  assert.equal(serialize(extendedSources).status, "blocked");
+
+  class SubclassArray extends Array {}
+  const subclassSources = readySummary();
+  subclassSources.lineSources = SubclassArray.from(subclassSources.lineSources);
+  assert.equal(serialize(subclassSources).status, "blocked");
+
+  class SummaryRecord {}
+  const classInstance = new SummaryRecord();
+  Object.assign(classInstance, readySummary());
+  assert.equal(serialize(classInstance).status, "blocked");
+
+  const symbolKeyed = readySummary();
+  symbolKeyed[Symbol("extra")] = 1;
+  assert.equal(serialize(symbolKeyed).status, "blocked");
+
+  const nonEnumerable = readySummary();
+  Object.defineProperty(nonEnumerable, "currencyCode", {
+    enumerable: false,
+    value: "TRY"
+  });
+  assert.equal(serialize(nonEnumerable).status, "blocked");
+
+  // Dense valid input still round-trips with mm lengths, roll quantities, totals and provenance unchanged.
+  const source = readySummary();
+  const before = JSON.parse(JSON.stringify(source));
+  const exported = serialize(source);
+  assert.equal(exported.status, "ready");
+  assert.deepEqual(source, before);
+  const parsed = parse(exported.csv);
+  assert.deepEqual(parsed.summary, source);
+  assert.equal(parsed.summary.lineSources[0].rollCount, 2);
+  assert.equal(parsed.summary.lineSources[0].rollLengthMm, 500);
+  assert.equal(parsed.summary.lineSources[0].purchasedLengthMm, 1000);
+  assert.equal(parsed.summary.costSummary.grandTotalMinor, 62000);
+  assert.deepEqual(parsed.summary.lineSources[0].partIds, ["part-a", "part-z"]);
+});
