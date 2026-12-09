@@ -73,6 +73,7 @@ import { ScrollArea } from "./components/ui/scroll-area";
 import { MobilyaCadLogo } from "./components/brand/MobilyaCadLogo";
 import "./components/workspace/KeyboardShortcuts.css";
 import "./styles/workbench.css";
+import "./styles/ui-viewport-reference-frame-001.css";
 import "./styles/workspace-viewport-fit.css";
 import "./styles/ui-inspector-layout-001.css";
 import "./styles/cad-graphite-workspace-001.css";
