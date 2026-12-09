@@ -445,25 +445,28 @@ test("DOM-236 single-plan serializer and area summary never inspect opaque throw
     ownKeys() { throw opaqueThrown; }
   });
 
+  // DOM-369: hostile envelopes now stop at the descriptor-safe copy boundary and
+  // surface its registered label diagnostic; the opaque thrown value is still
+  // never reflected (trapCalls assertion below remains zero).
   const created = createSheetCutPlan(hostileInput());
   assert.equal(created.status, "blocked");
   assert.equal(created.result, null);
   assert.deepEqual(created.diagnostics, [
-    "Kesim planı güvenli biçimde doğrulanamadı."
+    "Makine bağımsız kesim planı isteği güvenli biçimde incelenemedi."
   ]);
 
   const serialized = serializeSheetCutPlanJson(hostileInput());
   assert.equal(serialized.status, "blocked");
   assert.equal(serialized.json, null);
   assert.deepEqual(serialized.diagnostics, [
-    "Kesim planı JSON serileştirmesi güvenli biçimde tamamlanamadı."
+    "Kesim planı raporu güvenli biçimde incelenemedi."
   ]);
 
   const summary = calculateSheetCutPlanAreaSummary(hostileInput());
   assert.equal(summary.status, "blocked");
   assert.equal(summary.result, null);
   assert.deepEqual(summary.diagnostics, [
-    "Kesim planı alan özeti güvenli biçimde hesaplanamadı."
+    "Kesim planı alan özeti girdisi güvenli biçimde incelenemedi."
   ]);
   assert.deepEqual(trapCalls, {
     getPrototypeOf: 0,
@@ -526,5 +529,109 @@ test("DOM-343 sparse ve accessor kesim planı dizi girdilerini getter çalışt�
     { schemaVersion: 1, batch: input, layout: { schemaVersion: 1, status: "blocked", result: null, diagnostics: accessorArray("blocked", counter) } },
     /Yerleşim raporu tanıları boş veya erişimci/
   );
+  assert.equal(counter.runs, 0);
+});
+
+test("DOM-369 sparse ve accessor kesim planı kayıt alanlarını getter çalıştırmadan atomik reddeder", () => {
+  const input = batch();
+  const layout = calculateSheetNestingLayout(input);
+  const ready = makePlan(input, layout);
+  assert.equal(ready.status, "ready");
+  assert.equal(ready.result.totalPieceCount, 2);
+
+  const counter = { runs: 0 };
+  const accessorRecord = (base, field) => {
+    const copy = { ...base };
+    Object.defineProperty(copy, field, {
+      enumerable: true,
+      get() { counter.runs += 1; return base[field]; }
+    });
+    return copy;
+  };
+  const layoutWith = (mutate) => {
+    const copy = structuredClone(layout);
+    mutate(copy);
+    return copy;
+  };
+
+  // Request envelope and batch record fields.
+  blocked(
+    accessorRecord({ schemaVersion: 1, batch: input, layout }, "schemaVersion"),
+    /own enumerable data property olmalıdır/
+  );
+  blocked(
+    { schemaVersion: 1, batch: accessorRecord(input, "sheet"), layout },
+    /own enumerable data property olmalıdır/
+  );
+  blocked(
+    { schemaVersion: 1, batch: { ...input, parts: [accessorRecord(input.parts[0], "quantity")] }, layout },
+    /own enumerable data property olmalıdır/
+  );
+  blocked(
+    { schemaVersion: 1, batch: { ...input, sheet: accessorRecord(input.sheet, "widthMm") }, layout },
+    /own enumerable data property olmalıdır/
+  );
+
+  // Layout report, result, stock sheet, sheet and placement record fields.
+  blocked(
+    { schemaVersion: 1, batch: input, layout: accessorRecord(layout, "status") },
+    /own enumerable data property olmalıdır/
+  );
+  blocked(
+    { schemaVersion: 1, batch: input, layout: layoutWith((copy) => { copy.result.sheet = accessorRecord(copy.result.sheet, "thicknessMm"); }) },
+    /own enumerable data property olmalıdır/
+  );
+  blocked(
+    { schemaVersion: 1, batch: input, layout: layoutWith((copy) => { copy.result.sheets[0] = accessorRecord(copy.result.sheets[0], "index"); }) },
+    /own enumerable data property olmalıdır/
+  );
+  blocked(
+    { schemaVersion: 1, batch: input, layout: layoutWith((copy) => { copy.result.sheets[0].placements[0] = accessorRecord(copy.result.sheets[0].placements[0], "xMm"); }) },
+    /own enumerable data property olmalıdır/
+  );
+  const trimmed = layoutWith((copy) => { copy.result.edgeTrimMm = { left: 10, right: 10, top: 5, bottom: 5 }; });
+  blocked(
+    { schemaVersion: 1, batch: input, layout: layoutWith((copy) => {
+      copy.result.edgeTrimMm = accessorRecord({ left: 10, right: 10, top: 5, bottom: 5 }, "left");
+    }) },
+    /own enumerable data property olmalıdır/
+  );
+  assert.equal(trimmed.result.sheets.length, 1);
+
+  // Class-instance envelopes, extended/subclass arrays and symbol keys.
+  class RequestEnvelope { constructor(value) { Object.assign(this, value); } }
+  blocked(new RequestEnvelope({ schemaVersion: 1, batch: input, layout }), /düz JSON nesnesi olmalıdır/);
+  const extendedPlacements = [...layout.result.sheets[0].placements];
+  extendedPlacements.extra = "x";
+  blocked(
+    { schemaVersion: 1, batch: input, layout: layoutWith((copy) => { copy.result.sheets[0].placements = extendedPlacements; }) },
+    /boş veya erişimci/
+  );
+  class PlacementList extends Array {}
+  const subclassPlacements = PlacementList.from(layout.result.sheets[0].placements);
+  blocked(
+    { schemaVersion: 1, batch: input, layout: layoutWith((copy) => { copy.result.sheets[0].placements = subclassPlacements; }) },
+    /standart yoğun dizi olmalıdır/
+  );
+  const symbolKeyed = { schemaVersion: 1, batch: input, layout };
+  symbolKeyed[Symbol("extra")] = true;
+  blocked(symbolKeyed, /yalnızca metin anahtarı içermelidir/);
+  assert.equal(counter.runs, 0);
+
+  // Serializer revalidation and area-summary envelopes share the same boundary.
+  const serialized = serializeSheetCutPlanJson({
+    ...ready,
+    result: { ...ready.result, sourceParts: [accessorRecord(ready.result.sourceParts[0], "quantity")] }
+  });
+  assert.equal(serialized.status, "blocked");
+  assert.equal(serialized.json, null);
+  assert.match(serialized.diagnostics.join(" "), /own enumerable data property olmalıdır/);
+
+  const summarized = calculateSheetCutPlanAreaSummary(
+    accessorRecord({ schemaVersion: 1, status: "ready", result: ready.result, diagnostics: [] }, "status")
+  );
+  assert.equal(summarized.status, "blocked");
+  assert.equal(summarized.result, null);
+  assert.match(summarized.diagnostics.join(" "), /own enumerable data property olmalıdır/);
   assert.equal(counter.runs, 0);
 });
