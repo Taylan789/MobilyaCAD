@@ -13,6 +13,7 @@ import {
   calculateProjectQuoteRevisionSourceIntegrityAudit,
   compareProjectQuoteRevisionSourceMaps,
   createProjectQuoteRevision,
+  getProjectQuoteRevisionAppendCapacityBlocker,
   PROJECT_QUOTE_REVISION_HISTORY_MAX_REVISIONS,
   validateProjectQuoteRevisionHistory
 } from "./projectQuoteRevision.ts";
@@ -8017,4 +8018,66 @@ test("yield-priced quote assumptions survive immutable revision validation and r
   const rejectedQuantity = createProjectQuoteRevision(createFirstRevision({ pricingSnapshot: tamperedQuantity }));
   assert.equal(rejectedQuantity.status, "blocked");
   assert.match(rejectedQuantity.diagnostics.join(" "), /adedi|adet|quantity|miktar/i);
+});
+
+test("DOM-394: fırlatan ve iptal edilmiş Proxy revizyon girdileri ham mesaj sızdırmadan atomik bloklanır", () => {
+  const secret = "DOM394_GIZLI_PROXY_MESAJI";
+  const ownKeysProxy = (target) => new Proxy(target, {
+    ownKeys() {
+      throw new Error(secret);
+    }
+  });
+  const descriptorProxy = (target) => new Proxy(target, {
+    getOwnPropertyDescriptor() {
+      throw new Error(secret);
+    }
+  });
+  const assertBlockedWithoutLeak = (result, expectedDiagnostic) => {
+    assert.equal(result.status, "blocked");
+    assert.equal(result.diagnostics.length, 1);
+    assert.equal(result.diagnostics[0], expectedDiagnostic);
+    const joined = result.diagnostics.join("\n");
+    assert.equal(joined.includes(secret), false);
+    assert.equal(joined.includes("IsArray"), false);
+    assert.equal(joined.includes("revoked"), false);
+  };
+
+  const createResult = createProjectQuoteRevision(ownKeysProxy(createFirstRevision()));
+  assertBlockedWithoutLeak(createResult, "Teklif revizyonu güvenli biçimde incelenemedi.");
+  assert.equal(createResult.revision, null);
+
+  const revokedRevision = Proxy.revocable(createFirstRevision(), {});
+  revokedRevision.revoke();
+  const revokedResult = createProjectQuoteRevision(revokedRevision.proxy);
+  assertBlockedWithoutLeak(revokedResult, "Teklif revizyonu güvenli biçimde incelenemedi.");
+  assert.equal(revokedResult.revision, null);
+
+  const historyInput = { projectId: "project-42", revisions: [] };
+  const validateResult = validateProjectQuoteRevisionHistory(ownKeysProxy(historyInput));
+  assertBlockedWithoutLeak(validateResult, "Teklif revizyon geçmişi güvenli biçimde incelenemedi.");
+  assert.equal(validateResult.history, null);
+
+  const capacityBlocker = getProjectQuoteRevisionAppendCapacityBlocker(descriptorProxy(historyInput));
+  assert.equal(capacityBlocker, "Teklif revizyon geçmişi kapasitesi güvenli biçimde incelenemedi.");
+  assert.equal(capacityBlocker.includes(secret), false);
+
+  const appendResult = appendProjectQuoteRevision(descriptorProxy(historyInput), createFirstRevision());
+  assertBlockedWithoutLeak(appendResult, "Teklif revizyon geçmişi kapasitesi güvenli biçimde incelenemedi.");
+  assert.equal(appendResult.history, null);
+
+  const compareResult = compareProjectQuoteRevisions(ownKeysProxy(historyInput), "quote-r1", "quote-r2");
+  assertBlockedWithoutLeak(compareResult, "Teklif revizyon geçmişi güvenli biçimde incelenemedi.");
+  assert.equal(compareResult.comparison, null);
+
+  const denseRevisionInput = createFirstRevision();
+  const denseBefore = JSON.stringify(denseRevisionInput);
+  const ready = createProjectQuoteRevision(denseRevisionInput);
+  assert.equal(ready.status, "ready", ready.diagnostics.join("; "));
+  assert.equal(ready.revision?.projectId, "project-42");
+  assert.equal(ready.revision?.revisionNumber, 1);
+  assert.equal(
+    ready.revision?.pricingSnapshot.quoteSummary.costSummary?.grandTotalMinor,
+    snapshotResult.snapshot?.quoteSummary.costSummary?.grandTotalMinor
+  );
+  assert.equal(JSON.stringify(denseRevisionInput), denseBefore);
 });
