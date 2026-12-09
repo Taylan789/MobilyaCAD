@@ -3176,3 +3176,11 @@ Kaynak: domain/production/projectPricedConsumption.ts (`calculateProjectPricedCo
 - `copyDenseDataRecordList` iç hataları kayıtlı güvenli mesajlar üretir; reflection sırasında opaque bir değer fırlatılırsa yabancı hata mesajı yeniden fırlatılmaz, etiketli genel tanı kullanılır.
 - Geçerli dense girdilerin mm kalınlık/uzunlukları, m²/adet miktarları, para birimi toplamları ve Part/mobilya/donanım provenance'ı dense kopya üzerinden korunur; geçerli dense girdi `ready` kalır.
 - Geçerli dense girdilerin ölçüleri, adetleri ve kimlikleri değişmez; kaynak rapor/seçenek nesneleri değiştirilmez. Bu koruma doğrudan domain API çağrılarındaki bozuk in-memory nesneleri hedefler; yerleşim algoritması, kesim planı veya CNC/makine standardı sağlamaz.
+
+## DOM-377 — proje üretim agregatöründe descriptor-safe zarf, kimlik ve kayıt kopyalama
+
+Kaynak: domain/production/projectProduction.ts (`calculateCabinetProjectProductionWithDiagnostics`/`calculateCabinetProjectProduction`).
+
+- Üretim zarfı alanları (schemaVersion/furniture/drawerBoxes/panelCutouts/hardwareItems/edgeBandingCatalog/edgeBandingAssignments), mobilya kimlik ve aile alanları, çekmece grubu kimliği, donanım/kenar bandı atama/panel açıklığı kayıtları, alan değeri okunmadan önce own data descriptor ile düz/kapalı kayıt kopyaya alınır; zarf listeleri (en fazla 100.000 satır; donanım kaynak Part ID listesinde mevcut 10.000 sınırı) descriptor length, standart prototip, yoğun indeks ve own enumerable öğe zorunluluğuyla doğrulanır; downstream hesaplama yalnızca kopyalanmış zarf alanlarını tüketir. Kenar bandı katalog listesi okuyucusu da standart prototip zorunluluğunu uygular ve DOM-308 tanılarını korur.
+- Accessor, sparse/ek özellikli/subclass liste, class-instance zarf/kayıt veya fırlatan Proxy taşıyan girdiler atomik `blocked` sonuç verir; getter çalıştırılmaz, bozuk girdiden `ready` üretim raporu üretilmez ve opaque Proxy/throw mesajları kayıtlı genel tanılara dönüşür.
+- Geçerli dense girdilerin mm ölçüleri (764×720×542 iç ölçü dahil), Part adetleri, donanım adet/provenance'ı ve kenar bandı atama uzlaşısı korunur; geçerli dense girdi `ready` kalır ve kaynak istek değiştirilmez. Bu koruma doğrudan domain API çağrılarındaki bozuk in-memory nesneleri hedefler; yerleşim algoritması, kesim planı veya CNC/makine standardı sağlamaz.

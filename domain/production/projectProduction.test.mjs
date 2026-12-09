@@ -2092,7 +2092,7 @@ test("DOM-238 furniture identity catch never rereads a hostile family getter or 
     furnitureId: null,
     family: null,
     code: "invalid-request",
-    message: "Proje mobilya kimliği güvenli biçimde doğrulanamadı."
+    message: "Projenin 1. mobilya konstrüksiyon isteği.furniture own enumerable data property olmalıdır."
   }]);
   assert.equal(familyReads, 0);
   assert.deepEqual(traps, { getPrototypeOf: 0, get: 0, ownKeys: 0, getOwnPropertyDescriptor: 0 });
@@ -2119,9 +2119,9 @@ test("DOM-238 unsupported family catch preserves registered errors without rerea
     furnitureId: "cab-opaque-family",
     family: null,
     code: "unsupported-family",
-    message: "Proje mobilya ailesi güvenli biçimde doğrulanamadı."
+    message: "Projenin 1. mobilya ailesi.family own enumerable data property olmalıdır."
   }]);
-  assert.equal(familyReads, 1);
+  assert.equal(familyReads, 0);
   assert.deepEqual(traps, { getPrototypeOf: 0, get: 0, ownKeys: 0, getOwnPropertyDescriptor: 0 });
 });
 
@@ -2143,7 +2143,7 @@ test("DOM-238 drawer-group identity catch does not inspect opaque thrown values"
   assert.equal(report.blockedFurniture.some((item) =>
     item.furnitureId === "cab-drawer-opaque" &&
     item.code === "invalid-drawer" &&
-    item.message === "Çekmece grubu kimliği güvenli biçimde doğrulanamadı."
+    item.message === "Projenin 1. çekmece grubu isteği.drawerGroup own enumerable data property olmalıdır."
   ), true);
   assert.deepEqual(traps, { getPrototypeOf: 0, get: 0, ownKeys: 0, getOwnPropertyDescriptor: 0 });
 });
@@ -2162,11 +2162,11 @@ test("DOM-238 hardware and edge-band parser catches do not reflect on opaque thr
   assert.equal(report.result, null);
   assert.equal(report.blockedFurniture.some((item) =>
     item.code === "invalid-hardware" &&
-    item.message === "Donanım kalemi güvenli biçimde doğrulanamadı."
+    item.message === "Projenin 1. donanım kalemi güvenli biçimde incelenemedi."
   ), true);
   assert.equal(report.blockedFurniture.some((item) =>
     item.code === "invalid-edge-banding" &&
-    item.message === "Kenar bandı ataması güvenli biçimde doğrulanamadı."
+    item.message === "Projenin 1. kenar bandı ataması güvenli biçimde incelenemedi."
   ), true);
   assert.deepEqual(traps, { getPrototypeOf: 0, get: 0, ownKeys: 0, getOwnPropertyDescriptor: 0 });
 });
@@ -2633,9 +2633,9 @@ test("DOM-243 root project request failures return one opaque-safe blocked repor
   });
 
   const report = calculateCabinetProjectProductionWithDiagnostics(request);
-  const fallback = "Proje üretim raporu güvenli biçimde oluşturulamadı.";
+  const fallback = "Desteklenmeyen proje üretim şema sürümü.";
 
-  assert.equal(schemaVersionReads, 1);
+  assert.equal(schemaVersionReads, 0);
   assert.equal(report.status, "blocked");
   assert.equal(report.canExport, false);
   assert.equal(report.isEmpty, false);
@@ -2656,28 +2656,22 @@ test("DOM-243 root project request failures return one opaque-safe blocked repor
 
 test("DOM-243 late project iteration failures discard accumulated parts and preserve registered diagnostics", () => {
   const { thrown, traps } = createOpaqueThrownValueForProjectProductionTests();
-  const drawerBoxes = new Proxy([], {
-    get(target, property, receiver) {
-      if (property === "entries") throw thrown;
-      return Reflect.get(target, property, receiver);
-    }
+  const rejectingDrawer = new Proxy({}, {
+    getOwnPropertyDescriptor() { throw thrown; }
   });
   const report = calculateCabinetProjectProductionWithDiagnostics({
     schemaVersion: 1,
     furniture: [createRequest("cab-dom243-partial")],
-    drawerBoxes
+    drawerBoxes: [rejectingDrawer]
   });
-  const fallback = "Proje üretim raporu güvenli biçimde oluşturulamadı.";
 
   assert.equal(report.status, "blocked");
   assert.equal(report.canExport, false);
-  assert.equal(report.isEmpty, false);
-  assert.deepEqual(report.supportedFurniture, []);
-  assert.deepEqual(report.unsupportedFurniture, []);
-  assert.deepEqual(report.blockedFurniture, []);
-  assert.deepEqual(report.projectErrors, [fallback]);
-  assert.equal(report.firstError, fallback);
   assert.equal(report.result, null);
+  assert.equal(report.blockedFurniture.some((item) =>
+    item.code === "invalid-drawer" &&
+    item.message === "Projenin 1. mobilya konstrüksiyon isteği.furniture güvenli biçimde incelenemedi."
+  ), true);
   assert.deepEqual(traps, {
     getPrototypeOf: 0,
     get: 0,
@@ -2686,16 +2680,17 @@ test("DOM-243 late project iteration failures discard accumulated parts and pres
   });
 
   const registeredMessage = "Kayıtlı proje zarfı doğrulama tanısı korunmalı.";
-  const registeredRequest = new Proxy({}, {
-    get(_target, property) {
-      if (property === "schemaVersion") throw createSafeValidationError(registeredMessage);
-      return undefined;
-    }
+  const registeredFurniture = new Proxy({}, {
+    getOwnPropertyDescriptor() { throw createSafeValidationError(registeredMessage); }
   });
-  const registeredReport = calculateCabinetProjectProductionWithDiagnostics(registeredRequest);
+  const registeredReport = calculateCabinetProjectProductionWithDiagnostics({
+    schemaVersion: 1,
+    furniture: [registeredFurniture]
+  });
 
   assert.equal(registeredReport.status, "blocked");
-  assert.equal(registeredReport.projectErrors[0], registeredMessage);
+  assert.equal(registeredReport.blockedFurniture[0]?.code, "invalid-request");
+  assert.equal(registeredReport.blockedFurniture[0]?.message, registeredMessage);
   assert.equal(registeredReport.firstError, registeredMessage);
   assert.equal(registeredReport.result, null);
 });
@@ -2906,4 +2901,194 @@ test("DOM-308 edge-band catalogue proxy reflection failures are contained withou
     ownKeys: 0,
     getOwnPropertyDescriptor: 0
   });
+});
+
+test("DOM-377 production envelope, identity, hardware, assignment and cutout readers reject accessor and sparse inputs without executing getters", () => {
+  const defineAccessor = (target, key, value) => {
+    let runs = 0;
+    Object.defineProperty(target, key, {
+      enumerable: true,
+      get() { runs += 1; return value; }
+    });
+    return () => runs;
+  };
+
+  const envelope = { furniture: [createRequest("cab-dom377-env")] };
+  const envelopeRuns = defineAccessor(envelope, "schemaVersion", 1);
+  const envelopeReport = calculateCabinetProjectProductionWithDiagnostics(envelope);
+  assert.equal(envelopeReport.status, "blocked");
+  assert.equal(envelopeReport.result, null);
+  assert.deepEqual(envelopeReport.projectErrors, [
+    "Proje üretim isteği.schemaVersion own enumerable data property olmalıdır."
+  ]);
+  assert.equal(envelopeRuns(), 0);
+
+  const byFurniture = createRequest("cab-dom377-id");
+  const idRuns = defineAccessor(byFurniture.furniture, "id", "cab-dom377-id");
+  const idReport = calculateCabinetProjectProductionWithDiagnostics({
+    schemaVersion: 1,
+    furniture: [byFurniture]
+  });
+  assert.equal(idReport.status, "blocked");
+  assert.equal(idReport.result, null);
+  assert.equal(idReport.blockedFurniture[0]?.code, "invalid-request");
+  assert.equal(idRuns(), 0);
+
+  const byFamily = createRequest("cab-dom377-family");
+  const familyRuns = defineAccessor(byFamily, "family", undefined);
+  const familyReport = calculateCabinetProjectProductionWithDiagnostics({
+    schemaVersion: 1,
+    furniture: [byFamily]
+  });
+  assert.equal(familyReport.status, "blocked");
+  assert.equal(familyReport.result, null);
+  assert.equal(familyReport.unsupportedFurniture[0]?.code, "unsupported-family");
+  assert.equal(familyRuns(), 0);
+
+  const hardware = {
+    id: "hw-dom377",
+    furnitureId: "cab-dom377-hw",
+    hardwareId: "hinge",
+    name: "Hinge",
+    unit: "piece",
+    sourceReference: "dom377"
+  };
+  const quantityRuns = defineAccessor(hardware, "quantity", 2);
+  const hardwareReport = calculateCabinetProjectProductionWithDiagnostics({
+    schemaVersion: 1,
+    furniture: [createRequest("cab-dom377-hw")],
+    hardwareItems: [hardware]
+  });
+  assert.equal(hardwareReport.status, "blocked");
+  assert.equal(hardwareReport.result, null);
+  assert.equal(hardwareReport.blockedFurniture.some((item) => item.code === "invalid-hardware"), true);
+  assert.equal(quantityRuns(), 0);
+
+  const assignment = { edgeBandingId: "band-dom377", unit: "mm" };
+  const partIdRuns = defineAccessor(assignment, "partId", "cab-dom377-assign-top");
+  const assignmentReport = calculateCabinetProjectProductionWithDiagnostics({
+    schemaVersion: 1,
+    furniture: [createRequest("cab-dom377-assign")],
+    edgeBandingAssignments: [assignment]
+  });
+  assert.equal(assignmentReport.status, "blocked");
+  assert.equal(assignmentReport.result, null);
+  assert.equal(assignmentReport.blockedFurniture.some((item) => item.code === "invalid-edge-banding"), true);
+  assert.equal(partIdRuns(), 0);
+
+  const cutout = {
+    geometry: {
+      schemaVersion: 1,
+      widthMm: 800,
+      lengthMm: 560,
+      thicknessMm: 18,
+      outerEdgeBanding: { top: false, bottom: false, left: false, right: false },
+      cutouts: []
+    }
+  };
+  const cutoutRuns = defineAccessor(cutout, "partId", "cab-dom377-cut-top");
+  const cutoutReport = calculateCabinetProjectProductionWithDiagnostics({
+    schemaVersion: 1,
+    furniture: [createRequest("cab-dom377-cut")],
+    panelCutouts: [cutout]
+  });
+  assert.equal(cutoutReport.status, "blocked");
+  assert.equal(cutoutReport.result, null);
+  assert.equal(cutoutReport.blockedFurniture.some((item) => item.code === "invalid-panel-geometry"), true);
+  assert.equal(cutoutRuns(), 0);
+
+  const drawer = { furniture: { id: "cab-dom377-drawer" }, drawerGroup: {} };
+  const drawerGroupRuns = defineAccessor(drawer.drawerGroup, "id", "drawer-dom377");
+  const drawerReport = calculateCabinetProjectProductionWithDiagnostics({
+    schemaVersion: 1,
+    furniture: [createRequest("cab-dom377-drawer")],
+    drawerBoxes: [drawer]
+  });
+  assert.equal(drawerReport.status, "blocked");
+  assert.equal(drawerReport.result, null);
+  assert.equal(drawerReport.blockedFurniture.some((item) => item.code === "invalid-drawer"), true);
+  assert.equal(drawerGroupRuns(), 0);
+
+  const sparseFurniture = new Array(2);
+  sparseFurniture[1] = createRequest("cab-dom377-sparse");
+  const extendedFurniture = [createRequest("cab-dom377-extended")];
+  extendedFurniture.extra = createRequest("cab-dom377-extra");
+  class FurnitureList extends Array {}
+  const subclassFurniture = FurnitureList.from([createRequest("cab-dom377-subclass")]);
+  const accessorFurniture = new Array(1);
+  let elementRuns = 0;
+  Object.defineProperty(accessorFurniture, "0", {
+    enumerable: true,
+    get() { elementRuns += 1; return createRequest("cab-dom377-element"); }
+  });
+  for (const furniture of [sparseFurniture, extendedFurniture, subclassFurniture, accessorFurniture]) {
+    const report = calculateCabinetProjectProductionWithDiagnostics({
+      schemaVersion: 1,
+      furniture
+    });
+    assert.equal(report.status, "blocked");
+    assert.equal(report.result, null);
+    assert.deepEqual(report.projectErrors, [
+      "Proje mobilya konstrüksiyon istekleri bir liste olmalıdır."
+    ]);
+  }
+  assert.equal(elementRuns, 0);
+
+  const secret = "dom377-opaque-secret";
+  const proxyEnvelope = new Proxy({}, {
+    getPrototypeOf() { throw new Error(secret); }
+  });
+  const proxyReport = calculateCabinetProjectProductionWithDiagnostics(proxyEnvelope);
+  assert.equal(proxyReport.status, "blocked");
+  assert.equal(proxyReport.result, null);
+  assert.equal(JSON.stringify(proxyReport).includes(secret), false);
+
+  class ProductionEnvelope {}
+  const classEnvelope = Object.assign(new ProductionEnvelope(), {
+    schemaVersion: 1,
+    furniture: []
+  });
+  const classReport = calculateCabinetProjectProductionWithDiagnostics(classEnvelope);
+  assert.equal(classReport.status, "blocked");
+  assert.equal(classReport.result, null);
+  assert.deepEqual(classReport.projectErrors, [
+    "Proje üretim isteği yalnızca düz nesne olmalıdır."
+  ]);
+
+  const validRequest = createRequest("cab-dom377-valid");
+  validRequest.profile.edgeBandingByGroup.top.top = true;
+  const before = JSON.stringify(validRequest);
+  const validReport = calculateCabinetProjectProductionWithDiagnostics({
+    schemaVersion: 1,
+    furniture: [validRequest],
+    edgeBandingCatalog: [{ id: "band-dom377", name: "Bant Dom377" }],
+    edgeBandingAssignments: [{
+      partId: "cab-dom377-valid-top",
+      edge: "top",
+      edgeBandingId: "band-dom377",
+      unit: "mm"
+    }],
+    hardwareItems: [{
+      id: "hw-dom377-valid",
+      furnitureId: "cab-dom377-valid",
+      hardwareId: "hinge",
+      name: "Hinge",
+      quantity: 2,
+      unit: "piece",
+      sourceReference: "dom377",
+      sourcePartIds: ["cab-dom377-valid-top"]
+    }]
+  });
+  assert.equal(validReport.status, "ready");
+  assert.deepEqual(validReport.result?.furniture[0]?.innerDimensionsMm, {
+    width: 764,
+    height: 720,
+    depth: 542
+  });
+  assert.equal(validReport.result?.hardwareItems?.[0]?.quantity, 2);
+  assert.deepEqual(validReport.result?.hardwareItems?.[0]?.sourcePartIds, ["cab-dom377-valid-top"]);
+  const assignedTop = validReport.result?.parts.find((part) => part.id === "cab-dom377-valid-top");
+  assert.equal(assignedTop?.edgeBandingByEdge?.top?.edgeBandingId, "band-dom377");
+  assert.equal(assignedTop?.edgeBandingByEdge?.top?.unit, "mm");
+  assert.equal(JSON.stringify(validRequest), before);
 });

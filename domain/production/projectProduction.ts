@@ -172,12 +172,147 @@ function requireRecord(value: unknown, label: string): Record<string, unknown> {
   return value;
 }
 
-function readFurnitureId(value: unknown, index: number): string {
-  if (!isRecord(value) || !isRecord(value.furniture)) {
-    throw createSafeValidationError(`Projenin ${index + 1}. mobilya konstrüksiyon isteği geçersiz.`);
+/** DOM-377: reflection on untrusted production inputs never surfaces foreign thrown values. */
+function inspectProductionInput<T>(read: () => T, label: string): T {
+  try {
+    return read();
+  } catch (error) {
+    const message = safeThrownMessage(error, "");
+    if (message !== "") throw createSafeValidationError(message);
+    throw createSafeValidationError(label + " güvenli biçimde incelenemedi.");
   }
+}
 
-  const id = value.furniture.id;
+/** Copies only the listed own-data fields of a plain record before any value is read. */
+function copyPlainRecordFields(
+  value: unknown,
+  fields: readonly string[],
+  label: string
+): Record<string, unknown> {
+  if (!inspectProductionInput(() => isRecord(value), label)) {
+    throw createSafeValidationError(label + " geçerli bir nesne olmalıdır.");
+  }
+  const record = value as Record<string, unknown>;
+  const prototype = inspectProductionInput(() => Object.getPrototypeOf(record), label);
+  if (prototype !== Object.prototype && prototype !== null) {
+    throw createSafeValidationError(label + " yalnızca düz nesne olmalıdır.");
+  }
+  const copy = Object.create(null) as Record<string, unknown>;
+  for (const field of fields) {
+    const descriptor = inspectProductionInput(
+      () => Object.getOwnPropertyDescriptor(record, field),
+      label + "." + field
+    );
+    if (descriptor === undefined) continue;
+    if (!descriptor.enumerable || !("value" in descriptor)) {
+      throw createSafeValidationError(label + "." + field + " own enumerable data property olmalıdır.");
+    }
+    Object.defineProperty(copy, field, {
+      value: descriptor.value,
+      enumerable: true,
+      configurable: true,
+      writable: true
+    });
+  }
+  return copy;
+}
+
+/** Copies a closed plain record (allowed keys only) through own-data descriptors. */
+function copyClosedProductionRecord(
+  value: unknown,
+  label: string,
+  allowedKeys: ReadonlySet<string>,
+  unsupportedKeyMessage: (key: string) => string
+): Record<string, unknown> {
+  if (!inspectProductionInput(() => isRecord(value), label)) {
+    throw createSafeValidationError(label + " geçerli bir nesne olmalıdır.");
+  }
+  const record = value as Record<string, unknown>;
+  const prototype = inspectProductionInput(() => Object.getPrototypeOf(record), label);
+  if (prototype !== Object.prototype && prototype !== null) {
+    throw createSafeValidationError(label + " yalnızca düz nesne olmalıdır.");
+  }
+  const copy = Object.create(null) as Record<string, unknown>;
+  for (const key of inspectProductionInput(() => Reflect.ownKeys(record), label)) {
+    if (typeof key !== "string") {
+      throw createSafeValidationError(label + " sembol anahtarı içeremez.");
+    }
+    if (!allowedKeys.has(key)) {
+      throw createSafeValidationError(unsupportedKeyMessage(key));
+    }
+    const descriptor = inspectProductionInput(
+      () => Object.getOwnPropertyDescriptor(record, key),
+      label + "." + key
+    );
+    if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
+      throw createSafeValidationError(label + "." + key + " own enumerable data property olmalıdır.");
+    }
+    Object.defineProperty(copy, key, {
+      value: descriptor.value,
+      enumerable: true,
+      configurable: true,
+      writable: true
+    });
+  }
+  return copy;
+}
+
+/** Copies a dense standard array (elements by reference) through own-data descriptors. */
+function copyDenseProductionList(value: unknown, label: string, maximum: number): unknown[] {
+  if (!inspectProductionInput(() => Array.isArray(value), label)) {
+    throw createSafeValidationError(label + " bir liste olmalıdır.");
+  }
+  const list = value as unknown[];
+  const prototype = inspectProductionInput(() => Object.getPrototypeOf(list), label);
+  if (prototype !== Array.prototype) {
+    throw createSafeValidationError(label + " standart dizi olmalıdır.");
+  }
+  const lengthDescriptor = inspectProductionInput(
+    () => Object.getOwnPropertyDescriptor(list, "length"),
+    label
+  );
+  const length = lengthDescriptor && "value" in lengthDescriptor ? lengthDescriptor.value : undefined;
+  if (
+    typeof length !== "number" ||
+    !Number.isSafeInteger(length) ||
+    length < 0 ||
+    length > maximum
+  ) {
+    throw createSafeValidationError(label + " liste olmalı ve " + maximum + " satırı aşmamalıdır.");
+  }
+  const keys = inspectProductionInput(() => Reflect.ownKeys(list), label);
+  if (keys.length !== length + 1) {
+    throw createSafeValidationError(label + " dizileri yoğun ve ek özelliksiz olmalıdır.");
+  }
+  for (const key of keys) {
+    if (key === "length") continue;
+    if (typeof key !== "string" || !/^(0|[1-9]\d*)$/.test(key) || Number(key) >= length) {
+      throw createSafeValidationError(label + " dizileri yalnızca sıralı indeks içermelidir.");
+    }
+  }
+  const copied: unknown[] = [];
+  for (let index = 0; index < length; index += 1) {
+    const descriptor = inspectProductionInput(
+      () => Object.getOwnPropertyDescriptor(list, String(index)),
+      label
+    );
+    if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
+      throw createSafeValidationError(label + " dizileri own enumerable data property içermelidir.");
+    }
+    copied.push(descriptor.value);
+  }
+  return copied;
+}
+
+function readFurnitureId(value: unknown, index: number): string {
+  const label = "Projenin " + (index + 1) + ". mobilya konstrüksiyon isteği";
+  const requestCopy = copyPlainRecordFields(value, ["furniture"], label);
+  if (!isRecord(requestCopy.furniture)) {
+    throw createSafeValidationError(label + " geçersiz.");
+  }
+  const furnitureCopy = copyPlainRecordFields(requestCopy.furniture, ["id"], label + ".furniture");
+
+  const id = furnitureCopy.id;
   if (typeof id !== "string" || id.trim() === "" || id.trim() !== id) {
     throw createSafeValidationError(`Projenin ${index + 1}. mobilya kimliği geçersiz.`);
   }
@@ -185,10 +320,12 @@ function readFurnitureId(value: unknown, index: number): string {
 }
 
 function readFurnitureFamily(value: unknown, index: number): string {
-  if (!isRecord(value)) {
-    throw createSafeValidationError("Projenin " + (index + 1) + ". mobilya ailesi okunamadı.");
-  }
-  const family = value.family;
+  const copy = copyPlainRecordFields(
+    value,
+    ["family"],
+    "Projenin " + (index + 1) + ". mobilya ailesi"
+  );
+  const family = copy.family;
   if (family === undefined) return "cabinet";
   if (typeof family !== "string") {
     throw createSafeValidationError("Proje mobilya ailesi metin olmalıdır.");
@@ -206,10 +343,13 @@ function isSupportedProjectFurnitureFamily(value: string): value is SupportedPro
     value === "panel";
 }
 function readProjectHardwareItem(value: unknown, index: number): ProjectHardwareItem {
-  const entry = requireRecord(value, "Projenin " + (index + 1) + ". donanım kalemi");
-  const allowed = ["id", "furnitureId", "hardwareId", "name", "quantity", "unit", "sourceReference", "sourcePartIds"];
-  const unknownKey = Object.keys(entry).find((key) => !allowed.includes(key));
-  if (unknownKey !== undefined) throw createSafeValidationError("Donanım kaleminde desteklenmeyen alan: " + unknownKey + ".");
+  const allowed = new Set(["id", "furnitureId", "hardwareId", "name", "quantity", "unit", "sourceReference", "sourcePartIds"]);
+  const entry = copyClosedProductionRecord(
+    value,
+    "Projenin " + (index + 1) + ". donanım kalemi",
+    allowed,
+    (key) => "Donanım kaleminde desteklenmeyen alan: " + key + "."
+  );
   const readText = (raw: unknown, label: string): string => {
     if (typeof raw !== "string" || raw.trim() === "" || raw.trim() !== raw) {
       throw createSafeValidationError(label + " boş olmayan ve kenar boşluğu içermeyen bir metin olmalıdır.");
@@ -231,10 +371,16 @@ function readProjectHardwareItem(value: unknown, index: number): ProjectHardware
   const sourcePartIds = entry.sourcePartIds === undefined
     ? undefined
     : (() => {
-      if (!Array.isArray(entry.sourcePartIds) || entry.sourcePartIds.length === 0 || entry.sourcePartIds.length > 10000) {
+      let rawPartIds: unknown[];
+      try {
+        rawPartIds = copyDenseProductionList(entry.sourcePartIds, id + " donanım kaynak Part ID listesi", 10000);
+      } catch {
         throw createSafeValidationError(id + " donanım kaynak Part ID listesi 1-10.000 arası öğe içermelidir.");
       }
-      const partIds = entry.sourcePartIds.map((partId, partIndex) =>
+      if (rawPartIds.length === 0) {
+        throw createSafeValidationError(id + " donanım kaynak Part ID listesi 1-10.000 arası öğe içermelidir.");
+      }
+      const partIds = rawPartIds.map((partId, partIndex) =>
         readText(partId, id + " kaynak Part ID " + (partIndex + 1))
       );
       if (partIds.some((partId, partIndex) => partIndex > 0 && partIds[partIndex - 1] >= partId)) {
@@ -252,12 +398,13 @@ function readProjectHardwareItem(value: unknown, index: number): ProjectHardware
 
 
 function readProjectEdgeBandingAssignment(value: unknown, index: number): ProjectEdgeBandingAssignment {
-  const entry = requireRecord(value, "Projenin " + (index + 1) + ". kenar bandı ataması");
-  const allowed = ["partId", "edge", "edgeBandingId", "unit"];
-  const unknownKey = Object.keys(entry).find((key) => !allowed.includes(key));
-  if (unknownKey !== undefined) {
-    throw createSafeValidationError("Kenar bandı atamasında desteklenmeyen alan: " + unknownKey + ".");
-  }
+  const allowed = new Set(["partId", "edge", "edgeBandingId", "unit"]);
+  const entry = copyClosedProductionRecord(
+    value,
+    "Projenin " + (index + 1) + ". kenar bandı ataması",
+    allowed,
+    (key) => "Kenar bandı atamasında desteklenmeyen alan: " + key + "."
+  );
   const readText = (raw: unknown, label: string): string => {
     if (typeof raw !== "string" || raw.trim() === "" || raw.trim() !== raw) {
       throw createSafeValidationError(label + " boş olmayan ve kenar boşluğu içermeyen bir metin olmalıdır.");
@@ -280,29 +427,45 @@ function readProjectEdgeBandingAssignment(value: unknown, index: number): Projec
 }
 
 function readProjectEdgeBandingCatalogRequests(value: unknown): unknown[] {
-  if (!Array.isArray(value)) {
-    throw createSafeValidationError("Proje kenar bandı kataloğu geçerli bir dizi olmalıdır.");
+  const label = "Proje kenar bandı kataloğu";
+  if (!inspectProductionInput(() => Array.isArray(value), label)) {
+    throw createSafeValidationError(label + " geçerli bir dizi olmalıdır.");
   }
-  const lengthDescriptor = Object.getOwnPropertyDescriptor(value, "length");
+  const list = value as unknown[];
+  if (inspectProductionInput(() => Object.getPrototypeOf(list), label) !== Array.prototype) {
+    throw createSafeValidationError(label + " yoğun ve yalnızca JSON veri alanları içermelidir.");
+  }
+  const lengthDescriptor = inspectProductionInput(
+    () => Object.getOwnPropertyDescriptor(list, "length"),
+    label
+  );
   const length = lengthDescriptor && "value" in lengthDescriptor ? lengthDescriptor.value : undefined;
   if (typeof length !== "number" || !Number.isSafeInteger(length) || length < 0) {
-    throw createSafeValidationError("Proje kenar bandı kataloğu geçerli bir dizi olmalıdır.");
+    throw createSafeValidationError(label + " geçerli bir dizi olmalıdır.");
   }
   if (length > MAX_EDGE_BANDING_CATALOG_ENTRIES) {
     throw createSafeValidationError("Kenar bandı kataloğu en fazla 10.000 kayıt içerebilir.");
   }
 
-  const keys = Object.keys(value);
-  const ownNames = Object.getOwnPropertyNames(value);
-  if (keys.length !== length || ownNames.length !== length + 1 || Object.getOwnPropertySymbols(value).length !== 0) {
-    throw createSafeValidationError("Proje kenar bandı kataloğu yoğun ve yalnızca JSON veri alanları içermelidir.");
+  const keys = inspectProductionInput(() => Reflect.ownKeys(list), label);
+  if (keys.length !== length + 1) {
+    throw createSafeValidationError(label + " yoğun ve yalnızca JSON veri alanları içermelidir.");
+  }
+  for (const key of keys) {
+    if (key === "length") continue;
+    if (typeof key !== "string" || !/^(0|[1-9]\d*)$/.test(key) || Number(key) >= length) {
+      throw createSafeValidationError(label + " yoğun ve yalnızca JSON veri alanları içermelidir.");
+    }
   }
 
   const entries: unknown[] = [];
   for (let index = 0; index < length; index += 1) {
-    const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+    const descriptor = inspectProductionInput(
+      () => Object.getOwnPropertyDescriptor(list, String(index)),
+      label
+    );
     if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
-      throw createSafeValidationError("Proje kenar bandı kataloğu yoğun ve yalnızca JSON veri alanları içermelidir.");
+      throw createSafeValidationError(label + " yoğun ve yalnızca JSON veri alanları içermelidir.");
     }
     entries.push(descriptor.value);
   }
@@ -405,7 +568,8 @@ function calculateFurnitureRequest(
     : family === "tv-unit"
       ? calculateTvUnitConstruction(request)
       : calculateCabinetConstruction(request);
-  const hasExplicitFamily = isRecord(request) && request.family !== undefined;
+  const familyCopy = copyPlainRecordFields(request, ["family"], "Proje mobilya isteği");
+  const hasExplicitFamily = familyCopy.family !== undefined;
 
   return {
     furniture: {
@@ -524,25 +688,101 @@ function calculateCabinetProjectProductionWithDiagnosticsInternal(
     firstError ??= message;
   };
 
+  let envelope: Record<string, unknown> | null = null;
   if (!isRecord(value)) {
     addProjectError("Proje üretim isteği geçerli bir nesne olmalıdır.");
-  } else if (value.schemaVersion !== 1) {
-    addProjectError("Desteklenmeyen proje üretim şema sürümü.");
-  } else if (!Array.isArray(value.furniture)) {
-    addProjectError("Proje mobilya konstrüksiyon istekleri bir liste olmalıdır.");
-  } else if (value.drawerBoxes !== undefined && !Array.isArray(value.drawerBoxes)) {
-    addProjectError("Proje çekmece kutusu konstrüksiyon istekleri bir liste olmalıdır.");
-  } else if (value.panelCutouts !== undefined && !Array.isArray(value.panelCutouts)) {
-    addProjectError("Proje panel açıklığı istekleri bir liste olmalıdır.");
-  } else if (value.hardwareItems !== undefined && !Array.isArray(value.hardwareItems)) {
-    addProjectError("Proje donanım kalemleri bir liste olmalıdır.");
-  } else if (value.edgeBandingCatalog !== undefined && !Array.isArray(value.edgeBandingCatalog)) {
-    addProjectError("Proje kenar bandı kataloğu bir liste olmalıdır.");
-  } else if (value.edgeBandingAssignments !== undefined && !Array.isArray(value.edgeBandingAssignments)) {
-    addProjectError("Proje kenar bandı atamaları bir liste olmalıdır.");
+  } else {
+    try {
+      envelope = copyPlainRecordFields(value, [
+        "schemaVersion",
+        "furniture",
+        "drawerBoxes",
+        "panelCutouts",
+        "hardwareItems",
+        "edgeBandingCatalog",
+        "edgeBandingAssignments"
+      ], "Proje üretim isteği");
+    } catch (error) {
+      addProjectError(safeThrownMessage(error, "Proje üretim isteği güvenli biçimde incelenemedi."));
+    }
   }
 
-  if (projectErrors.length > 0 || !isRecord(value) || !Array.isArray(value.furniture)) {
+  let furnitureRequests: unknown[] = [];
+  let drawerRequests: unknown[] = [];
+  let panelCutoutRequests: unknown[] = [];
+  let envelopeHardwareRequests: unknown[] = [];
+  let edgeBandingRequests: unknown[] = [];
+  let edgeBandingCatalogProvided = false;
+  let rawEdgeBandingCatalog: unknown;
+
+  if (envelope !== null && projectErrors.length === 0) {
+    if (envelope.schemaVersion !== 1) {
+      addProjectError("Desteklenmeyen proje üretim şema sürümü.");
+    } else {
+      try {
+        furnitureRequests = copyDenseProductionList(
+          envelope.furniture,
+          "Proje mobilya konstrüksiyon istekleri",
+          100_000
+        );
+      } catch {
+        addProjectError("Proje mobilya konstrüksiyon istekleri bir liste olmalıdır.");
+      }
+      if (projectErrors.length === 0 && envelope.drawerBoxes !== undefined) {
+        try {
+          drawerRequests = copyDenseProductionList(
+            envelope.drawerBoxes,
+            "Proje çekmece kutusu konstrüksiyon istekleri",
+            100_000
+          );
+        } catch {
+          addProjectError("Proje çekmece kutusu konstrüksiyon istekleri bir liste olmalıdır.");
+        }
+      }
+      if (projectErrors.length === 0 && envelope.panelCutouts !== undefined) {
+        try {
+          panelCutoutRequests = copyDenseProductionList(
+            envelope.panelCutouts,
+            "Proje panel açıklığı istekleri",
+            100_000
+          );
+        } catch {
+          addProjectError("Proje panel açıklığı istekleri bir liste olmalıdır.");
+        }
+      }
+      if (projectErrors.length === 0 && envelope.hardwareItems !== undefined) {
+        try {
+          envelopeHardwareRequests = copyDenseProductionList(
+            envelope.hardwareItems,
+            "Proje donanım kalemleri",
+            100_000
+          );
+        } catch {
+          addProjectError("Proje donanım kalemleri bir liste olmalıdır.");
+        }
+      }
+      if (projectErrors.length === 0 && envelope.edgeBandingCatalog !== undefined) {
+        edgeBandingCatalogProvided = true;
+        rawEdgeBandingCatalog = envelope.edgeBandingCatalog;
+        if (!Array.isArray(rawEdgeBandingCatalog)) {
+          addProjectError("Proje kenar bandı kataloğu bir liste olmalıdır.");
+        }
+      }
+      if (projectErrors.length === 0 && envelope.edgeBandingAssignments !== undefined) {
+        try {
+          edgeBandingRequests = copyDenseProductionList(
+            envelope.edgeBandingAssignments,
+            "Proje kenar bandı atamaları",
+            100_000
+          );
+        } catch {
+          addProjectError("Proje kenar bandı atamaları bir liste olmalıdır.");
+        }
+      }
+    }
+  }
+
+  if (projectErrors.length > 0 || envelope === null) {
     return {
       schemaVersion: 1,
       status: "blocked",
@@ -558,7 +798,7 @@ function calculateCabinetProjectProductionWithDiagnosticsInternal(
     };
   }
 
-  for (const [index, request] of value.furniture.entries()) {
+  for (const [index, request] of furnitureRequests.entries()) {
     let furnitureId: string;
     try {
       furnitureId = readFurnitureId(request, index);
@@ -675,7 +915,6 @@ function calculateCabinetProjectProductionWithDiagnosticsInternal(
 
     materialGroupStart = materialGroupEnd;
   }
-  const drawerRequests = (value.drawerBoxes ?? []) as readonly unknown[];
   for (const [index, request] of drawerRequests.entries()) {
     let furnitureId: string;
     try {
@@ -757,7 +996,7 @@ function calculateCabinetProjectProductionWithDiagnosticsInternal(
   const partById = new Map<string, ProjectProductionPart>(parts.map((part) => [part.id, part] as const));
   const hardwareRequests = [
     ...constructionHardwareRequests,
-    ...((value.hardwareItems ?? []) as readonly unknown[])
+    ...envelopeHardwareRequests
   ];
   for (const [index, request] of hardwareRequests.entries()) {
     let item: ProjectHardwareItem;
@@ -800,7 +1039,6 @@ function calculateCabinetProjectProductionWithDiagnosticsInternal(
     hardwareItems.push(item);
   }
 
-  const panelCutoutRequests = (value.panelCutouts ?? []) as readonly unknown[];
   const panelGeometryByPartId = new Map<string, PanelCutoutGeometryResult>();
   const seenPanelCutoutPartIds = new Set<string>();
 
@@ -808,9 +1046,12 @@ function calculateCabinetProjectProductionWithDiagnosticsInternal(
     let partId: string | null = null;
     let part: ProjectProductionPart | undefined;
     try {
-      const entry = requireRecord(request, "Projenin " + (index + 1) + ". panel açıklığı isteği");
-      const unknownKey = Object.keys(entry).find((key) => key !== "partId" && key !== "geometry");
-      if (unknownKey !== undefined) throw createSafeValidationError("Panel açıklığı isteği için desteklenmeyen alan: " + unknownKey + ".");
+      const entry = copyClosedProductionRecord(
+        request,
+        "Panel açıklığı isteği",
+        new Set(["partId", "geometry"]),
+        (key) => "Panel açıklığı isteği için desteklenmeyen alan: " + key + "."
+      );
       if (typeof entry.partId !== "string" || entry.partId.trim() === "" || entry.partId.trim() !== entry.partId) {
         throw createSafeValidationError("Panel açıklığı parça kimliği geçerli olmalıdır.");
       }
@@ -871,12 +1112,11 @@ function calculateCabinetProjectProductionWithDiagnosticsInternal(
     return panelGeometry === undefined ? part : { ...part, panelGeometry };
   });
   const productionPartById = new Map(productionParts.map((part) => [part.id, part] as const));
-  const edgeBandingCatalogProvided = value.edgeBandingCatalog !== undefined;
   const edgeBandingCatalogById = new Map<string, ProjectEdgeBandingCatalogEntry>();
   let edgeBandingCatalogValid = true;
   if (edgeBandingCatalogProvided) {
     try {
-      const catalogRequests = readProjectEdgeBandingCatalogRequests(value.edgeBandingCatalog);
+      const catalogRequests = readProjectEdgeBandingCatalogRequests(rawEdgeBandingCatalog);
       for (let index = 0; index < catalogRequests.length; index += 1) {
         try {
           const entry = readProjectEdgeBandingCatalogEntry(catalogRequests[index], index);
@@ -896,7 +1136,6 @@ function calculateCabinetProjectProductionWithDiagnosticsInternal(
         safeThrownMessage(error, "Kenar bandı kataloğu güvenli biçimde doğrulanamadı."));
     }
   }
-  const edgeBandingRequests = (value.edgeBandingAssignments ?? []) as readonly unknown[];
   const edgeBandingAssignments: ProjectEdgeBandingAssignment[] = [];
   const seenLegacyEdgeBandingPartIds = new Set<string>();
   const seenDirectionalEdgeBandingKeys = new Set<string>();
@@ -980,7 +1219,7 @@ function calculateCabinetProjectProductionWithDiagnosticsInternal(
     };
   });
 
-  const isEmpty = value.furniture.length === 0 &&
+  const isEmpty = furnitureRequests.length === 0 &&
     drawerRequests.length === 0 &&
     hardwareRequests.length === 0 &&
     edgeBandingRequests.length === 0;
@@ -1064,11 +1303,18 @@ export function calculateCabinetProjectProductionWithDiagnostics(
 }
 
 function readDrawerGroupId(value: unknown, index: number): string {
-  if (!isRecord(value) || !isRecord(value.drawerGroup)) {
-    throw createSafeValidationError(`Projenin ${index + 1}. çekmece grubu isteği geçersiz.`);
+  const label = "Projenin " + (index + 1) + ". çekmece grubu isteği";
+  const requestCopy = copyPlainRecordFields(value, ["drawerGroup"], label);
+  if (!isRecord(requestCopy.drawerGroup)) {
+    throw createSafeValidationError(label + " geçersiz.");
   }
+  const drawerGroupCopy = copyPlainRecordFields(
+    requestCopy.drawerGroup,
+    ["id"],
+    label + ".drawerGroup"
+  );
 
-  const id = value.drawerGroup.id;
+  const id = drawerGroupCopy.id;
   if (typeof id !== "string" || id.trim() === "" || id.trim() !== id) {
     throw createSafeValidationError(`Projenin ${index + 1}. çekmece grubu kimliği geçersiz.`);
   }
