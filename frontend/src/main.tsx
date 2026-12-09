@@ -7,6 +7,7 @@ import './styles/cad-studio-refinement.css'
 import './styles/cad-viewport-toolbar.css'
 import App from './App.tsx'
 import './styles/atelier-home-workbench-layout-001.css'
+import './styles/ui-global-motion-accessibility-001.css'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
