@@ -2977,3 +2977,12 @@ Kaynak: domain/production/projectSheetCutPlanFreshness.ts (`validateProjectSheet
 - Snapshot karşılaştırması, Part ID indeksleme ve seçim uzlaşısı dense kopya üzerinden yapılır; bloklu sonuçta kayıtlı plandan gelen `sourcePartIds` korunur.
 - Dense-list doğrulama hatası paylaşılan `createSafeValidationError` factory ile üretilir.
 - Geçerli dense girdilerin mm ölçüleri, adet/quantity uzlaşısı, malzeme/kalınlık/damar kimlikleri, fresh/stale ayrımı ve JSON v1/v2/v3 biçimleri değişmez. Bu koruma doğrudan domain API çağrılarındaki bozuk in-memory nesneleri hedefler; CNC/makine standardı veya fiziksel atölye onayı sağlamaz.
+
+## DOM-346 — levha stok maliyet özetinde dense-array doğrulaması
+
+Kaynak: domain/production/projectSheetNestingStockCostSummary.ts (`calculateProjectSheetNestingStockCostSummary`).
+
+- `sheetPrices` listesi, boş plan uzunluk kontrolü ve fiyat doğrulamasından önce her indeks için own data descriptor ister. Sparse (delikli) veya getter/accessor taşıyan listeler `Levha fiyat tanımları ... boş veya erişimci içeren öğe taşıyamaz` etiketiyle atomik blocked (result=null) sonuç verir; getter çalıştırılmaz ve kısmi/ready toplam döndürülmez.
+- Boş plan kontrolü ve fiyat indeksleme dense kopya üzerinden yapılır.
+- Dense-list doğrulama hatası paylaşılan `createSafeValidationError` factory ile üretilir.
+- Geçerli dense girdilerin mm kalınlık kimliği, levha adedi, minor-unit toplamları ve para birimi sözleşmesi değişmez. Bu koruma doğrudan domain API çağrılarındaki bozuk in-memory nesneleri hedefler; CNC/makine standardı veya fiziksel atölye onayı sağlamaz.

@@ -6304,3 +6304,10 @@ Physical CNC/machine/workshop acceptance remains an operator/manufacturer valida
 - **Uyumluluk:** Geçerli dense girdilerin mm ölçüleri, adet/malzeme/kalınlık/damar uzlaşısı, fresh/stale ayrımı ve JSON v1/v2/v3 biçimleri değişmedi; bloklu sonuçta kayıtlı `sourcePartIds` korunuyor.
 - **Kabul/test:** DOM-344 regresyonu sparse/accessor Part ve seçim listelerinde + sıfır getter çalışması; yerel shared-domain 1071/1071 ve strict shared-domain TypeScript başarılı. Exact-SHA CI/QA/Pages bekleniyor.
 - **Sonraki adım:** DOM-345 komşu üretim sınır denetimi; DOM-335 legacy korpus olmadan kap uydurmadan bloklu kalır.
+
+## DOM-346 — levha stok maliyet özetinde sparse/accessor fiyat listeleri
+
+- **Teslimat:** `calculateProjectSheetNestingStockCostSummary`, `sheetPrices` listesini own data descriptor ile dense listeye çevirmeden indeksle okumuyor; sparse veya accessor öğe atomik blocked/null sonuç veriyor ve getter çalıştırılmıyor. Önceden accessor fiyat listesi getter çalıştırarak ready toplam üretiyordu.
+- **Uyumluluk:** Geçerli dense girdilerin mm kalınlık kimliği, levha adedi, minor-unit toplamları ve para birimi sözleşmesi değişmedi.
+- **Kabul/test:** DOM-346 regresyonu sparse/accessor fiyat listelerinde + sıfır getter çalışması; yerel shared-domain 1072/1072 ve strict shared-domain TypeScript başarılı. Exact-SHA CI/QA/Pages bekleniyor.
+- **Sonraki adım:** DOM-347 komşu üretim sınır denetimi; DOM-335 legacy korpus olmadan kap uydurmadan bloklu kalır.

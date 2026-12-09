@@ -299,3 +299,33 @@ test("DOM-139 propagates blocked cut-plan validation and rejects unknown request
     sheetPrices: [...pricesFor(areaReport, [2500, 1000]), { unknown: true }]
   }, /desteklenmeyen alan/);
 });
+
+test("DOM-346 levha fiyat listesi sparse/accessor öğe taşıyamaz, getter çalıştırılmaz", () => {
+  const areaSummaryRequest = twoGroupRequest();
+  const areaReport = calculateProjectSheetCutPlanAreaSummary(areaSummaryRequest);
+  assert.ok(areaReport.result);
+  const validPrices = pricesFor(areaReport, [2500, 1000]);
+
+  let getterCalls = 0;
+  const accessorPrices = [];
+  Object.defineProperty(accessorPrices, "0", {
+    enumerable: true,
+    configurable: true,
+    get() { getterCalls += 1; return validPrices[0]; }
+  });
+  accessorPrices[1] = validPrices[1];
+  assertBlocked({
+    schemaVersion: 1,
+    areaSummaryRequest,
+    sheetPrices: accessorPrices
+  }, /Levha fiyat tanımları boş veya erişimci içeren öğe taşıyamaz/);
+  assert.equal(getterCalls, 0);
+
+  const sparsePrices = [validPrices[0]];
+  sparsePrices.length = 2;
+  assertBlocked({
+    schemaVersion: 1,
+    areaSummaryRequest,
+    sheetPrices: sparsePrices
+  }, /Levha fiyat tanımları boş veya erişimci içeren öğe taşıyamaz/);
+});

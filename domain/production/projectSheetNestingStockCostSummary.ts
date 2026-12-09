@@ -2,6 +2,7 @@ import {
   calculateProjectSheetCutPlanAreaSummary
 } from "./projectSheetCutPlanAreaSummary.ts";
 import { calculateProjectCostLineTotalMinor } from "./projectCostSummary.ts";
+import { createSafeValidationError } from "./safeThrownMessage.ts";
 
 export interface ProjectSheetNestingStockCostPrice {
   groupId: string;
@@ -63,6 +64,19 @@ function closed(value: RecordValue, allowed: readonly string[], label: string): 
   if (extra !== undefined) {
     throw new Error(label + " için desteklenmeyen alan: " + extra + ".");
   }
+}
+
+function denseDataArray(value: unknown, label: string): unknown[] {
+  if (!Array.isArray(value)) throw createSafeValidationError(label + " bir liste olmalıdır.");
+  const items: unknown[] = [];
+  for (let index = 0; index < value.length; index += 1) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+    if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, "value")) {
+      throw createSafeValidationError(label + " boş veya erişimci içeren öğe taşıyamaz.");
+    }
+    items.push(descriptor.value);
+  }
+  return items;
 }
 
 function text(value: unknown, label: string, maxLength = 240): string {
@@ -136,9 +150,7 @@ export function calculateProjectSheetNestingStockCostSummary(
     if (request.schemaVersion !== 1) {
       throw new Error("Desteklenmeyen proje levha satın alma maliyeti şema sürümü.");
     }
-    if (!Array.isArray(request.sheetPrices)) {
-      throw new Error("Levha fiyat tanımları bir liste olmalıdır.");
-    }
+    const sheetPrices = denseDataArray(request.sheetPrices, "Levha fiyat tanımları");
 
     const areaReport = calculateProjectSheetCutPlanAreaSummary(request.areaSummaryRequest);
     if (areaReport.status === "blocked" || areaReport.result === null) {
@@ -147,7 +159,7 @@ export function calculateProjectSheetNestingStockCostSummary(
         : ["Proje kesim planı alan özeti doğrulanamadı."]);
     }
     if (areaReport.status === "empty") {
-      if (request.sheetPrices.length !== 0) {
+      if (sheetPrices.length !== 0) {
         throw new Error("Boş kesim planı için kullanılmayan levha fiyat tanımı sağlanamaz.");
       }
       return empty();
@@ -182,8 +194,8 @@ export function calculateProjectSheetNestingStockCostSummary(
     const pricesById = new Map<string, ProjectSheetNestingStockCostPrice>();
     let currencyCode: string | null = null;
 
-    for (let index = 0; index < request.sheetPrices.length; index += 1) {
-      const price = record(request.sheetPrices[index], "Levha fiyat tanımının " + (index + 1) + ". kaydı");
+    for (let index = 0; index < sheetPrices.length; index += 1) {
+      const price = record(sheetPrices[index], "Levha fiyat tanımının " + (index + 1) + ". kaydı");
       closed(
         price,
         ["groupId", "materialId", "thicknessMm", "pricePerSheetMinor", "currencyCode", "sourceReference"],
