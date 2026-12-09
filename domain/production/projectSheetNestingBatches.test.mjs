@@ -761,3 +761,70 @@ test("DOM-117 accepts an exact safe-integer group total but blocks overflow atom
   assert.equal(overflowReport.projectPartSnapshot, undefined);
   assert.equal(JSON.stringify(overflowParts), before);
 });
+
+test("DOM-339 proje levha batch sparse ve accessor listelerini getter çalıştırmadan atomik reddeder", () => {
+  const validReport = () => report([part({ id: "mdf-part" })]);
+  const validStock = () => [stock(sheet("mdf-18", 18))];
+
+  const sparseParts = [];
+  sparseParts.length = 3;
+  sparseParts[1] = part({ id: "part-b" });
+  sparseParts[2] = part({ id: "part-c", quantity: 1 });
+  assertBlocked(
+    request(report(sparseParts), validStock()),
+    /boş veya erişimci/
+  );
+
+  let getterRuns = 0;
+  const accessorParts = [];
+  Object.defineProperty(accessorParts, "0", {
+    enumerable: true,
+    get() { getterRuns += 1; return part({ id: "mdf-part" }); }
+  });
+  accessorParts.length = 1;
+  assertBlocked(
+    request(report(accessorParts), validStock()),
+    /boş veya erişimci/
+  );
+  assert.equal(getterRuns, 0);
+
+  const sparsePartIds = [];
+  sparsePartIds.length = 2;
+  sparsePartIds[1] = "mdf-part";
+  assertBlocked(
+    request(validReport(), validStock(), { partIds: sparsePartIds }),
+    /boş veya erişimci/
+  );
+
+  const accessorPartIds = [];
+  Object.defineProperty(accessorPartIds, "0", {
+    enumerable: true,
+    get() { getterRuns += 1; return "mdf-part"; }
+  });
+  accessorPartIds.length = 1;
+  assertBlocked(
+    request(validReport(), validStock(), { partIds: accessorPartIds }),
+    /boş veya erişimci/
+  );
+  assert.equal(getterRuns, 0);
+
+  const sparseStockSheets = [];
+  sparseStockSheets.length = 2;
+  sparseStockSheets[1] = stock(sheet("mdf-18", 18));
+  assertBlocked(
+    request(validReport(), sparseStockSheets),
+    /boş veya erişimci/
+  );
+
+  const accessorStockSheets = [];
+  Object.defineProperty(accessorStockSheets, "0", {
+    enumerable: true,
+    get() { getterRuns += 1; return stock(sheet("mdf-18", 18)); }
+  });
+  accessorStockSheets.length = 1;
+  assertBlocked(
+    request(validReport(), accessorStockSheets),
+    /boş veya erişimci/
+  );
+  assert.equal(getterRuns, 0);
+});

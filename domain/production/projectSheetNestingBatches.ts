@@ -8,6 +8,7 @@ import type {
   SheetNestingSheet
 } from "./sheetNestingInput.ts";
 import { createProjectPartSnapshot, type ProjectPartSnapshot } from "./projectPartSnapshot.ts";
+import { createSafeValidationError } from "./safeThrownMessage.ts";
 
 export interface ProjectSheetNestingStockDefinition {
   sheet: SheetNestingSheet;
@@ -97,6 +98,19 @@ function rejectUnknownKeys(
   if (unknownKey !== undefined) {
     throw new Error(label + " için desteklenmeyen alan: " + unknownKey + ".");
   }
+}
+
+function denseDataArray(value: unknown, label: string): unknown[] {
+  if (!Array.isArray(value)) throw createSafeValidationError(label + " bir liste olmalıdır.");
+  const items: unknown[] = [];
+  for (let index = 0; index < value.length; index += 1) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+    if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, "value")) {
+      throw createSafeValidationError(label + " boş veya erişimci içeren öğe taşıyamaz.");
+    }
+    items.push(descriptor.value);
+  }
+  return items;
 }
 
 /** Uses the same 0.1 mm half-up normalization as the single-sheet validator. */
@@ -190,11 +204,12 @@ export function createProjectSheetNestingBatches(
     ) {
       throw new Error("Proje üretim sonucu geçerli bir v1 Part listesi içermelidir.");
     }
-    if (productionResult.parts.length === 0) {
+    const rawParts = denseDataArray(productionResult.parts, "Proje üretim parçası listesi");
+    if (rawParts.length === 0) {
       throw new Error("Levha batch gruplaması için projede üretim parçası bulunmuyor.");
     }
 
-    const sourceParts: SourcePart[] = productionResult.parts.map((rawPart, index) => {
+    const sourceParts: SourcePart[] = rawParts.map((rawPart, index) => {
       const part = requireRecord(
         rawPart,
         "Proje üretim listesinin " + (index + 1) + ". parçası"
@@ -222,10 +237,11 @@ export function createProjectSheetNestingBatches(
         throw new Error("Levha batch parça seçimi boş olmayan bir kimlik listesi olmalıdır.");
       }
 
+      const rawRequestedIds = denseDataArray(request.partIds, "Levha batch parça seçimi");
       const requestedIds = new Set<string>();
-      for (let index = 0; index < request.partIds.length; index += 1) {
+      for (let index = 0; index < rawRequestedIds.length; index += 1) {
         const id = requireIdentifier(
-          request.partIds[index],
+          rawRequestedIds[index],
           "Seçilen " + (index + 1) + ". parça kimliği"
         );
         if (requestedIds.has(id)) {
@@ -281,10 +297,11 @@ export function createProjectSheetNestingBatches(
       }
     }
 
+    const rawStockSheets = denseDataArray(request.stockSheets, "Levha tanımı listesi");
     const definitions = new Map<string, StockDefinition>();
-    for (let index = 0; index < request.stockSheets.length; index += 1) {
+    for (let index = 0; index < rawStockSheets.length; index += 1) {
       const rawDefinition = requireRecord(
-        request.stockSheets[index],
+        rawStockSheets[index],
         "Levha tanımının " + (index + 1) + ". kaydı"
       );
       rejectUnknownKeys(

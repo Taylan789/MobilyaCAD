@@ -4439,3 +4439,12 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Doğrulama:** Yerel `node --test domain/production/*.test.mjs` 1066/1066 passed; strict shared-domain TypeScript (QA listesi) başarılı. Exact-SHA CI/QA/Pages bu commit sonrası bekleniyor; başarılı olduğu iddia edilmiyor.
 - **Sahiplik:** frontend/**, adapter/benchmark, workflow/secrets, başka ajan branch/PR'ları ve main değiştirilmedi.
 - **Sonraki görev:** DOM-339 — kalan komşu üretim sınırlarında aynı denetimi sürdür; DOM-335 legacy korpus beklediği için bloklu.
+
+## DOM-339 — proje levha nesting batch gruplamasında dense-array doğrulaması
+
+- **Base HEAD:** `8007a0f8cd947f031b121c403ad4175b64d5768b` on `dev/github-work`.
+- **Bulgu:** `createProjectSheetNestingBatches`, üretim sonucu `parts` listesini `.map` ile, açık `partIds` seçimini ve `stockSheets` tanımlarını indeks okumayla işliyordu. Accessor öğeler ready sonuçla birlikte getter çalıştırıyordu (parts getter'ı aşağı akışta ikinci kez de çalışıyordu); sparse parts listesi `.map` tarafından sessizce atlanıp iç TypeError tanısına düşüyordu.
+- **Teslimat:** Üretim parçası, parça seçimi ve levha tanımı listeleri DOM-336/337/338 desenindeki own-data descriptor kopyasından doğrulanıyor; sparse/accessor öğeler `boş veya erişimci içeren öğe taşıyamaz` tanısıyla kanonik snapshot, gruplama ve grup nesting girdisinden önce atomik blocked/null sonuç veriyor, getter çalıştırılmıyor. Doğrulama hataları `createSafeValidationError` ile üretiliyor.
+- **Doğrulama:** Yerel `node --experimental-strip-types --test domain/production/*.test.mjs` 1067/1067 passed; hedef test dosyası 21/21 passed; strict shared-domain TypeScript (QA listesi) başarılı. Frontend/** değiştirilmediğinden frontend build/lint yerelde çalıştırılmadı; exact-SHA CI/QA/Pages bu commit sonrası bekleniyor, başarılı olduğu iddia edilmiyor.
+- **Sahiplik:** frontend/**, adapter/benchmark, workflow/secrets, başka ajan branch/PR'ları ve main değiştirilmedi.
+- **Sonraki görev:** DOM-340 — kalan komşu üretim sınırlarında aynı denetimi sürdür (ör. `createProjectSheetNestingInput` üretim parçası/seçim listeleri); DOM-335 legacy korpus beklediği için bloklu.

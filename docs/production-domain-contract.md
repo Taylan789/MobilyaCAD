@@ -2927,3 +2927,13 @@ Kaynak: domain/production/projectSheetCutPlan.ts (`createProjectSheetCutPlan`).
 - Layout rapor uzunluk denetimi dense kopya üzerinden yapılır; böylece sparse/accessor listeler uzunluk uyumsuzluğundan önce yakalanır.
 - Doğrulama hataları paylaşılan `createSafeValidationError` factory ile üretilir; opak atılan değerler incelenmez veya mesajı çıkarılmaz.
 - Geçerli dense girdilerin mm ölçüleri, 0.1 mm grup kimlikleri, adet/placement uzlaşısı, snapshot/provenance sözleşmesi ve JSON v1/v2/v3 wire formatı değişmez. Bu koruma doğrudan domain API çağrılarındaki bozuk in-memory nesneleri hedefler; CNC/makine standardı veya fiziksel atölye onayı sağlamaz.
+
+
+## DOM-339 — proje levha nesting batch grubunda dense-array doğrulaması
+
+Kaynak: domain/production/projectSheetNestingBatches.ts (`createProjectSheetNestingBatches`).
+
+- Üretim raporu `result.parts`, açık seçim `partIds` ve `stockSheets` listeleri, doğrulama öncesinde her indeks için own data descriptor ister. Sparse (delikli) veya getter/accessor taşıyan listeler `boş veya erişimci içeren öğe taşıyamaz` tanısıyla atomik blocked (result=null) sonuç verir; getter çalıştırılmaz ve kısmi batch seti döndürülmez.
+- Red, kanonik Part snapshot'ı, malzeme/kalınlık gruplaması ve grup başına nesting girdisi oluşturulmadan önce gerçekleşir; böylece bozuk liste hiçbir aşağı akış hesaplamasına ulaşmaz.
+- Doğrulama hataları paylaşılan `createSafeValidationError` factory ile üretilir.
+- Geçerli dense girdilerin mm ölçüleri, adet/quantity uzlaşısı, 0.1 mm grup kimlikleri, snapshot/provenance sözleşmesi ve JSON v1 wire formatı değişmez. Bu koruma doğrudan domain API çağrılarındaki bozuk in-memory nesneleri hedefler; CNC/makine standardı veya fiziksel atölye onayı sağlamaz.
