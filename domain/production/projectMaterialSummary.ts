@@ -943,7 +943,14 @@ function sumHardwareQuantities(values: readonly number[]): number {
 export function calculateProjectHardwareConsumptionSummary(
   value: CabinetProjectProductionResult
 ): ProjectHardwareConsumptionSummary[] {
-  const project = requireRecord(value, "Proje üretim sonucu");
+  let project: Record<string, unknown>;
+  try {
+    project = requireRecord(value, "Proje üretim sonucu");
+  } catch (error) {
+    const message = safeThrownMessage(error, "");
+    if (message !== "") throw createSafeValidationError(message);
+    throw createSafeValidationError("Proje üretim sonucu güvenli biçimde incelenemedi.");
+  }
   if (readOwnDataProperty(project, "schemaVersion", "Proje üretim sonucu") !== 1) {
     throw createSafeValidationError("Desteklenmeyen proje üretim sonucu şema sürümü.");
   }

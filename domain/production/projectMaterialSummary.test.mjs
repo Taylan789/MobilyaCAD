@@ -865,3 +865,78 @@ test("DOM-384 panel-geometry and hardware-trace Part snapshots reject accessor i
   assert.throws(() => calculateProjectHardwareBomTrace(traced));
   assert.equal(getterRuns, 0);
 });
+
+test("DOM-400 revoked production envelope is mapped to a registered diagnostic in hardware consumption and trace without leaking reflection failures", () => {
+  const production = createProject([createRequest("cab-dom400")]);
+  const partId = production.parts[0].id;
+  production.hardwareItems = [{
+    id: "bom-dom400",
+    furnitureId: "cab-dom400",
+    hardwareId: "hinge-110",
+    name: "Menteşe",
+    quantity: 2,
+    unit: "adet",
+    sourcePartIds: [partId]
+  }];
+  const productionBefore = JSON.stringify(production);
+
+  assert.deepEqual(calculateProjectHardwareConsumptionSummary(production), [{
+    hardwareId: "hinge-110",
+    name: "Menteşe",
+    unit: "adet",
+    lineCount: 1,
+    totalQuantity: 2,
+    furnitureCount: 1,
+    furnitureIds: ["cab-dom400"],
+    sourcePartIds: [partId]
+  }]);
+  const trace = calculateProjectHardwareBomTrace(production);
+  assert.equal(trace[0].bomRowId, "bom-dom400");
+  assert.equal(trace[0].bomQuantity, 2);
+  assert.equal(trace[0].unit, "adet");
+  assert.equal(trace[0].sourceParts[0].partId, partId);
+  assert.equal(trace[0].sourceParts[0].thicknessMm, 18);
+  assert.equal(JSON.stringify(production), productionBefore);
+
+  const secret = "DOM-400 reflection secret";
+  const revoked = (value) => {
+    const { proxy, revoke } = Proxy.revocable(value, {});
+    revoke();
+    return proxy;
+  };
+  const hostileEnvelopes = [
+    revoked(structuredClone(production)),
+    new Proxy(structuredClone(production), {
+      getPrototypeOf() { throw new Error(secret); }
+    })
+  ];
+  for (const hostile of hostileEnvelopes) {
+    for (const calculate of [calculateProjectHardwareConsumptionSummary, calculateProjectHardwareBomTrace]) {
+      let thrown;
+      try {
+        calculate(hostile);
+      } catch (error) {
+        thrown = error;
+      }
+      assert.ok(thrown instanceof Error, "hostile envelope must throw a registered validation error");
+      assert.equal(thrown.message, "Proje üretim sonucu güvenli biçimde incelenemedi.");
+      assert.equal(thrown.message.includes(secret), false);
+      assert.equal(thrown.message.includes("IsArray"), false);
+      assert.equal(thrown.message.includes("revoked"), false);
+    }
+  }
+
+  const nestedHardwareItems = structuredClone(production);
+  nestedHardwareItems.hardwareItems = revoked(nestedHardwareItems.hardwareItems);
+  assert.throws(
+    () => calculateProjectHardwareConsumptionSummary(nestedHardwareItems),
+    /Proje donanım kalemleri güvenli biçimde incelenemedi\./
+  );
+  const nestedSourcePartIds = structuredClone(production);
+  nestedSourcePartIds.hardwareItems[0].sourcePartIds = revoked(nestedSourcePartIds.hardwareItems[0].sourcePartIds);
+  assert.throws(
+    () => calculateProjectHardwareConsumptionSummary(nestedSourcePartIds),
+    /kaynak Part ID listesi güvenli biçimde incelenemedi\./
+  );
+  assert.equal(JSON.stringify(production), productionBefore);
+});
