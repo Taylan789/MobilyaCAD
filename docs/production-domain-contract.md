@@ -2977,3 +2977,12 @@ Kaynak: domain/production/projectSheetCutPlanFreshness.ts (`validateProjectSheet
 - Snapshot karşılaştırması, Part ID indeksleme ve seçim uzlaşısı dense kopya üzerinden yapılır; bloklu sonuçta kayıtlı plandan gelen `sourcePartIds` korunur.
 - Dense-list doğrulama hatası paylaşılan `createSafeValidationError` factory ile üretilir.
 - Geçerli dense girdilerin mm ölçüleri, adet/quantity uzlaşısı, malzeme/kalınlık/damar kimlikleri, fresh/stale ayrımı ve JSON v1/v2/v3 biçimleri değişmez. Bu koruma doğrudan domain API çağrılarındaki bozuk in-memory nesneleri hedefler; CNC/makine standardı veya fiziksel atölye onayı sağlamaz.
+
+## DOM-347 — panel kesit geometrisinde dense-array doğrulaması
+
+Kaynak: domain/production/panelCutoutGeometry.ts (`calculatePanelCutoutGeometry`).
+
+- `cutouts` listesi, açıklık normalizasyonu öncesinde her indeks için own data descriptor ister. Sparse (delikli) veya getter/accessor taşıyan listeler `Panel açıklıkları boş veya erişimci içeren öğe taşıyamaz` tanısıyla güvenli doğrulama hatası verir; getter çalıştırılmaz, kısmi geometri döndürülmez ve ham `TypeError` sızdırılmaz.
+- Açıklık kimliği/konum/boyut normalizasyonu, çakışma-temas reddi, net alan/hacim/çevre ve kenar bantlama toplamları dense kopya üzerinden hesaplanır.
+- Dense-list doğrulama hatası paylaşılan `createSafeValidationError` factory ile üretilir.
+- Geçerli dense girdilerin mm ölçüleri, 0.1 mm normalizasyonu ve geometri uzlaşısı değişmez. Bu koruma doğrudan domain API çağrılarındaki bozuk in-memory nesneleri hedefler; CNC/makine standardı veya fiziksel atölye onayı sağlamaz.

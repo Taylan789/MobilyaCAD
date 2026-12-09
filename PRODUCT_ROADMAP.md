@@ -6304,3 +6304,10 @@ Physical CNC/machine/workshop acceptance remains an operator/manufacturer valida
 - **Uyumluluk:** Geçerli dense girdilerin mm ölçüleri, adet/malzeme/kalınlık/damar uzlaşısı, fresh/stale ayrımı ve JSON v1/v2/v3 biçimleri değişmedi; bloklu sonuçta kayıtlı `sourcePartIds` korunuyor.
 - **Kabul/test:** DOM-344 regresyonu sparse/accessor Part ve seçim listelerinde + sıfır getter çalışması; yerel shared-domain 1071/1071 ve strict shared-domain TypeScript başarılı. Exact-SHA CI/QA/Pages bekleniyor.
 - **Sonraki adım:** DOM-345 komşu üretim sınır denetimi; DOM-335 legacy korpus olmadan kap uydurmadan bloklu kalır.
+
+## DOM-347 — panel kesit geometrisinde sparse/accessor açıklık listeleri
+
+- **Teslimat:** `calculatePanelCutoutGeometry`, `cutouts` listesini own data descriptor ile dense listeye çevirmeden `.map` ile okumuyor; sparse veya accessor öğe güvenli doğrulama hatasıyla reddediliyor ve getter çalıştırılmıyor. Önceden accessor açıklık listesi getter çalıştırarak ready geometri üretiyor, sparse liste ham `TypeError` sızdırıyordu.
+- **Uyumluluk:** Geçerli dense girdilerin mm ölçüleri, 0.1 mm normalizasyonu, açıklık çakışma/temas reddi, net alan/hacim/çevre ve kenar bantlama toplamları değişmedi.
+- **Kabul/test:** DOM-347 regresyonu sparse/accessor açıklık listelerinde + sıfır getter çalışması ve dense geçerli geometri eşitliği; yerel shared-domain 1072/1072 ve strict shared-domain TypeScript başarılı. Exact-SHA CI/QA/Pages bekleniyor.
+- **Sonraki adım:** DOM-348 komşu üretim sınır denetimi; DOM-335 legacy korpus olmadan kap uydurmadan bloklu kalır.

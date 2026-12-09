@@ -255,3 +255,37 @@ test("0.1 mm normalizasyonu taşarsa hesaplama reddedilir", () => {
     /normalizasyon aralığını aşıyor/
   );
 });
+
+test("DOM-347 sparse ve accessor açıklık listelerini getter çalıştırmadan reddeder", () => {
+  const sparse = [];
+  sparse.length = 2;
+  sparse[1] = createCutout();
+  assert.throws(
+    () => calculatePanelCutoutGeometry(createRequest({ cutouts: sparse })),
+    (error) => {
+      assert.match(error.message, /Panel açıklıkları boş veya erişimci içeren öğe taşıyamaz/);
+      return true;
+    }
+  );
+
+  let getterRuns = 0;
+  const accessor = [];
+  Object.defineProperty(accessor, "0", {
+    enumerable: true,
+    get() {
+      getterRuns += 1;
+      return createCutout();
+    }
+  });
+  accessor.length = 1;
+  assert.throws(
+    () => calculatePanelCutoutGeometry(createRequest({ cutouts: accessor })),
+    /Panel açıklıkları boş veya erişimci içeren öğe taşıyamaz/
+  );
+  assert.equal(getterRuns, 0);
+
+  // Dense valid input still computes the same geometry after the boundary copy.
+  const result = calculatePanelCutoutGeometry(createRequest({ cutouts: [createCutout()] }));
+  assert.equal(result.cutoutAreaMm2, 120000);
+  assert.equal(result.netFaceAreaMm2, 480000);
+});

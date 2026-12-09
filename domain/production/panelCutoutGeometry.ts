@@ -43,6 +43,19 @@ export interface PanelCutoutGeometryResult {
 
 const EDGE_KEYS = ["top", "bottom", "left", "right"] as const;
 
+function denseDataArray(value: unknown, label: string): unknown[] {
+  if (!Array.isArray(value)) throw createSafeValidationError(label + " bir liste olmalıdır.");
+  const items: unknown[] = [];
+  for (let index = 0; index < value.length; index += 1) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+    if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, "value")) {
+      throw createSafeValidationError(label + " boş veya erişimci içeren öğe taşıyamaz.");
+    }
+    items.push(descriptor.value);
+  }
+  return items;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -314,12 +327,10 @@ export function calculatePanelCutoutGeometry(value: unknown): PanelCutoutGeometr
   const thicknessMm = normalizeMm(request.thicknessMm, "Panel kalınlığı", false);
   const outerEdgeBanding = validateEdgeBanding(request.outerEdgeBanding, "Panel dış kenar bantlama");
 
-  if (!Array.isArray(request.cutouts)) {
-    throw createSafeValidationError("Panel açıklıkları bir liste olmalıdır.");
-  }
+  const rawCutouts = denseDataArray(request.cutouts, "Panel açıklıkları");
 
   const seenIds = new Set<string>();
-  const cutouts: PanelCutoutGeometryOpening[] = request.cutouts.map((raw, index) => {
+  const cutouts: PanelCutoutGeometryOpening[] = rawCutouts.map((raw, index) => {
     const opening = requireRecord(raw, "Panel açıklığının " + (index + 1) + ". kaydı");
     rejectUnknownKeys(
       opening,
