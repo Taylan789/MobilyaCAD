@@ -1,3 +1,4 @@
+import { createSafeValidationError, safeThrownMessage } from "./safeThrownMessage.ts";
 import {
   appendProjectQuoteRevision,
   getProjectQuoteRevisionAppendCapacityBlocker,
@@ -70,7 +71,7 @@ interface JsonResourceBudget {
 
 function addJsonBytes(budget: JsonResourceBudget, bytes: number): void {
   if (bytes > PROJECT_QUOTE_REVISION_PROJECT_ENVELOPE_MAX_BYTES - budget.bytes) {
-    throw new Error(projectEnvelopeSizeLimitMessage);
+    throw createSafeValidationError(projectEnvelopeSizeLimitMessage);
   }
   budget.bytes += bytes;
 }
@@ -122,7 +123,7 @@ function readOwnEnumerableDataProperty(
 ): unknown {
   const descriptor = Object.getOwnPropertyDescriptor(value, key);
   if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
-    throw new Error("Proje zarfı JSON dışı nesne alanı içeriyor.");
+    throw createSafeValidationError("Proje zarfı JSON dışı nesne alanı içeriyor.");
   }
   return descriptor.value;
 }
@@ -147,17 +148,17 @@ function cloneAndFreezeJsonValue(
     return value;
   }
   if (typeof value === "number") {
-    if (!Number.isFinite(value)) throw new Error("Proje zarfı JSON uyumlu olmayan sayısal değer içeriyor.");
+    if (!Number.isFinite(value)) throw createSafeValidationError("Proje zarfı JSON uyumlu olmayan sayısal değer içeriyor.");
     const jsonNumber = JSON.stringify(value);
-    if (typeof jsonNumber !== "string") throw new Error("Proje zarfı JSON uyumlu olmayan sayısal değer içeriyor.");
+    if (typeof jsonNumber !== "string") throw createSafeValidationError("Proje zarfı JSON uyumlu olmayan sayısal değer içeriyor.");
     addJsonBytes(budget, jsonNumber.length);
     return value;
   }
-  if (typeof value !== "object") throw new Error("Proje zarfı JSON uyumlu olmayan değer içeriyor.");
+  if (typeof value !== "object") throw createSafeValidationError("Proje zarfı JSON uyumlu olmayan değer içeriyor.");
   if (depth > PROJECT_QUOTE_REVISION_PROJECT_ENVELOPE_MAX_DEPTH) {
-    throw new Error(projectEnvelopeDepthLimitMessage);
+    throw createSafeValidationError(projectEnvelopeDepthLimitMessage);
   }
-  if (ancestors.has(value)) throw new Error("Proje zarfı döngüsel veri içeriyor.");
+  if (ancestors.has(value)) throw createSafeValidationError("Proje zarfı döngüsel veri içeriyor.");
   ancestors.add(value);
 
   let cloned: unknown;
@@ -168,7 +169,7 @@ function cloneAndFreezeJsonValue(
       Object.keys(value).length !== value.length ||
       ownNames.length !== value.length + 1
     ) {
-      throw new Error("Proje zarfı JSON dışı dizi alanı içeriyor.");
+      throw createSafeValidationError("Proje zarfı JSON dışı dizi alanı içeriyor.");
     }
     addJsonBytes(budget, 2);
     const copy: unknown[] | null = clone ? [] : null;
@@ -176,7 +177,7 @@ function cloneAndFreezeJsonValue(
       if (index > 0) addJsonBytes(budget, 1);
       const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
       if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
-        throw new Error("Proje zarfı JSON dışı dizi alanı içeriyor.");
+        throw createSafeValidationError("Proje zarfı JSON dışı dizi alanı içeriyor.");
       }
       const child = cloneAndFreezeJsonValue(descriptor.value, ancestors, budget, depth + 1, clone);
       if (copy !== null) copy.push(child);
@@ -185,14 +186,14 @@ function cloneAndFreezeJsonValue(
   } else {
     const prototype = Object.getPrototypeOf(value);
     if (!isRecord(value) || (prototype !== Object.prototype && prototype !== null)) {
-      throw new Error("Proje zarfı düz JSON nesnesi içermelidir.");
+      throw createSafeValidationError("Proje zarfı düz JSON nesnesi içermelidir.");
     }
     const keys = Object.keys(value);
     if (
       Object.getOwnPropertyNames(value).length !== keys.length ||
       Object.getOwnPropertySymbols(value).length !== 0
     ) {
-      throw new Error("Proje zarfı JSON dışı nesne alanı içeriyor.");
+      throw createSafeValidationError("Proje zarfı JSON dışı nesne alanı içeriyor.");
     }
     addJsonBytes(budget, 2);
     const copy: Record<string, unknown> | null = clone ? {} : null;
@@ -203,7 +204,7 @@ function cloneAndFreezeJsonValue(
       addJsonBytes(budget, 1);
       const descriptor = Object.getOwnPropertyDescriptor(value, key);
       if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
-        throw new Error("Proje zarfı JSON dışı nesne alanı içeriyor.");
+        throw createSafeValidationError("Proje zarfı JSON dışı nesne alanı içeriyor.");
       }
       const child = cloneAndFreezeJsonValue(descriptor.value, ancestors, budget, depth + 1, clone);
       if (copy !== null) {
@@ -275,7 +276,7 @@ function inspectProjectEnvelope(value: unknown): ProjectEnvelopeInspection {
       status: "blocked",
       project: null,
       projectId: null,
-      diagnostics: [error instanceof Error ? error.message : "Proje zarfı JSON dışı nesne alanı içeriyor."]
+      diagnostics: [safeThrownMessage(error, "Proje zarfı JSON dışı nesne alanı içeriyor.")]
     };
   }
   if (format !== "MobilyaCAD") {
@@ -295,7 +296,7 @@ function inspectProjectEnvelope(value: unknown): ProjectEnvelopeInspection {
       status: "blocked",
       project: null,
       projectId: null,
-      diagnostics: [error instanceof Error ? error.message : "Proje zarfı JSON dışı nesne alanı içeriyor."]
+      diagnostics: [safeThrownMessage(error, "Proje zarfı JSON dışı nesne alanı içeriyor.")]
     };
   }
 
@@ -345,7 +346,7 @@ function inspectProjectEnvelope(value: unknown): ProjectEnvelopeInspection {
       status: "blocked",
       project: null,
       projectId: null,
-      diagnostics: [error instanceof Error ? error.message : "Proje zarfı JSON dışı nesne alanı içeriyor."]
+      diagnostics: [safeThrownMessage(error, "Proje zarfı JSON dışı nesne alanı içeriyor.")]
     };
   }
   if (
@@ -388,7 +389,7 @@ function readProjectQuoteRevisionHistoryFromEnvelope(
       assertProjectEnvelopeResourceLimits(envelope.project);
     } catch (error) {
       return blockedRead(
-        error instanceof Error ? error.message : "Proje JSON v2 zarfı kaynak sınırları doğrulanamadı."
+        safeThrownMessage(error, "Proje JSON v2 zarfı kaynak sınırları doğrulanamadı.")
       );
     }
   }
@@ -461,7 +462,7 @@ export function appendProjectQuoteRevisionToProjectFile(
     }
   } catch (error) {
     return blockedAppend(
-      error instanceof Error ? error.message : "Proje teklif revizyon kapasitesi güvenli biçimde doğrulanamadı."
+      safeThrownMessage(error, "Proje teklif revizyon kapasitesi güvenli biçimde doğrulanamadı.")
     );
   }
 
@@ -470,7 +471,7 @@ export function appendProjectQuoteRevisionToProjectFile(
     preservedProject = cloneAndFreezeProjectEnvelope(envelope.project);
   } catch (error) {
     return blockedAppend(
-      error instanceof Error ? error.message : "Proje zarfı güvenli biçimde kopyalanamadı."
+      safeThrownMessage(error, "Proje zarfı güvenli biçimde kopyalanamadı.")
     );
   }
 
@@ -496,7 +497,7 @@ export function appendProjectQuoteRevisionToProjectFile(
     assertProjectEnvelopeResourceLimits(nextProject);
   } catch (error) {
     return blockedAppend(
-      error instanceof Error ? error.message : "Yeni proje zarfı kaynak sınırlarını aşıyor."
+      safeThrownMessage(error, "Yeni proje zarfı kaynak sınırlarını aşıyor.")
     );
   }
 
@@ -555,7 +556,7 @@ export function importProjectQuoteRevisionHistoryFileIntoProject(
     }
   } catch (error) {
     return blockedImport(
-      error instanceof Error ? error.message : "Mevcut proje teklif revizyon geçmişi güvenli biçimde doğrulanamadı."
+      safeThrownMessage(error, "Mevcut proje teklif revizyon geçmişi güvenli biçimde doğrulanamadı.")
     );
   }
 
@@ -579,7 +580,7 @@ export function importProjectQuoteRevisionHistoryFileIntoProject(
     preservedProject = cloneAndFreezeProjectEnvelope(envelope.project);
   } catch (error) {
     return blockedImport(
-      error instanceof Error ? error.message : "Proje zarfı güvenli biçimde kopyalanamadı."
+      safeThrownMessage(error, "Proje zarfı güvenli biçimde kopyalanamadı.")
     );
   }
 
@@ -604,7 +605,7 @@ export function importProjectQuoteRevisionHistoryFileIntoProject(
     assertProjectEnvelopeResourceLimits(nextProject);
   } catch (error) {
     return blockedImport(
-      error instanceof Error ? error.message : "İçe aktarılan proje zarfı kaynak sınırlarını aşıyor."
+      safeThrownMessage(error, "İçe aktarılan proje zarfı kaynak sınırlarını aşıyor.")
     );
   }
   return Object.freeze({

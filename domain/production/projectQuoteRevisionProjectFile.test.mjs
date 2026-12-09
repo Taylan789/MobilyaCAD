@@ -1509,7 +1509,8 @@ test("DOM-178 standalone import rejects nested accessors and Proxy reflection fa
   assert.equal(proxyResult.status, "blocked");
   assert.equal(proxyResult.project, null);
   assert.equal(proxyResult.history, null);
-  assert.match(proxyResult.diagnostics.join(" | "), /reflection denied/);
+  assert.deepEqual(proxyResult.diagnostics, ["Proje zarfı güvenli biçimde kopyalanamadı."]);
+  assert.equal(JSON.stringify(proxyResult).includes("reflection denied"), false);
   assert.equal(Object.hasOwn(proxyTarget, PROJECT_QUOTE_REVISION_HISTORY_FIELD), false);
 });
 
@@ -2171,4 +2172,75 @@ test("DOM-196 reconciles mixed legacy/strict manifest audits through standalone 
   assert.equal(JSON.stringify(target), targetBefore);
   assert.equal(({}).envelopeMarker, undefined);
   assert.equal(({}).marker, undefined);
+});
+
+test("DOM-388 opaque Proxy reflection failures never leak trap messages in quote-revision project file read/append/import", () => {
+  const secret = "secret-proxy-token-dom388";
+  const descriptorTrapProject = (key) => new Proxy(createV2Project(), {
+    getOwnPropertyDescriptor(target, property) {
+      if (property === key) throw new Error(secret);
+      return Reflect.getOwnPropertyDescriptor(target, property);
+    }
+  });
+
+  const rootTrap = descriptorTrapProject("format");
+  const rootRead = readProjectQuoteRevisionHistoryFromProjectFile(rootTrap);
+  assert.equal(rootRead.status, "blocked");
+  assert.equal(rootRead.history, null);
+  assert.deepEqual(rootRead.diagnostics, ["Proje zarfı JSON dışı nesne alanı içeriyor."]);
+  assert.equal(JSON.stringify(rootRead).includes(secret), false);
+  const rootAppend = appendProjectQuoteRevisionToProjectFile(rootTrap, createRevision());
+  assert.equal(rootAppend.status, "blocked");
+  assert.equal(rootAppend.project, null);
+  assert.equal(rootAppend.history, null);
+  assert.deepEqual(rootAppend.diagnostics, ["Proje zarfı JSON dışı nesne alanı içeriyor."]);
+  assert.equal(JSON.stringify(rootAppend).includes(secret), false);
+  const rootImport = importProjectQuoteRevisionHistoryFileIntoProject(rootTrap, "{}");
+  assert.equal(rootImport.status, "blocked");
+  assert.equal(rootImport.project, null);
+  assert.equal(rootImport.history, null);
+  assert.deepEqual(rootImport.diagnostics, ["Proje zarfı JSON dışı nesne alanı içeriyor."]);
+  assert.equal(JSON.stringify(rootImport).includes(secret), false);
+
+  const historyTrap = descriptorTrapProject(PROJECT_QUOTE_REVISION_HISTORY_FIELD);
+  const historyAppend = appendProjectQuoteRevisionToProjectFile(historyTrap, createRevision());
+  assert.equal(historyAppend.status, "blocked");
+  assert.equal(historyAppend.project, null);
+  assert.equal(historyAppend.history, null);
+  assert.deepEqual(historyAppend.diagnostics, ["Proje teklif revizyon kapasitesi güvenli biçimde doğrulanamadı."]);
+  assert.equal(JSON.stringify(historyAppend).includes(secret), false);
+  const historyImport = importProjectQuoteRevisionHistoryFileIntoProject(historyTrap, "{}");
+  assert.equal(historyImport.status, "blocked");
+  assert.equal(historyImport.project, null);
+  assert.equal(historyImport.history, null);
+  assert.deepEqual(historyImport.diagnostics, ["Mevcut proje teklif revizyon geçmişi güvenli biçimde doğrulanamadı."]);
+  assert.equal(JSON.stringify(historyImport).includes(secret), false);
+
+  const nestedTrapProject = createV2Project({
+    metadata: new Proxy({ label: "proxy" }, {
+      ownKeys() { throw new Error(secret); }
+    })
+  });
+  const nestedRead = readProjectQuoteRevisionHistoryFromProjectFile(nestedTrapProject);
+  assert.equal(nestedRead.status, "blocked");
+  assert.equal(nestedRead.history, null);
+  assert.deepEqual(nestedRead.diagnostics, ["Proje JSON v2 zarfı kaynak sınırları doğrulanamadı."]);
+  assert.equal(JSON.stringify(nestedRead).includes(secret), false);
+  const nestedAppend = appendProjectQuoteRevisionToProjectFile(nestedTrapProject, createRevision());
+  assert.equal(nestedAppend.status, "blocked");
+  assert.equal(nestedAppend.project, null);
+  assert.equal(nestedAppend.history, null);
+  assert.deepEqual(nestedAppend.diagnostics, ["Proje zarfı güvenli biçimde kopyalanamadı."]);
+  assert.equal(JSON.stringify(nestedAppend).includes(secret), false);
+
+  const denseProject = createV2Project();
+  const denseAppend = appendProjectQuoteRevisionToProjectFile(denseProject, createRevision());
+  assert.equal(denseAppend.status, "ready", denseAppend.diagnostics.join("; "));
+  assert.ok(denseAppend.project);
+  assert.equal(denseAppend.history?.projectId, "project-42");
+  assert.equal(denseAppend.history?.revisions.length, 1);
+  assert.equal(Object.hasOwn(denseProject, PROJECT_QUOTE_REVISION_HISTORY_FIELD), false);
+  const denseRead = readProjectQuoteRevisionHistoryFromProjectFile(denseAppend.project);
+  assert.equal(denseRead.status, "ready", denseRead.diagnostics.join("; "));
+  assert.deepEqual(denseRead.history, denseAppend.history);
 });
