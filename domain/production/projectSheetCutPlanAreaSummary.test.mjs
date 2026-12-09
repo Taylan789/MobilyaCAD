@@ -374,3 +374,124 @@ test("DOM-236 project area-summary boundary hides opaque thrown Proxy values", (
     getOwnPropertyDescriptor: 0
   });
 });
+
+test("DOM-367: accessor/sparse proje alan özeti zarfı, grup kayıtları ve nested kesim planı girdileri getter çalıştırmadan reddedilir", () => {
+  const freshValid = () => {
+    const plan = makeCutPlan({ id: "part-a", materialId: "mdf-18", thicknessMm: 18, quantity: 2 });
+    return {
+      plan,
+      value: { schemaVersion: 1, sourcePartIds: ["part-a"], groups: [group(plan)] }
+    };
+  };
+  const cases = [];
+  const defineAccessor = (target, key, counters) => {
+    const counter = { runs: 0 };
+    counters.push(counter);
+    const original = target[key];
+    Object.defineProperty(target, key, {
+      enumerable: true,
+      get() { counter.runs += 1; return original; }
+    });
+  };
+  const addCase = (mutate) => {
+    const { value, plan } = freshValid();
+    const counters = [];
+    mutate(value, plan, counters);
+    cases.push({ value, counters });
+  };
+
+  for (const field of ["schemaVersion", "sourcePartIds", "groups"]) {
+    addCase((value, _plan, counters) => defineAccessor(value, field, counters));
+  }
+  for (const field of ["materialId", "thicknessMm", "sourcePartIds", "cutPlanReport"]) {
+    addCase((value, _plan, counters) => defineAccessor(value.groups[0], field, counters));
+  }
+  addCase((value, _plan, counters) => defineAccessor(value.groups, "0", counters));
+  addCase((value, _plan, counters) => defineAccessor(value.sourcePartIds, "0", counters));
+  addCase((value, _plan, counters) => defineAccessor(value.groups[0].sourcePartIds, "0", counters));
+  addCase((value, plan, counters) => defineAccessor(plan, "status", counters));
+  addCase((value, plan, counters) => defineAccessor(plan, "result", counters));
+  addCase((value, plan, counters) => defineAccessor(plan.result, "stockSheet", counters));
+  addCase((value, plan, counters) => defineAccessor(plan.result.stockSheet, "materialId", counters));
+  addCase((value, plan, counters) => defineAccessor(plan.result, "sourceParts", counters));
+  addCase((value, plan, counters) => defineAccessor(plan.result.sourceParts, "0", counters));
+  addCase((value, plan, counters) => defineAccessor(plan.result.sourceParts[0], "widthMm", counters));
+  addCase((value, plan, counters) => defineAccessor(plan.result, "sheets", counters));
+  addCase((value, plan, counters) => defineAccessor(plan.result.sheets, "0", counters));
+  addCase((value, plan, counters) => defineAccessor(plan.result.sheets[0], "placements", counters));
+  addCase((value, plan, counters) => defineAccessor(plan.result.sheets[0].placements, "0", counters));
+  addCase((value, plan, counters) => defineAccessor(plan.result.sheets[0].placements[0], "xMm", counters));
+
+  addCase((value) => { value.groups.extra = 1; });
+  addCase((value) => { value.sourcePartIds.extra = 1; });
+  addCase((value) => { value.groups[0].sourcePartIds.extra = 1; });
+  addCase((value) => {
+    Object.defineProperty(value.sourcePartIds, "0", { enumerable: false, value: "part-a" });
+  });
+  addCase((value) => { value[Symbol("extra")] = 1; });
+  addCase((value) => {
+    Object.defineProperty(value, "extra", { enumerable: false, value: 1 });
+  });
+  class EnvelopeRecord {
+    constructor(source) { Object.assign(this, source); }
+  }
+  class GroupRecord {
+    constructor(source) { Object.assign(this, source); }
+  }
+  addCase((value) => { value.groups = [new GroupRecord(value.groups[0])]; });
+  addCase((value) => {
+    const envelope = new EnvelopeRecord(value);
+    Object.assign(value, envelope);
+    Object.setPrototypeOf(value, EnvelopeRecord.prototype);
+  });
+  class ListArray extends Array {}
+  addCase((value) => { value.groups = ListArray.from(value.groups); });
+
+  assert.ok(cases.length >= 25);
+  for (const { value, counters } of cases) {
+    const report = assertBlocked(value);
+    assert.equal(report.result, null);
+    for (const counter of counters) assert.equal(counter.runs, 0);
+  }
+
+  const { value: sparseGroupsValue } = freshValid();
+  const sparseGroups = [];
+  sparseGroups.length = 2;
+  sparseGroups[1] = sparseGroupsValue.groups[0];
+  sparseGroupsValue.groups = sparseGroups;
+  assertBlocked(sparseGroupsValue, /boş veya erişimci/);
+
+  const { value: extendedValue } = freshValid();
+  extendedValue.groups.extra = 1;
+  assertBlocked(extendedValue, /boş veya erişimci/);
+
+  const { value: proxyValue } = freshValid();
+  const proxyEnvelope = new Proxy(proxyValue, {
+    ownKeys() { throw new Error("SECRET-PROXY-MESSAGE"); },
+    get(target, key) { return target[key]; },
+    getOwnPropertyDescriptor(target, key) { return Object.getOwnPropertyDescriptor(target, key); }
+  });
+  const proxyReport = assertBlocked(proxyEnvelope, /güvenli biçimde/);
+  assert.doesNotMatch(proxyReport.diagnostics.join(" "), /SECRET-PROXY-MESSAGE/);
+
+  const { value: denseValue } = freshValid();
+  const before = JSON.stringify(denseValue);
+  const dense = calculateProjectSheetCutPlanAreaSummary(denseValue);
+  assert.equal(dense.status, "ready");
+  assert.ok(dense.result);
+  assert.equal(dense.result.groupCount, 1);
+  assert.deepEqual(dense.result.sourcePartIds, ["part-a"]);
+  assert.deepEqual(dense.result.groups.map((item) => [
+    item.groupId, item.materialId, item.thicknessMm, item.sourcePartIds, item.areaSummary.sheetCount
+  ]), [[JSON.stringify(["mdf-18", 180]), "mdf-18", 18, ["part-a"], 1]]);
+  assert.deepEqual(dense.result.totals, {
+    sheetCount: 1,
+    grossSheetAreaMm2: 1000000,
+    trimExcludedAreaMm2: 0,
+    usableSheetAreaMm2: 1000000,
+    placedPartAreaMm2: 120000,
+    unoccupiedUsableAreaMm2: 880000,
+    geometricOccupancyPercent: 12
+  });
+  assert.equal(JSON.stringify(denseValue), before);
+});

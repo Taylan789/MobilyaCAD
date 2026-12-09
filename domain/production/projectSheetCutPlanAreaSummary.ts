@@ -50,11 +50,145 @@ function record(value: unknown, label: string): RecordValue {
   return value as RecordValue;
 }
 
-function closed(value: RecordValue, allowed: readonly string[], label: string): void {
-  const extra = Object.keys(value).find((key) => !allowed.includes(key));
-  if (extra !== undefined) {
-    throw createSafeValidationError(label + " için desteklenmeyen alan: " + extra + ".");
+const REQUEST_KEYS = new Set(["schemaVersion", "sourcePartIds", "groups"]);
+const GROUP_KEYS = new Set(["materialId", "thicknessMm", "sourcePartIds", "cutPlanReport"]);
+const CUT_PLAN_REPORT_KEYS = new Set(["schemaVersion", "status", "result", "diagnostics"]);
+const CUT_PLAN_KEYS = new Set([
+  "schemaVersion", "strategy", "stockSheet", "kerfMm", "edgeTrimMm", "sourceParts", "sheets", "totalPieceCount"
+]);
+const STOCK_SHEET_KEYS = new Set(["materialId", "widthMm", "lengthMm", "thicknessMm", "grainDirection"]);
+const EDGE_TRIM_KEYS = new Set(["left", "right", "top", "bottom"]);
+const SOURCE_PART_KEYS = new Set([
+  "id", "materialId", "widthMm", "lengthMm", "thicknessMm", "quantity", "grainDirection", "geometry"
+]);
+const SHEET_KEYS = new Set(["index", "pieceCount", "placements"]);
+const PLACEMENT_KEYS = new Set([
+  "sourcePartId", "pieceNumber", "sheetIndex", "xMm", "yMm", "widthMm", "lengthMm", "rotationDeg"
+]);
+const MAX_AREA_SUMMARY_LIST_ITEMS = 100_000;
+const MAX_AREA_SUMMARY_RECORD_KEYS = 100_000;
+
+function copyDataRecord(
+  value: RecordValue,
+  label: string,
+  allowedKeys: ReadonlySet<string>
+): RecordValue {
+  const prototype = Object.getPrototypeOf(value);
+  if (prototype !== Object.prototype && prototype !== null) {
+    throw createSafeValidationError(label + " düz JSON nesnesi olmalıdır.");
   }
+  const keys = Reflect.ownKeys(value);
+  if (keys.length > MAX_AREA_SUMMARY_RECORD_KEYS) {
+    throw createSafeValidationError(label + " alanları güvenli biçimde incelenemedi.");
+  }
+  const copy = Object.create(null) as RecordValue;
+  for (const key of keys) {
+    if (typeof key !== "string") {
+      throw createSafeValidationError(label + " alanları yalnızca metin anahtarı içermelidir.");
+    }
+    if (!allowedKeys.has(key)) {
+      throw createSafeValidationError(label + " için desteklenmeyen alan: " + key + ".");
+    }
+    const descriptor = Object.getOwnPropertyDescriptor(value, key);
+    if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
+      throw createSafeValidationError(label + " alanları own enumerable data property olmalıdır.");
+    }
+    Object.defineProperty(copy, key, {
+      value: descriptor.value,
+      enumerable: true,
+      configurable: true,
+      writable: true
+    });
+  }
+  return copy;
+}
+
+function copyDenseValueList(value: unknown, label: string): unknown[] {
+  if (!Array.isArray(value)) throw createSafeValidationError(label + " bir liste olmalıdır.");
+  if (Object.getPrototypeOf(value) !== Array.prototype) {
+    throw createSafeValidationError(label + " standart bir liste olmalıdır.");
+  }
+  const lengthDescriptor = Object.getOwnPropertyDescriptor(value, "length");
+  const length = lengthDescriptor && "value" in lengthDescriptor ? lengthDescriptor.value : undefined;
+  if (
+    typeof length !== "number" ||
+    !Number.isSafeInteger(length) ||
+    length < 0 ||
+    length > MAX_AREA_SUMMARY_LIST_ITEMS
+  ) {
+    throw createSafeValidationError(label + " bir liste olmalıdır ve " + MAX_AREA_SUMMARY_LIST_ITEMS + " kaydı aşmamalıdır.");
+  }
+  const keys = Reflect.ownKeys(value);
+  if (keys.length !== length + 1) {
+    throw createSafeValidationError(label + " boş veya erişimci öğe ya da ek alan taşıyamaz.");
+  }
+  for (const key of keys) {
+    if (key === "length") continue;
+    if (typeof key !== "string" || !/^(0|[1-9]\d*)$/.test(key) || Number(key) >= length) {
+      throw createSafeValidationError(label + " yalnızca sıralı indeks içermelidir.");
+    }
+  }
+  const items: unknown[] = [];
+  for (let index = 0; index < length; index += 1) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+    if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
+      throw createSafeValidationError(label + " boş veya erişimci içeren öğe taşıyamaz; own enumerable data property olmalıdır.");
+    }
+    items.push(descriptor.value);
+  }
+  return items;
+}
+
+function copyCutPlanReport(value: unknown): RecordValue {
+  const report = copyDataRecord(
+    record(value, "Kesim planı raporu"),
+    "Kesim planı raporu",
+    CUT_PLAN_REPORT_KEYS
+  );
+  report.diagnostics = copyDenseValueList(report.diagnostics, "Kesim planı raporu tanıları");
+  if (report.result === null) return report;
+
+  const plan = copyDataRecord(
+    record(report.result, "Kesim planı sonucu"),
+    "Kesim planı sonucu",
+    CUT_PLAN_KEYS
+  );
+  plan.stockSheet = copyDataRecord(
+    record(plan.stockSheet, "Kesim planı levha tanımı"),
+    "Kesim planı levha tanımı",
+    STOCK_SHEET_KEYS
+  );
+  if (plan.edgeTrimMm !== undefined) {
+    plan.edgeTrimMm = copyDataRecord(
+      record(plan.edgeTrimMm, "Kesim planı kenar trim payı"),
+      "Kesim planı kenar trim payı",
+      EDGE_TRIM_KEYS
+    );
+  }
+  plan.sourceParts = copyDenseValueList(plan.sourceParts, "Kesim planı kaynak parçaları").map(
+    (rawPart, offset) => copyDataRecord(
+      record(rawPart, "Kesim planı kaynak parçasının " + (offset + 1) + ". kaydı"),
+      "Kesim planı kaynak parçası",
+      SOURCE_PART_KEYS
+    )
+  );
+  plan.sheets = copyDenseValueList(plan.sheets, "Kesim planı levha kayıtları").map((rawSheet, offset) => {
+    const sheet = copyDataRecord(
+      record(rawSheet, "Kesim planı levhasının " + (offset + 1) + ". kaydı"),
+      "Kesim planı levhası",
+      SHEET_KEYS
+    );
+    sheet.placements = copyDenseValueList(sheet.placements, "Kesim planı placement kayıtları").map(
+      (rawPlacement, placementOffset) => copyDataRecord(
+        record(rawPlacement, "Kesim planı placement kaydının " + (placementOffset + 1) + ". öğesi"),
+        "Kesim planı placement kaydı",
+        PLACEMENT_KEYS
+      )
+    );
+    return sheet;
+  });
+  report.result = plan;
+  return report;
 }
 
 function identifier(value: unknown, label: string): string {
@@ -62,19 +196,6 @@ function identifier(value: unknown, label: string): string {
     throw createSafeValidationError(label + " boş olmayan ve kenar boşluğu içermeyen bir metin olmalıdır.");
   }
   return value;
-}
-
-function denseDataArray(value: unknown, label: string): unknown[] {
-  if (!Array.isArray(value)) throw createSafeValidationError(label + " bir liste olmalıdır.");
-  const items: unknown[] = [];
-  for (let index = 0; index < value.length; index += 1) {
-    const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
-    if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, "value")) {
-      throw createSafeValidationError(label + " boş veya erişimci içeren öğe taşıyamaz.");
-    }
-    items.push(descriptor.value);
-  }
-  return items;
 }
 
 function normalizeThickness(value: unknown, label: string): { mm: number; ticks: number } {
@@ -143,13 +264,16 @@ function blocked(diagnostics: string[]): ProjectSheetCutPlanAreaSummaryReport {
  */
 export function calculateProjectSheetCutPlanAreaSummary(value: unknown): ProjectSheetCutPlanAreaSummaryReport {
   try {
-    const request = record(value, "Proje kesim planı alan özeti isteği");
-    closed(request, ["schemaVersion", "sourcePartIds", "groups"], "Proje kesim planı alan özeti isteği");
+    const request = copyDataRecord(
+      record(value, "Proje kesim planı alan özeti isteği"),
+      "Proje kesim planı alan özeti isteği",
+      REQUEST_KEYS
+    );
     if (request.schemaVersion !== 1) {
       throw createSafeValidationError("Desteklenmeyen proje kesim planı alan özeti şema sürümü.");
     }
-    const rawSourcePartIds = denseDataArray(request.sourcePartIds, "Proje seçili Part ID listesi");
-    const rawGroups = denseDataArray(request.groups, "Proje kesim planı grupları");
+    const rawSourcePartIds = copyDenseValueList(request.sourcePartIds, "Proje seçili Part ID listesi");
+    const rawGroups = copyDenseValueList(request.groups, "Proje kesim planı grupları");
 
     const sourcePartIds = rawSourcePartIds.map((rawId, index) =>
       identifier(rawId, "Seçili " + (index + 1) + ". proje Part ID")
@@ -186,11 +310,10 @@ export function calculateProjectSheetCutPlanAreaSummary(value: unknown): Project
     const groups: ProjectSheetCutPlanAreaGroupSummary[] = [];
 
     for (let index = 0; index < rawGroups.length; index += 1) {
-      const rawGroup = record(rawGroups[index], "Kesim planı grubunun " + (index + 1) + ". kaydı");
-      closed(
-        rawGroup,
-        ["materialId", "thicknessMm", "sourcePartIds", "cutPlanReport"],
-        "Kesim planı grubu"
+      const rawGroup = copyDataRecord(
+        record(rawGroups[index], "Kesim planı grubunun " + (index + 1) + ". kaydı"),
+        "Kesim planı grubu",
+        GROUP_KEYS
       );
 
       const materialId = identifier(rawGroup.materialId, "Kesim planı grup malzeme kimliği");
@@ -201,7 +324,7 @@ export function calculateProjectSheetCutPlanAreaSummary(value: unknown): Project
       }
       seenGroupIds.add(groupId);
 
-      const rawGroupPartIds = denseDataArray(rawGroup.sourcePartIds, groupId + " kaynak Part ID listesi");
+      const rawGroupPartIds = copyDenseValueList(rawGroup.sourcePartIds, groupId + " kaynak Part ID listesi");
       if (rawGroupPartIds.length === 0) {
         throw createSafeValidationError(groupId + " grubu boş olmayan kaynak Part ID listesi taşımalıdır.");
       }
@@ -223,7 +346,7 @@ export function calculateProjectSheetCutPlanAreaSummary(value: unknown): Project
         seenPartIds.add(id);
       }
 
-      const cutPlanReport = rawGroup.cutPlanReport as SheetCutPlanReport;
+      const cutPlanReport = copyCutPlanReport(rawGroup.cutPlanReport) as unknown as SheetCutPlanReport;
       const areaReport = calculateSheetCutPlanAreaSummary(cutPlanReport);
       if (areaReport.status === "blocked") {
         diagnostics.push(groupId + " grubu: " + areaReport.diagnostics.join(" "));
