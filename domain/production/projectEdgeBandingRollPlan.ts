@@ -1,6 +1,7 @@
 import type { ProjectEdgeBandingConsumptionSummary } from "./projectMaterialSummary.ts";
 import { serializeProjectEdgeBandingConsumptionFile } from "./projectEdgeBandingConsumptionFile.ts";
 import { copyDenseDataRecordList } from "./descriptorSafeInput.ts";
+import { createSafeValidationError, safeThrownMessage } from "./safeThrownMessage.ts";
 
 export interface ProjectEdgeBandingRollPlanSpec {
   edgeBandingId: string;
@@ -43,22 +44,22 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 
 function copyDenseStringList(value: unknown, label: string): string[] {
-  if (!Array.isArray(value)) throw new Error(label + " standart liste olmalıdır.");
-  if (Object.getPrototypeOf(value) !== Array.prototype) throw new Error(label + " standart dizi olmalıdır.");
+  if (!Array.isArray(value)) throw createSafeValidationError(label + " standart liste olmalıdır.");
+  if (Object.getPrototypeOf(value) !== Array.prototype) throw createSafeValidationError(label + " standart dizi olmalıdır.");
   const lengthDescriptor = Object.getOwnPropertyDescriptor(value, "length");
   const length = lengthDescriptor && "value" in lengthDescriptor ? lengthDescriptor.value : undefined;
   if (typeof length !== "number" || !Number.isSafeInteger(length) || length < 1 || length > 10_000) {
-    throw new Error(label + " 1–10.000 öğe içermelidir.");
+    throw createSafeValidationError(label + " 1–10.000 öğe içermelidir.");
   }
   const keys = Reflect.ownKeys(value);
   if (keys.length !== length + 1 || keys.some(key => key !== "length" && (typeof key !== "string" || !/^(0|[1-9]\d*)$/.test(key) || Number(key) >= length))) {
-    throw new Error(label + " yoğun ve ek özelliksiz olmalıdır.");
+    throw createSafeValidationError(label + " yoğun ve ek özelliksiz olmalıdır.");
   }
   const copied: string[] = [];
   for (let index = 0; index < length; index += 1) {
     const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
     if (!descriptor || !descriptor.enumerable || !("value" in descriptor) || typeof descriptor.value !== "string") {
-      throw new Error(label + " own-data metin öğeleri içermelidir.");
+      throw createSafeValidationError(label + " own-data metin öğeleri içermelidir.");
     }
     copied.push(descriptor.value);
   }
@@ -76,18 +77,18 @@ function copyDenseConsumptionGroups(value: unknown): ProjectEdgeBandingConsumpti
 
 function requireIdentifier(value: unknown, label: string): string {
   if (typeof value !== "string" || value.trim() !== value || !identifierPattern.test(value)) {
-    throw new Error(label + " geçerli bir katalog kimliği olmalıdır.");
+    throw createSafeValidationError(label + " geçerli bir katalog kimliği olmalıdır.");
   }
   return value;
 }
 
 function mmToTenths(value: unknown, label: string, allowZero: boolean): number {
   if (typeof value !== "number" || !Number.isFinite(value) || value < (allowZero ? 0 : Number.MIN_VALUE) || value > maxMm) {
-    throw new Error(label + " " + (allowZero ? "negatif olmayan" : "sıfırdan büyük") + " ve en fazla " + maxMm + " mm olmalıdır.");
+    throw createSafeValidationError(label + " " + (allowZero ? "negatif olmayan" : "sıfırdan büyük") + " ve en fazla " + maxMm + " mm olmalıdır.");
   }
   const tenths = Math.round(value * 10);
   if (!Number.isSafeInteger(tenths) || Math.abs(tenths / 10 - value) > 1e-8) {
-    throw new Error(label + " en fazla 0.1 mm hassasiyetinde olmalıdır.");
+    throw createSafeValidationError(label + " en fazla 0.1 mm hassasiyetinde olmalıdır.");
   }
   return tenths;
 }
@@ -196,6 +197,6 @@ export function calculateProjectEdgeBandingRollPlan(
     }
     return { status: "ready", plans, missingRollSpecs: [], diagnostics: [] };
   } catch (error) {
-    return blocked(error instanceof Error ? error.message : String(error));
+    return blocked(safeThrownMessage(error, "Kenar bandı rulo planı güvenli biçimde incelenemedi."));
   }
 }
