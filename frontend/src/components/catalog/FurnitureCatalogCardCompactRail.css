@@ -1,0 +1,57 @@
+/* UI-CATALOG-COMPACT-RAIL-001 — preserve readable specifications in narrow desktop sidebars. */
+@media (min-width: 821px) and (max-width: 1120px) {
+  .cad-catalog-card.mc-catalog-card {
+    grid-template-columns: 88px minmax(0, 1fr) !important;
+    min-height: 94px !important;
+  }
+
+  .mc-catalog-card__visual {
+    min-height: 94px;
+  }
+
+  .mc-catalog-card__visual svg {
+    height: 76px;
+  }
+
+  .mc-catalog-card__content {
+    gap: 3px;
+    padding: 7px 9px;
+  }
+
+  .mc-catalog-card__category {
+    font-size: 7px;
+    letter-spacing: .1em;
+  }
+
+  .mc-catalog-card__content strong {
+    font-size: 10px !important;
+    line-height: 1.25 !important;
+  }
+
+  .mc-catalog-card__dimensions {
+    gap: 3px;
+    font-size: 8px;
+  }
+
+  .mc-catalog-card__axis-label {
+    font-size: 6px;
+  }
+
+  .mc-catalog-card__details {
+    font-size: 7px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cad-catalog-card.mc-catalog-card,
+  .mc-catalog-card__visual svg,
+  .mc-catalog-card__add {
+    transition: none !important;
+  }
+
+  .cad-catalog-card.mc-catalog-card:hover,
+  .cad-catalog-card.mc-catalog-card:active,
+  .cad-catalog-card.mc-catalog-card:hover .mc-catalog-card__visual svg {
+    transform: none !important;
+  }
+}
