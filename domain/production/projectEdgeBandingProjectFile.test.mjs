@@ -227,8 +227,10 @@ test("DOM-305 contains project and assignment reflection-trap failures", () => {
   const projectRead = readProjectEdgeBandingAssignmentsFromProjectFile(projectProxy);
   assert.equal(projectRead.status, "blocked");
   assert.equal(projectRead.assignments, null);
-  assert.match(projectRead.diagnostics.join(" "), /project descriptor trap failed/);
-  assertBlocked(updateProjectEdgeBandingAssignmentsInProjectFile(projectProxy, []), /project descriptor trap failed/);
+  // DOM-386: opaque trap messages must not leak; only the registered generic diagnostic surfaces.
+  assert.deepEqual(projectRead.diagnostics, ["MobilyaCAD proje zarfı güvenli biçimde okunamadı."]);
+  assert.equal(JSON.stringify(projectRead).includes("project descriptor trap failed"), false);
+  assertBlocked(updateProjectEdgeBandingAssignmentsInProjectFile(projectProxy, []), /güvenli biçimde okunamadı/);
 
   const assignmentProxy = new Proxy(
     { partId: "part-top", edgeBandingId: "pvc-top", unit: "mm" },
@@ -244,7 +246,9 @@ test("DOM-305 contains project and assignment reflection-trap failures", () => {
   );
   assert.equal(assignmentRead.status, "blocked");
   assert.equal(assignmentRead.assignments, null);
-  assert.match(assignmentRead.diagnostics.join(" "), /assignment descriptor trap failed/);
+  // DOM-386: opaque trap messages must not leak; only the registered generic diagnostic surfaces.
+  assert.deepEqual(assignmentRead.diagnostics, ["Kenar bandı atamaları güvenli biçimde okunamadı."]);
+  assert.equal(JSON.stringify(assignmentRead).includes("assignment descriptor trap failed"), false);
 });
 
 test("DOM-305 malformed saved assignments cannot be silently overwritten", () => {
@@ -272,4 +276,70 @@ test("DOM-305 update preserves own __proto__ vendor metadata as JSON data", () =
   assert.equal(Object.prototype.hasOwnProperty.call(write.project.vendorMetadata, "__proto__"), true);
   assert.deepEqual(write.project.vendorMetadata["__proto__"], { marker: "preserved" });
   assert.equal(Object.prototype.hasOwnProperty.call(original, "edgeBandingAssignments"), false);
+});
+
+test("DOM-386 opaque Proxy reflection failures never leak messages at read or update entry points", () => {
+  const secret = "SECRET-EDGE-PROJECT-FILE-PROXY-MESSAGE";
+  const hostileProxy = (value) => new Proxy(value, {
+    getPrototypeOf() { throw new Error(secret); },
+    ownKeys() { throw new Error(secret); },
+    getOwnPropertyDescriptor() { throw new Error(secret); },
+    getOwnPropertyNames() { throw new Error(secret); },
+    get() { throw new Error(secret); }
+  });
+
+  const rootRead = readProjectEdgeBandingAssignmentsFromProjectFile(hostileProxy(createV2Project()));
+  assert.equal(rootRead.status, "blocked");
+  assert.equal(rootRead.assignments, null);
+  assert.deepEqual(rootRead.diagnostics, ["MobilyaCAD proje zarfı güvenli biçimde okunamadı."]);
+  assert.equal(JSON.stringify(rootRead).includes(secret), false);
+
+  const rootUpdate = updateProjectEdgeBandingAssignmentsInProjectFile(hostileProxy(createV2Project()), []);
+  assert.equal(rootUpdate.status, "blocked");
+  assert.equal(rootUpdate.project, null);
+  assert.equal(rootUpdate.assignments, null);
+  assert.deepEqual(rootUpdate.diagnostics, ["MobilyaCAD proje zarfı güvenli biçimde okunamadı."]);
+  assert.equal(JSON.stringify(rootUpdate).includes(secret), false);
+
+  const nestedRead = readProjectEdgeBandingAssignmentsFromProjectFile(createV2Project({
+    edgeBandingAssignments: [hostileProxy({ partId: "part-top", edgeBandingId: "pvc-top", unit: "mm" })]
+  }));
+  assert.equal(nestedRead.status, "blocked");
+  assert.equal(nestedRead.assignments, null);
+  assert.deepEqual(nestedRead.diagnostics, ["Kenar bandı atamaları güvenli biçimde okunamadı."]);
+  assert.equal(JSON.stringify(nestedRead).includes(secret), false);
+
+  const nestedUpdate = updateProjectEdgeBandingAssignmentsInProjectFile(
+    createV2Project(),
+    [hostileProxy({ partId: "part-top", edgeBandingId: "pvc-top", unit: "mm" })]
+  );
+  assert.equal(nestedUpdate.status, "blocked");
+  assert.equal(nestedUpdate.project, null);
+  assert.equal(nestedUpdate.assignments, null);
+  assert.deepEqual(nestedUpdate.diagnostics, ["Kenar bandı atamaları güvenli biçimde güncellenemedi."]);
+  assert.equal(JSON.stringify(nestedUpdate).includes(secret), false);
+
+  let getterRuns = 0;
+  const accessorProject = createV2Project();
+  Object.defineProperty(accessorProject, "format", {
+    enumerable: true,
+    get() { getterRuns += 1; return "MobilyaCAD"; }
+  });
+  const accessorRead = readProjectEdgeBandingAssignmentsFromProjectFile(accessorProject);
+  assert.equal(accessorRead.status, "blocked");
+  assert.match(accessorRead.diagnostics.join(" "), /own enumerable data property/);
+  assert.equal(getterRuns, 0);
+
+  const validProject = createV2Project({
+    edgeBandingAssignments: [
+      { partId: "part-top", edgeBandingId: "pvc-top", unit: "mm" },
+      { partId: "part-top", edge: "left", edgeBandingId: "pvc-left", unit: "m" }
+    ]
+  });
+  const validRead = readProjectEdgeBandingAssignmentsFromProjectFile(validProject);
+  assert.equal(validRead.status, "ready", validRead.diagnostics.join(" | "));
+  assert.deepEqual(validRead.assignments, validProject.edgeBandingAssignments);
+  const validUpdate = updateProjectEdgeBandingAssignmentsInProjectFile(validProject, validProject.edgeBandingAssignments);
+  assert.equal(validUpdate.status, "ready", validUpdate.diagnostics.join(" | "));
+  assert.deepEqual(validUpdate.assignments, validProject.edgeBandingAssignments);
 });

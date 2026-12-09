@@ -1,3 +1,5 @@
+import { createSafeValidationError, safeThrownMessage } from "./safeThrownMessage.ts";
+
 export const PROJECT_EDGE_BANDING_ASSIGNMENTS_FIELD = "edgeBandingAssignments" as const;
 
 export type ProjectEdgeBandingFileEdge = "top" | "bottom" | "left" | "right";
@@ -41,7 +43,7 @@ function readOwnEnumerableDataProperty(value: Record<string, unknown>, key: stri
   const descriptor = Object.getOwnPropertyDescriptor(value, key);
   if (!descriptor) return undefined;
   if (!descriptor.enumerable || !("value" in descriptor)) {
-    throw new Error("Kenar bandı proje alanları own enumerable data property olmalıdır.");
+    throw createSafeValidationError("Kenar bandı proje alanları own enumerable data property olmalıdır.");
   }
   return descriptor.value;
 }
@@ -49,12 +51,12 @@ function readOwnEnumerableDataProperty(value: Record<string, unknown>, key: stri
 function assertPlainJsonRecord(value: Record<string, unknown>, label: string): string[] {
   const prototype = Object.getPrototypeOf(value);
   if (prototype !== Object.prototype && prototype !== null) {
-    throw new Error(label + " düz JSON nesnesi olmalıdır.");
+    throw createSafeValidationError(label + " düz JSON nesnesi olmalıdır.");
   }
   const keys = Object.keys(value);
   const ownNames = Object.getOwnPropertyNames(value);
   if (ownNames.length !== keys.length || Object.getOwnPropertySymbols(value).length !== 0) {
-    throw new Error(label + " JSON dışı alan içeriyor.");
+    throw createSafeValidationError(label + " JSON dışı alan içeriyor.");
   }
   for (const key of keys) readOwnEnumerableDataProperty(value, key);
   return keys;
@@ -121,7 +123,7 @@ function inspectProjectEnvelope(value: unknown):
     }
     return { version: formatVersion, project: value };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : "MobilyaCAD proje zarfı güvenli biçimde okunamadı." };
+    return { error: safeThrownMessage(error, "MobilyaCAD proje zarfı güvenli biçimde okunamadı.") };
   }
 }
 
@@ -238,7 +240,7 @@ export function readProjectEdgeBandingAssignmentsFromProjectFile(
       diagnostics: Object.freeze([])
     });
   } catch (error) {
-    return blockedRead(error instanceof Error ? error.message : "Kenar bandı atamaları güvenli biçimde okunamadı.");
+    return blockedRead(safeThrownMessage(error, "Kenar bandı atamaları güvenli biçimde okunamadı."));
   }
 }
 
@@ -277,6 +279,6 @@ export function updateProjectEdgeBandingAssignmentsInProjectFile(
       diagnostics: Object.freeze([])
     });
   } catch (error) {
-    return blockedUpdate(error instanceof Error ? error.message : "Kenar bandı atamaları güvenli biçimde güncellenemedi.");
+    return blockedUpdate(safeThrownMessage(error, "Kenar bandı atamaları güvenli biçimde güncellenemedi."));
   }
 }
