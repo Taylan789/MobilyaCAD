@@ -1494,3 +1494,68 @@ test("DOM-326 checks a single large yield-group record before allocating its CSV
   assert.equal(JSON.stringify(comparison), beforeExport);
 });
 
+test("DOM-396: bozuk JSON hücreleri ve opak Proxy girdileri ham mesaj sızdırmadan atomik bloklanır", () => {
+  const secret = "DOM396_GIZLI_MESAJ";
+  const assertNoLeak = (diagnostics) => {
+    const joined = diagnostics.join("\n");
+    assert.equal(joined.includes(secret), false);
+    assert.equal(joined.includes("Unterminated"), false);
+    assert.equal(joined.includes("position"), false);
+    assert.equal(joined.includes("IsArray"), false);
+    assert.equal(joined.includes("revoked"), false);
+  };
+
+  const denseInput = readyComparisonResult();
+  const denseBefore = JSON.stringify(denseInput);
+  const ready = serializeProjectQuoteRevisionComparisonCsv(denseInput);
+  assert.equal(ready.status, "ready", ready.diagnostics.join("; "));
+  assert.ok(ready.csv.includes('"project-42"'));
+  assert.equal(JSON.stringify(denseInput), denseBefore);
+  const roundTripped = parseProjectQuoteRevisionComparisonCsv(ready.csv);
+  assert.equal(roundTripped.status, "ready", roundTripped.diagnostics.join("; "));
+  assert.equal(roundTripped.comparison.projectId, "project-42");
+
+  const malformedSourcePartIds = ready.csv.replace(
+    '[""part-a"",""part-b""]',
+    '[""' + secret
+  );
+  const blockedSourcePartIds = parseProjectQuoteRevisionComparisonCsv(malformedSourcePartIds);
+  assert.equal(blockedSourcePartIds.status, "blocked");
+  assert.equal(blockedSourcePartIds.comparison, null);
+  assert.equal(blockedSourcePartIds.diagnostics[0], "CSV kaynak Part ID alanı JSON string listesi olmalıdır.");
+  assertNoLeak(blockedSourcePartIds.diagnostics);
+
+  const hardware = serializeProjectQuoteRevisionComparisonCsv(hardwareBOMComparisonResult());
+  assert.equal(hardware.status, "ready", hardware.diagnostics.join("; "));
+  const malformedHardware = hardware.csv.replace(
+    '[""cabinet-a"",""cabinet-b""]',
+    '[""' + secret
+  );
+  const blockedHardware = parseProjectQuoteRevisionComparisonCsv(malformedHardware);
+  assert.equal(blockedHardware.status, "blocked");
+  assert.equal(blockedHardware.comparison, null);
+  assert.equal(blockedHardware.diagnostics[0], "CSV donanım mobilya ID alanı JSON string listesi olmalıdır.");
+  assertNoLeak(blockedHardware.diagnostics);
+
+  const unterminatedQuote = parseProjectQuoteRevisionComparisonCsv('"abc');
+  assert.equal(unterminatedQuote.status, "blocked");
+  assert.equal(unterminatedQuote.comparison, null);
+  assert.equal(unterminatedQuote.diagnostics[0], "CSV tırnaklı alan kapanmamış.");
+
+  const revoked = Proxy.revocable(readyComparisonResult(), {});
+  revoked.revoke();
+  const blockedSerialized = serializeProjectQuoteRevisionComparisonCsv(revoked.proxy);
+  assert.equal(blockedSerialized.status, "blocked");
+  assert.equal(blockedSerialized.csv, null);
+  assert.equal(blockedSerialized.diagnostics[0], "Teklif karşılaştırması güvenli biçimde incelenemedi.");
+  assertNoLeak(blockedSerialized.diagnostics);
+
+  const revokedParse = Proxy.revocable({}, {});
+  revokedParse.revoke();
+  const blockedParse = parseProjectQuoteRevisionComparisonCsv(revokedParse.proxy);
+  assert.equal(blockedParse.status, "blocked");
+  assert.equal(blockedParse.comparison, null);
+  assert.equal(blockedParse.diagnostics[0], "Teklif karşılaştırma CSV dosyası metin olmalıdır.");
+  assertNoLeak(blockedParse.diagnostics);
+});
+
