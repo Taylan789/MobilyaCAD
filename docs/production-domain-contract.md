@@ -2947,3 +2947,13 @@ Kaynak: domain/production/sheetNestingInput.ts (`validateSheetNestingInput`).
 - Red, parça normalizasyonu ve toplam adet (`totalPieceCount`) hesabından önce gerçekleşir; böylece delikli liste ready sonuçla eksik adet üretemez.
 - Doğrulama hataları paylaşılan `createSafeValidationError` factory ile üretilir.
 - Geçerli dense girdilerin mm ölçüleri, adet/quantity uzlaşısı, malzeme/kalınlık kimlikleri ve JSON v1 wire formatı değişmez. Bu koruma doğrudan domain API çağrılarındaki bozuk in-memory nesneleri hedefler; CNC/makine standardı veya fiziksel atölye onayı sağlamaz.
+
+
+## DOM-342 — tek levha nesting yerleşim batch'inde dense-array doğrulaması
+
+Kaynak: domain/production/sheetNestingLayout.ts (`calculateSheetNestingLayout` / `normalizeLayoutInput`).
+
+- Batch parça listesi `parts`, doğrulama öncesinde her indeks için own data descriptor ister. Sparse (delikli) veya getter/accessor taşıyan listeler `Levha nesting batch parçaları boş veya erişimci içeren öğe taşıyamaz` tanısıyla atomik blocked (result=null) sonuç verir; getter çalıştırılmaz ve kısmi yerleşim döndürülmez.
+- Red, parça normalizasyonu ve downstream `validateSheetNestingInput` çağrısından önce gerçekleşir; accessor öğeler artık getter çalıştırmadan reddedilir.
+- Dense-list doğrulama hatası paylaşılan `createSafeValidationError` factory ile üretilir.
+- Geçerli dense girdilerin mm ölçüleri, adet/quantity uzlaşısı, malzeme/kalınlık kimlikleri ve JSON v1 wire formatı değişmez. Bu koruma doğrudan domain API çağrılarındaki bozuk in-memory nesneleri hedefler; CNC/makine standardı veya fiziksel atölye onayı sağlamaz.

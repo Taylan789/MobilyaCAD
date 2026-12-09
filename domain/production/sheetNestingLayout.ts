@@ -1,5 +1,6 @@
 import type { SheetNestingBatchResult, SheetNestingRotation } from "./sheetNestingInput.ts";
 import { validateSheetNestingInput } from "./sheetNestingInput.ts";
+import { createSafeValidationError } from "./safeThrownMessage.ts";
 
 export const MAX_SHEET_NESTING_LAYOUT_PIECES = 50_000;
 export interface SheetNestingEdgeTrimMm {
@@ -67,6 +68,18 @@ function orient(part: Part, rotationDeg: SheetNestingRotation): Oriented {
     lengthMm: rotationDeg === 0 ? part.lengthMm : part.widthMm
   };
 }
+function denseDataArray(value: unknown, label: string): unknown[] {
+  if (!Array.isArray(value)) throw createSafeValidationError(label + " bir liste olmalıdır.");
+  const items: unknown[] = [];
+  for (let index = 0; index < value.length; index += 1) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+    if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, "value")) {
+      throw createSafeValidationError(label + " boş veya erişimci içeren öğe taşıyamaz.");
+    }
+    items.push(descriptor.value);
+  }
+  return items;
+}
 function normalizeEdgeTrimMm(
   value: unknown,
   sheet: SheetNestingBatchResult["sheet"]
@@ -113,8 +126,8 @@ function normalizeLayoutInput(value: unknown): {
     "schemaVersion", "sheet", "kerfMm", "parts", "totalPieceCount", "edgeTrimMm"
   ], "Levha nesting batch sonucu");
   if (input.schemaVersion !== 1) throw new Error("Desteklenmeyen levha nesting batch şema sürümü.");
-  if (!Array.isArray(input.parts)) throw new Error("Levha nesting batch parçaları bir liste olmalıdır.");
-  const parts = input.parts.map((raw, index) => {
+  const rawParts = denseDataArray(input.parts, "Levha nesting batch parçaları");
+  const parts = rawParts.map((raw, index) => {
     const part = requireRecord(raw, "Levha nesting batch parçasının " + (index + 1) + ". kaydı");
     rejectUnknown(part, [
       "id", "materialId", "widthMm", "lengthMm", "thicknessMm", "quantity",

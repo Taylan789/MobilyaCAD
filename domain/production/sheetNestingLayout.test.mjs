@@ -224,3 +224,21 @@ test("kesitli geometri yerleşimi bütünüyle engeller", () => {
 test("50.000 üzerindeki quantity bellek sınırı nedeniyle blocked döner", () => {
   blocked(batch({ part: { quantity: 50_001 } }), /en fazla 50000 fiziksel parçayı/);
 });
+
+test("DOM-342 sparse ve accessor batch parça listelerini getter çalıştırmadan atomik reddeder", () => {
+  const input = batch();
+  const sparseParts = [];
+  sparseParts.length = 2;
+  sparseParts[1] = input.parts[0];
+  blocked({ ...input, parts: sparseParts }, /Levha nesting batch parçaları boş veya erişimci/);
+
+  let getterRuns = 0;
+  const accessorParts = [];
+  Object.defineProperty(accessorParts, "0", {
+    enumerable: true,
+    get() { getterRuns += 1; return input.parts[0]; }
+  });
+  accessorParts.length = 1;
+  blocked({ ...input, parts: accessorParts }, /Levha nesting batch parçaları boş veya erişimci/);
+  assert.equal(getterRuns, 0);
+});
