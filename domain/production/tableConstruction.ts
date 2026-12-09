@@ -81,6 +81,19 @@ const MATERIAL_ID_PATTERN = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 
 type RecordValue = Record<string, unknown>;
 
+function denseDataArray(value: unknown, label: string, listMessage: string): unknown[] {
+  if (!Array.isArray(value)) throw createSafeValidationError(listMessage);
+  const items: unknown[] = [];
+  for (let index = 0; index < value.length; index += 1) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+    if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, "value")) {
+      throw createSafeValidationError(label + " boş veya erişimci içeren öğe taşıyamaz.");
+    }
+    items.push(descriptor.value);
+  }
+  return items;
+}
+
 function isRecord(value: unknown): value is RecordValue {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -160,12 +173,14 @@ function requireCount(value: unknown, label: string, allowZero: boolean): number
 }
 
 function normalizeMaterials(value: unknown): BodyPanelMaterialCatalogEntry[] {
-  if (!Array.isArray(value)) {
-    throw createSafeValidationError("Masa panel malzeme kataloğu bir liste olmalıdır.");
-  }
+  const rawEntries = denseDataArray(
+    value,
+    "Masa panel malzeme kataloğu",
+    "Masa panel malzeme kataloğu bir liste olmalıdır."
+  );
 
   const seenIds = new Set<string>();
-  return value.map((entry, index) => {
+  return rawEntries.map((entry, index) => {
     const material = requireRecord(entry, "Panel malzeme kataloğunun " + (index + 1) + ". kaydı");
     requireOnlyKeys(
       material,
@@ -185,7 +200,12 @@ function normalizeMaterials(value: unknown): BodyPanelMaterialCatalogEntry[] {
     if (material.category !== "panel" || material.unit !== "mm") {
       throw createSafeValidationError(id + " yalnızca mm birimli panel malzemesi olabilir.");
     }
-    if (!Array.isArray(material.thicknessesMm) || material.thicknessesMm.length === 0) {
+    const rawThicknesses = denseDataArray(
+      material.thicknessesMm,
+      id + " panel kalınlıkları",
+      id + " için en az bir panel kalınlığı tanımlanmalıdır."
+    );
+    if (rawThicknesses.length === 0) {
       throw createSafeValidationError(id + " için en az bir panel kalınlığı tanımlanmalıdır.");
     }
     if (material.decor !== undefined && typeof material.decor !== "string") {
@@ -193,7 +213,7 @@ function normalizeMaterials(value: unknown): BodyPanelMaterialCatalogEntry[] {
     }
 
     const seenThicknesses = new Set<number>();
-    const thicknessesMm = material.thicknessesMm.map((thickness) => {
+    const thicknessesMm = rawThicknesses.map((thickness) => {
       const normalized = requirePositiveMm(thickness, id + " panel kalınlığı");
       if (seenThicknesses.has(normalized)) {
         throw createSafeValidationError(id + " için yinelenen panel kalınlığı bulundu.");

@@ -3004,3 +3004,12 @@ Kaynak: domain/production/drawerBoxConstruction.ts (`validateDrawerBoxConstructi
 - Katalog kimliği/adı, kalınlık çözümü ve Part mm geometri/adet uzlaşısı dense kopya üzerinden hesaplanır.
 - Dense-list doğrulama hatası paylaşılan `createSafeValidationError` factory ile üretilir.
 - Geçerli dense girdilerin mm ölçüleri, adet ve katalog uzlaşısı değişmez. Bu koruma doğrudan domain API çağrılarındaki bozuk in-memory nesneleri hedefler; CNC/makine standardı veya fiziksel atölye onayı sağlamaz.
+
+## DOM-351 — masa konstrüksiyonu kataloğunda dense-array doğrulaması
+
+Kaynak: domain/production/tableConstruction.ts (`validateTableConstructionRequest`/`calculateTableConstruction`).
+
+- `materials` listesi ve her katalog kaydı için `thicknessesMm` listesi, normalizasyon öncesinde her indeks için own data descriptor ister. Sparse (delikli) veya getter/accessor taşıyan listeler ilgili liste etiketiyle (`Masa panel malzeme kataloğu …` / `<id> panel kalınlıkları …`) güvenli doğrulama hatası verir; getter çalıştırılmaz ve delikli ready sonuç döndürülmez.
+- Katalog kimliği/adı, kalınlık çözümü ve Part mm geometri/adet uzlaşısı dense kopya üzerinden hesaplanır.
+- Dense-list doğrulama hatası paylaşılan `createSafeValidationError` factory ile üretilir.
+- Geçerli dense girdilerin mm ölçüleri, adet ve katalog uzlaşısı değişmez. Bu koruma doğrudan domain API çağrılarındaki bozuk in-memory nesneleri hedefler; CNC/makine standardı veya fiziksel atölye onayı sağlamaz.

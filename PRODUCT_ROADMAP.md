@@ -6325,3 +6325,10 @@ Physical CNC/machine/workshop acceptance remains an operator/manufacturer valida
 - **Uyumluluk:** Geçerli dense girdilerin mm ölçüleri, 0.1 mm normalizasyonu, katalog kimliği/kalınlık eşleşmesi, iç genişlik/taban uzunluğu ve adet uzlaşısı değişmedi.
 - **Kabul/test:** DOM-350 regresyonu sparse/accessor katalog ve kalınlık listelerinde + sıfır getter çalışması ve dense geçerli geometri/adet eşitliği; yerel shared-domain 1074/1074 ve strict shared-domain TypeScript başarılı. Exact-SHA CI/QA/Pages bekleniyor.
 - **Sonraki adım:** DOM-351 komşu üretim sınır denetimi; DOM-335 legacy korpus olmadan kap uydurmadan bloklu kalır.
+
+## DOM-351 — masa konstrüksiyonu kataloğunda sparse/accessor malzeme ve kalınlık listeleri
+
+- **Teslimat:** `validateTableConstructionRequest`, `materials` ve `thicknessesMm` listelerini own data descriptor ile dense listeye çevirmeden `.map` ile okumuyor; sparse veya accessor öğe güvenli doğrulama hatasıyla reddediliyor ve getter çalıştırılmıyor. Önceden accessor listeler getter çalıştırarak ready sonuç üretiyor, sparse katalog/kalınlıklar delikli ready sonuç döndürüyordu.
+- **Uyumluluk:** Geçerli dense girdilerin mm ölçüleri, 0.1 mm normalizasyonu, katalog kimliği/kalınlık eşleşmesi, tabla/ayak/kayıt geometrisi ve adet uzlaşısı değişmedi.
+- **Kabul/test:** DOM-351 regresyonu sparse/accessor katalog ve kalınlık listelerinde + sıfır getter çalışması ve dense geçerli geometri/adet eşitliği; yerel shared-domain 1075/1075 ve strict shared-domain TypeScript başarılı. Exact-SHA CI/QA/Pages bekleniyor.
+- **Sonraki adım:** DOM-352 komşu üretim sınır denetimi; DOM-335 legacy korpus olmadan kap uydurmadan bloklu kalır.

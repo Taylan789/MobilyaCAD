@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   TABLE_PART_GROUPS,
-  calculateTableConstruction
+  calculateTableConstruction,
+  validateTableConstructionRequest
 } from "./tableConstruction.ts";
 
 const noBanding = { top: false, bottom: false, left: false, right: false };
@@ -324,5 +325,73 @@ test("toplam parça adedi güvenli tam sayı sınırını aşamaz", () => {
       }
     })),
     /toplam parça adedi güvenli sayı sınırını aşıyor/
+  );
+});
+
+test("DOM-351 masa panel kataloğu ve kalınlık listelerindeki sparse/accessor öğeleri getter çalıştırmadan reddeder", () => {
+  const sparseMaterials = [];
+  sparseMaterials.length = 2;
+  sparseMaterials[1] = materials[0];
+  assert.throws(
+    () => validateTableConstructionRequest(createRequest({ materials: sparseMaterials })),
+    /Masa panel malzeme kataloğu boş veya erişimci içeren öğe taşıyamaz/
+  );
+
+  let getterRuns = 0;
+  const accessorMaterials = [];
+  Object.defineProperty(accessorMaterials, "0", {
+    enumerable: true,
+    get() {
+      getterRuns += 1;
+      return materials[0];
+    }
+  });
+  accessorMaterials.length = 1;
+  assert.throws(
+    () => validateTableConstructionRequest(createRequest({ materials: accessorMaterials })),
+    /Masa panel malzeme kataloğu boş veya erişimci içeren öğe taşıyamaz/
+  );
+  assert.equal(getterRuns, 0);
+
+  const sparseThicknesses = [];
+  sparseThicknesses.length = 2;
+  sparseThicknesses[1] = 18;
+  assert.throws(
+    () => validateTableConstructionRequest(createRequest({
+      materials: [{ ...materials[0], thicknessesMm: sparseThicknesses }]
+    })),
+    /panel kalınlıkları boş veya erişimci içeren öğe taşıyamaz/
+  );
+
+  let thicknessGetterRuns = 0;
+  const accessorThicknesses = [];
+  Object.defineProperty(accessorThicknesses, "0", {
+    enumerable: true,
+    get() {
+      thicknessGetterRuns += 1;
+      return 18;
+    }
+  });
+  accessorThicknesses.length = 1;
+  assert.throws(
+    () => validateTableConstructionRequest(createRequest({
+      materials: [{ ...materials[0], thicknessesMm: accessorThicknesses }]
+    })),
+    /panel kalınlıkları boş veya erişimci içeren öğe taşıyamaz/
+  );
+  assert.equal(thicknessGetterRuns, 0);
+
+  // Dense valid catalogue still resolves mm geometry and quantities unchanged.
+  const result = calculateTableConstruction(createRequest());
+  assert.deepEqual(result.overallDimensionsMm, { width: 1200, length: 700, height: 750 });
+  assert.deepEqual(result.parts.map((part) => part.quantity), [1, 4, 2, 2]);
+  assert.deepEqual(
+    result.parts.map((part) => [part.width, part.length, part.thickness]),
+    [
+      [1200, 700, 18],
+      [60, 732, 60],
+      [1000, 100, 18],
+      [500, 100, 18]
+    ]
   );
 });
