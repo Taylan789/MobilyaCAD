@@ -4,7 +4,7 @@ import { BODY_PANEL_GROUPS } from "./bodyPanelMaterials.ts";
 import { calculateCabinetProjectProductionWithDiagnostics } from "./projectProduction.ts";
 import { createProjectSheetNestingBatches } from "./projectSheetNestingBatches.ts";
 import { createProjectSheetCutPlan } from "./projectSheetCutPlan.ts";
-import { createFreshProjectSheetCutPlanExport } from "./projectSheetCutPlanExport.ts";
+import { createFreshProjectSheetCutPlanExport, readProductionDiagnostics } from "./projectSheetCutPlanExport.ts";
 import { validateProjectSheetCutPlanFreshness } from "./projectSheetCutPlanFreshness.ts";
 import { calculateSheetNestingLayout } from "./sheetNestingLayout.ts";
 import { createProjectPartSnapshot } from "./projectPartSnapshot.ts";
@@ -843,7 +843,7 @@ test("DOM-233 thrown Proxy values are normalized without reflection, getters or 
     }
   });
   const exportResult = createFreshProjectSheetCutPlanExport(exportInput);
-  assertBlocked(exportResult, "blocked", /güvenli biçimde tamamlanamadı/);
+  assertBlocked(exportResult, "blocked", /Proje kesim planı dışa aktarma isteği güvenli biçimde incelenemedi/);
   assert.deepEqual(exportResult.productionDiagnostics, []);
   assert.equal(exportInspections, 0);
 
@@ -869,6 +869,120 @@ test("DOM-233 internally-created validation errors retain their safe diagnostics
   const freshnessResult = validateProjectSheetCutPlanFreshness({ schemaVersion: 2 });
   assert.equal(freshnessResult.status, "blocked");
   assert.match(freshnessResult.diagnostics.join(" "), /Desteklenmeyen proje kesim planı güncellik şema sürümü/);
+});
+
+test("DOM-380 production diagnostic copies map opaque Proxy reflection failures to safe diagnostics and cap diagnostic lists at 100000", () => {
+  const secret = "DOM-380 trap secret must not leak";
+  const throwingProxy = (onTrap) => new Proxy({}, {
+    getPrototypeOf() { onTrap(); throw new Error(secret); },
+    ownKeys() { onTrap(); throw new Error(secret); },
+    getOwnPropertyDescriptor() { onTrap(); throw new Error(secret); },
+    get() { onTrap(); throw new Error(secret); }
+  });
+
+  // Direct diagnostic reader: opaque reflection failure becomes a registered
+  // safe error instead of leaking the trap's foreign message.
+  let directTraps = 0;
+  assert.throws(
+    () => readProductionDiagnostics(throwingProxy(() => { directTraps += 1; })),
+    (error) => {
+      assert.ok(directTraps > 0);
+      assert.match(error.message, /Güncel proje üretim raporu güvenli biçimde incelenemedi/);
+      assert.equal(error.message.includes(secret), false);
+      return true;
+    }
+  );
+
+  // A throwing Proxy diagnostic entry fails closed the same way.
+  let entryTraps = 0;
+  assert.throws(
+    () => readProductionDiagnostics({
+      unsupportedFurniture: [],
+      blockedFurniture: [throwingProxy(() => { entryTraps += 1; })],
+      projectErrors: [],
+      exportBlockers: [],
+      firstError: null
+    }),
+    (error) => {
+      assert.ok(entryTraps > 0);
+      assert.match(error.message, /güvenli biçimde incelenemedi/);
+      assert.equal(error.message.includes(secret), false);
+      return true;
+    }
+  );
+
+  // Export gate: a throwing Proxy production report blocks atomically with
+  // no partial JSON/result and no leaked trap message.
+  const exportResult = createFreshProjectSheetCutPlanExport({
+    schemaVersion: 1,
+    freshness: {
+      schemaVersion: 1,
+      savedPlanJson: "{}",
+      productionReport: throwingProxy(() => {}),
+      currentSelectedPartIds: []
+    }
+  });
+  assertBlocked(exportResult, "blocked", /Güncel proje üretim raporu güvenli biçimde incelenemedi/);
+  assert.equal(exportResult.diagnostics.join(" ").includes(secret), false);
+  assert.deepEqual(exportResult.productionDiagnostics, []);
+
+  // Diagnostic lists are bounded before ownKeys/reflection of a huge list.
+  const oversized = {
+    unsupportedFurniture: [],
+    blockedFurniture: [],
+    projectErrors: Array.from({ length: 100_001 }, (_, index) => "hata " + index),
+    exportBlockers: [],
+    firstError: null
+  };
+  assert.throws(
+    () => readProductionDiagnostics(oversized),
+    /Güncel proje üretim raporu projectErrors liste olmalı ve 100000 satırı aşmamalıdır/
+  );
+  const oversizedExport = createFreshProjectSheetCutPlanExport({
+    schemaVersion: 1,
+    freshness: {
+      schemaVersion: 1,
+      savedPlanJson: "{}",
+      productionReport: { ...oversized, status: "blocked", canExport: false, result: null },
+      currentSelectedPartIds: []
+    }
+  });
+  assertBlocked(oversizedExport, "blocked", /100000 satırı aşmamalıdır/);
+  assert.equal(oversizedExport.result, null);
+  assert.equal(oversizedExport.json, null);
+
+  // Exact boundary stays readable: 100000 dense diagnostic messages are
+  // preserved with their source, and the source report is not mutated.
+  const boundaryReport = {
+    unsupportedFurniture: [],
+    blockedFurniture: [{
+      furnitureId: "furniture-1",
+      family: "cabinet",
+      code: "invalid-material",
+      message: "Malzeme kimliği doğrulanamadı."
+    }],
+    projectErrors: Array.from({ length: 100_000 }, (_, index) => "hata " + index),
+    exportBlockers: [],
+    firstError: "hata 0"
+  };
+  const boundaryClone = structuredClone(boundaryReport);
+  const diagnostics = readProductionDiagnostics(boundaryReport);
+  assert.equal(diagnostics.length, 100_001);
+  assert.deepEqual(diagnostics[0], {
+    source: "blockedFurniture",
+    furnitureId: "furniture-1",
+    family: "cabinet",
+    code: "invalid-material",
+    message: "Malzeme kimliği doğrulanamadı."
+  });
+  assert.deepEqual(diagnostics[1], {
+    source: "projectErrors",
+    furnitureId: null,
+    family: null,
+    code: null,
+    message: "hata 0"
+  });
+  assert.deepEqual(boundaryReport, boundaryClone);
 });
 
 test("DOM-247 restored JSON v2/v3 freshness invalidates directional edge-band catalog identity or unit changes and blocks export atomically", () => {

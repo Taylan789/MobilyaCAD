@@ -64,73 +64,88 @@ function record(value: unknown, label: string): RecordValue {
 
 /** Copies a plain JSON-like envelope using own data descriptors without invoking accessors. */
 function safeRecord(value: unknown, label: string): RecordValue {
-  const source = record(value, label);
-  const prototype = Object.getPrototypeOf(source);
-  if (prototype !== Object.prototype && prototype !== null) {
-    throw createSafeValidationError(label + " yalnızca düz nesne olmalıdır.");
-  }
-  const target = Object.create(null) as RecordValue;
-  for (const key of Reflect.ownKeys(source)) {
-    if (typeof key !== "string") {
-      throw createSafeValidationError(label + " sembol anahtarı içeremez.");
+  try {
+    const source = record(value, label);
+    const prototype = Object.getPrototypeOf(source);
+    if (prototype !== Object.prototype && prototype !== null) {
+      throw createSafeValidationError(label + " yalnızca düz nesne olmalıdır.");
     }
-    const descriptor = Object.getOwnPropertyDescriptor(source, key);
-    if (descriptor === undefined || !("value" in descriptor) || !descriptor.enumerable) {
-      throw createSafeValidationError(label + "." + key + " enumerable own data property olmalıdır; getter/setter kabul edilmez.");
+    const target = Object.create(null) as RecordValue;
+    for (const key of Reflect.ownKeys(source)) {
+      if (typeof key !== "string") {
+        throw createSafeValidationError(label + " sembol anahtarı içeremez.");
+      }
+      const descriptor = Object.getOwnPropertyDescriptor(source, key);
+      if (descriptor === undefined || !("value" in descriptor) || !descriptor.enumerable) {
+        throw createSafeValidationError(label + "." + key + " enumerable own data property olmalıdır; getter/setter kabul edilmez.");
+      }
+      Object.defineProperty(target, key, {
+        value: descriptor.value,
+        enumerable: true,
+        configurable: true,
+        writable: true
+      });
     }
-    Object.defineProperty(target, key, {
-      value: descriptor.value,
-      enumerable: true,
-      configurable: true,
-      writable: true
-    });
+    return target;
+  } catch (error) {
+    const message = safeThrownMessage(error, "");
+    if (message !== "") throw createSafeValidationError(message);
+    throw createSafeValidationError(label + " güvenli biçimde incelenemedi.");
   }
-  return target;
 }
 
 /** Copies a dense plain array through own data descriptors without invoking accessors. */
-function safeArray(value: unknown, label: string): unknown[] {
-  if (!Array.isArray(value)) {
-    throw createSafeValidationError(label + " geçerli bir dizi olmalıdır.");
-  }
-  if (Object.getPrototypeOf(value) !== Array.prototype) {
-    throw createSafeValidationError(label + " yalnızca standart dizi olmalıdır.");
-  }
+function safeArray(value: unknown, label: string, maximum = 100_000): unknown[] {
+  try {
+    if (!Array.isArray(value)) {
+      throw createSafeValidationError(label + " geçerli bir dizi olmalıdır.");
+    }
+    if (Object.getPrototypeOf(value) !== Array.prototype) {
+      throw createSafeValidationError(label + " yalnızca standart dizi olmalıdır.");
+    }
 
-  const lengthDescriptor = Object.getOwnPropertyDescriptor(value, "length");
-  if (
-    lengthDescriptor === undefined ||
-    !("value" in lengthDescriptor) ||
-    !Number.isSafeInteger(lengthDescriptor.value) ||
-    lengthDescriptor.value < 0
-  ) {
-    throw createSafeValidationError(label + " geçerli bir own data length alanı taşımalıdır.");
-  }
-  const length = lengthDescriptor.value as number;
-  const keys = Reflect.ownKeys(value);
-  if (keys.length !== length + 1) {
-    throw createSafeValidationError(label + " seyrek veya ek alan içeren dizi olamaz.");
-  }
-  for (const key of keys) {
-    if (key === "length") continue;
-    if (typeof key !== "string") {
-      throw createSafeValidationError(label + " sembol anahtarı içeremez.");
+    const lengthDescriptor = Object.getOwnPropertyDescriptor(value, "length");
+    if (
+      lengthDescriptor === undefined ||
+      !("value" in lengthDescriptor) ||
+      !Number.isSafeInteger(lengthDescriptor.value) ||
+      lengthDescriptor.value < 0
+    ) {
+      throw createSafeValidationError(label + " geçerli bir own data length alanı taşımalıdır.");
     }
-    const index = Number(key);
-    if (!Number.isInteger(index) || index < 0 || index >= length || String(index) !== key) {
-      throw createSafeValidationError(label + " yalnızca sıralı dizi indeksleri içerebilir.");
+    const length = lengthDescriptor.value as number;
+    if (length > maximum) {
+      throw createSafeValidationError(label + " liste olmalı ve " + maximum + " satırı aşmamalıdır.");
     }
-  }
+    const keys = Reflect.ownKeys(value);
+    if (keys.length !== length + 1) {
+      throw createSafeValidationError(label + " seyrek veya ek alan içeren dizi olamaz.");
+    }
+    for (const key of keys) {
+      if (key === "length") continue;
+      if (typeof key !== "string") {
+        throw createSafeValidationError(label + " sembol anahtarı içeremez.");
+      }
+      const index = Number(key);
+      if (!Number.isInteger(index) || index < 0 || index >= length || String(index) !== key) {
+        throw createSafeValidationError(label + " yalnızca sıralı dizi indeksleri içerebilir.");
+      }
+    }
 
-  const result: unknown[] = [];
-  for (let index = 0; index < length; index += 1) {
-    const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
-    if (descriptor === undefined || !("value" in descriptor) || !descriptor.enumerable) {
-      throw createSafeValidationError(label + "[" + index + "] enumerable own data property olmalıdır; getter/setter kabul edilmez.");
+    const result: unknown[] = [];
+    for (let index = 0; index < length; index += 1) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+      if (descriptor === undefined || !("value" in descriptor) || !descriptor.enumerable) {
+        throw createSafeValidationError(label + "[" + index + "] enumerable own data property olmalıdır; getter/setter kabul edilmez.");
+      }
+      result.push(descriptor.value);
     }
-    result.push(descriptor.value);
+    return result;
+  } catch (error) {
+    const message = safeThrownMessage(error, "");
+    if (message !== "") throw createSafeValidationError(message);
+    throw createSafeValidationError(label + " güvenli biçimde incelenemedi.");
   }
-  return result;
 }
 
 function closed(value: RecordValue, allowed: readonly string[], label: string): void {

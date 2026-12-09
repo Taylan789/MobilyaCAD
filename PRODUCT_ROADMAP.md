@@ -6506,3 +6506,8 @@ Bu domain dilimi frontend görünümünü değiştirmez. CNC/makine standardı v
 
 - **Kabul/test:** DOM-379 regresyonu rapor/sonuç/grup/grup cutPlan/iç plan/tanı accessor düzeyleri, ek özellikli/subclass/sparse listeler, class-instance ve non-enumerable grup alanları, döngüsel plan ve gizli mesaj sızdırmayan fırlatan Proxy grup durumunda sıfır getter çalışması ile dense geçerli mm/adet/kapsam eşitliği ve snapshot round-trip; yerel shared-domain 1101/1101, hedef sheet-cut-plan testleri 78/78 ve strict shared-domain TypeScript 7.0.2 başarılı. Exact-SHA CI/QA/Pages bekleniyor.
 - **Sonraki adım:** DOM-380 — kalan production sınır denetimi; DOM-362/DOM-335 legacy korpus olmadan kap uydurmadan bloklu kalır.
+
+## DOM-380 — kesim planı export kapısında ve doğrudan tanı okuyucunda sınırlı descriptor-safe tanı kopyalama
+
+- **Kabul/test:** DOM-380 regresyonu doğrudan okuyucu ve girdi düzeyinde fırlatan Proxy'ler, export kapısında atomik blocked sonuç ve JSON'suzluk, 100.001 öğeli taşma bloklaması, tam 100.000 öğe sınırında source/furnitureId/family/code/message provenance korunumu ve kaynak rapor mutasyonsuzluğu; yerel shared-domain 1102/1102, hedef export/freshness/nesting-batches/provenance testleri 64/64 ve strict shared-domain TypeScript 7.0.2 (çıkış 0) başarılı. Exact-SHA CI/QA/Pages bekleniyor.
+- **Sonraki adım:** DOM-381 — kalan production sınır denetimi; DOM-362/DOM-335 legacy korpus olmadan kap uydurmadan bloklu kalır.

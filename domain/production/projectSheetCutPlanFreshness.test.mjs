@@ -784,7 +784,7 @@ test("DOM-231 freshness request and production-report envelopes reject Proxy tra
     assert.equal(exported.status, "blocked", scenario.name);
     assert.equal(exported.result, null, scenario.name);
     assert.equal(exported.json, null, scenario.name);
-    assert.deepEqual(exported.diagnostics, ["Proje kesim planı dışa aktarımı güvenli biçimde tamamlanamadı."]);
+    assert.deepEqual(exported.diagnostics, ["Kesim planı güncellik girdisi güvenli biçimde incelenemedi."]);
   }
 
   const reportProxyCases = [
@@ -826,7 +826,7 @@ test("DOM-231 freshness request and production-report envelopes reject Proxy tra
     assert.equal(exported.status, "blocked", scenario.name);
     assert.equal(exported.result, null, scenario.name);
     assert.equal(exported.json, null, scenario.name);
-    assert.deepEqual(exported.diagnostics, ["Proje kesim planı dışa aktarımı güvenli biçimde tamamlanamadı."]);
+    assert.deepEqual(exported.diagnostics, ["Güncel proje üretim raporu güvenli biçimde incelenemedi."]);
   }
 
   let getterCalls = 0;
