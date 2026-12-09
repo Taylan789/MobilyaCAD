@@ -1,0 +1,94 @@
+/* UI-WORKSPACE-DENSITY-002 — recover central canvas area without changing CAD behavior */
+@media (min-width: 1201px) {
+  .cad-sidebar {
+    flex: 0 0 252px !important;
+    width: 252px !important;
+    min-width: 252px !important;
+  }
+
+  .cad-inspector {
+    flex: 0 0 286px !important;
+    width: 286px !important;
+    min-width: 286px !important;
+  }
+
+  .cad-viewport-toolbar {
+    height: 48px;
+    min-height: 48px;
+    padding-inline: 14px;
+  }
+
+  .cad-bottom-dock {
+    margin: 0 10px 9px;
+    border-radius: 8px;
+  }
+
+  .cad-bottom-dock-header {
+    min-height: 44px;
+    gap: 14px;
+    padding-inline: 12px;
+  }
+
+  .cad-bottom-dock-title {
+    min-width: 148px;
+    gap: 8px;
+  }
+
+  .cad-bottom-dock-tabs button {
+    padding-inline: 10px;
+  }
+
+  .cad-dock-table th {
+    padding: 7px 12px;
+  }
+
+  .cad-dock-table td {
+    padding: 7px 12px;
+  }
+}
+
+@media (min-width: 1201px) and (max-width: 1360px) {
+  .cad-sidebar {
+    flex-basis: 232px !important;
+    width: 232px !important;
+    min-width: 232px !important;
+  }
+
+  .cad-inspector {
+    flex-basis: 270px !important;
+    width: 270px !important;
+    min-width: 270px !important;
+  }
+
+  .cad-bottom-dock-metrics {
+    gap: 7px;
+    font-size: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cad-bottom-dock *,
+  .cad-viewport-toolbar *,
+  .cad-sidebar *,
+  .cad-inspector * {
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .cad-sidebar,
+  .cad-inspector,
+  .cad-bottom-dock,
+  .cad-bottom-dock-header {
+    border-color: CanvasText !important;
+  }
+
+  .cad-bottom-dock-tabs button:focus-visible,
+  .cad-dock-table button:focus-visible {
+    outline: 2px solid Highlight !important;
+    outline-offset: 2px;
+  }
+}
