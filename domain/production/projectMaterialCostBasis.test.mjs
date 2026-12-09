@@ -371,3 +371,85 @@ test("material-basis request cannot inherit a missing basis from Object.prototyp
     Reflect.deleteProperty(Object.prototype, "basis");
   }
 });
+
+test("DOM-399 material cost basis maps opaque Proxy failures to registered diagnostics without leaking trap messages", () => {
+  const secret = "DOM399SECRET";
+  const assertNoLeak = (result) => {
+    const serialized = JSON.stringify(result);
+    assert.equal(serialized.includes(secret), false);
+    assert.equal(serialized.includes("IsArray"), false);
+    assert.equal(serialized.includes("revoked"), false);
+  };
+
+  const revoked = Proxy.revocable(
+    request("net-consumption", { status: "empty", currencyCode: null, requiredLineCount: 0, pricedLineCount: 0, missingPrices: [], diagnostics: [] }),
+    {}
+  );
+  revoked.revoke();
+  const revokedResult = calculateProjectMaterialCostBasisSummary(revoked.proxy);
+  assert.equal(revokedResult.status, "blocked");
+  assert.equal(revokedResult.materialCostMinor, null);
+  assert.equal(revokedResult.sourceCount, 0);
+  assert.deepEqual(revokedResult.diagnostics, ["Malzeme maliyet temeli güvenli biçimde incelenemedi."]);
+  assertNoLeak(revokedResult);
+
+  const ownKeysProxy = new Proxy(
+    { schemaVersion: 1, basis: "net-consumption", sourceReport: {} },
+    { ownKeys() { throw new Error(secret); } }
+  );
+  const ownKeysResult = calculateProjectMaterialCostBasisSummary(ownKeysProxy);
+  assert.equal(ownKeysResult.status, "blocked");
+  assert.equal(ownKeysResult.materialCostMinor, null);
+  assert.deepEqual(ownKeysResult.diagnostics, ["Malzeme maliyet temeli güvenli biçimde incelenemedi."]);
+  assertNoLeak(ownKeysResult);
+
+  const nestedGetProxy = new Proxy({}, { get() { throw new Error(secret); } });
+  const nestedResult = calculateProjectMaterialCostBasisSummary(request("net-consumption", nestedGetProxy));
+  assert.equal(nestedResult.status, "blocked");
+  assert.equal(nestedResult.basis, "net-consumption");
+  assert.equal(nestedResult.materialCostMinor, null);
+  assert.deepEqual(nestedResult.diagnostics, ["Malzeme maliyet temeli güvenli biçimde incelenemedi."]);
+  assertNoLeak(nestedResult);
+
+  const revokedNested = Proxy.revocable({}, {});
+  revokedNested.revoke();
+  const revokedNestedResult = calculateProjectMaterialCostBasisSummary(request("net-consumption", revokedNested.proxy));
+  assert.equal(revokedNestedResult.status, "blocked");
+  assert.equal(revokedNestedResult.materialCostMinor, null);
+  assert.deepEqual(revokedNestedResult.diagnostics, ["Malzeme maliyet temeli güvenli biçimde incelenemedi."]);
+  assertNoLeak(revokedNestedResult);
+
+  const revokedQuote = Proxy.revocable({ schemaVersion: 1, basis: "net-consumption" }, {});
+  revokedQuote.revoke();
+  const revokedQuoteResult = calculateProjectQuoteWithMaterialCostBasis(revokedQuote.proxy);
+  assert.equal(revokedQuoteResult.status, "blocked");
+  assert.equal(revokedQuoteResult.quoteSummary, null);
+  assert.equal(revokedQuoteResult.grandTotalMinor, null);
+  assert.deepEqual(revokedQuoteResult.diagnostics, ["Teklif malzeme maliyet temeli isteği güvenli biçimde incelenemedi."]);
+  assertNoLeak(revokedQuoteResult);
+
+  const ownKeysQuote = new Proxy(
+    { schemaVersion: 1, basis: "net-consumption" },
+    { ownKeys() { throw new Error(secret); } }
+  );
+  const ownKeysQuoteResult = calculateProjectQuoteWithMaterialCostBasis(ownKeysQuote);
+  assert.equal(ownKeysQuoteResult.status, "blocked");
+  assert.equal(ownKeysQuoteResult.grandTotalMinor, null);
+  assert.deepEqual(ownKeysQuoteResult.diagnostics, ["Teklif malzeme maliyet temeli isteği güvenli biçimde incelenemedi."]);
+  assertNoLeak(ownKeysQuoteResult);
+
+  const tampered = netConsumptionReport();
+  tampered.costSummary.categoryTotalsMinor.material = 1999;
+  const tamperedResult = calculateProjectMaterialCostBasisSummary(request("net-consumption", tampered));
+  assert.equal(tamperedResult.status, "blocked");
+  assert.match(tamperedResult.diagnostics[0], /kategori toplamı satırlarla eşleşmiyor/);
+
+  const dense = netConsumptionReport();
+  const denseSnapshot = structuredClone(dense);
+  const denseResult = calculateProjectMaterialCostBasisSummary(request("net-consumption", dense));
+  assert.equal(denseResult.status, "ready");
+  assert.equal(denseResult.materialCostMinor, 2000);
+  assert.equal(denseResult.sourceCount, 2);
+  assert.equal(denseResult.currencyCode, "TRY");
+  assert.deepEqual(dense, denseSnapshot);
+});
