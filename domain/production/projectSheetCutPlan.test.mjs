@@ -381,3 +381,100 @@ test("DOM-119 ready project cut plan reconciles source quantities and physical p
   assert.equal(snapshotParts.has("excluded-12"), true);
   assert.equal(totalPlacedPieces, 9);
 });
+
+test("DOM-338 proje kesim planı sparse ve accessor kaynak listelerini getter çalıştırmadan atomik reddeder", () => {
+  const batchReport = makeBatchReport();
+  const layouts = makeLayouts(batchReport);
+
+  const sparseSource = [];
+  sparseSource.length = 3;
+  sparseSource[1] = "plywood-part";
+  sparseSource[2] = "mdf-part";
+  assertBlocked({
+    schemaVersion: 1,
+    batchReport: { ...batchReport, sourcePartIds: sparseSource },
+    layoutReports: layouts
+  }, /boş veya erişimci/);
+
+  const sparseExcluded = [];
+  sparseExcluded.length = 2;
+  sparseExcluded[1] = "excluded-part";
+  assertBlocked({
+    schemaVersion: 1,
+    batchReport: { ...batchReport, excludedPartIds: sparseExcluded },
+    layoutReports: layouts
+  }, /boş veya erişimci/);
+
+  let getterRuns = 0;
+  const accessorSource = [];
+  Object.defineProperty(accessorSource, "0", {
+    enumerable: true,
+    get() { getterRuns += 1; return "mdf-part"; }
+  });
+  Object.defineProperty(accessorSource, "1", {
+    enumerable: true,
+    get() { getterRuns += 1; return "plywood-part"; }
+  });
+  accessorSource.length = 2;
+  assertBlocked({
+    schemaVersion: 1,
+    batchReport: { ...batchReport, sourcePartIds: accessorSource },
+    layoutReports: layouts
+  }, /boş veya erişimci/);
+  assert.equal(getterRuns, 0);
+
+  const accessorExcluded = [];
+  Object.defineProperty(accessorExcluded, "0", {
+    enumerable: true,
+    get() { getterRuns += 1; return "excluded-part"; }
+  });
+  accessorExcluded.length = 1;
+  assertBlocked({
+    schemaVersion: 1,
+    batchReport: { ...batchReport, excludedPartIds: accessorExcluded },
+    layoutReports: layouts
+  }, /boş veya erişimci/);
+  assert.equal(getterRuns, 0);
+
+  const accessorGroupIds = [];
+  Object.defineProperty(accessorGroupIds, "0", {
+    enumerable: true,
+    get() { getterRuns += 1; return "mdf-part"; }
+  });
+  accessorGroupIds.length = 1;
+  const accessorGroupReport = structuredClone(batchReport);
+  accessorGroupReport.result.batches[0].sourcePartIds = accessorGroupIds;
+  assertBlocked({
+    schemaVersion: 1,
+    batchReport: accessorGroupReport,
+    layoutReports: layouts
+  }, /boş veya erişimci/);
+  assert.equal(getterRuns, 0);
+
+  const sparseLayoutReports = [];
+  sparseLayoutReports.length = 3;
+  sparseLayoutReports[0] = layouts[0];
+  sparseLayoutReports[2] = layouts[1];
+  assertBlocked({
+    schemaVersion: 1,
+    batchReport,
+    layoutReports: sparseLayoutReports
+  }, /boş veya erişimci/);
+
+  const accessorLayoutReports = [];
+  Object.defineProperty(accessorLayoutReports, "0", {
+    enumerable: true,
+    get() { getterRuns += 1; return layouts[0]; }
+  });
+  Object.defineProperty(accessorLayoutReports, "1", {
+    enumerable: true,
+    get() { getterRuns += 1; return layouts[1]; }
+  });
+  accessorLayoutReports.length = 2;
+  assertBlocked({
+    schemaVersion: 1,
+    batchReport,
+    layoutReports: accessorLayoutReports
+  }, /boş veya erişimci/);
+  assert.equal(getterRuns, 0);
+});

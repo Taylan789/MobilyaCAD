@@ -4430,3 +4430,12 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Doğrulama:** Yerel `node --experimental-strip-types --test domain/production/*.test.mjs` 1065/1065 passed; hedef test dosyası 8/8 passed. Exact-SHA CI/QA/Pages bu commit sonrası bekleniyor; başarılı olduğu iddia edilmiyor.
 - **Sahiplik:** frontend/**, adapter/benchmark, workflow/secrets, başka ajan branch/PR'ları ve main değiştirilmedi.
 - **Sonraki görev:** DOM-338 — komşu üretim sınırlarında (ör. projectSheetCutPlan kimlik/tanı listeleri) aynı sparse/accessor denetimini sürdür; DOM-335 legacy korpus beklediği için bloklu.
+
+## DOM-338 — proje kesim planı kurucusunda dense-array doğrulaması
+
+- **Base HEAD:** `a8bba5defaa85d416d1ebb6e681f9ef83e7f36ae` on `dev/github-work`.
+- **Bulgu:** `createProjectSheetCutPlan`, seçili/hariç Part ID ve grup kaynak Part ID listelerini `.map` ile, layout raporlarını indeks okumayla işliyordu; sparse/accessor öğeler getter çalıştırabiliyor veya delik taşıyabiliyordu. Blocked tanı listesi de `.map` ile okunuyordu.
+- **Teslimat:** Seçili/hariç Part ID, grup kaynak Part ID, layout rapor ve blocked tanı listeleri DOM-336/337 desenindeki own-data descriptor kopyasından doğrulanıyor; sparse/accessor öğeler `boş veya erişimci içeren öğe taşıyamaz` tanısıyla atomik blocked/null sonuç veriyor, getter çalıştırılmıyor. Doğrulama hataları `createSafeValidationError` ile üretiliyor. Layout uzunluk denetimi dense kopya üzerinden yapılıyor.
+- **Doğrulama:** Yerel `node --test domain/production/*.test.mjs` 1066/1066 passed; strict shared-domain TypeScript (QA listesi) başarılı. Exact-SHA CI/QA/Pages bu commit sonrası bekleniyor; başarılı olduğu iddia edilmiyor.
+- **Sahiplik:** frontend/**, adapter/benchmark, workflow/secrets, başka ajan branch/PR'ları ve main değiştirilmedi.
+- **Sonraki görev:** DOM-339 — kalan komşu üretim sınırlarında aynı denetimi sürdür; DOM-335 legacy korpus beklediği için bloklu.

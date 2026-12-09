@@ -2917,3 +2917,13 @@ Kaynak: domain/production/projectEdgeBandingConsumptionFile.ts.
 - Mevcut JSON v1/v2/v3 dosyaları için gerçek maksimum ID/provenance uzunluğu veya üretici kaynaklı sözleşme kanıtı bulunmadığından bu incelemede yeni bir limit eklenmemiştir. Keyfî tavan eski geçerli dosyaları reddedebilir.
 
 **DOM-335 çıkış kriteri:** Temsilî legacy v1/v2/v3 dosya korpusu veya yetkili üretici uzunluk sözleşmesi edin; tüm kimlik/provenance alanlarının aggregate UTF-8 hesabını parser ve serializer'da ortak uygula; tam sınır, +1 byte, legacy round-trip ve atomik blocked/null testlerini ekle. CNC/atölye formatı veya fiziksel üretim onayı bu byte bütçesinin kapsamı değildir.
+
+
+## DOM-338 — proje kesim planı kurucusunda dense-array doğrulaması
+
+Kaynak: domain/production/projectSheetCutPlan.ts (`createProjectSheetCutPlan`).
+
+- Seçili `sourcePartIds`, hariç `excludedPartIds`, her grup `sourcePartIds`, `layoutReports` ve blocked batch raporu `diagnostics` listeleri, doğrulama öncesinde her indeks için own data descriptor ister. Sparse (delikli) veya getter/accessor taşıyan listeler `boş veya erişimci içeren öğe taşıyamaz` tanısıyla atomik blocked (result=null, json=null) sonuç verir; getter çalıştırılmaz.
+- Layout rapor uzunluk denetimi dense kopya üzerinden yapılır; böylece sparse/accessor listeler uzunluk uyumsuzluğundan önce yakalanır.
+- Doğrulama hataları paylaşılan `createSafeValidationError` factory ile üretilir; opak atılan değerler incelenmez veya mesajı çıkarılmaz.
+- Geçerli dense girdilerin mm ölçüleri, 0.1 mm grup kimlikleri, adet/placement uzlaşısı, snapshot/provenance sözleşmesi ve JSON v1/v2/v3 wire formatı değişmez. Bu koruma doğrudan domain API çağrılarındaki bozuk in-memory nesneleri hedefler; CNC/makine standardı veya fiziksel atölye onayı sağlamaz.

@@ -7,6 +7,7 @@ import { createSheetCutPlan } from "./sheetCutPlan.ts";
 import type { ProjectSheetNestingBatchesReport } from "./projectSheetNestingBatches.ts";
 import { validateProjectPartSnapshot } from "./projectPartSnapshot.ts";
 import type { SheetNestingLayoutReport } from "./sheetNestingLayout.ts";
+import { createSafeValidationError } from "./safeThrownMessage.ts";
 
 export interface ProjectSheetCutPlanLayoutInput {
   /** Stable key derived from material ID and normalized 0.1 mm thickness. */
@@ -54,9 +55,22 @@ type ValidatedBatchGroup = {
 
 function record(value: unknown, label: string): RecordValue {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    throw new Error(label + " geçerli bir nesne olmalıdır.");
+    throw createSafeValidationError(label + " geçerli bir nesne olmalıdır.");
   }
   return value as RecordValue;
+}
+
+function denseDataArray(value: unknown, label: string): unknown[] {
+  if (!Array.isArray(value)) throw createSafeValidationError(label + " bir liste olmalıdır.");
+  const items: unknown[] = [];
+  for (let index = 0; index < value.length; index += 1) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+    if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, "value")) {
+      throw createSafeValidationError(label + " boş veya erişimci içeren öğe taşıyamaz.");
+    }
+    items.push(descriptor.value);
+  }
+  return items;
 }
 
 function closed(value: RecordValue, allowed: readonly string[], label: string): void {
@@ -112,14 +126,18 @@ function groupKey(materialId: string, thicknessTicks: number): string {
 
 function diagnosticList(value: unknown, label: string): string[] {
   if (!Array.isArray(value) || value.length === 0) {
-    throw new Error(label + " boş olmayan tanı listesi taşımalıdır.");
+    throw createSafeValidationError(label + " boş olmayan tanı listesi taşımalıdır.");
   }
-  return value.map((item, index) => {
+  const dense = denseDataArray(value, label);
+  const result: string[] = [];
+  for (let index = 0; index < dense.length; index += 1) {
+    const item = dense[index];
     if (typeof item !== "string" || item.trim() === "") {
-      throw new Error(label + " " + (index + 1) + ". öğesi boş olmayan bir metin olmalıdır.");
+      throw createSafeValidationError(label + " " + (index + 1) + ". öğesi boş olmayan bir metin olmalıdır.");
     }
-    return item;
-  });
+    result.push(item);
+  }
+  return result;
 }
 
 function blocked(
@@ -190,7 +208,10 @@ function validateBatchGroups(
     }
     seenGroupIds.add(groupId);
 
-    const groupPartIds = identifiers(rawGroup.sourcePartIds, groupId + " kaynak Part ID");
+    const denseGroupPartIds = denseDataArray(rawGroup.sourcePartIds, groupId + " kaynak Part ID listesi");
+    const groupPartIds = denseGroupPartIds.map((item, partIndex) =>
+      identifier(item, groupId + " grubunun " + (partIndex + 1) + ". kaynak Part ID'si")
+    );
     if (groupPartIds.length === 0) {
       throw new Error(groupId + " nesting batch grubu boş kaynak Part ID listesi taşıyamaz.");
     }
@@ -297,10 +318,16 @@ export function createProjectSheetCutPlan(value: unknown): ProjectSheetCutPlanRe
       "Proje nesting batch raporu"
     );
     if (batchReport.schemaVersion !== 1) {
-      throw new Error("Desteklenmeyen proje nesting batch raporu şema sürümü.");
+      throw createSafeValidationError("Desteklenmeyen proje nesting batch raporu şema sürümü.");
     }
-    sourcePartIds = identifiers(batchReport.sourcePartIds, "Proje nesting kaynak Part ID");
-    excludedPartIds = identifiers(batchReport.excludedPartIds, "Proje nesting hariç Part ID");
+    const denseSourcePartIds = denseDataArray(batchReport.sourcePartIds, "Proje nesting kaynak Part ID listesi");
+    const denseExcludedPartIds = denseDataArray(batchReport.excludedPartIds, "Proje nesting hariç Part ID listesi");
+    sourcePartIds = denseSourcePartIds.map((item, index) =>
+      identifier(item, "Seçili " + (index + 1) + ". kaynak Part ID")
+    );
+    excludedPartIds = denseExcludedPartIds.map((item, index) =>
+      identifier(item, "Hariç " + (index + 1) + ". Part ID")
+    );
 
     if (batchReport.status === "blocked") {
       if (batchReport.result !== null) {
@@ -322,14 +349,15 @@ export function createProjectSheetCutPlan(value: unknown): ProjectSheetCutPlanRe
     ) {
       throw new Error("Proje Part snapshot seçili ve hariç tutulan kaynak Part kimliklerinin tam kümesiyle eşleşmiyor.");
     }
-    if (request.layoutReports.length !== groups.length) {
+    const layoutReportsDense = denseDataArray(request.layoutReports, "Layout raporları");
+    if (layoutReportsDense.length !== groups.length) {
       throw new Error("Her nesting batch grubu için tam bir layout raporu sağlanmalıdır.");
     }
 
     const expectedGroupIds = new Set(groups.map((group) => group.groupId));
     const layoutByGroupId = new Map<string, unknown>();
-    for (let index = 0; index < request.layoutReports.length; index += 1) {
-      const rawLayout = record(request.layoutReports[index], "Layout rapor eşlemesinin " + (index + 1) + ". kaydı");
+    for (let index = 0; index < layoutReportsDense.length; index += 1) {
+      const rawLayout = record(layoutReportsDense[index], "Layout rapor eşlemesinin " + (index + 1) + ". kaydı");
       closed(rawLayout, ["groupId", "layoutReport"], "Layout rapor eşlemesi");
       const groupId = identifier(rawLayout.groupId, "Layout grup kimliği");
       if (!expectedGroupIds.has(groupId)) {
