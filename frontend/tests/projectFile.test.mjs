@@ -113,7 +113,7 @@ test("geçersiz JSON, desteklenmeyen sürüm ve milimetre dışı birim reddedil
   assert.throws(() => parseProjectFile("{"), /geçerli JSON/);
 
   const wrongVersion = JSON.parse(serializeProjectFile(room, []));
-  wrongVersion.formatVersion = 2;
+  wrongVersion.formatVersion = 3;
   assert.throws(() => parseProjectFile(JSON.stringify(wrongVersion)), /uyumlu değil/);
 
   const wrongUnit = JSON.parse(serializeProjectFile(room, []));
