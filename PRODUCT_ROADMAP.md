@@ -6402,3 +6402,11 @@ Bu domain dilimi frontend görünümünü değiştirmez. CNC/makine standardı v
 - **Uyumluluk:** Geçerli dense girdilerin mm rulo/satın alma uzunlukları, rulo adetleri, para birimi ve satır toplamları, Part/furnitureIds provenance uzlaşısı değişmedi; wire format değişmedi.
 - **Kabul/test:** DOM-361 regresyonu zarf durumu, plan öğesi/alanı, Part kimliği ve eksik tanım listelerinde accessor/sparse/ek özellik + sıfır getter çalışması ve dense geçerli toplam eşitliği; yerel shared-domain 1083/1083 ve strict shared-domain TypeScript başarılı. Exact-SHA CI/QA/Pages bekleniyor.
 - **Sonraki adım:** DOM-362 — DOM-335 legacy korpus önkoşulu; DOM-335 legacy korpus olmadan kap uydurmadan bloklu kalır.
+
+
+## DOM-363 — dolap konstrüksiyonunda malzeme kataloğu/kalınlık/override girdilerinde descriptor-safe doğrulama
+
+- **Teslimat:** `validateCabinetConstructionRequest` artık panel malzeme kataloğunu, kayıt içi `thicknessesMm` listelerini ve `panelMaterialOverrides`ı own-data descriptor ile dense kopyaya çevirmeden validated request döndürmüyor; sparse/accessor/ek özellikli girdiler getter çalıştırmadan reddediliyor. Önceden validated request çağıranın bozuk dizisini aynen taşıyordu (`calculateCabinetConstruction` alt katmanda zaten reddediyordu); gardırop/kitaplık/TV ünitesi delegasyonları da bu sınırdan geçiyor.
+- **Uyumluluk:** Geçerli dense girdilerin mm ölçüleri, parça adetleri, kalınlık/malzeme kimlikleri ve override uzlaşısı değişmedi; wire format, fiyat veya CNC davranışı değişmedi.
+- **Kabul/test:** DOM-363 regresyonu katalog öğesi/alanı, kalınlık öğesi, ek özellik ve override alanında accessor/sparse + sıfır getter çalışması ile dense geçerli ölçü/adet eşitliği; yerel shared-domain 1084/1084 ve strict shared-domain TypeScript başarılı. Exact-SHA CI/QA/Pages bekleniyor.
+- **Sonraki adım:** DOM-362 — DOM-335 legacy korpus önkoşulu; DOM-335 legacy korpus olmadan kap uydurmadan bloklu kalır.

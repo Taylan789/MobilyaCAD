@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { BODY_PANEL_GROUPS } from "./bodyPanelMaterials.ts";
-import { calculateCabinetConstruction } from "./cabinetConstruction.ts";
+import { calculateCabinetConstruction, validateCabinetConstructionRequest } from "./cabinetConstruction.ts";
 
 const materials = [
   { id: "mdf-18", name: "MDF Lam 18", category: "panel", thicknessesMm: [18], unit: "mm" },
@@ -274,4 +274,114 @@ test("kanal veya inset parametresi ilgili montaj türünde açıkça verilmelidi
     })),
     /Arkalık kanal derinliği/
   );
+});
+
+test("DOM-363 dolap malzeme kataloğu, kalınlık listeleri ve override girdilerindeki sparse/accessor öğeleri getter çalıştırmadan reddeder", () => {
+  const sparseMaterials = [];
+  sparseMaterials.length = 2;
+  sparseMaterials[1] = materials[0];
+  assert.throws(
+    () => validateCabinetConstructionRequest(createRequest({ materials: sparseMaterials })),
+    /Panel malzeme kataloğu dizileri yoğun ve ek özelliksiz olmalıdır/
+  );
+  assert.throws(
+    () => calculateCabinetConstruction(createRequest({ materials: sparseMaterials })),
+    /Panel malzeme kataloğu dizileri yoğun ve ek özelliksiz olmalıdır/
+  );
+
+  let getterRuns = 0;
+  const accessorMaterials = [];
+  Object.defineProperty(accessorMaterials, "0", {
+    enumerable: true,
+    get() {
+      getterRuns += 1;
+      return materials[0];
+    }
+  });
+  accessorMaterials.length = 1;
+  assert.throws(
+    () => validateCabinetConstructionRequest(createRequest({ materials: accessorMaterials })),
+    /Panel malzeme kataloğu dizileri own enumerable data property içermelidir/
+  );
+  assert.throws(
+    () => calculateCabinetConstruction(createRequest({ materials: accessorMaterials })),
+    /Panel malzeme kataloğu dizileri own enumerable data property içermelidir/
+  );
+  assert.equal(getterRuns, 0);
+
+  let fieldGetterRuns = 0;
+  const accessorFieldEntry = { ...materials[0] };
+  Object.defineProperty(accessorFieldEntry, "id", {
+    enumerable: true,
+    get() {
+      fieldGetterRuns += 1;
+      return materials[0].id;
+    }
+  });
+  assert.throws(
+    () => validateCabinetConstructionRequest(createRequest({ materials: [accessorFieldEntry] })),
+    /Panel malzeme kataloğu satırları own enumerable data property içermelidir/
+  );
+  assert.equal(fieldGetterRuns, 0);
+
+  const extendedMaterials = [...materials];
+  extendedMaterials.extra = 1;
+  assert.throws(
+    () => validateCabinetConstructionRequest(createRequest({ materials: extendedMaterials })),
+    /Panel malzeme kataloğu/
+  );
+
+  const sparseThicknesses = [];
+  sparseThicknesses.length = 2;
+  sparseThicknesses[1] = 18;
+  assert.throws(
+    () => validateCabinetConstructionRequest(createRequest({
+      materials: [{ ...materials[0], thicknessesMm: sparseThicknesses }]
+    })),
+    /Panel malzeme kalınlıkları yoğun ve ek özelliksiz olmalıdır/
+  );
+
+  let thicknessGetterRuns = 0;
+  const accessorThicknesses = [];
+  Object.defineProperty(accessorThicknesses, "0", {
+    enumerable: true,
+    get() {
+      thicknessGetterRuns += 1;
+      return 18;
+    }
+  });
+  accessorThicknesses.length = 1;
+  assert.throws(
+    () => validateCabinetConstructionRequest(createRequest({
+      materials: [{ ...materials[0], thicknessesMm: accessorThicknesses }]
+    })),
+    /Panel malzeme kalınlıkları own enumerable data property içermelidir/
+  );
+  assert.equal(thicknessGetterRuns, 0);
+
+  let overrideGetterRuns = 0;
+  const accessorOverrides = {};
+  Object.defineProperty(accessorOverrides, "shelf", {
+    enumerable: true,
+    get() {
+      overrideGetterRuns += 1;
+      return "mdf-18";
+    }
+  });
+  assert.throws(
+    () => validateCabinetConstructionRequest(createRequest({ panelMaterialOverrides: accessorOverrides })),
+    /own enumerable data property/
+  );
+  assert.equal(overrideGetterRuns, 0);
+
+  // Dense valid catalogue still resolves mm geometry, quantities and material identity unchanged.
+  const request = createRequest();
+  const validated = validateCabinetConstructionRequest(request);
+  assert.notEqual(validated.materials, request.materials);
+  assert.deepEqual(validated.materials, materials);
+  const result = calculateCabinetConstruction(request);
+  assert.deepEqual(result.innerDimensionsMm, { width: 764, height: 720, depth: 542 });
+  assert.equal(result.parts.find((part) => part.id === "cab-1-shelf")?.quantity, 2);
+  assert.equal(result.parts.find((part) => part.id === "cab-1-door")?.width, 397);
+  assert.equal(result.parts.find((part) => part.id === "cab-1-back")?.thickness, 8);
 });

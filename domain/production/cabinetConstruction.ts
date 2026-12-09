@@ -1,8 +1,10 @@
-import { createSafeValidationError } from "./safeThrownMessage.ts";
+import { createSafeValidationError, safeThrownMessage } from "./safeThrownMessage.ts";
+import { copyDenseDataRecordList } from "./descriptorSafeInput.ts";
 
 import {
   BODY_PANEL_GROUPS,
-  resolveCabinetBodyPanelParts
+  resolveCabinetBodyPanelParts,
+  validateBodyPanelMaterialOverrides
 } from "./bodyPanelMaterials.ts";
 import type {
   BodyPanelGroup,
@@ -11,6 +13,10 @@ import type {
 
 const EDGE_KEYS = ["top", "bottom", "left", "right"] as const;
 type EdgeKey = (typeof EDGE_KEYS)[number];
+
+const MATERIAL_CATALOG_KEYS = new Set(["id", "name", "category", "decor", "thicknessesMm", "unit"]);
+const MAX_MATERIAL_CATALOG_ENTRIES = 10_000;
+const MAX_MATERIAL_THICKNESS_ENTRIES = 10_000;
 
 export interface EdgeBandingEdges {
   top: boolean;
@@ -130,6 +136,78 @@ function requireCount(value: unknown, label: string, allowZero: boolean): number
       : " pozitif güvenli bir tam sayı olmalıdır."));
   }
   return value;
+}
+
+function copyDenseThicknessList(value: unknown): unknown[] {
+  const label = "Panel malzeme kalınlıkları";
+  try {
+    if (!Array.isArray(value)) {
+      throw createSafeValidationError(label + " bir liste olmalıdır.");
+    }
+    if (Object.getPrototypeOf(value) !== Array.prototype) {
+      throw createSafeValidationError(label + " standart bir liste olmalıdır.");
+    }
+    const lengthDescriptor = Object.getOwnPropertyDescriptor(value, "length");
+    const length = lengthDescriptor && "value" in lengthDescriptor ? lengthDescriptor.value : undefined;
+    if (
+      typeof length !== "number" ||
+      !Number.isSafeInteger(length) ||
+      length < 0 ||
+      length > MAX_MATERIAL_THICKNESS_ENTRIES
+    ) {
+      throw createSafeValidationError(label + " bir liste olmalıdır ve " + MAX_MATERIAL_THICKNESS_ENTRIES + " kaydı aşmamalıdır.");
+    }
+    const keys = Reflect.ownKeys(value);
+    if (keys.length !== length + 1) {
+      throw createSafeValidationError(label + " yoğun ve ek özelliksiz olmalıdır.");
+    }
+    for (const key of keys) {
+      if (key === "length") continue;
+      if (typeof key !== "string" || !/^(0|[1-9]\d*)$/.test(key) || Number(key) >= length) {
+        throw createSafeValidationError(label + " yalnızca sıralı indeks içermelidir.");
+      }
+    }
+    const copied: unknown[] = [];
+    for (let index = 0; index < length; index += 1) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+      if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
+        throw createSafeValidationError(label + " own enumerable data property içermelidir.");
+      }
+      copied.push(descriptor.value);
+    }
+    return copied;
+  } catch (error) {
+    if (error instanceof Error && safeThrownMessage(error, "") !== "") throw error;
+    throw createSafeValidationError(label + " güvenli biçimde incelenemedi.");
+  }
+}
+
+function copyCabinetMaterialCatalog(value: unknown): BodyPanelMaterialCatalogEntry[] {
+  let entries: Record<string, unknown>[];
+  try {
+    entries = copyDenseDataRecordList(
+      value,
+      "Panel malzeme kataloğu",
+      MATERIAL_CATALOG_KEYS,
+      MAX_MATERIAL_CATALOG_ENTRIES
+    );
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      error.message.startsWith("Panel malzeme kataloğu")
+    ) {
+      throw createSafeValidationError(error.message);
+    }
+    throw createSafeValidationError("Panel malzeme kataloğu güvenli biçimde incelenemedi.");
+  }
+
+  return entries.map((entry) => {
+    const normalized: Record<string, unknown> = { ...entry };
+    if (Object.prototype.hasOwnProperty.call(entry, "thicknessesMm") && Array.isArray(entry.thicknessesMm)) {
+      normalized.thicknessesMm = copyDenseThicknessList(entry.thicknessesMm);
+    }
+    return normalized as unknown as BodyPanelMaterialCatalogEntry;
+  });
 }
 
 function validateBackPanel(value: unknown): BackPanelConstruction {
@@ -257,6 +335,7 @@ export function validateCabinetConstructionRequest(
   if (!Array.isArray(root.materials)) {
     throw createSafeValidationError("Panel malzeme kataloğu bir liste olmalıdır.");
   }
+  const materials = copyCabinetMaterialCatalog(root.materials);
 
   const materialId = furniture.materialId;
   if (
@@ -306,10 +385,10 @@ export function validateCabinetConstructionRequest(
       doors,
       edgeBandingByGroup: validateEdgeBandingByGroup(profile.edgeBandingByGroup)
     },
-    materials: root.materials as BodyPanelMaterialCatalogEntry[],
+    materials,
     ...(root.panelMaterialOverrides === undefined
       ? {}
-      : { panelMaterialOverrides: root.panelMaterialOverrides })
+      : { panelMaterialOverrides: validateBodyPanelMaterialOverrides(root.panelMaterialOverrides) })
   };
 }
 
