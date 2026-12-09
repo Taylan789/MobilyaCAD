@@ -357,3 +357,72 @@ testFn("DOM-359 roll-cost CSV rejects sparse/accessor line-source, cost-line and
   assert.equal(exported.status, "ready");
   assert.deepEqual(parse(exported.csv).summary, source);
 });
+
+testFn("DOM-390 opaque Proxy reflection failures never leak trap messages in roll-cost CSV serialize, dense mm totals stay ready", () => {
+  const secret = "secret-proxy-token-dom390";
+  const serializeDiagnostic = ["Kenar bandı rulo maliyet özeti CSV olarak güvenli biçimde dışa aktarılamadı."];
+
+  const statusTrap = new Proxy(readySummary(), {
+    get(target, key) {
+      if (key === "status") throw new Error(secret);
+      return Reflect.get(target, key);
+    }
+  });
+  const statusResult = serialize(statusTrap);
+  assert.equal(statusResult.status, "blocked");
+  assert.equal(statusResult.csv, null);
+  assert.deepEqual(statusResult.diagnostics, serializeDiagnostic);
+  assert.equal(JSON.stringify(statusResult).includes(secret), false);
+
+  const ownKeysTrap = new Proxy(readySummary(), {
+    ownKeys() { throw new Error(secret); }
+  });
+  const ownKeysResult = serialize(ownKeysTrap);
+  assert.equal(ownKeysResult.status, "blocked");
+  assert.equal(ownKeysResult.csv, null);
+  assert.deepEqual(ownKeysResult.diagnostics, serializeDiagnostic);
+  assert.equal(JSON.stringify(ownKeysResult).includes(secret), false);
+
+  const nestedSource = readySummary();
+  nestedSource.lineSources = [new Proxy(nestedSource.lineSources[0], {
+    get(target, key) {
+      if (key === "edgeBandingId") throw new Error(secret);
+      return Reflect.get(target, key);
+    }
+  }), nestedSource.lineSources[1]];
+  const nestedResult = serialize(nestedSource);
+  assert.equal(nestedResult.status, "blocked");
+  assert.equal(nestedResult.csv, null);
+  assert.deepEqual(nestedResult.diagnostics, serializeDiagnostic);
+  assert.equal(JSON.stringify(nestedResult).includes(secret), false);
+
+  const nestedCost = readySummary();
+  nestedCost.costSummary = new Proxy(nestedCost.costSummary, {
+    get(target, key) {
+      if (key === "status") throw new Error(secret);
+      return Reflect.get(target, key);
+    }
+  });
+  const nestedCostResult = serialize(nestedCost);
+  assert.equal(nestedCostResult.status, "blocked");
+  assert.equal(nestedCostResult.csv, null);
+  assert.deepEqual(nestedCostResult.diagnostics, serializeDiagnostic);
+  assert.equal(JSON.stringify(nestedCostResult).includes(secret), false);
+
+  const source = readySummary();
+  const exported = serialize(source);
+  assert.equal(exported.status, "ready", exported.diagnostics.join("; "));
+  const parsed = parse(exported.csv);
+  assert.equal(parsed.status, "ready");
+  assert.deepEqual(parsed.summary, source);
+  assert.deepEqual(parsed.summary.lineSources.map((line) => [line.edgeBandingId, line.rollCount, line.rollLengthMm, line.purchasedLengthMm, line.partIds, line.furnitureIds]),
+    [["pvc-a", 2, 500, 1000, ["part-a", "part-z"], ["cab-a"]], ["pvc-b", 1, 1000, 1000, ["part-b"], ["cab-b"]]]);
+  assert.equal(parsed.summary.currencyCode, "TRY");
+  assert.equal(parsed.summary.costSummary.grandTotalMinor, 62000);
+  assert.deepEqual(source, readySummary());
+
+  const invalidParse = parse("not-a-csv");
+  assert.equal(invalidParse.status, "blocked");
+  assert.equal(invalidParse.summary, null);
+  assert.deepEqual(invalidParse.diagnostics, ["CSV başlık ve özet satırı içermelidir."]);
+});
