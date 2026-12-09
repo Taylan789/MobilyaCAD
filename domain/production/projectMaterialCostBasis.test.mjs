@@ -371,3 +371,139 @@ test("material-basis request cannot inherit a missing basis from Object.prototyp
     Reflect.deleteProperty(Object.prototype, "basis");
   }
 });
+
+test("DOM-383: basis summary rejects accessor/sparse/class-instance and Proxy report inputs without executing getters or leaking messages", () => {
+  const accessor = (target, key, value) => {
+    let runs = 0;
+    Object.defineProperty(target, key, {
+      enumerable: true,
+      configurable: true,
+      get() { runs += 1; return value; }
+    });
+    return () => runs;
+  };
+  const blockedWithoutGetterRuns = (value, runsOf, label) => {
+    const result = calculateProjectMaterialCostBasisSummary(value);
+    assert.equal(result.status, "blocked", label);
+    assert.equal(result.materialCostMinor, null, label);
+    assert.equal(runsOf(), 0, label);
+    return result;
+  };
+
+  // Envelope accessor field and class-instance envelope.
+  const envelope = { basis: "net-consumption", sourceReport: netConsumptionReport() };
+  blockedWithoutGetterRuns(
+    envelope,
+    accessor(envelope, "schemaVersion", 1),
+    "envelope schemaVersion accessor"
+  );
+  class BasisEnvelope {
+    constructor() {
+      this.schemaVersion = 1;
+      this.basis = "net-consumption";
+      this.sourceReport = netConsumptionReport();
+    }
+  }
+  assert.equal(calculateProjectMaterialCostBasisSummary(new BasisEnvelope()).status, "blocked");
+
+  // Report, cost-summary, line, category-total and source accessor fields.
+  const reportStatus = netConsumptionReport();
+  blockedWithoutGetterRuns(
+    request("net-consumption", reportStatus),
+    accessor(reportStatus, "status", "ready"),
+    "report status accessor"
+  );
+  const reportSummary = netConsumptionReport();
+  const summaryValue = reportSummary.costSummary;
+  blockedWithoutGetterRuns(
+    request("net-consumption", reportSummary),
+    accessor(reportSummary, "costSummary", summaryValue),
+    "report costSummary accessor"
+  );
+  const lineReport = netConsumptionReport();
+  blockedWithoutGetterRuns(
+    request("net-consumption", lineReport),
+    accessor(lineReport.costSummary.lines[0], "lineTotalMinor", 1200),
+    "cost line lineTotalMinor accessor"
+  );
+  const totalsReport = netConsumptionReport();
+  blockedWithoutGetterRuns(
+    request("net-consumption", totalsReport),
+    accessor(totalsReport.costSummary.categoryTotalsMinor, "material", 2100),
+    "categoryTotals material accessor"
+  );
+  const sourceReport = netConsumptionReport();
+  const sourceIds = ["panel-a"];
+  const sourceIdRuns = accessor(sourceIds, "0", "panel-a");
+  sourceReport.linePartSources[0].sourcePartIds = sourceIds;
+  blockedWithoutGetterRuns(request("net-consumption", sourceReport), sourceIdRuns, "sourcePartIds accessor");
+
+  // Sparse lines and extended diagnostics lists fail closed atomically.
+  const sparseReport = netConsumptionReport();
+  sparseReport.costSummary.lines = [
+    sparseReport.costSummary.lines[0], ,
+    sparseReport.costSummary.lines[2], sparseReport.costSummary.lines[3], sparseReport.costSummary.lines[4]
+  ];
+  assert.equal(calculateProjectMaterialCostBasisSummary(request("net-consumption", sparseReport)).status, "blocked");
+  const extendedReport = netConsumptionReport();
+  extendedReport.diagnostics = ["ok"];
+  extendedReport.diagnostics.extra = 1;
+  assert.equal(calculateProjectMaterialCostBasisSummary(request("net-consumption", extendedReport)).status, "blocked");
+
+  // Throwing Proxy report: blocked with the registered generic diagnostic, no secret leakage.
+  const secret = "DOM-383-secret-marker";
+  const proxyReport = new Proxy(netConsumptionReport(), {
+    getOwnPropertyDescriptor() { throw new Error(secret); },
+    ownKeys() { throw new Error(secret); },
+    get() { throw new Error(secret); }
+  });
+  const proxyResult = calculateProjectMaterialCostBasisSummary(request("net-consumption", proxyReport));
+  assert.equal(proxyResult.status, "blocked");
+  assert.ok(!proxyResult.diagnostics.some(message => message.includes(secret)));
+
+  // Stock-sheet branch: accessor result/group fields in ready and empty reports.
+  const stockReport = structuredClone(stockSheetReport());
+  blockedWithoutGetterRuns(
+    request("stock-sheet-purchase", stockReport),
+    accessor(stockReport.result.groups[0], "sheetCount", stockReport.result.groups[0].sheetCount),
+    "stock group sheetCount accessor"
+  );
+  const stockEmpty = {
+    status: "empty", schemaVersion: 1,
+    result: { schemaVersion: 1, groupCount: 0, groups: [], totals: { sheetCount: 0, stockSheetPurchaseCostMinor: 0 }, currencyCode: null },
+    diagnostics: []
+  };
+  blockedWithoutGetterRuns(
+    request("stock-sheet-purchase", stockEmpty),
+    accessor(stockEmpty.result, "schemaVersion", 1),
+    "stock empty result schemaVersion accessor"
+  );
+
+  // Dense valid input is unchanged and the source report is not mutated.
+  const dense = netConsumptionReport();
+  const before = structuredClone(dense);
+  const ready = calculateProjectMaterialCostBasisSummary(request("net-consumption", dense));
+  assert.equal(ready.status, "ready");
+  assert.equal(ready.materialCostMinor, 2000);
+  assert.deepEqual(dense, before);
+});
+
+test("DOM-383: stock-sheet quote rejects accessor-backed stock group source Part IDs without executing getters", () => {
+  const productionReport = createQuoteProductionReport({ edgeBanding: false });
+  const stockSheetPurchaseReport = structuredClone(createQuoteStockSheetReport(productionReport));
+  let runs = 0;
+  const group = stockSheetPurchaseReport.result.groups[0];
+  const sourceIds = [...group.sourcePartIds];
+  Object.defineProperty(sourceIds, "0", {
+    enumerable: true,
+    configurable: true,
+    get() { runs += 1; return group.sourcePartIds[0]; }
+  });
+  group.sourcePartIds = sourceIds;
+  const result = calculateProjectQuoteWithMaterialCostBasis(quoteBasisInput(productionReport, {
+    basis: "stock-sheet-purchase", stockSheetPurchaseReport, consumptionPriceTable: []
+  }));
+  assert.equal(result.status, "blocked");
+  assert.equal(result.grandTotalMinor, null);
+  assert.equal(runs, 0);
+});
