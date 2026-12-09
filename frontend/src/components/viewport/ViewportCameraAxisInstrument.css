@@ -35,65 +35,32 @@
   background: rgba(76, 133, 172, .26);
 }
 
-/* The actual viewport container is 641–900px after the side docks: retain axis meaning without restoring the full-width toolbar. */
+/* The viewport can be narrower than the window after both side docks open. */
 @container cad-viewport (min-width: 641px) and (max-width: 900px) {
   .cad-viewport-camera-tools__axis {
-    visibility: visible;
     display: inline-flex;
-    width: 13px;
-    min-width: 13px;
-    height: 13px;
+    visibility: visible;
+    width: 18px;
+    min-width: 18px;
+    height: 18px;
     align-items: center;
     justify-content: center;
     padding: 0;
     overflow: visible;
-    border-width: 1px;
+    border: 1px solid currentColor;
     border-radius: 3px;
-    font-size: 6px;
-    line-height: 1;
-  }
-
-  .cad-viewport-camera-tools button {
-    gap: 3px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .cad-viewport-camera-tools__axis {
-    transition: none;
-    animation: none;
-  }
-}
-
-@media (forced-colors: active) {
-  .cad-viewport-camera-tools button[data-view-axis] .cad-viewport-camera-tools__axis,
-  .cad-viewport-camera-tools button.is-active[data-view-axis] .cad-viewport-camera-tools__axis {
-    color: CanvasText;
-    background: Canvas;
-    border-color: CanvasText;
-  }
-}
-
-
-/* UI-VIEWPORT-AXIS-READABILITY-002 — make signed camera-axis cues readable on the real medium desktop canvas. */
-@container cad-viewport (min-width: 641px) and (max-width: 900px) {
-  .cad-viewport-camera-tools__axis {
-    width: 17px;
-    min-width: 13px;
-    height: 16px;
-    padding-inline: 2px;
-    font-size: 7px;
+    font-size: 8px;
     font-weight: 800;
-    letter-spacing: 0;
+    line-height: 1;
     font-variant-numeric: tabular-nums;
   }
 
-  .cad-viewport-camera-tools button[aria-pressed="true"] .cad-viewport-camera-tools__axis {
-    box-shadow: inset 0 0 0 1px rgba(235, 246, 252, .12);
+  .cad-viewport-camera-tools button {
+    gap: 4px;
   }
 
   .cad-viewport-camera-tools button:focus-visible .cad-viewport-camera-tools__axis {
-    outline: 1px solid currentColor;
+    outline: 2px solid currentColor;
     outline-offset: 2px;
   }
 }
@@ -106,11 +73,16 @@
 }
 
 @media (forced-colors: active) {
+  .cad-viewport-camera-tools button[data-view-axis] .cad-viewport-camera-tools__axis {
+    color: ButtonText;
+    background: ButtonFace;
+    border-color: ButtonText;
+  }
+
   .cad-viewport-camera-tools button[aria-pressed="true"] .cad-viewport-camera-tools__axis {
     color: HighlightText;
     background: Highlight;
     border-color: Highlight;
-    box-shadow: none;
   }
 
   .cad-viewport-camera-tools button:focus-visible .cad-viewport-camera-tools__axis {
