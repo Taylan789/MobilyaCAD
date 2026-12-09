@@ -393,3 +393,87 @@ test("açık dikey bölücü listesi boş olan eski TV ünitesi isteği aynı ra
   const result = calculateTvUnitConstruction(request);
   assert.deepEqual(result.parts.map((part) => part.quantity), [1, 1, 1, 1, 2]);
 });
+
+test("DOM-354 TV ünitesi dikey bölücü ve raf sparse/accessor listelerini getter çalıştırmadan reddeder", () => {
+  const request = createRequest();
+  request.profile.shelfCount = 0;
+  request.materials = shelfMaterials;
+
+  const sparseDividers = [];
+  sparseDividers.length = 2;
+  sparseDividers[1] = createDivider();
+  assert.throws(
+    () => calculateTvUnitConstruction({ ...request, verticalDividers: sparseDividers }),
+    /TV ünitesi dikey bölücüleri boş veya erişimci içeren öğe taşıyamaz/
+  );
+
+  let dividerGetterRuns = 0;
+  const accessorDividers = [];
+  Object.defineProperty(accessorDividers, "0", {
+    enumerable: true,
+    get() {
+      dividerGetterRuns += 1;
+      return createDivider();
+    }
+  });
+  accessorDividers.length = 1;
+  assert.throws(
+    () => calculateTvUnitConstruction({ ...request, verticalDividers: accessorDividers }),
+    /TV ünitesi dikey bölücüleri boş veya erişimci içeren öğe taşıyamaz/
+  );
+  assert.equal(dividerGetterRuns, 0);
+
+  const sparseShelves = [];
+  sparseShelves.length = 2;
+  sparseShelves[1] = createShelf();
+  assert.throws(
+    () => calculateTvUnitConstruction({ ...request, shelves: sparseShelves }),
+    /TV ünitesi rafları boş veya erişimci içeren öğe taşıyamaz/
+  );
+
+  let shelfGetterRuns = 0;
+  const accessorShelves = [];
+  Object.defineProperty(accessorShelves, "0", {
+    enumerable: true,
+    get() {
+      shelfGetterRuns += 1;
+      return createShelf();
+    }
+  });
+  accessorShelves.length = 1;
+  assert.throws(
+    () => calculateTvUnitConstruction({ ...request, shelves: accessorShelves }),
+    /TV ünitesi rafları boş veya erişimci içeren öğe taşıyamaz/
+  );
+  assert.equal(shelfGetterRuns, 0);
+
+  // Dense valid TV unit still resolves mm geometry and Part quantities unchanged.
+  const result = calculateTvUnitConstruction({
+    ...request,
+    verticalDividers: [createDivider()],
+    shelves: [createShelf({
+      id: "left",
+      leftOffsetMm: 0,
+      rightOffsetMm: 500,
+      frontOffsetMm: 0,
+      depthMm: 432
+    })]
+  });
+  assert.deepEqual(result.innerDimensionsMm, { width: 1764, height: 384, depth: 432 });
+  assert.deepEqual(result.parts.map((part) => part.id), [
+    "tv-1-left-side",
+    "tv-1-right-side",
+    "tv-1-top",
+    "tv-1-bottom",
+    "tv-1-vertical-divider-center",
+    "tv-1-shelf-left"
+  ]);
+  const divider = result.parts.find((part) => part.id === "tv-1-vertical-divider-center");
+  assert.deepEqual([divider.width, divider.length, divider.thickness, divider.quantity], [432, 384, 18, 1]);
+  const shelf = result.parts.find((part) => part.id === "tv-1-shelf-left");
+  assert.deepEqual([shelf.width, shelf.length, shelf.thickness, shelf.quantity], [432, 500, 8, 1]);
+  assert.deepEqual(
+    [shelf.materialId, shelf.material, shelf.leftOffsetMm, shelf.rightOffsetMm],
+    ["mdf-8", "MDF Lam 8", 0, 500]
+  );
+});

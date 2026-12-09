@@ -125,6 +125,19 @@ function requireRecord(value: unknown, label: string): Record<string, unknown> {
   return value;
 }
 
+function denseDataArray(value: unknown, label: string, listMessage: string): unknown[] {
+  if (!Array.isArray(value)) throw createSafeValidationError(listMessage);
+  const items: unknown[] = [];
+  for (let index = 0; index < value.length; index += 1) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+    if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, "value")) {
+      throw createSafeValidationError(label + " boş veya erişimci içeren öğe taşıyamaz.");
+    }
+    items.push(descriptor.value);
+  }
+  return items;
+}
+
 function requireIdentifier(value: unknown, label: string): string {
   if (typeof value !== "string" || value.trim() === "" || value.trim() !== value) {
     throw createSafeValidationError(label + " boş olmayan ve kenar boşluğu içermeyen bir metin olmalıdır.");
@@ -309,14 +322,18 @@ function resolveTvUnitInput(value: unknown): ResolvedTvUnitInput {
     throw createSafeValidationError("TV ünitesi v1 yalnızca floor-standing gövdeyi destekler; duvar montajı için doğrulanmış bağlantı standardı gerekir.");
   }
 
-  const rawDividers = root.verticalDividers === undefined ? [] : root.verticalDividers;
-  if (!Array.isArray(rawDividers)) {
-    throw createSafeValidationError("TV ünitesi dikey bölücüleri bir liste olmalıdır.");
-  }
-  const rawShelves = root.shelves === undefined ? [] : root.shelves;
-  if (!Array.isArray(rawShelves)) {
-    throw createSafeValidationError("TV ünitesi rafları bir liste olmalıdır.");
-  }
+  const rawDividerInput = root.verticalDividers === undefined ? [] : root.verticalDividers;
+  const rawDividers = denseDataArray(
+    rawDividerInput,
+    "TV ünitesi dikey bölücüleri",
+    "TV ünitesi dikey bölücüleri bir liste olmalıdır."
+  );
+  const rawShelfInput = root.shelves === undefined ? [] : root.shelves;
+  const rawShelves = denseDataArray(
+    rawShelfInput,
+    "TV ünitesi rafları",
+    "TV ünitesi rafları bir liste olmalıdır."
+  );
 
   const cabinetRequest = validateCabinetConstructionRequest({
     schemaVersion: 1,

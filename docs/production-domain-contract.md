@@ -3031,3 +3031,12 @@ Kaynak: domain/production/bookshelfConstruction.ts (`validateBookshelfConstructi
 - Bölücü/raf mm yerleşimi, katalog kimliği/kalınlık çözümü, destek-donanım satırları ve Part geometri/adet uzlaşısı dense kopya üzerinden hesaplanır; mevcut liste üst sınırları korunur.
 - Dense-list doğrulama hatası paylaşılan `createSafeValidationError` factory ile üretilir.
 - Geçerli dense girdilerin mm ölçüleri, adet, donanım satırları ve katalog uzlaşısı değişmez. Bu koruma doğrudan domain API çağrılarındaki bozuk in-memory nesneleri hedefler; CNC/makine standardı veya fiziksel atölye onayı sağlamaz.
+
+## DOM-354 — TV ünitesi bölücü ve raflarında dense-array doğrulaması
+
+Kaynak: domain/production/tvUnitConstruction.ts (`resolveTvUnitInput`/`calculateTvUnitConstruction`).
+
+- `verticalDividers` ve `shelves` listeleri, spec doğrulaması öncesinde her indeks için own data descriptor ister. Sparse (delikli) veya getter/accessor taşıyan listeler ilgili liste etiketiyle (`TV ünitesi dikey bölücüleri …` / `TV ünitesi rafları …`) güvenli doğrulama hatası verir; getter çalıştırılmaz, delikli ready sonuç döndürülmez ve ham TypeError sızdırılmaz.
+- Bölücü/raf mm yerleşimi, katalog kimliği/kalınlık çözümü ve Part geometri/adet uzlaşısı dense kopya üzerinden hesaplanır. Dolap malzeme kataloğu DOM-309 descriptor-safe gövde-panel resolver'ından geçmeye devam eder.
+- Dense-list doğrulama hatası paylaşılan `createSafeValidationError` factory ile üretilir.
+- Geçerli dense girdilerin mm ölçüleri, adet ve katalog uzlaşısı değişmez. Bu koruma doğrudan domain API çağrılarındaki bozuk in-memory nesneleri hedefler; CNC/makine standardı veya fiziksel atölye onayı sağlamaz.

@@ -6346,3 +6346,10 @@ Physical CNC/machine/workshop acceptance remains an operator/manufacturer valida
 - **Uyumluluk:** Geçerli dense girdilerin mm ölçüleri, 0.1 mm normalizasyonu, katalog kimliği/kalınlık eşleşmesi, bölücü/raf yerleşimi, destek-donanım satırları ve adet uzlaşısı değişmedi.
 - **Kabul/test:** DOM-353 regresyonu sparse/accessor bölücü, raf ve destek-donanım listelerinde + sıfır getter çalışması ve dense geçerli geometri/adet/donanım eşitliği; yerel shared-domain 1077/1077 ve strict shared-domain TypeScript başarılı. Exact-SHA CI/QA/Pages bekleniyor.
 - **Sonraki adım:** DOM-354 komşu üretim sınır denetimi; DOM-335 legacy korpus olmadan kap uydurmadan bloklu kalır.
+
+## DOM-354 — TV ünitesi bölücü/raflarında sparse/accessor listeler
+
+- **Teslimat:** `resolveTvUnitInput`, `verticalDividers` ve `shelves` listelerini own data descriptor ile dense listeye çevirmeden `.map` ile okumuyor; sparse veya accessor öğe güvenli doğrulama hatasıyla reddediliyor ve getter çalıştırılmıyor. Önceden accessor listeler getter çalıştırarak ready sonuç üretiyor, sparse listeler ham TypeError sızdırıyordu. Dolap malzeme kataloğu DOM-309 resolver korumasında kaldığı için değiştirilmedi.
+- **Uyumluluk:** Geçerli dense girdilerin mm ölçüleri, 0.1 mm normalizasyonu, katalog kimliği/kalınlık eşleşmesi, bölücü/raf yerleşimi ve adet uzlaşısı değişmedi.
+- **Kabul/test:** DOM-354 regresyonu sparse/accessor bölücü ve raf listelerinde + sıfır getter çalışması ve dense geçerli geometri/adet eşitliği; yerel shared-domain 1078/1078 ve strict shared-domain TypeScript başarılı. Exact-SHA CI/QA/Pages bekleniyor.
+- **Sonraki adım:** DOM-355 komşu üretim sınır denetimi; DOM-335 legacy korpus olmadan kap uydurmadan bloklu kalır.
