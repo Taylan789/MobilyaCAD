@@ -1,4 +1,5 @@
 import { preflightJsonDuplicateObjectKeys } from "./jsonDuplicateKeyPreflight.ts";
+import { createSafeValidationError, safeThrownMessage } from "./safeThrownMessage.ts";
 import { hasUtf8ByteLengthAtMost } from "./jsonUtf8ByteLimit.ts";
 import { compareProjectQuoteRevisionMaterialYieldGroups } from "./projectQuoteRevision.ts";
 import { calculateProjectCostLineTotalMinor } from "./projectCostSummary.ts";
@@ -91,25 +92,25 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function requireExactKeys(value: Record<string, unknown>, keys: Set<string>, label: string): void {
   for (const key of Object.keys(value)) {
-    if (!keys.has(key)) throw new Error(label + " desteklenmeyen alan içeriyor: " + key + ".");
+    if (!keys.has(key)) throw createSafeValidationError(label + " desteklenmeyen alan içeriyor: " + key + ".");
   }
   for (const key of keys) {
     if (!Object.prototype.hasOwnProperty.call(value, key)) {
-      throw new Error(label + " zorunlu alanı eksik: " + key + ".");
+      throw createSafeValidationError(label + " zorunlu alanı eksik: " + key + ".");
     }
   }
 }
 
 function requireAllowedKeys(value: Record<string, unknown>, keys: Set<string>, label: string): void {
   for (const key of Object.keys(value)) {
-    if (!keys.has(key)) throw new Error(label + " desteklenmeyen alan içeriyor: " + key + ".");
+    if (!keys.has(key)) throw createSafeValidationError(label + " desteklenmeyen alan içeriyor: " + key + ".");
   }
 }
 
 function requireRequiredKeys(value: Record<string, unknown>, keys: Set<string>, label: string): void {
   for (const key of keys) {
     if (!Object.prototype.hasOwnProperty.call(value, key)) {
-      throw new Error(label + " zorunlu alanı eksik: " + key + ".");
+      throw createSafeValidationError(label + " zorunlu alanı eksik: " + key + ".");
     }
   }
 }
@@ -121,20 +122,20 @@ function requireText(value: unknown, label: string, maximum: number): string {
     value.trim() !== value ||
     value.length > maximum
   ) {
-    throw new Error(label + " geçerli, boş olmayan metin olmalıdır.");
+    throw createSafeValidationError(label + " geçerli, boş olmayan metin olmalıdır.");
   }
   return value;
 }
 
 function requireIdentifier(value: unknown, label: string): string {
   const text = requireText(value, label, 128);
-  if (!identifierPattern.test(text)) throw new Error(label + " geçersiz.");
+  if (!identifierPattern.test(text)) throw createSafeValidationError(label + " geçersiz.");
   return text;
 }
 
 function requireSafeInteger(value: unknown, label: string, minimum = 0): number {
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value < minimum) {
-    throw new Error(label + " güvenli tam sayı aralığında olmalıdır.");
+    throw createSafeValidationError(label + " güvenli tam sayı aralığında olmalıdır.");
   }
   return value;
 }
@@ -149,28 +150,28 @@ function deepFreeze<T>(value: T): DeepReadonly<T> {
 
 function requireSortedIdentifiers(value: unknown, label: string): string[] {
   if (!Array.isArray(value) || value.length === 0 || value.length > 10_000) {
-    throw new Error(label + " 1-10.000 arası kimlik içeren bir liste olmalıdır.");
+    throw createSafeValidationError(label + " 1-10.000 arası kimlik içeren bir liste olmalıdır.");
   }
   const identifiers = value.map((item, index) => requireIdentifier(item, label + " " + (index + 1)));
   if (identifiers.some((id, index) => index > 0 && identifiers[index - 1] >= id)) {
-    throw new Error(label + " sıralı ve benzersiz olmalıdır.");
+    throw createSafeValidationError(label + " sıralı ve benzersiz olmalıdır.");
   }
   return identifiers;
 }
 
 function requireRollLengthTenths(value: unknown, label: string, maximumMm?: number): number {
   if (typeof value !== "number" || !Number.isFinite(value) || value <= 0 || (maximumMm !== undefined && value > maximumMm)) {
-    throw new Error(label + " pozitif, sonlu ve izin verilen mm sınırında olmalıdır.");
+    throw createSafeValidationError(label + " pozitif, sonlu ve izin verilen mm sınırında olmalıdır.");
   }
   const tenths = Math.round(value * 10);
   if (!Number.isSafeInteger(tenths) || Math.abs(tenths / 10 - value) > 1e-8) {
-    throw new Error(label + " en fazla 0.1 mm hassasiyetinde olmalıdır.");
+    throw createSafeValidationError(label + " en fazla 0.1 mm hassasiyetinde olmalıdır.");
   }
   return tenths;
 }
 
 function validateLine(value: unknown, currencyCode: string, allowResourceIdentity: boolean, allowHardwareBom: boolean): ProjectQuoteRevisionCostLineSnapshot {
-  if (!isRecord(value)) throw new Error("Teklif fark satırı geçerli bir nesne olmalıdır.");
+  if (!isRecord(value)) throw createSafeValidationError("Teklif fark satırı geçerli bir nesne olmalıdır.");
   requireAllowedKeys(value, allowHardwareBom ? lineKeysV3 : allowResourceIdentity ? lineKeysV2 : baseLineKeys, "Teklif fark satırı");
   requireRequiredKeys(value, new Set([
     "category", "description", "quantity", "unit", "unitPriceMinor",
@@ -178,19 +179,19 @@ function validateLine(value: unknown, currencyCode: string, allowResourceIdentit
   ]), "Teklif fark satırı");
 
   if (typeof value.category !== "string" || !categoryKeys.has(value.category as ProjectQuoteCostCategory)) {
-    throw new Error("Teklif fark satırı kategorisi desteklenmiyor.");
+    throw createSafeValidationError("Teklif fark satırı kategorisi desteklenmiyor.");
   }
   const category = value.category as ProjectQuoteCostCategory;
   const description = requireText(value.description, "Satır açıklaması", 512);
   if (typeof value.quantity !== "number" || !Number.isFinite(value.quantity) || value.quantity <= 0) {
-    throw new Error("Satır miktarı pozitif ve sonlu olmalıdır.");
+    throw createSafeValidationError("Satır miktarı pozitif ve sonlu olmalıdır.");
   }
   const unit = requireText(value.unit, "Satır birimi", 32);
   const unitPriceMinor = requireSafeInteger(value.unitPriceMinor, "Satır birim fiyatı");
   const lineTotalMinor = requireSafeInteger(value.lineTotalMinor, "Satır toplamı");
-  if (value.currencyCode !== currencyCode) throw new Error("Teklif satır para birimi karşılaştırma para birimiyle uyuşmuyor.");
+  if (value.currencyCode !== currencyCode) throw createSafeValidationError("Teklif satır para birimi karşılaştırma para birimiyle uyuşmuyor.");
   if (typeof value.sourceType !== "string" || !sourceTypes.has(value.sourceType)) {
-    throw new Error("Teklif satırı kaynak türü desteklenmiyor.");
+    throw createSafeValidationError("Teklif satırı kaynak türü desteklenmiyor.");
   }
   const sourceType = value.sourceType as ProjectQuoteRevisionCostLineSnapshot["sourceType"];
   const sourceId = requireIdentifier(value.sourceId, "Satır kaynak kimliği");
@@ -202,33 +203,33 @@ function validateLine(value: unknown, currencyCode: string, allowResourceIdentit
     : requireIdentifier(value.tariffId, "Satır tarife kimliği");
   let sourcePartIds: string[] | undefined;
   if (value.sourcePartIds !== undefined) {
-    if (!Array.isArray(value.sourcePartIds)) throw new Error("Satır kaynak Part ID listesi olmalıdır.");
+    if (!Array.isArray(value.sourcePartIds)) throw createSafeValidationError("Satır kaynak Part ID listesi olmalıdır.");
     sourcePartIds = value.sourcePartIds.map((id, index) => requireIdentifier(id, "Kaynak Part ID " + (index + 1)));
     if (sourcePartIds.some((id, index) => index > 0 && sourcePartIds![index - 1] >= id)) {
-      throw new Error("Kaynak Part ID listesi sıralı ve benzersiz olmalıdır.");
+      throw createSafeValidationError("Kaynak Part ID listesi sıralı ve benzersiz olmalıdır.");
     }
   }
   const edgeDirection = value.edgeDirection === undefined
     ? undefined
     : requireText(value.edgeDirection, "Kenar yönü", 16);
   if (edgeDirection !== undefined && (!edgeDirections.has(edgeDirection) || category !== "material")) {
-    throw new Error("Kenar yönü yalnızca desteklenen material satırlarında kullanılabilir.");
+    throw createSafeValidationError("Kenar yönü yalnızca desteklenen material satırlarında kullanılabilir.");
   }
   const hasResourceMetadata = [...resourceLineKeys].some(key => Object.prototype.hasOwnProperty.call(value, key));
   let resourceType: ProjectQuoteRevisionCostLineSnapshot["resourceType"] | undefined;
   let resourceId: string | undefined;
   let resourceUnit: string | undefined;
   if (hasResourceMetadata) {
-    if (!allowResourceIdentity) throw new Error("Katalog kaynak metadata'sı yalnızca JSON v2 satırlarında kullanılabilir.");
+    if (!allowResourceIdentity) throw createSafeValidationError("Katalog kaynak metadata'sı yalnızca JSON v2 satırlarında kullanılabilir.");
     requireRequiredKeys(value, resourceLineKeys, "Katalog kaynak metadata'sı");
     if (value.resourceType !== "material" && value.resourceType !== "edge-banding") {
-      throw new Error("Katalog kaynak türü material veya edge-banding olmalıdır.");
+      throw createSafeValidationError("Katalog kaynak türü material veya edge-banding olmalıdır.");
     }
     resourceType = value.resourceType;
     resourceId = requireIdentifier(value.resourceId, "Katalog kaynak kimliği");
     resourceUnit = requireText(value.resourceUnit, "Katalog kaynak birimi", 32);
     if (category !== "material" || resourceUnit !== unit) {
-      throw new Error("Katalog kaynak türü/birimi teklif satırı kategori ve birimiyle uyuşmalıdır.");
+      throw createSafeValidationError("Katalog kaynak türü/birimi teklif satırı kategori ve birimiyle uyuşmalıdır.");
     }
   }
 
@@ -238,14 +239,14 @@ function validateLine(value: unknown, currencyCode: string, allowResourceIdentit
   let hardwareFurnitureIds: string[] | undefined;
   let hardwareSourceReferences: string[] | undefined;
   if (hasHardwareMetadata) {
-    if (!allowHardwareBom) throw new Error("Donanım BOM metadata yalnızca JSON v3 satırlarında kullanılabilir.");
+    if (!allowHardwareBom) throw createSafeValidationError("Donanım BOM metadata yalnızca JSON v3 satırlarında kullanılabilir.");
     if (category !== "hardware" || sourceType !== "production-consumption") {
-      throw new Error("Donanım BOM metadata yalnızca production-consumption hardware satırlarında kullanılabilir.");
+      throw createSafeValidationError("Donanım BOM metadata yalnızca production-consumption hardware satırlarında kullanılabilir.");
     }
     requireRequiredKeys(value, requiredHardwareMetadataKeys, "Donanım BOM metadata");
     hardwareId = requireIdentifier(value.hardwareId, "Donanım BOM kimliği");
     hardwareUnit = requireText(value.hardwareUnit, "Donanım BOM birimi", 32);
-    if (hardwareUnit !== unit) throw new Error("Donanım BOM birimi maliyet satırı birimiyle uyuşmalıdır.");
+    if (hardwareUnit !== unit) throw createSafeValidationError("Donanım BOM birimi maliyet satırı birimiyle uyuşmalıdır.");
     hardwareFurnitureIds = requireSortedIdentifiers(value.hardwareFurnitureIds, "Donanım BOM mobilya kimlikleri");
     if (value.hardwareSourceReferences !== undefined) {
       hardwareSourceReferences = requireSortedIdentifiers(value.hardwareSourceReferences, "Donanım BOM kaynak referansları");
@@ -261,18 +262,18 @@ function validateLine(value: unknown, currencyCode: string, allowResourceIdentit
   let priceSourceReference: string | undefined;
   if (unit === "rulo") {
     if (category !== "material" || sourceType !== "production-consumption" || edgeDirection !== undefined) {
-      throw new Error("Rulo maliyet satırı yön taşımayan production-consumption material satırı olmalıdır.");
+      throw createSafeValidationError("Rulo maliyet satırı yön taşımayan production-consumption material satırı olmalıdır.");
     }
     if (sourcePartIds === undefined || sourcePartIds.length === 0) {
-      throw new Error("Rulo maliyet satırı kaynak Part kimlikleriyle eşleşmelidir.");
+      throw createSafeValidationError("Rulo maliyet satırı kaynak Part kimlikleriyle eşleşmelidir.");
     }
     rollCount = requireSafeInteger(value.rollCount, "Kenar bandı rulo adedi", 1);
-    if (value.quantity !== rollCount) throw new Error("Kenar bandı rulo adedi quantity ile uyuşmalıdır.");
+    if (value.quantity !== rollCount) throw createSafeValidationError("Kenar bandı rulo adedi quantity ile uyuşmalıdır.");
     const rollLengthTenths = requireRollLengthTenths(value.rollLengthMm, "Kenar bandı rulo uzunluğu", 10_000_000);
     const purchasedLengthTenths = requireRollLengthTenths(value.purchasedLengthMm, "Kenar bandı satın alınan uzunluğu");
     const expectedPurchasedLengthTenths = rollLengthTenths * rollCount;
     if (!Number.isSafeInteger(expectedPurchasedLengthTenths) || purchasedLengthTenths !== expectedPurchasedLengthTenths) {
-      throw new Error("Kenar bandı satın alınan uzunluğu rulo adedi ve rulo uzunluğuyla uyuşmuyor.");
+      throw createSafeValidationError("Kenar bandı satın alınan uzunluğu rulo adedi ve rulo uzunluğuyla uyuşmuyor.");
     }
     rollLengthMm = rollLengthTenths / 10;
     purchasedLengthMm = purchasedLengthTenths / 10;
@@ -284,11 +285,11 @@ function validateLine(value: unknown, currencyCode: string, allowResourceIdentit
       ? undefined
       : requireText(value.priceSourceReference, "Rulo fiyat kaynak referansı", 256);
   } else if (hasRollMetadata) {
-    throw new Error("Rulo metadata yalnızca rulo birimli maliyet satırlarında kullanılabilir.");
+    throw createSafeValidationError("Rulo metadata yalnızca rulo birimli maliyet satırlarında kullanılabilir.");
   }
 
   const calculated = calculateProjectCostLineTotalMinor(value.quantity, unitPriceMinor, "Teklif fark satırı");
-  if (calculated !== lineTotalMinor) throw new Error("Satır toplamı miktar ve birim fiyatla uyuşmuyor.");
+  if (calculated !== lineTotalMinor) throw createSafeValidationError("Satır toplamı miktar ve birim fiyatla uyuşmuyor.");
 
   return {
     category,
@@ -346,7 +347,7 @@ function requireUniqueComparisonLineIdentity(
   label: string
 ): void {
   const identity = comparisonLineIdentity(line) + JSON.stringify(line);
-  if (identities.has(identity)) throw new Error(label + " aynı teklif satır snapshot'ı yineleniyor.");
+  if (identities.has(identity)) throw createSafeValidationError(label + " aynı teklif satır snapshot'ı yineleniyor.");
   identities.add(identity);
 }
 
@@ -379,26 +380,26 @@ function sameChangedLineIdentity(
 
 
 function requireSortedIdentifiersAllowEmpty(value: unknown, label: string): string[] {
-  if (!Array.isArray(value) || value.length > 10_000) throw new Error(label + " en fazla 10.000 kimlik içeren bir liste olmalıdır.");
+  if (!Array.isArray(value) || value.length > 10_000) throw createSafeValidationError(label + " en fazla 10.000 kimlik içeren bir liste olmalıdır.");
   const identifiers = value.map((item, index) => requireIdentifier(item, label + " " + (index + 1)));
-  if (identifiers.some((id, index) => index > 0 && identifiers[index - 1] >= id)) throw new Error(label + " sıralı ve benzersiz olmalıdır.");
+  if (identifiers.some((id, index) => index > 0 && identifiers[index - 1] >= id)) throw createSafeValidationError(label + " sıralı ve benzersiz olmalıdır.");
   return identifiers;
 }
 
 function validateStockSheetGroupId(value: unknown, label: string): string {
   const groupId = requireText(value, label, 512);
   let parsed: unknown;
-  try { parsed = JSON.parse(groupId) as unknown; } catch { throw new Error(label + " kanonik JSON kimliği olmalıdır."); }
+  try { parsed = JSON.parse(groupId) as unknown; } catch { throw createSafeValidationError(label + " kanonik JSON kimliği olmalıdır."); }
   if (!Array.isArray(parsed) || parsed.length !== 2 || typeof parsed[0] !== "string" ||
       parsed[0].trim() !== parsed[0] || parsed[0].length === 0 || typeof parsed[1] !== "number" ||
       !Number.isSafeInteger(parsed[1]) || parsed[1] <= 0 || JSON.stringify(parsed) !== groupId) {
-    throw new Error(label + " malzeme/kalınlık kimliğiyle uyuşmuyor.");
+    throw createSafeValidationError(label + " malzeme/kalınlık kimliğiyle uyuşmuyor.");
   }
   return groupId;
 }
 
 function validateStockSheetGroupSnapshot(value: unknown, currencyCode: string): ProjectQuoteStockSheetGroupSnapshot {
-  if (!isRecord(value)) throw new Error("Levha grubu snapshot nesne olmalıdır.");
+  if (!isRecord(value)) throw createSafeValidationError("Levha grubu snapshot nesne olmalıdır.");
   requireAllowedKeys(value, new Set([
     "groupId", "materialId", "thicknessMm", "sourcePartIds", "sheetCount",
     "pricePerSheetMinor", "stockSheetCostMinor", "currencyCode", "sourceReference"
@@ -409,22 +410,22 @@ function validateStockSheetGroupSnapshot(value: unknown, currencyCode: string): 
   ]), "Levha grubu snapshot");
   const materialId = requireText(value.materialId, "Levha grubu malzeme kimliği", 240);
   if (typeof value.thicknessMm !== "number" || !Number.isFinite(value.thicknessMm) || value.thicknessMm <= 0) {
-    throw new Error("Levha grubu kalınlığı pozitif ve sonlu mm değeri olmalıdır.");
+    throw createSafeValidationError("Levha grubu kalınlığı pozitif ve sonlu mm değeri olmalıdır.");
   }
   const thicknessTicks = Math.round(value.thicknessMm * 10);
-  if (!Number.isSafeInteger(thicknessTicks) || thicknessTicks <= 0) throw new Error("Levha grubu kalınlığı güvenli 0.1 mm grup anahtarına yuvarlanmalıdır.");
+  if (!Number.isSafeInteger(thicknessTicks) || thicknessTicks <= 0) throw createSafeValidationError("Levha grubu kalınlığı güvenli 0.1 mm grup anahtarına yuvarlanmalıdır.");
   const groupId = validateStockSheetGroupId(value.groupId, "Levha grubu kimliği");
-  if (groupId !== JSON.stringify([materialId, thicknessTicks])) throw new Error("Levha grubu kimliği malzeme ve normalize mm kalınlığıyla uyuşmuyor.");
+  if (groupId !== JSON.stringify([materialId, thicknessTicks])) throw createSafeValidationError("Levha grubu kimliği malzeme ve normalize mm kalınlığıyla uyuşmuyor.");
   const sourcePartIds = requireSortedIdentifiersAllowEmpty(value.sourcePartIds, "Levha grubu Part kimlikleri");
   const sheetCount = requireSafeInteger(value.sheetCount, "Levha grubu levha adedi", 1);
   const pricePerSheetMinor = requireSafeInteger(value.pricePerSheetMinor, "Levha grubu birim fiyatı");
   const stockSheetCostMinor = requireSafeInteger(value.stockSheetCostMinor, "Levha grubu maliyeti");
   const expectedCost = BigInt(sheetCount) * BigInt(pricePerSheetMinor);
   if (expectedCost > BigInt(Number.MAX_SAFE_INTEGER) || expectedCost !== BigInt(stockSheetCostMinor)) {
-    throw new Error("Levha grubu maliyeti levha adedi ve birim fiyatıyla uyuşmuyor.");
+    throw createSafeValidationError("Levha grubu maliyeti levha adedi ve birim fiyatıyla uyuşmuyor.");
   }
   const groupCurrencyCode = requireText(value.currencyCode, "Levha grubu para birimi", 3);
-  if (!currencyPattern.test(groupCurrencyCode) || groupCurrencyCode !== currencyCode) throw new Error("Levha grubu para birimi karşılaştırma para birimiyle uyuşmalıdır.");
+  if (!currencyPattern.test(groupCurrencyCode) || groupCurrencyCode !== currencyCode) throw createSafeValidationError("Levha grubu para birimi karşılaştırma para birimiyle uyuşmalıdır.");
   const sourceReference = value.sourceReference === undefined ? undefined : requireText(value.sourceReference, "Levha grubu fiyat referansı", 512);
   return {
     groupId, materialId, thicknessMm: value.thicknessMm, sourcePartIds, sheetCount,
@@ -436,23 +437,23 @@ function validateStockSheetGroupSnapshot(value: unknown, currencyCode: string): 
 function validateStockSheetManifestCoverage(
   value: unknown, label: string
 ): ProjectQuoteRevisionStockSheetManifestComparison["from"] {
-  if (!isRecord(value)) throw new Error(label + " geçerli bir nesne olmalıdır.");
+  if (!isRecord(value)) throw createSafeValidationError(label + " geçerli bir nesne olmalıdır.");
   requireExactKeys(value, new Set(["basis", "materialCostBasisSchemaVersion", "manifestVersion", "partCount"]), label);
   const basis = value.basis;
-  if (basis !== null && basis !== "net-consumption" && basis !== "stock-sheet-purchase") throw new Error(label + " maliyet temeli desteklenmiyor.");
+  if (basis !== null && basis !== "net-consumption" && basis !== "stock-sheet-purchase") throw createSafeValidationError(label + " maliyet temeli desteklenmiyor.");
   const materialCostBasisSchemaVersion = value.materialCostBasisSchemaVersion;
-  if (materialCostBasisSchemaVersion !== null && materialCostBasisSchemaVersion !== 1 && materialCostBasisSchemaVersion !== 2 && materialCostBasisSchemaVersion !== 3) throw new Error(label + " maliyet temeli sürümü desteklenmiyor.");
+  if (materialCostBasisSchemaVersion !== null && materialCostBasisSchemaVersion !== 1 && materialCostBasisSchemaVersion !== 2 && materialCostBasisSchemaVersion !== 3) throw createSafeValidationError(label + " maliyet temeli sürümü desteklenmiyor.");
   const manifestVersion = value.manifestVersion;
-  if (manifestVersion !== null && manifestVersion !== 2) throw new Error(label + " manifest sürümü desteklenmiyor.");
+  if (manifestVersion !== null && manifestVersion !== 2) throw createSafeValidationError(label + " manifest sürümü desteklenmiyor.");
   const partCount = value.partCount === null ? null : requireSafeInteger(value.partCount, label + " Part adedi");
-  if ((manifestVersion === 2) !== (partCount !== null)) throw new Error(label + " manifest Part adedi v2 kapsamıyla uyuşmuyor.");
-  if (basis === null && (materialCostBasisSchemaVersion !== null || manifestVersion !== null)) throw new Error(label + " maliyet temeli olmayan snapshot manifest taşıyamaz.");
+  if ((manifestVersion === 2) !== (partCount !== null)) throw createSafeValidationError(label + " manifest Part adedi v2 kapsamıyla uyuşmuyor.");
+  if (basis === null && (materialCostBasisSchemaVersion !== null || manifestVersion !== null)) throw createSafeValidationError(label + " maliyet temeli olmayan snapshot manifest taşıyamaz.");
   // Net-consumption schema v3 stores yield assumptions, not a stock-sheet Part manifest.
-  if (basis === "net-consumption" && ((materialCostBasisSchemaVersion !== 1 && materialCostBasisSchemaVersion !== 2 && materialCostBasisSchemaVersion !== 3) || manifestVersion !== null)) throw new Error(label + " net tüketim kapsamı geçersiz.");
+  if (basis === "net-consumption" && ((materialCostBasisSchemaVersion !== 1 && materialCostBasisSchemaVersion !== 2 && materialCostBasisSchemaVersion !== 3) || manifestVersion !== null)) throw createSafeValidationError(label + " net tüketim kapsamı geçersiz.");
   if (basis === "stock-sheet-purchase") {
-    if (materialCostBasisSchemaVersion !== 1 && materialCostBasisSchemaVersion !== 2) throw new Error(label + " levha satın alma sürümü geçersiz.");
+    if (materialCostBasisSchemaVersion !== 1 && materialCostBasisSchemaVersion !== 2) throw createSafeValidationError(label + " levha satın alma sürümü geçersiz.");
     if ((manifestVersion === 2 && materialCostBasisSchemaVersion !== 2) ||
-        (manifestVersion === null && (materialCostBasisSchemaVersion !== 1 || partCount !== null))) throw new Error(label + " levha satın alma manifest kapsamı geçersiz.");
+        (manifestVersion === null && (materialCostBasisSchemaVersion !== 1 || partCount !== null))) throw createSafeValidationError(label + " levha satın alma manifest kapsamı geçersiz.");
   }
   return {
     basis: basis as ProjectQuoteRevisionStockSheetManifestComparison["from"]["basis"],
@@ -463,22 +464,22 @@ function validateStockSheetManifestCoverage(
 }
 
 function validateStockSheetManifestComparison(value: unknown): ProjectQuoteRevisionStockSheetManifestComparison {
-  if (!isRecord(value)) throw new Error("Levha manifest karşılaştırması nesne olmalıdır.");
+  if (!isRecord(value)) throw createSafeValidationError("Levha manifest karşılaştırması nesne olmalıdır.");
   requireExactKeys(value, new Set(["schemaVersion", "from", "to", "status", "counts", "changes"]), "Levha manifest karşılaştırması");
-  if (value.schemaVersion !== 1) throw new Error("Levha manifest karşılaştırma sürümü desteklenmiyor.");
+  if (value.schemaVersion !== 1) throw createSafeValidationError("Levha manifest karşılaştırma sürümü desteklenmiyor.");
   const from = validateStockSheetManifestCoverage(value.from, "Başlangıç manifest kapsamı");
   const to = validateStockSheetManifestCoverage(value.to, "Hedef manifest kapsamı");
   const expectedStatus = from.manifestVersion === 2 ? (to.manifestVersion === 2 ? "comparable" : "to-unavailable")
     : (to.manifestVersion === 2 ? "from-unavailable" : "both-unavailable");
-  if (value.status !== expectedStatus) throw new Error("Levha manifest karşılaştırma durumu kapsamla uyuşmuyor.");
+  if (value.status !== expectedStatus) throw createSafeValidationError("Levha manifest karşılaştırma durumu kapsamla uyuşmuyor.");
   if (expectedStatus !== "comparable") {
-    if (value.counts !== null || value.changes !== null) throw new Error("Eksik manifest kapsamından Part sayaç veya farkı üretilemez.");
+    if (value.counts !== null || value.changes !== null) throw createSafeValidationError("Eksik manifest kapsamından Part sayaç veya farkı üretilemez.");
     return { schemaVersion: 1, from, to, status: expectedStatus as ProjectQuoteRevisionStockSheetManifestComparison["status"], counts: null, changes: null };
   }
   if (from.basis !== "stock-sheet-purchase" || to.basis !== "stock-sheet-purchase" ||
       from.materialCostBasisSchemaVersion !== 2 || to.materialCostBasisSchemaVersion !== 2 ||
-      from.partCount === null || to.partCount === null) throw new Error("Karşılaştırılabilir manifest iki doğrulanmış schema-v2 levha satın alma kapsamı gerektirir.");
-  if (!isRecord(value.counts)) throw new Error("Levha manifest sayaçları nesne olmalıdır.");
+      from.partCount === null || to.partCount === null) throw createSafeValidationError("Karşılaştırılabilir manifest iki doğrulanmış schema-v2 levha satın alma kapsamı gerektirir.");
+  if (!isRecord(value.counts)) throw createSafeValidationError("Levha manifest sayaçları nesne olmalıdır.");
   requireExactKeys(value.counts, new Set(["fromPartCount", "toPartCount", "addedPartCount", "removedPartCount", "unchangedPartCount"]), "Levha manifest sayaçları");
   const counts = {
     fromPartCount: requireSafeInteger(value.counts.fromPartCount, "Başlangıç manifest Part adedi"),
@@ -489,36 +490,36 @@ function validateStockSheetManifestComparison(value: unknown): ProjectQuoteRevis
   };
   if (counts.fromPartCount !== from.partCount || counts.toPartCount !== to.partCount ||
       counts.fromPartCount !== counts.removedPartCount + counts.unchangedPartCount ||
-      counts.toPartCount !== counts.addedPartCount + counts.unchangedPartCount) throw new Error("Levha manifest Part sayaçları kapsamla uzlaşmıyor.");
-  if (!Array.isArray(value.changes) || value.changes.length > 10_000) throw new Error("Levha manifest Part fark listesi geçersiz.");
+      counts.toPartCount !== counts.addedPartCount + counts.unchangedPartCount) throw createSafeValidationError("Levha manifest Part sayaçları kapsamla uzlaşmıyor.");
+  if (!Array.isArray(value.changes) || value.changes.length > 10_000) throw createSafeValidationError("Levha manifest Part fark listesi geçersiz.");
   const changes: NonNullable<ProjectQuoteRevisionStockSheetManifestComparison["changes"]> = value.changes.map((entry, index) => {
-    if (!isRecord(entry)) throw new Error("Levha manifest farkı " + (index + 1) + " nesne olmalıdır.");
+    if (!isRecord(entry)) throw createSafeValidationError("Levha manifest farkı " + (index + 1) + " nesne olmalıdır.");
     requireExactKeys(entry, new Set(["type", "partId"]), "Levha manifest farkı");
     const type = entry.type;
-    if (type !== "added" && type !== "removed") throw new Error("Levha manifest fark türü geçersiz.");
+    if (type !== "added" && type !== "removed") throw createSafeValidationError("Levha manifest fark türü geçersiz.");
     return { type, partId: requireIdentifier(entry.partId, "Levha manifest Part kimliği") };
   });
   if (changes.some((change, index) => index > 0 && changes[index - 1].partId >= change.partId) ||
       changes.filter(change => change.type === "added").length !== counts.addedPartCount ||
       changes.filter(change => change.type === "removed").length !== counts.removedPartCount ||
-      changes.length !== counts.addedPartCount + counts.removedPartCount) throw new Error("Levha manifest Part farkları sıralı ve sayaçlarla tutarlı olmalıdır.");
+      changes.length !== counts.addedPartCount + counts.removedPartCount) throw createSafeValidationError("Levha manifest Part farkları sıralı ve sayaçlarla tutarlı olmalıdır.");
   return { schemaVersion: 1, from, to, status: "comparable", counts, changes };
 }
 
 function validateStockSheetPartOwnershipManifest(value: unknown): ProjectQuoteRevisionStockSheetPartOwnershipManifest {
-  if (!isRecord(value)) throw new Error("Levha Part sahipliği manifesti nesne olmalıdır.");
+  if (!isRecord(value)) throw createSafeValidationError("Levha Part sahipliği manifesti nesne olmalıdır.");
   requireExactKeys(value, new Set(["schemaVersion", "from", "to"]), "Levha Part sahipliği manifesti");
-  if (value.schemaVersion !== 1) throw new Error("Levha Part sahipliği manifest sürümü desteklenmiyor.");
+  if (value.schemaVersion !== 1) throw createSafeValidationError("Levha Part sahipliği manifest sürümü desteklenmiyor.");
 
   const validateGroups = (
     rawGroups: unknown,
     label: string
   ): ProjectQuoteRevisionStockSheetPartOwnershipGroup[] => {
     if (!Array.isArray(rawGroups) || rawGroups.length > 10_000) {
-      throw new Error(label + " en fazla 10.000 levha grubu içermelidir.");
+      throw createSafeValidationError(label + " en fazla 10.000 levha grubu içermelidir.");
     }
     const groups = rawGroups.map((entry, index) => {
-      if (!isRecord(entry)) throw new Error(label + " grubu " + (index + 1) + " nesne olmalıdır.");
+      if (!isRecord(entry)) throw createSafeValidationError(label + " grubu " + (index + 1) + " nesne olmalıdır.");
       requireExactKeys(entry, new Set(["groupId", "sourcePartIds"]), label + " grubu");
       return {
         groupId: validateStockSheetGroupId(entry.groupId, label + " grup kimliği"),
@@ -526,12 +527,12 @@ function validateStockSheetPartOwnershipManifest(value: unknown): ProjectQuoteRe
       };
     });
     if (groups.some((group, index) => index > 0 && groups[index - 1].groupId >= group.groupId)) {
-      throw new Error(label + " grup kimlikleri benzersiz ve sıralı olmalıdır.");
+      throw createSafeValidationError(label + " grup kimlikleri benzersiz ve sıralı olmalıdır.");
     }
     const ownedPartIds = new Set<string>();
     for (const group of groups) {
       for (const partId of group.sourcePartIds) {
-        if (ownedPartIds.has(partId)) throw new Error(label + " içinde bir Part birden fazla levha grubuna atanamaz.");
+        if (ownedPartIds.has(partId)) throw createSafeValidationError(label + " içinde bir Part birden fazla levha grubuna atanamaz.");
         ownedPartIds.add(partId);
       }
     }
@@ -546,32 +547,32 @@ function validateStockSheetPartOwnershipManifest(value: unknown): ProjectQuoteRe
 }
 
 function validateStockSheetGroupChange(value: unknown, currencyCode: string): ProjectQuoteRevisionStockSheetGroupChange {
-  if (!isRecord(value)) throw new Error("Levha grubu farkı nesne olmalıdır.");
+  if (!isRecord(value)) throw createSafeValidationError("Levha grubu farkı nesne olmalıdır.");
   requireExactKeys(value, new Set(["type", "groupId", "from", "to", "changedFields"]), "Levha grubu farkı");
-  if (value.type !== "added" && value.type !== "removed" && value.type !== "changed") throw new Error("Levha grubu fark türü desteklenmiyor.");
+  if (value.type !== "added" && value.type !== "removed" && value.type !== "changed") throw createSafeValidationError("Levha grubu fark türü desteklenmiyor.");
   const groupId = validateStockSheetGroupId(value.groupId, "Levha grubu fark kimliği");
   const from = value.from === null ? null : validateStockSheetGroupSnapshot(value.from, currencyCode);
   const to = value.to === null ? null : validateStockSheetGroupSnapshot(value.to, currencyCode);
-  if ((from !== null && from.groupId !== groupId) || (to !== null && to.groupId !== groupId)) throw new Error("Levha grubu fark kimliği snapshot kimliğiyle uyuşmuyor.");
-  if (!Array.isArray(value.changedFields)) throw new Error("Levha grubu changedFields listesi olmalıdır.");
+  if ((from !== null && from.groupId !== groupId) || (to !== null && to.groupId !== groupId)) throw createSafeValidationError("Levha grubu fark kimliği snapshot kimliğiyle uyuşmuyor.");
+  if (!Array.isArray(value.changedFields)) throw createSafeValidationError("Levha grubu changedFields listesi olmalıdır.");
   const allowedFields = new Set(["sourcePartIds", "sheetCount", "pricePerSheetMinor", "stockSheetCostMinor", "sourceReference"]);
   const changedFields = value.changedFields.map(field => {
-    if (typeof field !== "string" || !allowedFields.has(field)) throw new Error("Levha grubu changedFields anahtarı desteklenmiyor.");
+    if (typeof field !== "string" || !allowedFields.has(field)) throw createSafeValidationError("Levha grubu changedFields anahtarı desteklenmiyor.");
     return field as ProjectQuoteRevisionStockSheetGroupChangedField;
   });
   if (value.type === "added") {
-    if (from !== null || to === null || changedFields.length !== 0) throw new Error("Eklenen levha grubu yalnızca hedef snapshot içermelidir.");
+    if (from !== null || to === null || changedFields.length !== 0) throw createSafeValidationError("Eklenen levha grubu yalnızca hedef snapshot içermelidir.");
   } else if (value.type === "removed") {
-    if (from === null || to !== null || changedFields.length !== 0) throw new Error("Kaldırılan levha grubu yalnızca başlangıç snapshot içermelidir.");
+    if (from === null || to !== null || changedFields.length !== 0) throw createSafeValidationError("Kaldırılan levha grubu yalnızca başlangıç snapshot içermelidir.");
   } else {
-    if (from === null || to === null) throw new Error("Değişen levha grubu iki snapshot içermelidir.");
+    if (from === null || to === null) throw createSafeValidationError("Değişen levha grubu iki snapshot içermelidir.");
     const expectedFields: ProjectQuoteRevisionStockSheetGroupChangedField[] = [];
     if (JSON.stringify(from.sourcePartIds) !== JSON.stringify(to.sourcePartIds)) expectedFields.push("sourcePartIds");
     if (from.sheetCount !== to.sheetCount) expectedFields.push("sheetCount");
     if (from.pricePerSheetMinor !== to.pricePerSheetMinor) expectedFields.push("pricePerSheetMinor");
     if (from.stockSheetCostMinor !== to.stockSheetCostMinor) expectedFields.push("stockSheetCostMinor");
     if ((from.sourceReference ?? null) !== (to.sourceReference ?? null)) expectedFields.push("sourceReference");
-    if (expectedFields.length === 0 || JSON.stringify(changedFields) !== JSON.stringify(expectedFields)) throw new Error("Levha grubu changedFields snapshot farkları ve sabit sıralamayla uyuşmuyor.");
+    if (expectedFields.length === 0 || JSON.stringify(changedFields) !== JSON.stringify(expectedFields)) throw createSafeValidationError("Levha grubu changedFields snapshot farkları ve sabit sıralamayla uyuşmuyor.");
   }
   return { type: value.type, groupId, from, to, changedFields };
 }
@@ -583,8 +584,8 @@ type ExpectedQuoteComparison = Pick<
 >;
 
 function validateStockSheetGroupComparison(value: unknown, expected: ExpectedQuoteComparison): ProjectQuoteRevisionStockSheetGroupComparison {
-  if (!isRecord(value)) throw new Error("Levha grubu teklif karşılaştırması nesne olmalıdır.");
-  if (value.schemaVersion !== 1 && value.schemaVersion !== 2) throw new Error("Levha grubu teklif karşılaştırma sürümü desteklenmiyor.");
+  if (!isRecord(value)) throw createSafeValidationError("Levha grubu teklif karşılaştırması nesne olmalıdır.");
+  if (value.schemaVersion !== 1 && value.schemaVersion !== 2) throw createSafeValidationError("Levha grubu teklif karşılaştırma sürümü desteklenmiyor.");
   const nestedSchemaVersion = value.schemaVersion as 1 | 2;
   const groupComparisonKeys = new Set([
     "schemaVersion", "projectId", "fromRevisionId", "fromRevisionNumber", "toRevisionId", "toRevisionNumber",
@@ -601,45 +602,45 @@ function validateStockSheetGroupComparison(value: unknown, expected: ExpectedQuo
   const toRevisionId = requireIdentifier(value.toRevisionId, "Levha grubu hedef revizyonu");
   const fromRevisionNumber = requireSafeInteger(value.fromRevisionNumber, "Levha grubu başlangıç revizyon numarası", 1);
   const toRevisionNumber = requireSafeInteger(value.toRevisionNumber, "Levha grubu hedef revizyon numarası", 1);
-  if (toRevisionNumber <= fromRevisionNumber || fromRevisionId === toRevisionId) throw new Error("Levha grubu hedef revizyonu başlangıç revizyonundan yeni olmalıdır.");
+  if (toRevisionNumber <= fromRevisionNumber || fromRevisionId === toRevisionId) throw createSafeValidationError("Levha grubu hedef revizyonu başlangıç revizyonundan yeni olmalıdır.");
   if (projectId !== expected.projectId || fromRevisionId !== expected.fromRevisionId ||
       fromRevisionNumber !== expected.fromRevisionNumber || toRevisionId !== expected.toRevisionId ||
-      toRevisionNumber !== expected.toRevisionNumber) throw new Error("Levha grubu revizyon kimlikleri ana karşılaştırmayla uyuşmuyor.");
+      toRevisionNumber !== expected.toRevisionNumber) throw createSafeValidationError("Levha grubu revizyon kimlikleri ana karşılaştırmayla uyuşmuyor.");
 
   const currencyCode = requireText(value.currencyCode, "Levha grubu para birimi", 3);
-  if (!currencyPattern.test(currencyCode) || currencyCode !== expected.currencyCode) throw new Error("Levha grubu para birimi ana karşılaştırmayla uyuşmuyor.");
+  if (!currencyPattern.test(currencyCode) || currencyCode !== expected.currencyCode) throw createSafeValidationError("Levha grubu para birimi ana karşılaştırmayla uyuşmuyor.");
   const fromStockSheetCostMinor = requireSafeInteger(value.fromStockSheetCostMinor, "Başlangıç levha maliyeti");
   const toStockSheetCostMinor = requireSafeInteger(value.toStockSheetCostMinor, "Hedef levha maliyeti");
   const stockSheetCostDeltaMinor = requireSafeInteger(value.stockSheetCostDeltaMinor, "Levha maliyet farkı", Number.MIN_SAFE_INTEGER);
-  if (BigInt(toStockSheetCostMinor) - BigInt(fromStockSheetCostMinor) !== BigInt(stockSheetCostDeltaMinor)) throw new Error("Levha maliyet farkı başlangıç/hedef toplamlarıyla uyuşmuyor.");
+  if (BigInt(toStockSheetCostMinor) - BigInt(fromStockSheetCostMinor) !== BigInt(stockSheetCostDeltaMinor)) throw createSafeValidationError("Levha maliyet farkı başlangıç/hedef toplamlarıyla uyuşmuyor.");
   const fromSheetCount = requireSafeInteger(value.fromSheetCount, "Başlangıç levha adedi");
   const toSheetCount = requireSafeInteger(value.toSheetCount, "Hedef levha adedi");
   const sheetCountDelta = requireSafeInteger(value.sheetCountDelta, "Levha adedi farkı", Number.MIN_SAFE_INTEGER);
-  if (BigInt(toSheetCount) - BigInt(fromSheetCount) !== BigInt(sheetCountDelta)) throw new Error("Levha adedi farkı başlangıç/hedef adetleriyle uyuşmuyor.");
+  if (BigInt(toSheetCount) - BigInt(fromSheetCount) !== BigInt(sheetCountDelta)) throw createSafeValidationError("Levha adedi farkı başlangıç/hedef adetleriyle uyuşmuyor.");
   const fromMaterialCategoryTotalMinor = requireSafeInteger(value.fromMaterialCategoryTotalMinor, "Başlangıç malzeme kategori toplamı");
   const toMaterialCategoryTotalMinor = requireSafeInteger(value.toMaterialCategoryTotalMinor, "Hedef malzeme kategori toplamı");
   const materialCategoryDeltaMinor = requireSafeInteger(value.materialCategoryDeltaMinor, "Malzeme kategori farkı", Number.MIN_SAFE_INTEGER);
-  if (BigInt(toMaterialCategoryTotalMinor) - BigInt(fromMaterialCategoryTotalMinor) !== BigInt(materialCategoryDeltaMinor)) throw new Error("Malzeme kategori farkı başlangıç/hedef toplamlarıyla uyuşmuyor.");
+  if (BigInt(toMaterialCategoryTotalMinor) - BigInt(fromMaterialCategoryTotalMinor) !== BigInt(materialCategoryDeltaMinor)) throw createSafeValidationError("Malzeme kategori farkı başlangıç/hedef toplamlarıyla uyuşmuyor.");
   const fromGrandTotalMinor = requireSafeInteger(value.fromGrandTotalMinor, "Levha grubu başlangıç genel toplamı");
   const toGrandTotalMinor = requireSafeInteger(value.toGrandTotalMinor, "Levha grubu hedef genel toplamı");
   const grandTotalDeltaMinor = requireSafeInteger(value.grandTotalDeltaMinor, "Levha grubu genel toplam farkı", Number.MIN_SAFE_INTEGER);
   if (fromGrandTotalMinor !== expected.fromGrandTotalMinor || toGrandTotalMinor !== expected.toGrandTotalMinor ||
       grandTotalDeltaMinor !== expected.grandTotalDeltaMinor ||
-      BigInt(toGrandTotalMinor) - BigInt(fromGrandTotalMinor) !== BigInt(grandTotalDeltaMinor)) throw new Error("Levha grubu genel toplamları ana karşılaştırmayla uyuşmuyor.");
+      BigInt(toGrandTotalMinor) - BigInt(fromGrandTotalMinor) !== BigInt(grandTotalDeltaMinor)) throw createSafeValidationError("Levha grubu genel toplamları ana karşılaştırmayla uyuşmuyor.");
 
-  if (!isRecord(value.categoryDeltasMinor)) throw new Error("Levha grubu kategori farkları nesne olmalıdır.");
+  if (!isRecord(value.categoryDeltasMinor)) throw createSafeValidationError("Levha grubu kategori farkları nesne olmalıdır.");
   requireExactKeys(value.categoryDeltasMinor, categoryKeys, "Levha grubu kategori farkları");
   const categoryDeltasMinor = {} as Record<ProjectQuoteCostCategory, number>;
   let categoryDeltaTotal = 0n;
   for (const category of categories) {
     const delta = requireSafeInteger(value.categoryDeltasMinor[category], "Levha grubu " + category + " kategori farkı", Number.MIN_SAFE_INTEGER);
-    if (delta !== expected.categoryDeltasMinor[category]) throw new Error("Levha grubu kategori farkları ana karşılaştırmayla uyuşmuyor.");
+    if (delta !== expected.categoryDeltasMinor[category]) throw createSafeValidationError("Levha grubu kategori farkları ana karşılaştırmayla uyuşmuyor.");
     categoryDeltasMinor[category] = delta;
     categoryDeltaTotal += BigInt(delta);
   }
-  if (categoryDeltaTotal !== BigInt(grandTotalDeltaMinor) || categoryDeltasMinor.material !== materialCategoryDeltaMinor) throw new Error("Levha grubu kategori farkları malzeme/genel toplamla uzlaşmıyor.");
+  if (categoryDeltaTotal !== BigInt(grandTotalDeltaMinor) || categoryDeltasMinor.material !== materialCategoryDeltaMinor) throw createSafeValidationError("Levha grubu kategori farkları malzeme/genel toplamla uzlaşmıyor.");
 
-  if (!isRecord(value.groupCounts)) throw new Error("Levha grubu sayaçları nesne olmalıdır.");
+  if (!isRecord(value.groupCounts)) throw createSafeValidationError("Levha grubu sayaçları nesne olmalıdır.");
   requireExactKeys(value.groupCounts, new Set(["addedGroupCount", "removedGroupCount", "changedGroupCount", "unchangedGroupCount"]), "Levha grubu sayaçları");
   const groupCounts = {
     addedGroupCount: requireSafeInteger(value.groupCounts.addedGroupCount, "Eklenen levha grubu adedi"),
@@ -648,7 +649,7 @@ function validateStockSheetGroupComparison(value: unknown, expected: ExpectedQuo
     unchangedGroupCount: requireSafeInteger(value.groupCounts.unchangedGroupCount, "Değişmeyen levha grubu adedi")
   };
 
-  if (!isRecord(value.stockSheetPartCounts)) throw new Error("Levha Part sayaçları nesne olmalıdır.");
+  if (!isRecord(value.stockSheetPartCounts)) throw createSafeValidationError("Levha Part sayaçları nesne olmalıdır.");
   requireExactKeys(value.stockSheetPartCounts, new Set([
     "fromPartCount", "toPartCount", "addedPartCount", "removedPartCount", "movedPartCount", "unchangedPartCount"
   ]), "Levha Part sayaçları");
@@ -661,48 +662,48 @@ function validateStockSheetGroupComparison(value: unknown, expected: ExpectedQuo
     unchangedPartCount: requireSafeInteger(value.stockSheetPartCounts.unchangedPartCount, "Değişmeyen levha Part adedi")
   };
   if (stockSheetPartCounts.fromPartCount !== stockSheetPartCounts.removedPartCount + stockSheetPartCounts.movedPartCount + stockSheetPartCounts.unchangedPartCount ||
-      stockSheetPartCounts.toPartCount !== stockSheetPartCounts.addedPartCount + stockSheetPartCounts.movedPartCount + stockSheetPartCounts.unchangedPartCount) throw new Error("Levha Part sayaçları başlangıç/hedef üyelikleriyle uzlaşmıyor.");
+      stockSheetPartCounts.toPartCount !== stockSheetPartCounts.addedPartCount + stockSheetPartCounts.movedPartCount + stockSheetPartCounts.unchangedPartCount) throw createSafeValidationError("Levha Part sayaçları başlangıç/hedef üyelikleriyle uzlaşmıyor.");
 
-  if (!Array.isArray(value.stockSheetPartChanges) || value.stockSheetPartChanges.length > 10_000) throw new Error("Levha Part fark listesi geçersiz.");
+  if (!Array.isArray(value.stockSheetPartChanges) || value.stockSheetPartChanges.length > 10_000) throw createSafeValidationError("Levha Part fark listesi geçersiz.");
   const stockSheetPartChanges: ProjectQuoteRevisionStockSheetPartChange[] = value.stockSheetPartChanges.map((entry, index) => {
-    if (!isRecord(entry)) throw new Error("Levha Part farkı " + (index + 1) + " nesne olmalıdır.");
+    if (!isRecord(entry)) throw createSafeValidationError("Levha Part farkı " + (index + 1) + " nesne olmalıdır.");
     requireExactKeys(entry, new Set(["type", "partId", "fromGroupId", "toGroupId"]), "Levha Part farkı");
-    if (entry.type !== "added" && entry.type !== "removed" && entry.type !== "moved") throw new Error("Levha Part fark türü desteklenmiyor.");
+    if (entry.type !== "added" && entry.type !== "removed" && entry.type !== "moved") throw createSafeValidationError("Levha Part fark türü desteklenmiyor.");
     const partId = requireIdentifier(entry.partId, "Levha Part kimliği");
     const fromGroupId = entry.fromGroupId === null ? null : validateStockSheetGroupId(entry.fromGroupId, "Başlangıç levha grup kimliği");
     const toGroupId = entry.toGroupId === null ? null : validateStockSheetGroupId(entry.toGroupId, "Hedef levha grup kimliği");
     if ((entry.type === "added" && (fromGroupId !== null || toGroupId === null)) ||
         (entry.type === "removed" && (fromGroupId === null || toGroupId !== null)) ||
-        (entry.type === "moved" && (fromGroupId === null || toGroupId === null || fromGroupId === toGroupId))) throw new Error("Levha Part fark türü grup kimlikleriyle uyuşmuyor.");
+        (entry.type === "moved" && (fromGroupId === null || toGroupId === null || fromGroupId === toGroupId))) throw createSafeValidationError("Levha Part fark türü grup kimlikleriyle uyuşmuyor.");
     return { type: entry.type, partId, fromGroupId, toGroupId };
   });
   if (stockSheetPartChanges.some((change, index) => index > 0 && stockSheetPartChanges[index - 1].partId >= change.partId) ||
       stockSheetPartChanges.filter(change => change.type === "added").length !== stockSheetPartCounts.addedPartCount ||
       stockSheetPartChanges.filter(change => change.type === "removed").length !== stockSheetPartCounts.removedPartCount ||
       stockSheetPartChanges.filter(change => change.type === "moved").length !== stockSheetPartCounts.movedPartCount ||
-      stockSheetPartChanges.length !== stockSheetPartCounts.addedPartCount + stockSheetPartCounts.removedPartCount + stockSheetPartCounts.movedPartCount) throw new Error("Levha Part farkları sıralı ve sayaçlarla tutarlı olmalıdır.");
+      stockSheetPartChanges.length !== stockSheetPartCounts.addedPartCount + stockSheetPartCounts.removedPartCount + stockSheetPartCounts.movedPartCount) throw createSafeValidationError("Levha Part farkları sıralı ve sayaçlarla tutarlı olmalıdır.");
 
   const stockSheetManifestComparison = validateStockSheetManifestComparison(value.stockSheetManifestComparison);
   if (stockSheetManifestComparison.status === "comparable") {
-    if (stockSheetManifestComparison.counts === null || stockSheetManifestComparison.changes === null) throw new Error("Karşılaştırılabilir manifest sayaç/fark verisi eksik.");
+    if (stockSheetManifestComparison.counts === null || stockSheetManifestComparison.changes === null) throw createSafeValidationError("Karşılaştırılabilir manifest sayaç/fark verisi eksik.");
     if (stockSheetPartCounts.fromPartCount !== stockSheetManifestComparison.counts.fromPartCount ||
-        stockSheetPartCounts.toPartCount !== stockSheetManifestComparison.counts.toPartCount) throw new Error("Levha grubu Part sayaçları aggregate manifest kapsamıyla uyuşmuyor.");
+        stockSheetPartCounts.toPartCount !== stockSheetManifestComparison.counts.toPartCount) throw createSafeValidationError("Levha grubu Part sayaçları aggregate manifest kapsamıyla uyuşmuyor.");
     const expectedManifestChanges = stockSheetPartChanges.filter(change => change.type !== "moved").map(change => ({ type: change.type, partId: change.partId }));
-    if (JSON.stringify(stockSheetManifestComparison.changes) !== JSON.stringify(expectedManifestChanges)) throw new Error("Levha grubu Part ekleme/kaldırma farkları aggregate manifestle uyuşmuyor.");
+    if (JSON.stringify(stockSheetManifestComparison.changes) !== JSON.stringify(expectedManifestChanges)) throw createSafeValidationError("Levha grubu Part ekleme/kaldırma farkları aggregate manifestle uyuşmuyor.");
   }
 
-  if (!Array.isArray(value.groupChanges) || value.groupChanges.length > 10_000) throw new Error("Levha grubu fark listesi geçersiz.");
+  if (!Array.isArray(value.groupChanges) || value.groupChanges.length > 10_000) throw createSafeValidationError("Levha grubu fark listesi geçersiz.");
   const groupChanges = value.groupChanges.map(entry => validateStockSheetGroupChange(entry, currencyCode));
   if (groupChanges.some((change, index) => index > 0 && groupChanges[index - 1].groupId >= change.groupId) ||
       groupChanges.filter(change => change.type === "added").length !== groupCounts.addedGroupCount ||
       groupChanges.filter(change => change.type === "removed").length !== groupCounts.removedGroupCount ||
       groupChanges.filter(change => change.type === "changed").length !== groupCounts.changedGroupCount ||
-      groupChanges.length !== groupCounts.addedGroupCount + groupCounts.removedGroupCount + groupCounts.changedGroupCount) throw new Error("Levha grubu farkları sıralı ve sayaçlarla tutarlı olmalıdır.");
+      groupChanges.length !== groupCounts.addedGroupCount + groupCounts.removedGroupCount + groupCounts.changedGroupCount) throw createSafeValidationError("Levha grubu farkları sıralı ve sayaçlarla tutarlı olmalıdır.");
   const groupCostDelta = groupChanges.reduce((total, change) =>
     total + BigInt(change.to?.stockSheetCostMinor ?? 0) - BigInt(change.from?.stockSheetCostMinor ?? 0), 0n);
   const groupSheetCountDelta = groupChanges.reduce((total, change) =>
     total + BigInt(change.to?.sheetCount ?? 0) - BigInt(change.from?.sheetCount ?? 0), 0n);
-  if (groupCostDelta !== BigInt(stockSheetCostDeltaMinor) || groupSheetCountDelta !== BigInt(sheetCountDelta)) throw new Error("Levha grubu farkları toplam maliyet ve levha adedi farkıyla uzlaşmıyor.");
+  if (groupCostDelta !== BigInt(stockSheetCostDeltaMinor) || groupSheetCountDelta !== BigInt(sheetCountDelta)) throw createSafeValidationError("Levha grubu farkları toplam maliyet ve levha adedi farkıyla uzlaşmıyor.");
   const partOwnershipManifest = nestedSchemaVersion === 2
     ? validateStockSheetPartOwnershipManifest(value.partOwnershipManifest)
     : undefined;
@@ -714,7 +715,7 @@ function validateStockSheetGroupComparison(value: unknown, expected: ExpectedQuo
     owners: Map<string, string>
   ): void => {
     for (const partId of sourcePartIds) {
-      if (owners.has(partId)) throw new Error(side + " revizyonunda Part birden fazla levha grubuna atanamaz.");
+      if (owners.has(partId)) throw createSafeValidationError(side + " revizyonunda Part birden fazla levha grubuna atanamaz.");
       owners.set(partId, groupId);
     }
   };
@@ -730,7 +731,7 @@ function validateStockSheetGroupComparison(value: unknown, expected: ExpectedQuo
     const expectedToGroupCount = groupCounts.addedGroupCount + groupCounts.changedGroupCount + groupCounts.unchangedGroupCount;
     if (partOwnershipManifest.from.length !== expectedFromGroupCount ||
         partOwnershipManifest.to.length !== expectedToGroupCount) {
-      throw new Error("Tam Part sahipliği manifesti grup sayılarıyla uzlaşmıyor.");
+      throw createSafeValidationError("Tam Part sahipliği manifesti grup sayılarıyla uzlaşmıyor.");
     }
 
     const changedGroupIds = new Set(groupChanges.map(change => change.groupId));
@@ -743,7 +744,7 @@ function validateStockSheetGroupComparison(value: unknown, expected: ExpectedQuo
           (change.to === null && toGroup !== undefined) ||
           (change.to !== null && (toGroup === undefined ||
             JSON.stringify(toGroup.sourcePartIds) !== JSON.stringify(change.to.sourcePartIds)))) {
-        throw new Error("Part sahipliği manifesti değişen levha grubu snapshot'larıyla uyuşmuyor.");
+        throw createSafeValidationError("Part sahipliği manifesti değişen levha grubu snapshot'larıyla uyuşmuyor.");
       }
     }
 
@@ -754,7 +755,7 @@ function validateStockSheetGroupComparison(value: unknown, expected: ExpectedQuo
       const toGroup = toGroups.get(groupId);
       if (fromGroup === undefined || toGroup === undefined ||
           JSON.stringify(fromGroup.sourcePartIds) !== JSON.stringify(toGroup.sourcePartIds)) {
-        throw new Error("Değişmeyen levha grubunun tam Part üyeliği iki revizyonda aynı olmalıdır.");
+        throw createSafeValidationError("Değişmeyen levha grubunun tam Part üyeliği iki revizyonda aynı olmalıdır.");
       }
     }
 
@@ -790,11 +791,11 @@ function validateStockSheetGroupComparison(value: unknown, expected: ExpectedQuo
       unchangedPartCount: [...fromPartOwners].filter(([partId, groupId]) => toPartOwners.get(partId) === groupId).length
     };
     if (JSON.stringify(expectedPartCounts) !== JSON.stringify(stockSheetPartCounts)) {
-      throw new Error("Tam Part sahipliği manifesti Part sayaçlarıyla uzlaşmıyor.");
+      throw createSafeValidationError("Tam Part sahipliği manifesti Part sayaçlarıyla uzlaşmıyor.");
     }
   }
   if (JSON.stringify(expectedPartChanges) !== JSON.stringify(stockSheetPartChanges)) {
-    throw new Error("Levha Part sahipliği farkları tam grup manifestiyle uyuşmuyor.");
+    throw createSafeValidationError("Levha Part sahipliği farkları tam grup manifestiyle uyuşmuyor.");
   }
 
   return {
@@ -825,13 +826,13 @@ const materialYieldLineKeysV2 = new Set([...materialYieldLineKeysV1, "totalQuant
 
 function materialYieldAreaMicros(value: unknown, label: string, allowZero = false): bigint {
   if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || (!allowZero && value === 0)) {
-    throw new Error(label + " geçerli bir m² alanı olmalıdır.");
+    throw createSafeValidationError(label + " geçerli bir m² alanı olmalıdır.");
   }
   const scaled = value * 1_000_000;
   const rounded = Math.round(scaled);
   if (!Number.isSafeInteger(rounded) || rounded < 0 || (!allowZero && rounded === 0) ||
       Math.abs(scaled - rounded) > 1e-4) {
-    throw new Error(label + " 0.000001 m² hassasiyetinde olmalıdır.");
+    throw createSafeValidationError(label + " 0.000001 m² hassasiyetinde olmalıdır.");
   }
   return BigInt(rounded);
 }
@@ -840,19 +841,19 @@ function materialYieldThickness(value: unknown, label: string): number {
   if (typeof value !== "number" || !Number.isFinite(value) || value <= 0 ||
       !Number.isSafeInteger(Math.round(value * 10)) ||
       Math.abs(Math.round(value * 10) / 10 - value) > 1e-9) {
-    throw new Error(label + " pozitif ve 0.1 mm hassasiyetinde olmalıdır.");
+    throw createSafeValidationError(label + " pozitif ve 0.1 mm hassasiyetinde olmalıdır.");
   }
   return value;
 }
 
 function materialYieldPercent(value: unknown, label: string): number {
   if (typeof value !== "number" || !Number.isFinite(value) || value <= 0 || value > 100) {
-    throw new Error(label + " 0'dan büyük ve 100'e eşit veya küçük bir yüzde olmalıdır.");
+    throw createSafeValidationError(label + " 0'dan büyük ve 100'e eşit veya küçük bir yüzde olmalıdır.");
   }
   const basisPoints = Math.round(value * 100);
   if (!Number.isSafeInteger(basisPoints) || basisPoints < 1 || basisPoints > 10_000 ||
       Math.abs(value - basisPoints / 100) > 1e-8) {
-    throw new Error(label + " 0.01 yüzde puanı hassasiyetinde olmalıdır.");
+    throw createSafeValidationError(label + " 0.01 yüzde puanı hassasiyetinde olmalıdır.");
   }
   return basisPoints / 100;
 }
@@ -860,25 +861,25 @@ function materialYieldPercent(value: unknown, label: string): number {
 function validateMaterialYieldSnapshot(
   value: unknown
 ): NonNullable<ProjectQuoteRevisionMaterialYieldBasisSnapshot["materialYield"]> {
-  if (!isRecord(value)) throw new Error("Malzeme verim snapshot nesnesi olmalıdır.");
+  if (!isRecord(value)) throw createSafeValidationError("Malzeme verim snapshot nesnesi olmalıdır.");
   requireExactKeys(value, materialYieldSnapshotKeys, "Malzeme verim snapshot'ı");
   if ((value.schemaVersion !== 1 && value.schemaVersion !== 2) || !Array.isArray(value.inputs) ||
       value.inputs.length === 0 || value.inputs.length > 10_000) {
-    throw new Error("Malzeme verim snapshot sürümü veya girdi sayısı geçersiz.");
+    throw createSafeValidationError("Malzeme verim snapshot sürümü veya girdi sayısı geçersiz.");
   }
 
   const inputsByKey = new Map<string, number>();
   const inputs = Array.from(value.inputs, (raw, index) => {
-    if (!isRecord(raw)) throw new Error("Malzeme verim girdisi " + (index + 1) + " geçersiz.");
+    if (!isRecord(raw)) throw createSafeValidationError("Malzeme verim girdisi " + (index + 1) + " geçersiz.");
     requireExactKeys(raw, materialYieldInputKeys, "Malzeme verim girdisi");
     const materialId = requireText(raw.materialId, "Verim malzeme kimliği", 64);
     if (!/^[a-z0-9][a-z0-9._-]{0,63}$/.test(materialId)) {
-      throw new Error("Verim malzeme kimliği katalog biçiminde olmalıdır.");
+      throw createSafeValidationError("Verim malzeme kimliği katalog biçiminde olmalıdır.");
     }
     const thicknessMm = materialYieldThickness(raw.thicknessMm, "Verim kalınlığı");
     const yieldPercent = materialYieldPercent(raw.yieldPercent, "Verim yüzdesi");
     const key = JSON.stringify([materialId, Math.round(thicknessMm * 10)]);
-    if (inputsByKey.has(key)) throw new Error("Verim girdileri yinelenen malzeme/kalınlık içeriyor.");
+    if (inputsByKey.has(key)) throw createSafeValidationError("Verim girdileri yinelenen malzeme/kalınlık içeriyor.");
     inputsByKey.set(key, yieldPercent);
     return { materialId, thicknessMm, yieldPercent };
   });
@@ -886,38 +887,38 @@ function validateMaterialYieldSnapshot(
     JSON.stringify([input.materialId, Math.round(input.thicknessMm * 10)])
   );
 
-  if (!isRecord(value.summary)) throw new Error("Malzeme verim özeti bulunmalıdır.");
+  if (!isRecord(value.summary)) throw createSafeValidationError("Malzeme verim özeti bulunmalıdır.");
   const summary = value.summary;
   requireExactKeys(summary, materialYieldSummaryKeys, "Malzeme verim özeti");
-  if (summary.status !== "ready") throw new Error("Karşılaştırma yalnızca hazır malzeme verim snapshot'ı taşıyabilir.");
+  if (summary.status !== "ready") throw createSafeValidationError("Karşılaştırma yalnızca hazır malzeme verim snapshot'ı taşıyabilir.");
   const lineCount = requireSafeInteger(summary.lineCount, "Verim satır sayısı", 1);
   if (lineCount !== inputs.length ||
       requireSafeInteger(summary.configuredLineCount, "Yapılandırılmış verim satırı", 0) !== lineCount ||
       requireSafeInteger(summary.unconfiguredLineCount, "Eksik verim satırı", 0) !== 0 ||
       !Array.isArray(summary.lines) || summary.lines.length !== lineCount ||
       !Array.isArray(summary.diagnostics) || summary.diagnostics.length !== 0) {
-    throw new Error("Verim özeti tüm malzeme gruplarını eksiksiz kapsamalıdır.");
+    throw createSafeValidationError("Verim özeti tüm malzeme gruplarını eksiksiz kapsamalıdır.");
   }
 
   const usedInputs = new Set<string>();
   const seenPartIds = new Set<string>();
   const lines = Array.from(summary.lines, (rawLine, index) => {
-    if (!isRecord(rawLine)) throw new Error("Verim özeti satırı " + (index + 1) + " geçersiz.");
+    if (!isRecord(rawLine)) throw createSafeValidationError("Verim özeti satırı " + (index + 1) + " geçersiz.");
     requireExactKeys(rawLine, value.schemaVersion === 1 ? materialYieldLineKeysV1 : materialYieldLineKeysV2, "Verim özeti satırı");
-    if (rawLine.status !== "ready") throw new Error("Verim özeti yalnızca hazır satırlar içerebilir.");
+    if (rawLine.status !== "ready") throw createSafeValidationError("Verim özeti yalnızca hazır satırlar içerebilir.");
     const material = requireText(rawLine.material, "Verim malzeme adı", 240);
     const materialId = requireText(rawLine.materialId, "Verim malzeme kimliği", 64);
     if (!/^[a-z0-9][a-z0-9._-]{0,63}$/.test(materialId)) {
-      throw new Error("Verim satır malzeme kimliği katalog biçiminde olmalıdır.");
+      throw createSafeValidationError("Verim satır malzeme kimliği katalog biçiminde olmalıdır.");
     }
     const thicknessMm = materialYieldThickness(rawLine.thicknessMm, "Verim satır kalınlığı");
     const key = JSON.stringify([materialId, Math.round(thicknessMm * 10)]);
     if (inputKeysInOrder[index] !== key) {
-      throw new Error("Verim girdileri ve özet satırları aynı malzeme/kalınlık sırasını izlemelidir.");
+      throw createSafeValidationError("Verim girdileri ve özet satırları aynı malzeme/kalınlık sırasını izlemelidir.");
     }
     const yieldPercent = inputsByKey.get(key);
     if (yieldPercent === undefined || rawLine.yieldPercent !== yieldPercent || usedInputs.has(key)) {
-      throw new Error("Verim satırı açık kullanıcı girdisiyle eşleşmelidir.");
+      throw createSafeValidationError("Verim satırı açık kullanıcı girdisiyle eşleşmelidir.");
     }
     usedInputs.add(key);
 
@@ -927,17 +928,17 @@ function validateMaterialYieldSnapshot(
     const basisPoints = Math.round(yieldPercent * 100);
     const expectedGross = (net * 10_000n + BigInt(basisPoints) / 2n) / BigInt(basisPoints);
     if (gross !== expectedGross || waste !== gross - net) {
-      throw new Error("Brüt/fire alanı açık verim yüzdesiyle uyuşmuyor.");
+      throw createSafeValidationError("Brüt/fire alanı açık verim yüzdesiyle uyuşmuyor.");
     }
 
     if (!Array.isArray(rawLine.partIds) || rawLine.partIds.length === 0 || rawLine.partIds.length > 10_000) {
-      throw new Error("Verim Part kapsamı geçersiz.");
+      throw createSafeValidationError("Verim Part kapsamı geçersiz.");
     }
     const partIds = Array.from(rawLine.partIds, (partId, partIndex) =>
       requireIdentifier(partId, "Verim Part kimliği " + (partIndex + 1))
     );
     if (new Set(partIds).size !== partIds.length || partIds.some(partId => seenPartIds.has(partId))) {
-      throw new Error("Verim Part kimlikleri yinelenemez veya birden fazla malzeme grubuna atanamaz.");
+      throw createSafeValidationError("Verim Part kimlikleri yinelenemez veya birden fazla malzeme grubuna atanamaz.");
     }
     for (const partId of partIds) seenPartIds.add(partId);
     const totalQuantity = value.schemaVersion === 2
@@ -962,7 +963,7 @@ function validateMaterialYieldSnapshot(
       materialYieldAreaMicros(summary.totalGrossAreaM2, "Toplam brüt alan") !== totalGross ||
       materialYieldAreaMicros(summary.totalWasteAreaM2, "Toplam fire alanı", true) !== totalWaste ||
       totalGross - totalNet !== totalWaste) {
-    throw new Error("Verim snapshot toplamları satır toplamlarıyla uyuşmuyor.");
+    throw createSafeValidationError("Verim snapshot toplamları satır toplamlarıyla uyuşmuyor.");
   }
 
   return {
@@ -987,14 +988,14 @@ function validateMaterialYieldBasisSnapshot(
   label: string
 ): ProjectQuoteRevisionMaterialYieldBasisSnapshot | null {
   if (value === null) return null;
-  if (!isRecord(value)) throw new Error(label + " geçerli bir nesne olmalıdır.");
+  if (!isRecord(value)) throw createSafeValidationError(label + " geçerli bir nesne olmalıdır.");
   requireExactKeys(value, materialYieldBasisSnapshotKeys, label);
   const basis = value.basis;
   const rawSchemaVersion = requireSafeInteger(
     value.materialCostBasisSchemaVersion, label + " maliyet temeli sürümü", 1
   );
   if (rawSchemaVersion !== 1 && rawSchemaVersion !== 2 && rawSchemaVersion !== 3) {
-    throw new Error(label + " maliyet temeli sürümü desteklenmiyor.");
+    throw createSafeValidationError(label + " maliyet temeli sürümü desteklenmiyor.");
   }
   const materialCostBasisSchemaVersion = rawSchemaVersion as 1 | 2 | 3;
   const materialYield = value.materialYield === null
@@ -1005,14 +1006,14 @@ function validateMaterialYieldBasisSnapshot(
     if ((materialCostBasisSchemaVersion !== 1 && materialCostBasisSchemaVersion !== 3) ||
         (materialCostBasisSchemaVersion === 1 && materialYield !== null) ||
         (materialCostBasisSchemaVersion === 3 && materialYield === null)) {
-      throw new Error(label + " net tüketim maliyet temeli/verim sürümü tutarsız.");
+      throw createSafeValidationError(label + " net tüketim maliyet temeli/verim sürümü tutarsız.");
     }
   } else if (basis === "stock-sheet-purchase") {
     if (materialCostBasisSchemaVersion !== 2 || materialYield !== null) {
-      throw new Error(label + " levha satın alma maliyet temeli/verim sürümü tutarsız.");
+      throw createSafeValidationError(label + " levha satın alma maliyet temeli/verim sürümü tutarsız.");
     }
   } else {
-    throw new Error(label + " maliyet temeli desteklenmiyor.");
+    throw createSafeValidationError(label + " maliyet temeli desteklenmiyor.");
   }
 
   return { basis, materialCostBasisSchemaVersion, materialYield };
@@ -1021,10 +1022,10 @@ function validateMaterialYieldBasisSnapshot(
 function canonicalJsonPrimitive(value: unknown): string {
   if (value === null || typeof value === "string" || typeof value === "boolean" || typeof value === "number") {
     const serialized = JSON.stringify(value);
-    if (serialized === undefined) throw new Error("Verim grubu farkı JSON uyumlu olmayan değer içeriyor.");
+    if (serialized === undefined) throw createSafeValidationError("Verim grubu farkı JSON uyumlu olmayan değer içeriyor.");
     return serialized;
   }
-  throw new Error("Verim grubu farkı yalnızca JSON değerleri içerebilir.");
+  throw createSafeValidationError("Verim grubu farkı yalnızca JSON değerleri içerebilir.");
 }
 
 function requireCanonicalJsonArray(value: unknown[]): void {
@@ -1034,7 +1035,7 @@ function requireCanonicalJsonArray(value: unknown[]): void {
       Object.getOwnPropertySymbols(value).length !== 0 ||
       keys.length !== value.length ||
       ownNames.length !== value.length + 1) {
-    throw new Error("Verim grubu farkı yoğun ve düz JSON dizileri içermelidir.");
+    throw createSafeValidationError("Verim grubu farkı yoğun ve düz JSON dizileri içermelidir.");
   }
 }
 
@@ -1043,7 +1044,7 @@ function canonicalJsonObjectKeys(value: Record<string, unknown>): string[] {
   if ((Object.getPrototypeOf(value) !== Object.prototype && Object.getPrototypeOf(value) !== null) ||
       Object.getOwnPropertyNames(value).length !== keys.length ||
       Object.getOwnPropertySymbols(value).length !== 0) {
-    throw new Error("Verim grubu farkı düz JSON nesneleri içermelidir.");
+    throw createSafeValidationError("Verim grubu farkı düz JSON nesneleri içermelidir.");
   }
   return keys;
 }
@@ -1055,7 +1056,7 @@ function validateCanonicalJsonContainer(value: object, ancestors: WeakSet<object
     for (let index = 0; index < array.length; index += 1) {
       const descriptor = Object.getOwnPropertyDescriptor(array, String(index));
       if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
-        throw new Error("Verim grubu farkı accessor veya sparse dizi içeremez.");
+        throw createSafeValidationError("Verim grubu farkı accessor veya sparse dizi içeremez.");
       }
       validateCanonicalJsonValue(descriptor.value, ancestors);
     }
@@ -1067,7 +1068,7 @@ function validateCanonicalJsonContainer(value: object, ancestors: WeakSet<object
   for (const key of keys) {
     const descriptor = Object.getOwnPropertyDescriptor(record, key);
     if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
-      throw new Error("Verim grubu farkı accessor alanı içeremez.");
+      throw createSafeValidationError("Verim grubu farkı accessor alanı içeremez.");
     }
     validateCanonicalJsonValue(descriptor.value, ancestors);
   }
@@ -1078,8 +1079,8 @@ function validateCanonicalJsonValue(value: unknown, ancestors = new WeakSet<obje
     canonicalJsonPrimitive(value);
     return;
   }
-  if (typeof value !== "object") throw new Error("Verim grubu farkı yalnızca JSON değerleri içerebilir.");
-  if (ancestors.has(value)) throw new Error("Verim grubu farkı döngüsel veri içeriyor.");
+  if (typeof value !== "object") throw createSafeValidationError("Verim grubu farkı yalnızca JSON değerleri içerebilir.");
+  if (ancestors.has(value)) throw createSafeValidationError("Verim grubu farkı döngüsel veri içeriyor.");
   ancestors.add(value);
   try {
     validateCanonicalJsonContainer(value, ancestors);
@@ -1116,7 +1117,7 @@ function canonicalJsonEqual(
   }
 
   if (leftAncestors.has(left) || rightAncestors.has(right)) {
-    throw new Error("Verim grubu farkı döngüsel veri içeriyor.");
+    throw createSafeValidationError("Verim grubu farkı döngüsel veri içeriyor.");
   }
   leftAncestors.add(left);
   rightAncestors.add(right);
@@ -1142,7 +1143,7 @@ function canonicalJsonEqual(
         const rightDescriptor = Object.getOwnPropertyDescriptor(rightArray, String(index));
         if (!leftDescriptor || !leftDescriptor.enumerable || !("value" in leftDescriptor) ||
             !rightDescriptor || !rightDescriptor.enumerable || !("value" in rightDescriptor)) {
-          throw new Error("Verim grubu farkı accessor veya sparse dizi içeremez.");
+          throw createSafeValidationError("Verim grubu farkı accessor veya sparse dizi içeremez.");
         }
         if (!canonicalJsonEqual(leftDescriptor.value, rightDescriptor.value, leftAncestors, rightAncestors)) {
           equal = false;
@@ -1152,7 +1153,7 @@ function canonicalJsonEqual(
       for (let index = sharedLength; index < leftArray.length; index += 1) {
         const descriptor = Object.getOwnPropertyDescriptor(leftArray, String(index));
         if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
-          throw new Error("Verim grubu farkı accessor veya sparse dizi içeremez.");
+          throw createSafeValidationError("Verim grubu farkı accessor veya sparse dizi içeremez.");
         }
         validateCanonicalJsonValue(descriptor.value, leftAncestors);
         equal = false;
@@ -1160,7 +1161,7 @@ function canonicalJsonEqual(
       for (let index = sharedLength; index < rightArray.length; index += 1) {
         const descriptor = Object.getOwnPropertyDescriptor(rightArray, String(index));
         if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
-          throw new Error("Verim grubu farkı accessor veya sparse dizi içeremez.");
+          throw createSafeValidationError("Verim grubu farkı accessor veya sparse dizi içeremez.");
         }
         validateCanonicalJsonValue(descriptor.value, rightAncestors);
         equal = false;
@@ -1179,7 +1180,7 @@ function canonicalJsonEqual(
     for (const key of leftKeys) {
       const leftDescriptor = Object.getOwnPropertyDescriptor(leftRecord, key);
       if (!leftDescriptor || !leftDescriptor.enumerable || !("value" in leftDescriptor)) {
-        throw new Error("Verim grubu farkı accessor alanı içeremez.");
+        throw createSafeValidationError("Verim grubu farkı accessor alanı içeremez.");
       }
       if (!rightKeySet.has(key)) {
         validateCanonicalJsonValue(leftDescriptor.value, leftAncestors);
@@ -1188,7 +1189,7 @@ function canonicalJsonEqual(
       }
       const rightDescriptor = Object.getOwnPropertyDescriptor(rightRecord, key);
       if (!rightDescriptor || !rightDescriptor.enumerable || !("value" in rightDescriptor)) {
-        throw new Error("Verim grubu farkı accessor alanı içeremez.");
+        throw createSafeValidationError("Verim grubu farkı accessor alanı içeremez.");
       }
       if (!canonicalJsonEqual(leftDescriptor.value, rightDescriptor.value, leftAncestors, rightAncestors)) {
         equal = false;
@@ -1199,7 +1200,7 @@ function canonicalJsonEqual(
       if (leftKeySet.has(key)) continue;
       const descriptor = Object.getOwnPropertyDescriptor(rightRecord, key);
       if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
-        throw new Error("Verim grubu farkı accessor alanı içeremez.");
+        throw createSafeValidationError("Verim grubu farkı accessor alanı içeremez.");
       }
       validateCanonicalJsonValue(descriptor.value, rightAncestors);
       equal = false;
@@ -1215,7 +1216,7 @@ function validateMaterialYieldComparison(
   value: unknown,
   allowGroupChanges = false
 ): ProjectQuoteRevisionMaterialYieldComparison {
-  if (!isRecord(value)) throw new Error("Teklif malzeme verim karşılaştırması geçerli bir nesne olmalıdır.");
+  if (!isRecord(value)) throw createSafeValidationError("Teklif malzeme verim karşılaştırması geçerli bir nesne olmalıdır.");
   const keys = allowGroupChanges
     ? new Set([...materialYieldComparisonKeys, "groupChanges"])
     : materialYieldComparisonKeys;
@@ -1226,14 +1227,14 @@ function validateMaterialYieldComparison(
     (from !== null && from.materialYield !== null) ||
     (to !== null && to.materialYield !== null);
   if (!hasExplicitYield) {
-    throw new Error("Verim karşılaştırması en az bir açık kullanıcı verim varsayımı içermelidir.");
+    throw createSafeValidationError("Verim karşılaştırması en az bir açık kullanıcı verim varsayımı içermelidir.");
   }
   if (!allowGroupChanges) return { from, to };
 
   const expectedGroupChanges = compareProjectQuoteRevisionMaterialYieldGroups(from, to);
   if (!Array.isArray(value.groupChanges) ||
       !canonicalJsonEqual(value.groupChanges, expectedGroupChanges)) {
-    throw new Error("Verim grubu farkları doğrulanmış başlangıç/hedef snapshot'larıyla uzlaşmıyor.");
+    throw createSafeValidationError("Verim grubu farkları doğrulanmış başlangıç/hedef snapshot'larıyla uzlaşmıyor.");
   }
   return { from, to, groupChanges: expectedGroupChanges };
 }
@@ -1246,7 +1247,7 @@ function validateComparison(
   allowMaterialYieldComparison = false,
   allowMaterialYieldGroupChanges = false
 ): ProjectQuoteRevisionComparison {
-  if (!isRecord(value)) throw new Error("Teklif revizyon karşılaştırması geçerli bir nesne olmalıdır.");
+  if (!isRecord(value)) throw createSafeValidationError("Teklif revizyon karşılaştırması geçerli bir nesne olmalıdır.");
   const allowedComparisonKeys = new Set([
     ...comparisonKeys,
     ...(allowStockSheetGroupComparison ? ["stockSheetGroupComparison"] : []),
@@ -1259,26 +1260,26 @@ function validateComparison(
   ]);
   requireAllowedKeys(value, allowedComparisonKeys, "Teklif revizyon karşılaştırması");
   requireRequiredKeys(value, requiredComparisonKeys, "Teklif revizyon karşılaştırması");
-  if (value.schemaVersion !== 1) throw new Error("Desteklenmeyen teklif karşılaştırma sürümü.");
+  if (value.schemaVersion !== 1) throw createSafeValidationError("Desteklenmeyen teklif karşılaştırma sürümü.");
   const projectId = requireIdentifier(value.projectId, "Proje kimliği");
   const fromRevisionId = requireIdentifier(value.fromRevisionId, "Başlangıç revizyon kimliği");
   const toRevisionId = requireIdentifier(value.toRevisionId, "Hedef revizyon kimliği");
   const fromRevisionNumber = requireSafeInteger(value.fromRevisionNumber, "Başlangıç revizyon numarası", 1);
   const toRevisionNumber = requireSafeInteger(value.toRevisionNumber, "Hedef revizyon numarası", 1);
   if (toRevisionNumber <= fromRevisionNumber || fromRevisionId === toRevisionId) {
-    throw new Error("Hedef revizyon başlangıç revizyonundan daha yeni olmalıdır.");
+    throw createSafeValidationError("Hedef revizyon başlangıç revizyonundan daha yeni olmalıdır.");
   }
   const currencyCode = requireText(value.currencyCode, "Teklif para birimi", 3);
-  if (!currencyPattern.test(currencyCode)) throw new Error("Teklif para birimi üç büyük harfli kod olmalıdır.");
+  if (!currencyPattern.test(currencyCode)) throw createSafeValidationError("Teklif para birimi üç büyük harfli kod olmalıdır.");
   const fromGrandTotalMinor = requireSafeInteger(value.fromGrandTotalMinor, "Başlangıç genel toplamı");
   const toGrandTotalMinor = requireSafeInteger(value.toGrandTotalMinor, "Hedef genel toplamı");
   const grandTotalDeltaMinor = requireSafeInteger(value.grandTotalDeltaMinor, "Genel toplam farkı", Number.MIN_SAFE_INTEGER);
   const expectedGrandDelta = toGrandTotalMinor - fromGrandTotalMinor;
   if (!Number.isSafeInteger(expectedGrandDelta) || grandTotalDeltaMinor !== expectedGrandDelta) {
-    throw new Error("Genel toplam farkı revizyon toplamlarıyla uyuşmuyor.");
+    throw createSafeValidationError("Genel toplam farkı revizyon toplamlarıyla uyuşmuyor.");
   }
 
-  if (!isRecord(value.categoryDeltasMinor)) throw new Error("Kategori farkları geçerli bir nesne olmalıdır.");
+  if (!isRecord(value.categoryDeltasMinor)) throw createSafeValidationError("Kategori farkları geçerli bir nesne olmalıdır.");
   requireExactKeys(value.categoryDeltasMinor, categoryKeys, "Kategori farkları");
   const categoryDeltasMinor = {} as Record<ProjectQuoteCostCategory, number>;
   const categoryLineDeltas = new Map<ProjectQuoteCostCategory, bigint>(categories.map((category) => [category, 0n]));
@@ -1289,40 +1290,40 @@ function validateComparison(
     categoryGrandDelta += BigInt(delta);
   }
   if (categoryGrandDelta !== BigInt(grandTotalDeltaMinor)) {
-    throw new Error("Kategori farkları genel toplam farkıyla uyuşmuyor.");
+    throw createSafeValidationError("Kategori farkları genel toplam farkıyla uyuşmuyor.");
   }
 
-  if (!Array.isArray(value.lineChanges)) throw new Error("Teklif satır farkları listesi olmalıdır.");
+  if (!Array.isArray(value.lineChanges)) throw createSafeValidationError("Teklif satır farkları listesi olmalıdır.");
   if (value.lineChanges.length > PROJECT_QUOTE_REVISION_COMPARISON_MAX_LINE_CHANGES) {
-    throw new Error("Teklif satır farkları en fazla 2.000 kayıt içerebilir.");
+    throw createSafeValidationError("Teklif satır farkları en fazla 2.000 kayıt içerebilir.");
   }
   const fromIdentities = new Set<string>();
   const toIdentities = new Set<string>();
   const lineChanges: ProjectQuoteRevisionLineChange[] = value.lineChanges.map((entry, index) => {
-    if (!isRecord(entry)) throw new Error("Teklif satır farkı " + (index + 1) + " geçerli bir nesne olmalıdır.");
+    if (!isRecord(entry)) throw createSafeValidationError("Teklif satır farkı " + (index + 1) + " geçerli bir nesne olmalıdır.");
     requireExactKeys(entry, lineChangeKeys, "Teklif satır farkı");
     if (entry.type !== "added" && entry.type !== "removed" && entry.type !== "changed") {
-      throw new Error("Teklif satır fark türü desteklenmiyor.");
+      throw createSafeValidationError("Teklif satır fark türü desteklenmiyor.");
     }
     const type = entry.type;
     if (type === "added" && (entry.from !== null || entry.to === null)) {
-      throw new Error("Eklenen satır yalnızca hedef revizyonda bulunmalıdır.");
+      throw createSafeValidationError("Eklenen satır yalnızca hedef revizyonda bulunmalıdır.");
     }
     if (type === "removed" && (entry.from === null || entry.to !== null)) {
-      throw new Error("Kaldırılan satır yalnızca başlangıç revizyonunda bulunmalıdır.");
+      throw createSafeValidationError("Kaldırılan satır yalnızca başlangıç revizyonunda bulunmalıdır.");
     }
     if (type === "changed" && (entry.from === null || entry.to === null)) {
-      throw new Error("Değişen satır her iki revizyonda da bulunmalıdır.");
+      throw createSafeValidationError("Değişen satır her iki revizyonda da bulunmalıdır.");
     }
     const from = entry.from === null ? null : validateLine(entry.from, currencyCode, allowResourceIdentity, allowHardwareBom);
     const to = entry.to === null ? null : validateLine(entry.to, currencyCode, allowResourceIdentity, allowHardwareBom);
     if (from !== null) requireUniqueComparisonLineIdentity(from, fromIdentities, "Başlangıç");
     if (to !== null) requireUniqueComparisonLineIdentity(to, toIdentities, "Hedef");
     if (type === "changed" && from !== null && to !== null && !sameChangedLineIdentity(from, to)) {
-      throw new Error("Değişen satırın kaynak, kategori, birim, yön veya Part kimliği sabit kalmalıdır.");
+      throw createSafeValidationError("Değişen satırın kaynak, kategori, birim, yön veya Part kimliği sabit kalmalıdır.");
     }
     const category = (from ?? to)?.category;
-    if (category === undefined) throw new Error("Satır farkı kategori içermiyor.");
+    if (category === undefined) throw createSafeValidationError("Satır farkı kategori içermiyor.");
     const delta = (to === null ? 0n : BigInt(to.lineTotalMinor)) - (from === null ? 0n : BigInt(from.lineTotalMinor));
     categoryLineDeltas.set(category, (categoryLineDeltas.get(category) ?? 0n) + delta);
     return { type, from, to };
@@ -1340,7 +1341,7 @@ function validateComparison(
   if (materialYieldComparison !== undefined &&
       [materialYieldComparison.from, materialYieldComparison.to].some(endpoint => endpoint?.basis === "stock-sheet-purchase") &&
       stockSheetGroupComparison === undefined) {
-    throw new Error("Levha satın alma verim uç noktası doğrulanmış grup karşılaştırması gerektirir.");
+    throw createSafeValidationError("Levha satın alma verim uç noktası doğrulanmış grup karşılaştırması gerektirir.");
   }
 
   for (const category of categories) {
@@ -1349,7 +1350,7 @@ function validateComparison(
       : 0n;
     const expectedLineDelta = BigInt(categoryDeltasMinor[category]) - stockSheetCostDelta;
     if (categoryLineDeltas.get(category) !== expectedLineDelta) {
-      throw new Error(stockSheetGroupComparison === undefined
+      throw createSafeValidationError(stockSheetGroupComparison === undefined
         ? category + " satır farkları kategori toplam farkıyla uyuşmuyor."
         : category + " satır ve levha grubu farkları kategori toplamıyla uyuşmuyor.");
     }
@@ -1376,12 +1377,12 @@ function blockedParse(message: string): ProjectQuoteRevisionComparisonFileParseR
 export function serializeProjectQuoteRevisionComparisonFile(
   resultValue: unknown
 ): ProjectQuoteRevisionComparisonFileSerializationResult {
-  if (!isRecord(resultValue)) return blockedSerialization("Teklif karşılaştırma sonucu geçerli bir nesne olmalıdır.");
   try {
+    if (!isRecord(resultValue)) throw createSafeValidationError("Teklif karşılaştırma sonucu geçerli bir nesne olmalıdır.");
     requireExactKeys(resultValue, new Set(["status", "comparison", "diagnostics"]), "Teklif karşılaştırma sonucu");
-    if (resultValue.status !== "ready") throw new Error("Yalnızca hazır teklif karşılaştırmaları JSON'a aktarılabilir.");
+    if (resultValue.status !== "ready") throw createSafeValidationError("Yalnızca hazır teklif karşılaştırmaları JSON'a aktarılabilir.");
     if (!Array.isArray(resultValue.diagnostics) || resultValue.diagnostics.length !== 0) {
-      throw new Error("Hazır teklif karşılaştırması tanı/engel içermemelidir.");
+      throw createSafeValidationError("Hazır teklif karşılaştırması tanı/engel içermemelidir.");
     }
     const hasStockSheetGroupComparison = isRecord(resultValue.comparison) &&
       Object.prototype.hasOwnProperty.call(resultValue.comparison, "stockSheetGroupComparison");
@@ -1410,14 +1411,14 @@ export function serializeProjectQuoteRevisionComparisonFile(
       comparison
     };
     const json = JSON.stringify(file);
-    if (typeof json !== "string") throw new Error("Teklif karşılaştırması JSON metnine dönüştürülemedi.");
+    if (typeof json !== "string") throw createSafeValidationError("Teklif karşılaştırması JSON metnine dönüştürülemedi.");
     if (json.length > PROJECT_QUOTE_REVISION_COMPARISON_FILE_MAX_BYTES ||
       !hasUtf8ByteLengthAtMost(json, PROJECT_QUOTE_REVISION_COMPARISON_FILE_MAX_BYTES)) {
-      throw new Error("Teklif karşılaştırma JSON dosyası 1 MiB sınırını aşamaz.");
+      throw createSafeValidationError("Teklif karşılaştırma JSON dosyası 1 MiB sınırını aşamaz.");
     }
     return Object.freeze({ status: "ready" as const, json, diagnostics: Object.freeze([]) });
   } catch (error) {
-    return blockedSerialization(error instanceof Error ? error.message : String(error));
+    return blockedSerialization(safeThrownMessage(error, "Teklif karşılaştırması güvenli biçimde incelenemedi."));
   }
 }
 
@@ -1445,11 +1446,11 @@ export function parseProjectQuoteRevisionComparisonFile(
   try {
     requireExactKeys(parsed, envelopeKeys, "Teklif karşılaştırma dosyası");
     if (parsed.fileType !== PROJECT_QUOTE_REVISION_COMPARISON_FILE_TYPE) {
-      throw new Error("Dosya türü MobilyaCAD teklif karşılaştırması değildir.");
+      throw createSafeValidationError("Dosya türü MobilyaCAD teklif karşılaştırması değildir.");
     }
     if (parsed.schemaVersion !== 1 && parsed.schemaVersion !== 2 && parsed.schemaVersion !== 3 &&
         parsed.schemaVersion !== 4 && parsed.schemaVersion !== 5 && parsed.schemaVersion !== 6) {
-      throw new Error("Desteklenmeyen teklif karşılaştırma JSON sürümü.");
+      throw createSafeValidationError("Desteklenmeyen teklif karşılaştırma JSON sürümü.");
     }
     const schemaVersion = parsed.schemaVersion as 1 | 2 | 3 | 4 | 5 | 6;
     const comparisonRecord = isRecord(parsed.comparison) ? parsed.comparison : null;
@@ -1470,6 +1471,6 @@ export function parseProjectQuoteRevisionComparisonFile(
     });
     return Object.freeze({ status: "ready" as const, file, comparison, diagnostics: Object.freeze([]) });
   } catch (error) {
-    return blockedParse(error instanceof Error ? error.message : String(error));
+    return blockedParse(safeThrownMessage(error, "Teklif karşılaştırma dosyası güvenli biçimde incelenemedi."));
   }
 }

@@ -17,6 +17,7 @@ import {
   PROJECT_QUOTE_REVISION_COMPARISON_FILE_TYPE,
   serializeProjectQuoteRevisionComparisonFile
 } from "./projectQuoteRevisionComparisonFile.ts";
+import { serializeProjectQuoteRevisionComparisonCsv } from "./projectQuoteRevisionComparisonCsv.ts";
 
 
 function quoteAdjustmentLine(category, description, sourceId, sourceReference, amount) {
@@ -1570,4 +1571,55 @@ test("standalone quote comparison JSON rejects duplicate decoded object keys bef
   assert.equal(malformed.file, null);
   assert.equal(malformed.comparison, null);
   assert.match(malformed.diagnostics[0], /geçerli JSON/);
+});
+
+test("DOM-395: fırlatan ve iptal edilmiş Proxy karşılaştırma girdileri ham mesaj sızdırmadan atomik bloklanır", () => {
+  const secret = "DOM395_GIZLI_PROXY_MESAJI";
+  const fallback = "Teklif karşılaştırması güvenli biçimde incelenemedi.";
+  const assertBlockedWithoutLeak = (result) => {
+    assert.equal(result.status, "blocked");
+    assert.equal(result.json, null);
+    assert.equal(result.diagnostics.length, 1);
+    assert.equal(result.diagnostics[0], fallback);
+    const joined = result.diagnostics.join("\n");
+    assert.equal(joined.includes(secret), false);
+    assert.equal(joined.includes("IsArray"), false);
+    assert.equal(joined.includes("revoked"), false);
+  };
+
+  const ownKeysProxy = new Proxy(readyComparisonResult(), {
+    ownKeys() { throw new Error(secret); }
+  });
+  assertBlockedWithoutLeak(serializeProjectQuoteRevisionComparisonFile(ownKeysProxy));
+
+  const descriptorProxy = new Proxy(readyComparisonResult(), {
+    getOwnPropertyDescriptor() { throw new Error(secret); }
+  });
+  assertBlockedWithoutLeak(serializeProjectQuoteRevisionComparisonFile(descriptorProxy));
+
+  const nested = readyComparisonResult();
+  nested.comparison = new Proxy(nested.comparison, {
+    ownKeys() { throw new Error(secret); }
+  });
+  assertBlockedWithoutLeak(serializeProjectQuoteRevisionComparisonFile(nested));
+
+  const revoked = Proxy.revocable(readyComparisonResult(), {});
+  revoked.revoke();
+  assertBlockedWithoutLeak(serializeProjectQuoteRevisionComparisonFile(revoked.proxy));
+
+  const csvBlocked = serializeProjectQuoteRevisionComparisonCsv(
+    new Proxy(readyComparisonResult(), { ownKeys() { throw new Error(secret); } })
+  );
+  assert.equal(csvBlocked.status, "blocked");
+  assert.equal(csvBlocked.csv, null);
+  assert.equal(csvBlocked.diagnostics[0], fallback);
+  assert.equal(csvBlocked.diagnostics.join("\n").includes(secret), false);
+
+  const denseInput = readyComparisonResult();
+  const denseBefore = JSON.stringify(denseInput);
+  const ready = serializeProjectQuoteRevisionComparisonFile(denseInput);
+  assert.equal(ready.status, "ready", ready.diagnostics.join("; "));
+  assert.ok(ready.json);
+  assert.equal(ready.json.includes('"projectId":"project-42"'), true);
+  assert.equal(JSON.stringify(denseInput), denseBefore);
 });
