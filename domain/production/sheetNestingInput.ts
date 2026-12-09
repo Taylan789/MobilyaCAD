@@ -117,6 +117,19 @@ function normalizeMm(value: unknown, label: string, allowZero: boolean): number 
   return normalized === 0 ? 0 : normalized;
 }
 
+function denseDataArray(value: unknown, label: string): unknown[] {
+  if (!Array.isArray(value)) throw createSafeValidationError(label + " bir liste olmalıdır.");
+  const items: unknown[] = [];
+  for (let index = 0; index < value.length; index += 1) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+    if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, "value")) {
+      throw createSafeValidationError(label + " boş veya erişimci içeren öğe taşıyamaz.");
+    }
+    items.push(descriptor.value);
+  }
+  return items;
+}
+
 function readGrainDirection(value: unknown, label: string): SheetGrainDirection {
   if (
     value !== "length" &&
@@ -185,14 +198,12 @@ export function validateSheetNestingInput(value: unknown): SheetNestingInputRepo
     };
     const kerfMm = normalizeMm(request.kerfMm, "Testere kesim payı (kerf)", true);
 
-    if (!Array.isArray(request.parts)) {
-      throw createSafeValidationError("Levha yerleşim parçaları bir liste olmalıdır.");
-    }
+    const rawParts = denseDataArray(request.parts, "Levha yerleşim parçaları");
 
     const seenIds = new Set<string>();
     let totalPieceCount = 0;
 
-    const parts: SheetNestingNormalizedPart[] = request.parts.map((rawPart, index) => {
+    const parts: SheetNestingNormalizedPart[] = rawParts.map((rawPart, index) => {
       const label = "Levha yerleşim parçasının " + (index + 1) + ". kaydı";
       const part = requireRecord(rawPart, label);
       rejectUnknownKeys(

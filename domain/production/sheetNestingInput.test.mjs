@@ -185,3 +185,21 @@ test("opaque thrown Proxy values are not inspected by sheet nesting diagnostics"
   assert.deepEqual(report.diagnostics, ["Levha yerleşim girdisi güvenli biçimde doğrulanamadı."]);
   assert.deepEqual(trapCalls, { getPrototypeOf: 0, get: 0, ownKeys: 0, getOwnPropertyDescriptor: 0 });
 });
+
+test("DOM-341 sparse ve accessor parça listelerini getter çalıştırmadan atomik reddeder", () => {
+  const sparseParts = [];
+  sparseParts.length = 3;
+  sparseParts[1] = { ...basePart, id: "part-b" };
+  sparseParts[2] = { ...basePart, id: "part-c", quantity: 1 };
+  assertBlocked(createInput({ parts: sparseParts }), /boş veya erişimci/);
+
+  let getterRuns = 0;
+  const accessorParts = [];
+  Object.defineProperty(accessorParts, "0", {
+    enumerable: true,
+    get() { getterRuns += 1; return { ...basePart }; }
+  });
+  accessorParts.length = 1;
+  assertBlocked(createInput({ parts: accessorParts }), /boş veya erişimci/);
+  assert.equal(getterRuns, 0);
+});

@@ -4448,3 +4448,12 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Doğrulama:** Yerel `node --experimental-strip-types --test domain/production/*.test.mjs` 1067/1067 passed; hedef test dosyası 21/21 passed; strict shared-domain TypeScript (QA listesi) başarılı. Frontend/** değiştirilmediğinden frontend build/lint yerelde çalıştırılmadı; exact-SHA CI/QA/Pages bu commit sonrası bekleniyor, başarılı olduğu iddia edilmiyor.
 - **Sahiplik:** frontend/**, adapter/benchmark, workflow/secrets, başka ajan branch/PR'ları ve main değiştirilmedi.
 - **Sonraki görev:** DOM-340 — kalan komşu üretim sınırlarında aynı denetimi sürdür (ör. `createProjectSheetNestingInput` üretim parçası/seçim listeleri); DOM-335 legacy korpus beklediği için bloklu.
+
+## DOM-341 — tek levha nesting girdi doğrulamasında dense-array doğrulaması
+
+- **Base HEAD:** `32b416fc9576aab60ba8b24960a9751d8dfa7367` on `dev/github-work`. DOM-340 (`createProjectSheetNestingInput`) paralel dispatch koşusunda sahiplenildiği için (PR #432) tekrarlanmadı.
+- **Bulgu:** `validateSheetNestingInput`, parça listesini doğrudan `.map` ile işliyordu. Sparse parçalar sessizce atlanıyor, sonuç `ready` ile delikli `result.parts` ve eksik sayılmış `totalPieceCount` dönüyordu; accessor öğeler getter çalıştırarak ready sonuç üretiyordu (yerel repro ile doğrulandı).
+- **Teslimat:** Parça listesi DOM-336/337/338/339 desenindeki own-data descriptor kopyasından doğrulanıyor; sparse/accessor öğeler `boş veya erişimci içeren öğe taşıyamaz` tanısıyla atomik blocked/null sonuç veriyor, getter çalıştırılmıyor.
+- **Doğrulama:** Yerel `node --experimental-strip-types --test domain/production/*.test.mjs` 1068/1068 passed (baz 1067 + yeni regresyon); hedef test dosyası 16/16 passed; strict shared-domain TypeScript (değişen modül + bağımlıları) başarılı. Frontend/** değiştirilmediğinden frontend build/lint yerelde çalıştırılmadı; exact-SHA CI/QA/Pages bu commit sonrası bekleniyor, başarılı olduğu iddia edilmiyor.
+- **Sahiplik:** frontend/**, adapter/benchmark, workflow/secrets, başka ajan branch/PR'ları ve main değiştirilmedi.
+- **Sonraki görev:** DOM-342 — kalan komşu üretim sınırlarında aynı denetimi sürdür (ör. `calculateSheetNestingLayout` batch `parts` listesi); DOM-335 legacy korpus beklediği için bloklu.

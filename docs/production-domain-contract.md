@@ -2937,3 +2937,13 @@ Kaynak: domain/production/projectSheetNestingBatches.ts (`createProjectSheetNest
 - Red, kanonik Part snapshot'ı, malzeme/kalınlık gruplaması ve grup başına nesting girdisi oluşturulmadan önce gerçekleşir; böylece bozuk liste hiçbir aşağı akış hesaplamasına ulaşmaz.
 - Doğrulama hataları paylaşılan `createSafeValidationError` factory ile üretilir.
 - Geçerli dense girdilerin mm ölçüleri, adet/quantity uzlaşısı, 0.1 mm grup kimlikleri, snapshot/provenance sözleşmesi ve JSON v1 wire formatı değişmez. Bu koruma doğrudan domain API çağrılarındaki bozuk in-memory nesneleri hedefler; CNC/makine standardı veya fiziksel atölye onayı sağlamaz.
+
+
+## DOM-341 — tek levha nesting girdisinde dense-array doğrulaması
+
+Kaynak: domain/production/sheetNestingInput.ts (`validateSheetNestingInput`).
+
+- Parça listesi `parts`, doğrulama öncesinde her indeks için own data descriptor ister. Sparse (delikli) veya getter/accessor taşıyan listeler `boş veya erişimci içeren öğe taşıyamaz` tanısıyla atomik blocked (result=null) sonuç verir; getter çalıştırılmaz ve kısmi parça listesi döndürülmez.
+- Red, parça normalizasyonu ve toplam adet (`totalPieceCount`) hesabından önce gerçekleşir; böylece delikli liste ready sonuçla eksik adet üretemez.
+- Doğrulama hataları paylaşılan `createSafeValidationError` factory ile üretilir.
+- Geçerli dense girdilerin mm ölçüleri, adet/quantity uzlaşısı, malzeme/kalınlık kimlikleri ve JSON v1 wire formatı değişmez. Bu koruma doğrudan domain API çağrılarındaki bozuk in-memory nesneleri hedefler; CNC/makine standardı veya fiziksel atölye onayı sağlamaz.
