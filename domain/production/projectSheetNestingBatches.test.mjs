@@ -828,3 +828,104 @@ test("DOM-339 proje levha batch sparse ve accessor listelerini getter çalışt�
   );
   assert.equal(getterRuns, 0);
 });
+
+test("DOM-365: accessor/sparse production report, Part fields, stock definitions and sheets are rejected without executing getters", () => {
+  const cases = [];
+  const withAccessor = (value, counter) => {
+    cases.push({ value, counter });
+  };
+  const defineAccessor = (target, key) => {
+    const counter = { runs: 0 };
+    const original = target[key];
+    Object.defineProperty(target, key, {
+      enumerable: true,
+      get() { counter.runs += 1; return original; }
+    });
+    return counter;
+  };
+
+  const envelope = request(report([part()]), [stock(sheet())]);
+  withAccessor(envelope, defineAccessor(envelope, "schemaVersion"));
+
+  const reportFieldHolder = request(report([part()]), [stock(sheet())]);
+  withAccessor(reportFieldHolder, defineAccessor(reportFieldHolder, "productionReport"));
+
+  const accessorStatusReport = report([part()]);
+  const statusCounter = defineAccessor(accessorStatusReport, "status");
+  withAccessor(request(accessorStatusReport, [stock(sheet())]), statusCounter);
+
+  const accessorResultReport = report([part()]);
+  const resultCounter = defineAccessor(accessorResultReport, "result");
+  withAccessor(request(accessorResultReport, [stock(sheet())]), resultCounter);
+
+  for (const field of ["id", "materialId", "thickness"]) {
+    const accessorPart = part();
+    const counter = defineAccessor(accessorPart, field);
+    withAccessor(request(report([accessorPart]), [stock(sheet())]), counter);
+  }
+
+  for (const field of ["sheet", "kerfMm", "grainDirectionsByPartId"]) {
+    const definition = stock(sheet(), 3.2, { grainDirectionsByPartId: { "part-1": "width" } });
+    const counter = defineAccessor(definition, field);
+    withAccessor(request(report([part()]), [definition]), counter);
+  }
+
+  for (const field of ["materialId", "thicknessMm", "widthMm"]) {
+    const accessorSheet = sheet();
+    const counter = defineAccessor(accessorSheet, field);
+    withAccessor(request(report([part()]), [stock(accessorSheet)]), counter);
+  }
+
+  const accessorGrain = { "part-1": "width" };
+  const grainCounter = defineAccessor(accessorGrain, "part-1");
+  withAccessor(
+    request(report([part()]), [stock(sheet(), 3.2, { grainDirectionsByPartId: accessorGrain })]),
+    grainCounter
+  );
+
+  const extendedParts = [part()];
+  extendedParts.extra = "x";
+  withAccessor(request(report(extendedParts), [stock(sheet())]), { runs: 0 });
+
+  const extendedStockSheets = [stock(sheet())];
+  extendedStockSheets.extra = 1;
+  withAccessor(request(report([part()]), extendedStockSheets), { runs: 0 });
+
+  const extendedPartIds = ["part-1"];
+  extendedPartIds.extra = 1;
+  withAccessor(
+    request(report([part()]), [stock(sheet())], { partIds: extendedPartIds }),
+    { runs: 0 }
+  );
+
+  assert.ok(cases.length >= 16);
+  for (const { value, counter } of cases) {
+    const result = createProjectSheetNestingBatches(value);
+    assert.equal(result.status, "blocked");
+    assert.equal(result.result, null);
+    assert.equal(counter.runs, 0);
+  }
+
+  const denseReport = report([
+    part({ id: "mdf-part", quantity: 2 }),
+    part({ id: "plywood-part", materialId: "plywood-18", material: "Kontrplak", quantity: 3 })
+  ]);
+  const denseRequest = request(denseReport, [
+    stock(sheet("mdf-18", 18), 3.2),
+    stock(sheet("plywood-18", 18, "width"), 4)
+  ]);
+  const before = JSON.stringify(denseRequest);
+  const dense = createProjectSheetNestingBatches(denseRequest);
+  assert.equal(dense.status, "ready");
+  assert.deepEqual(dense.sourcePartIds, ["mdf-part", "plywood-part"]);
+  assert.deepEqual(dense.excludedPartIds, []);
+  assert.deepEqual(
+    dense.result?.batches.map((batch) => [batch.materialId, batch.thicknessMm, batch.batch.kerfMm, batch.batch.totalPieceCount]),
+    [["mdf-18", 18, 3.2, 2], ["plywood-18", 18, 4, 3]]
+  );
+  assert.deepEqual(
+    dense.result?.batches.map((batch) => batch.sourcePartIds),
+    [["mdf-part"], ["plywood-part"]]
+  );
+  assert.equal(JSON.stringify(denseRequest), before);
+});
