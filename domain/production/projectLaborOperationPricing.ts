@@ -5,6 +5,7 @@ import {
   type ProjectCostSummary
 } from "./projectCostSummary.ts";
 import { copyDenseDataRecordList } from "./descriptorSafeInput.ts";
+import { createSafeValidationError, safeThrownMessage } from "./safeThrownMessage.ts";
 
 export type ProjectLaborOperationCategory = "labor" | "operation";
 export type ProjectDurationUnit = "min" | "h";
@@ -62,25 +63,25 @@ const tariffKeys = new Set(["tariffId", "category", "unit", "unitPriceMinor", "c
 
  function requireText(value: unknown, label: string, maxLength: number): string {
   if (typeof value !== "string" || value.trim() === "" || value.trim() !== value || value.length > maxLength) {
-    throw new Error(label + " boş olmayan, kenar boşluğu içermeyen ve en fazla " + maxLength + " karakterlik metin olmalıdır.");
+    throw createSafeValidationError(label + " boş olmayan, kenar boşluğu içermeyen ve en fazla " + maxLength + " karakterlik metin olmalıdır.");
   }
   return value;
 }
 
 function requireIdentifier(value: unknown, label: string): string {
   const identifier = requireText(value, label, 64);
-  if (!identifierPattern.test(identifier)) throw new Error(label + " geçersiz.");
+  if (!identifierPattern.test(identifier)) throw createSafeValidationError(label + " geçersiz.");
   return identifier;
 }
 
 function requireCategory(value: unknown, label: string): ProjectLaborOperationCategory {
-  if (value !== "labor" && value !== "operation") throw new Error(label + " labor veya operation olmalıdır.");
+  if (value !== "labor" && value !== "operation") throw createSafeValidationError(label + " labor veya operation olmalıdır.");
   return value;
 }
 
 function requireTimeUnit(value: unknown, label: string): ProjectDurationUnit {
   if (typeof value !== "string" || !timeUnits.has(value as ProjectDurationUnit)) {
-    throw new Error(label + " min veya h olmalıdır; otomatik birim dönüşümü yapılmaz.");
+    throw createSafeValidationError(label + " min veya h olmalıdır; otomatik birim dönüşümü yapılmaz.");
   }
   return value as ProjectDurationUnit;
 }
@@ -93,22 +94,22 @@ function requireDuration(value: unknown, label: string): number {
     value > Number.MAX_SAFE_INTEGER ||
     !Number.isSafeInteger(value * 1_000_000)
   ) {
-    throw new Error(label + " pozitif, sonlu ve en fazla altı ondalık basamaklı bir süre olmalıdır.");
+    throw createSafeValidationError(label + " pozitif, sonlu ve en fazla altı ondalık basamaklı bir süre olmalıdır.");
   }
   return value;
 }
 
 function validateUsages(value: unknown): ValidatedUsage[] {
-  if (!Array.isArray(value)) throw new Error("İşçilik/operasyon kullanım satırları bir liste olmalıdır.");
+  if (!Array.isArray(value)) throw createSafeValidationError("İşçilik/operasyon kullanım satırları bir liste olmalıdır.");
   const rows = copyDenseDataRecordList(value, "İşçilik/operasyon kullanım satırları", usageKeys, 100_000);
   const seen = new Set<string>();
   return rows.map((raw, index) => {
     const label = "İşçilik/operasyon satırının " + (index + 1) + ". satırı";
     for (const key of Object.keys(raw)) {
-      if (!usageKeys.has(key)) throw new Error(label + " desteklenmeyen alan içeriyor: " + key + ".");
+      if (!usageKeys.has(key)) throw createSafeValidationError(label + " desteklenmeyen alan içeriyor: " + key + ".");
     }
     const id = requireIdentifier(raw.id, label + " kimliği");
-    if (seen.has(id)) throw new Error("Yinelenen işçilik/operasyon satırı kimliği: " + id + ".");
+    if (seen.has(id)) throw createSafeValidationError("Yinelenen işçilik/operasyon satırı kimliği: " + id + ".");
     seen.add(id);
     return {
       id,
@@ -122,23 +123,23 @@ function validateUsages(value: unknown): ValidatedUsage[] {
 }
 
 function validateTariffs(value: unknown): Map<string, ValidatedTariff> {
-  if (!Array.isArray(value)) throw new Error("İşçilik/operasyon tarife tablosu bir liste olmalıdır.");
+  if (!Array.isArray(value)) throw createSafeValidationError("İşçilik/operasyon tarife tablosu bir liste olmalıdır.");
   const rows = copyDenseDataRecordList(value, "İşçilik/operasyon tarife tablosu", tariffKeys, 100_000);
   const tariffs = new Map<string, ValidatedTariff>();
   for (const [index, raw] of rows.entries()) {
     const label = "Tarife tablosunun " + (index + 1) + ". satırı";
     for (const key of Object.keys(raw)) {
-      if (!tariffKeys.has(key)) throw new Error(label + " desteklenmeyen alan içeriyor: " + key + ".");
+      if (!tariffKeys.has(key)) throw createSafeValidationError(label + " desteklenmeyen alan içeriyor: " + key + ".");
     }
     const tariffId = requireIdentifier(raw.tariffId, label + " kimliği");
-    if (tariffs.has(tariffId)) throw new Error("Yinelenen işçilik/operasyon tarife kimliği: " + tariffId + ".");
+    if (tariffs.has(tariffId)) throw createSafeValidationError("Yinelenen işçilik/operasyon tarife kimliği: " + tariffId + ".");
     const category = requireCategory(raw.category, tariffId + " kategorisi");
     const unit = requireTimeUnit(raw.unit, tariffId + " tarife birimi");
     if (typeof raw.unitPriceMinor !== "number" || !Number.isSafeInteger(raw.unitPriceMinor) || raw.unitPriceMinor < 0) {
-      throw new Error(tariffId + " birim fiyatı negatif olmayan güvenli bir tam sayı olmalıdır.");
+      throw createSafeValidationError(tariffId + " birim fiyatı negatif olmayan güvenli bir tam sayı olmalıdır.");
     }
     const currencyCode = requireText(raw.currencyCode, tariffId + " para birimi kodu", 3);
-    if (!currencyPattern.test(currencyCode)) throw new Error(tariffId + " para birimi kodu üç büyük harf olmalıdır.");
+    if (!currencyPattern.test(currencyCode)) throw createSafeValidationError(tariffId + " para birimi kodu üç büyük harf olmalıdır.");
     const sourceReference = requireText(raw.sourceReference, tariffId + " kaynak referansı", 256);
     tariffs.set(tariffId, { tariffId, category, unit, unitPriceMinor: raw.unitPriceMinor, currencyCode, sourceReference });
   }
@@ -186,7 +187,7 @@ export function calculateProjectLaborOperationPricingSummary(
     tariffs = validateTariffs(tariffTable);
     usages = validateUsages(workItems);
   } catch (error) {
-    return blocked([error instanceof Error ? error.message : String(error)]);
+    return blocked([safeThrownMessage(error, "İşçilik/operasyon fiyatlandırması güvenli biçimde incelenemedi.")]);
   }
 
   if (usages.length === 0) return empty();
@@ -273,6 +274,6 @@ export function calculateProjectLaborOperationPricingSummary(
       costSummary
     };
   } catch (error) {
-    return blocked([error instanceof Error ? error.message : String(error)], usages.length, costLines.length);
+    return blocked([safeThrownMessage(error, "İşçilik/operasyon maliyet özeti güvenli biçimde hesaplanamadı.")], usages.length, costLines.length);
   }
 }

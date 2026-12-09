@@ -197,3 +197,55 @@ test("doğrudan işçilik ve tarife listeleri accessor, sparse array ve Proxy gi
   assert.equal(oversizedSummary.costSummary, null);
   assert.match(oversizedSummary.diagnostics[0], /100000/);
 });
+
+test("DOM-391: iptal edilmiş ve fırlatan Proxy işçilik/tarife girdileri ham mesaj sızdırmadan atomik bloklanır", () => {
+  const secret = "DOM391_GIZLI_PROXY_MESAJI";
+  const assertBlockedWithoutLeak = (summary) => {
+    assert.equal(summary.status, "blocked");
+    assert.equal(summary.costSummary, null);
+    assert.deepEqual(summary.lines, []);
+    assert.equal(summary.diagnostics.length, 1);
+    assert.equal(summary.diagnostics.join("\n").includes(secret), false);
+    assert.equal(summary.diagnostics.join("\n").includes("IsArray"), false);
+    assert.equal(summary.diagnostics.join("\n").includes("revoked"), false);
+  };
+
+  const revokedTariffs = Proxy.revocable([tariff()], {});
+  revokedTariffs.revoke();
+  assertBlockedWithoutLeak(calculateProjectLaborOperationPricingSummary([usage()], revokedTariffs.proxy));
+  assert.equal(
+    calculateProjectLaborOperationPricingSummary([usage()], revokedTariffs.proxy).diagnostics[0],
+    "İşçilik/operasyon fiyatlandırması güvenli biçimde incelenemedi."
+  );
+
+  const revokedUsages = Proxy.revocable([usage()], {});
+  revokedUsages.revoke();
+  assertBlockedWithoutLeak(calculateProjectLaborOperationPricingSummary(revokedUsages.proxy, [tariff()]));
+
+  const throwingTariffArray = new Proxy([tariff()], {
+    getPrototypeOf() {
+      throw new Error(secret);
+    }
+  });
+  assertBlockedWithoutLeak(calculateProjectLaborOperationPricingSummary([usage()], throwingTariffArray));
+
+  const throwingUsageRow = new Proxy(usage(), {
+    ownKeys() {
+      throw new Error(secret);
+    }
+  });
+  assertBlockedWithoutLeak(calculateProjectLaborOperationPricingSummary([throwingUsageRow], [tariff()]));
+
+  const denseUsages = [usage()];
+  const denseTariffs = [tariff()];
+  const denseSnapshot = JSON.parse(JSON.stringify({ denseUsages, denseTariffs }));
+  const ready = calculateProjectLaborOperationPricingSummary(denseUsages, denseTariffs);
+  assert.equal(ready.status, "ready");
+  assert.equal(ready.currencyCode, "TRY");
+  assert.equal(ready.requiredLineCount, 1);
+  assert.equal(ready.pricedLineCount, 1);
+  assert.equal(ready.lines[0].lineTotalMinor, 3600);
+  assert.equal(ready.lines[0].tariffId, "labor-hourly");
+  assert.equal(ready.costSummary.grandTotalMinor, 3600);
+  assert.deepEqual({ denseUsages, denseTariffs }, denseSnapshot);
+});
