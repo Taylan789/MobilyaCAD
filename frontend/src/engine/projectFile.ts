@@ -143,7 +143,8 @@ export function serializeProjectFile(
   room: ProjectRoomDimensions,
   furniture: PlacedFurniture[],
   savedAt = new Date().toISOString(),
-  materials?: readonly MaterialCatalogEntry[]
+  materials?: readonly MaterialCatalogEntry[],
+  envelopeState?: ProjectFileEnvelopeState
 ): string {
   const validatedMaterials = materials === undefined
     ? undefined
