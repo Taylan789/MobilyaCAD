@@ -248,3 +248,63 @@ test("roll price arrays and rows reject accessors, inherited fields, sparse arra
   assert.equal(proxyResult.status, "blocked");
   assert.match(proxyResult.diagnostics.join(" "), /descriptor trap failed/);
 });
+
+test("DOM-361: rulo planı zarfı, satır alanları ve kaynak kimlikleri accessor/sparse girdileri getter çalıştırmadan reddeder", () => {
+  const prices = [price(), price({ edgeBandingId: "pvc-b", unitPriceMinor: 12000 })];
+  let getterCalls = 0;
+  const defineGetter = (target, key, value) => Object.defineProperty(target, key, {
+    enumerable: true,
+    configurable: true,
+    get() { getterCalls += 1; return value; }
+  });
+
+  const accessorStatus = readyRollPlan();
+  defineGetter(accessorStatus, "status", "ready");
+  const statusResult = calculateProjectEdgeBandingRollCostSummary(accessorStatus, prices);
+  assert.equal(statusResult.status, "blocked");
+  assert.equal(statusResult.costSummary, null);
+  assert.equal(getterCalls, 0);
+
+  const accessorPlans = readyRollPlan();
+  defineGetter(accessorPlans.plans, "0", accessorPlans.plans[0]);
+  assert.equal(calculateProjectEdgeBandingRollCostSummary(accessorPlans, prices).status, "blocked");
+  assert.equal(getterCalls, 0);
+
+  const accessorField = readyRollPlan();
+  defineGetter(accessorField.plans[1], "rollCount", 2);
+  assert.equal(calculateProjectEdgeBandingRollCostSummary(accessorField, prices).status, "blocked");
+  assert.equal(getterCalls, 0);
+
+  const accessorPartIds = readyRollPlan();
+  defineGetter(accessorPartIds.plans[0].partIds, "0", "part-b");
+  assert.equal(calculateProjectEdgeBandingRollCostSummary(accessorPartIds, prices).status, "blocked");
+  assert.equal(getterCalls, 0);
+
+  const accessorMissing = { status: "incomplete", plans: null, missingRollSpecs: ["pvc-a"], diagnostics: ["Rulo uzunluğu tanımlanmalı."] };
+  defineGetter(accessorMissing.missingRollSpecs, "0", "pvc-a");
+  assert.equal(calculateProjectEdgeBandingRollCostSummary(accessorMissing, []).status, "blocked");
+  assert.equal(getterCalls, 0);
+
+  const sparsePlans = readyRollPlan();
+  delete sparsePlans.plans[0];
+  assert.equal(calculateProjectEdgeBandingRollCostSummary(sparsePlans, prices).status, "blocked");
+
+  const sparsePartIds = readyRollPlan();
+  delete sparsePartIds.plans[0].partIds[0];
+  assert.equal(calculateProjectEdgeBandingRollCostSummary(sparsePartIds, prices).status, "blocked");
+
+  const extendedPlans = readyRollPlan();
+  extendedPlans.plans.extra = true;
+  assert.equal(calculateProjectEdgeBandingRollCostSummary(extendedPlans, prices).status, "blocked");
+  assert.equal(getterCalls, 0);
+
+  const dense = calculateProjectEdgeBandingRollCostSummary(readyRollPlan(), prices);
+  assert.equal(dense.status, "ready");
+  assert.equal(dense.costSummary?.grandTotalMinor, 62000);
+  assert.deepEqual(dense.lineSources.map((source) => [source.edgeBandingId, source.rollCount, source.rollLengthMm, source.purchasedLengthMm]), [
+    ["pvc-a", 2, 500, 1000],
+    ["pvc-b", 1, 1000, 1000]
+  ]);
+  assert.deepEqual(dense.lineSources[0].partIds, ["part-a"]);
+  assert.deepEqual(dense.lineSources[0].furnitureIds, ["cab-a"]);
+});

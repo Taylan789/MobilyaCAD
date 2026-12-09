@@ -6379,7 +6379,7 @@ Physical CNC/machine/workshop acceptance remains an operator/manufacturer valida
 ## Sıradaki küçük domain dilimleri — 9 Aralık 2026
 
 1. **DOM-360 (uygulandı, Actions doğrulaması bekliyor):** Kenar bandı rulo planı girdisindeki tüketim gruplarını ve nested Part/mobilya kimlik dizilerini own-data descriptor üzerinden kopyala; accessor/sparse girdilerde atomik blocked sonuç üret.
-2. **DOM-361:** Rulo fiyatlandırma proje dosyası / teklif revizyonu sınırlarında kalan doğrudan array/property okumalarını denetle; yalnızca açık katalog ve fiyat girdilerini kullan.
+2. **DOM-361 (uygulandı, Actions doğrulaması bekliyor):** Rulo fiyatlandırma proje dosyası / teklif revizyonu sınırları denetlendi; proje dosyası ve snapshot yolları zaten descriptor-safe, kalan zarf/satır/ID sınırları rulo maliyet özetinde kapatıldı.
 3. **DOM-362:** Proje kesim planı kaynak metadata ve identifier bütçesi için DOM-335 legacy korpus önkoşulunu çöz; kanıtlanmadan tüm zarf byte sınırı koyma.
 4. **INT-003 (UI sahibi):** JSON v2 quote-history envelope save/open entegrasyonunu ayrı PR'da tamamla; domain API değişiklikleri geriye uyumlu kalmalı.
 5. **INT-002/PERF-001 (uzman sahibi):** Adapter round-trip ve viewport p95/memory ölçümlerini kendi dosya alanında raporla.
@@ -6394,3 +6394,11 @@ Bu domain dilimi frontend görünümünü değiştirmez. CNC/makine standardı v
 - Sıradaki domain işi DOM-361: kenar bandı rulo maliyet CSV'si sonrasındaki teklif revizyonu/proje dosyası sınırlarında descriptor-safe array/property denetimi. DOM-335 legacy fixture corpus olmadan bütçe varsayımı yapılmayacak.
 - UI/UX işi ayrı PR [#426](https://github.com/Taylan789/MobilyaCAD/pull/426) kapsamındadır; bu domain ajanı frontend/** dosyalarına dokunmaz. PR'ın son exact-SHA QA run'ı başarısız olduğundan merge/deploy kanıtı yok.
 - 10/10 kalite ölçümleri: DOM-360 için otomatik regresyon + exact-SHA CI/QA/Pages kanıtı var; viewport p95/memory ölçülmedi, fiziksel CNC/atölye kabulü insan doğrulaması bekliyor.
+
+
+## DOM-361 — kenar bandı rulo maliyet özetinde rulo planı zarf/satır/kimlik girdilerinde descriptor-safe doğrulama
+
+- **Teslimat:** `calculateProjectEdgeBandingRollCostSummary` içindeki `validateRollPlan`, zarf alanlarını (`status`/`plans`/`missingRollSpecs`/`diagnostics`), plan satırlarını ve nested `partIds`/`furnitureIds` listelerini own-data descriptor ile dense kopyaya çevirmeden okumuyor; sparse/accessor/ek özellikli girdiler atomik bloklanmış sonuç veriyor, getter çalıştırılmıyor. Önceden accessor plan öğesi/alanı ve Part kimliği getter çalıştırıp ready maliyet döndürüyordu. Denetimde rulo fiyatlandırma proje dosyası ve teklif snapshot rulo yollarının zaten descriptor-safe olduğu yerel repro ile doğrulandı.
+- **Uyumluluk:** Geçerli dense girdilerin mm rulo/satın alma uzunlukları, rulo adetleri, para birimi ve satır toplamları, Part/furnitureIds provenance uzlaşısı değişmedi; wire format değişmedi.
+- **Kabul/test:** DOM-361 regresyonu zarf durumu, plan öğesi/alanı, Part kimliği ve eksik tanım listelerinde accessor/sparse/ek özellik + sıfır getter çalışması ve dense geçerli toplam eşitliği; yerel shared-domain 1083/1083 ve strict shared-domain TypeScript başarılı. Exact-SHA CI/QA/Pages bekleniyor.
+- **Sonraki adım:** DOM-362 — DOM-335 legacy korpus önkoşulu; DOM-335 legacy korpus olmadan kap uydurmadan bloklu kalır.

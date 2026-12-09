@@ -114,12 +114,55 @@ function mmFromTenths(value: number): number {
   return value / 10;
 }
 
-function validateSourceIds(value: unknown, label: string): string[] {
-  if (!Array.isArray(value) || value.length > maxSourceIds) {
-    throw new Error(label + " en fazla " + maxSourceIds + " kaynak kimliğinden oluşan bir liste olmalıdır.");
+function copyDenseStringList(value: unknown, label: string, maximum: number, invalidMessage: string): string[] {
+  if (!Array.isArray(value)) throw new Error(invalidMessage);
+  if (Object.getPrototypeOf(value) !== Array.prototype) throw new Error(label + " standart dizi olmalıdır.");
+  const lengthDescriptor = Object.getOwnPropertyDescriptor(value, "length");
+  const length = lengthDescriptor && "value" in lengthDescriptor ? lengthDescriptor.value : undefined;
+  if (typeof length !== "number" || !Number.isSafeInteger(length) || length < 0 || length > maximum) {
+    throw new Error(invalidMessage);
   }
+  const keys = Reflect.ownKeys(value);
+  if (keys.length !== length + 1 || keys.some(key => key !== "length" && (typeof key !== "string" || !/^(0|[1-9]\d*)$/.test(key) || Number(key) >= length))) {
+    throw new Error(label + " yoğun ve ek özelliksiz olmalıdır.");
+  }
+  const copied: string[] = [];
+  for (let index = 0; index < length; index += 1) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+    if (!descriptor || !descriptor.enumerable || !("value" in descriptor) || typeof descriptor.value !== "string") {
+      throw new Error(label + " own-data metin öğeleri içermelidir.");
+    }
+    copied.push(descriptor.value);
+  }
+  return copied;
+}
+
+function copyRollPlanEnvelope(value: Record<string, unknown>): Record<string, unknown> {
+  const prototype = Object.getPrototypeOf(value);
+  if (prototype !== Object.prototype && prototype !== null) {
+    throw new Error("Rulo planı düz JSON nesnesi olmalıdır.");
+  }
+  const copy = Object.create(null) as Record<string, unknown>;
+  for (const key of Reflect.ownKeys(value)) {
+    if (typeof key !== "string" || !allowedEnvelopeKeys.has(key)) {
+      throw new Error("Rulo planı desteklenmeyen alan içeriyor: " + String(key) + ".");
+    }
+    const descriptor = Object.getOwnPropertyDescriptor(value, key);
+    if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
+      throw new Error("Rulo planı alanları own enumerable data property olmalıdır.");
+    }
+    Object.defineProperty(copy, key, {
+      value: descriptor.value, enumerable: true, configurable: true, writable: true
+    });
+  }
+  return copy;
+}
+
+function validateSourceIds(value: unknown, label: string): string[] {
+  const invalidMessage = label + " en fazla " + maxSourceIds + " kaynak kimliğinden oluşan bir liste olmalıdır.";
+  const copiedIds = copyDenseStringList(value, label, maxSourceIds, invalidMessage);
   const ids = new Set<string>();
-  for (const [index, rawId] of value.entries()) {
+  for (const [index, rawId] of copiedIds.entries()) {
     const id = requireText(rawId, label + " " + (index + 1) + ". kimliği", 128);
     if (ids.has(id)) throw new Error(label + " içinde yinelenen kaynak kimliği: " + id + ".");
     ids.add(id);
@@ -128,10 +171,8 @@ function validateSourceIds(value: unknown, label: string): string[] {
 }
 
 function validateTextList(value: unknown, label: string, maximum = maxPlans): string[] {
-  if (!Array.isArray(value) || value.length > maximum) {
-    throw new Error(label + " geçerli bir liste olmalıdır.");
-  }
-  return value.map((item, index) => requireText(item, label + " " + (index + 1), 500));
+  const copied = copyDenseStringList(value, label, maximum, label + " geçerli bir liste olmalıdır.");
+  return copied.map((item, index) => requireText(item, label + " " + (index + 1), 500));
 }
 
 function blockedResult(diagnostics: string[], requiredLineCount = 0): ProjectEdgeBandingRollCostSummary {
@@ -155,33 +196,31 @@ function validateRollPlan(value: unknown): {
   diagnostics: string[];
 } {
   if (!isRecord(value)) throw new Error("Rulo planı geçerli bir nesne olmalıdır.");
-  for (const key of Object.keys(value)) if (!allowedEnvelopeKeys.has(key)) throw new Error("Rulo planı desteklenmeyen alan içeriyor: " + key + ".");
-  if (value.status !== "empty" && value.status !== "ready" && value.status !== "incomplete" && value.status !== "blocked") {
+  const envelope = copyRollPlanEnvelope(value);
+  if (envelope.status !== "empty" && envelope.status !== "ready" && envelope.status !== "incomplete" && envelope.status !== "blocked") {
     throw new Error("Rulo planı durumu desteklenmiyor.");
   }
-  const missingRollSpecs = validateTextList(value.missingRollSpecs, "Eksik rulo tanımları", maxPlans).map((id) => requireIdentifier(id, "Eksik rulo kimliği"));
+  const missingRollSpecs = validateTextList(envelope.missingRollSpecs, "Eksik rulo tanımları", maxPlans).map((id) => requireIdentifier(id, "Eksik rulo kimliği"));
   if (new Set(missingRollSpecs).size !== missingRollSpecs.length) throw new Error("Eksik rulo tanımları yinelenemez.");
-  const diagnostics = validateTextList(value.diagnostics, "Rulo planı tanıları");
-  if (value.status === "blocked" || value.status === "incomplete") {
-    if (value.plans !== null) throw new Error("Blocked/incomplete rulo planı kısmi plan içermemelidir.");
-    if (value.status === "incomplete" && missingRollSpecs.length === 0) throw new Error("Incomplete rulo planı eksik tanımları belirtmelidir.");
-    if (value.status === "blocked" && diagnostics.length === 0) diagnostics.push("Rulo planı engellendi.");
-    return { status: value.status, plans: [], missingRollSpecs, diagnostics };
+  const diagnostics = validateTextList(envelope.diagnostics, "Rulo planı tanıları");
+  if (envelope.status === "blocked" || envelope.status === "incomplete") {
+    if (envelope.plans !== null) throw new Error("Blocked/incomplete rulo planı kısmi plan içermemelidir.");
+    if (envelope.status === "incomplete" && missingRollSpecs.length === 0) throw new Error("Incomplete rulo planı eksik tanımları belirtmelidir.");
+    if (envelope.status === "blocked" && diagnostics.length === 0) diagnostics.push("Rulo planı engellendi.");
+    return { status: envelope.status, plans: [], missingRollSpecs, diagnostics };
   }
   if (missingRollSpecs.length !== 0 || diagnostics.length !== 0) throw new Error("Hazır rulo planı eksik tanım veya tanı içermemelidir.");
-  if (!Array.isArray(value.plans) || value.plans.length > maxPlans) throw new Error("Rulo planları geçerli ve 1.000 satırı aşmayan bir liste olmalıdır.");
-  if (value.status === "empty") {
-    if (value.plans.length !== 0) throw new Error("Boş rulo planı satın alım satırı içermemelidir.");
+  const densePlans = copyDenseDataRecordList(envelope.plans, "Rulo planları", allowedPlanKeys, maxPlans);
+  if (envelope.status === "empty") {
+    if (densePlans.length !== 0) throw new Error("Boş rulo planı satın alım satırı içermemelidir.");
     return { status: "empty", plans: [], missingRollSpecs: [], diagnostics: [] };
   }
-  if (value.plans.length === 0) throw new Error("Ready rulo planı en az bir satın alım satırı içermelidir.");
+  if (densePlans.length === 0) throw new Error("Ready rulo planı en az bir satın alım satırı içermelidir.");
 
   const plans: ValidatedRollPlan[] = [];
   const seen = new Set<string>();
-  for (const [index, rawPlan] of value.plans.entries()) {
+  for (const [index, rawPlan] of densePlans.entries()) {
     const label = "Rulo planının " + (index + 1) + ". satırı";
-    if (!isRecord(rawPlan)) throw new Error(label + " geçerli bir nesne olmalıdır.");
-    for (const key of Object.keys(rawPlan)) if (!allowedPlanKeys.has(key)) throw new Error(label + " desteklenmeyen alan içeriyor: " + key + ".");
     const edgeBandingId = requireIdentifier(rawPlan.edgeBandingId, label + " katalog kimliği");
     if (seen.has(edgeBandingId)) throw new Error("Yinelenen rulo planı: " + edgeBandingId + ".");
     seen.add(edgeBandingId);
