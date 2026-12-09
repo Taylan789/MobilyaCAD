@@ -93,6 +93,76 @@ test("parser rejects malformed quotes, numeric cells and partial records", () =>
   assert.equal(parsed.file, null);
 });
 
+test("DOM-374 edge-banding consumption CSV serializer rejects accessor record fields, class-instance and non-dense lists without executing getters or leaking opaque messages", () => {
+  const valid = summary()[0];
+  let getterRuns = 0;
+  const accessorField = (key, value) => {
+    const copy = { ...valid };
+    Object.defineProperty(copy, key, {
+      enumerable: true,
+      get() {
+        getterRuns += 1;
+        return value;
+      }
+    });
+    return [copy];
+  };
+
+  for (const input of [
+    accessorField("totalLengthMm", valid.totalLengthMm),
+    accessorField("partIds", valid.partIds),
+    accessorField("furnitureIds", valid.furnitureIds)
+  ]) {
+    const result = serializeProjectEdgeBandingConsumptionCsv(input);
+    assert.equal(result.status, "blocked");
+    assert.equal(result.csv, null);
+  }
+  assert.equal(getterRuns, 0);
+
+  const extendedGroups = [valid];
+  extendedGroups.extra = "junk";
+  const subclassGroups = new (class extends Array {})();
+  subclassGroups.push(valid);
+  class GroupRecord {
+    constructor() {
+      Object.assign(this, valid);
+    }
+  }
+  const symbolKeyed = { ...valid };
+  symbolKeyed[Symbol("dom374")] = 1;
+
+  for (const input of [extendedGroups, subclassGroups, [new GroupRecord()], [symbolKeyed]]) {
+    const result = serializeProjectEdgeBandingConsumptionCsv(input);
+    assert.equal(result.status, "blocked");
+    assert.equal(result.csv, null);
+  }
+  assert.equal(getterRuns, 0);
+
+  const proxyEntry = new Proxy(valid, {
+    getOwnPropertyDescriptor() {
+      throw new Error("SECRET-PROXY-LEAK");
+    },
+    ownKeys() {
+      throw new Error("SECRET-PROXY-LEAK");
+    }
+  });
+  const proxyArray = new Proxy([valid], {
+    getOwnPropertyDescriptor() {
+      throw new Error("SECRET-ARRAY-LEAK");
+    }
+  });
+  for (const input of [[proxyEntry], proxyArray]) {
+    const result = serializeProjectEdgeBandingConsumptionCsv(input);
+    assert.equal(result.status, "blocked");
+    assert.equal(result.csv, null);
+    assert.doesNotMatch(result.diagnostics.join("; "), /SECRET/);
+  }
+
+  // Dense valid input still round-trips with mm lengths, quantities and Part/furniture provenance unchanged.
+  const { parsed } = roundTrip([valid]);
+  assert.deepEqual(parsed.groups, [valid]);
+});
+
 test("CSV size and group limits fail closed", () => {
   assert.equal(parseProjectEdgeBandingConsumptionCsv(" ".repeat(5_000_001)).status, "blocked");
   const manyGroups = Array.from({ length: 1_001 }, (_, index) => {

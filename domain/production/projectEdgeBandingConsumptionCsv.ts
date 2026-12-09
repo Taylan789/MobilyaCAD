@@ -3,6 +3,7 @@ import {
   parseProjectEdgeBandingConsumptionFile,
   serializeProjectEdgeBandingConsumptionFile
 } from "./projectEdgeBandingConsumptionFile.ts";
+import { createSafeValidationError, safeThrownMessage } from "./safeThrownMessage.ts";
 
 export const PROJECT_EDGE_BANDING_CONSUMPTION_CSV_FORMAT = "MobilyaCADEdgeBandingConsumptionCsv" as const;
 export const PROJECT_EDGE_BANDING_CONSUMPTION_CSV_VERSION = 1 as const;
@@ -52,11 +53,11 @@ function csvRow(values: readonly unknown[]): string {
 }
 function exactRow(row: readonly string[], expected: readonly string[], label: string): void {
   if (row.length !== expected.length || row.some((cell, index) => cell !== expected[index])) {
-    throw new Error(label + " desteklenmiyor veya sütunları farklı.");
+    throw createSafeValidationError(label + " desteklenmiyor veya sütunları farklı.");
   }
 }
 function parseCsvRecords(csv: string): string[][] {
-  if (csv.length > maxCsvLength) throw new Error("CSV dosyası 5 MB sınırını aşıyor.");
+  if (csv.length > maxCsvLength) throw createSafeValidationError("CSV dosyası 5 MB sınırını aşıyor.");
   const source = csv.charCodeAt(0) === 0xfeff ? csv.slice(1) : csv;
   const records: string[][] = [];
   let row: string[] = [];
@@ -76,11 +77,11 @@ function parseCsvRecords(csv: string): string[][] {
           afterQuote = true;
         }
       } else if (char === "\r") {
-        if (source[index + 1] !== "\n") throw new Error("CSV tırnaklı alan içindeki satır sonu CRLF olmalıdır.");
+        if (source[index + 1] !== "\n") throw createSafeValidationError("CSV tırnaklı alan içindeki satır sonu CRLF olmalıdır.");
         field += "\r\n";
         index += 1;
       } else if (char === "\n") {
-        throw new Error("CSV tırnaklı alan içindeki satır sonu CRLF olmalıdır.");
+        throw createSafeValidationError("CSV tırnaklı alan içindeki satır sonu CRLF olmalıdır.");
       } else {
         field += char;
       }
@@ -88,13 +89,13 @@ function parseCsvRecords(csv: string): string[][] {
     }
 
     if (afterQuote && char !== "," && char !== "\r" && char !== "\n") {
-      throw new Error("CSV tırnaklı alan sonrasında beklenmeyen karakter içeriyor.");
+      throw createSafeValidationError("CSV tırnaklı alan sonrasında beklenmeyen karakter içeriyor.");
     }
     if (char === '"' && field === "" && !afterQuote) {
       inQuotes = true;
       continue;
     }
-    if (char === '"') throw new Error("CSV tırnak kullanımı geçersiz.");
+    if (char === '"') throw createSafeValidationError("CSV tırnak kullanımı geçersiz.");
     if (char === ",") {
       row.push(field);
       field = "";
@@ -102,10 +103,10 @@ function parseCsvRecords(csv: string): string[][] {
       continue;
     }
     if (char === "\r" || char === "\n") {
-      if (char !== "\r" || source[index + 1] !== "\n") throw new Error("CSV satır sonu CRLF olmalıdır.");
+      if (char !== "\r" || source[index + 1] !== "\n") throw createSafeValidationError("CSV satır sonu CRLF olmalıdır.");
       row.push(field);
       records.push(row);
-      if (records.length > maxGroups + 3) throw new Error("CSV 1.000 grup sınırını aşıyor.");
+      if (records.length > maxGroups + 3) throw createSafeValidationError("CSV 1.000 grup sınırını aşıyor.");
       row = [];
       field = "";
       afterQuote = false;
@@ -115,32 +116,32 @@ function parseCsvRecords(csv: string): string[][] {
     field += char;
   }
 
-  if (inQuotes) throw new Error("CSV tırnaklı alan tamamlanmamış.");
+  if (inQuotes) throw createSafeValidationError("CSV tırnaklı alan tamamlanmamış.");
   if (field !== "" || row.length > 0 || afterQuote) {
     row.push(field);
     records.push(row);
   }
-  if (records.length > maxGroups + 3) throw new Error("CSV 1.000 grup sınırını aşıyor.");
+  if (records.length > maxGroups + 3) throw createSafeValidationError("CSV 1.000 grup sınırını aşıyor.");
   return records;
 }
 function parseNonNegativeNumber(value: string, label: string, minimum: number): number {
   if (value === "" || value.trim() !== value || !/^(?:\d+)(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(value)) {
-    throw new Error(label + " sayısal değer olmalıdır.");
+    throw createSafeValidationError(label + " sayısal değer olmalıdır.");
   }
   const number = Number(value);
-  if (!Number.isFinite(number) || number < minimum) throw new Error(label + " geçersiz.");
+  if (!Number.isFinite(number) || number < minimum) throw createSafeValidationError(label + " geçersiz.");
   return number;
 }
 function parseSafeInteger(value: string, label: string, minimum: number): number {
-  if (value === "" || value.trim() !== value || !/^\d+$/.test(value)) throw new Error(label + " tam sayı olmalıdır.");
+  if (value === "" || value.trim() !== value || !/^\d+$/.test(value)) throw createSafeValidationError(label + " tam sayı olmalıdır.");
   const number = Number(value);
-  if (!Number.isSafeInteger(number) || number < minimum) throw new Error(label + " geçersiz.");
+  if (!Number.isSafeInteger(number) || number < minimum) throw createSafeValidationError(label + " geçersiz.");
   return number;
 }
 function parseIdArray(value: string, label: string): unknown {
   let parsed: unknown;
-  try { parsed = JSON.parse(value); } catch { throw new Error(label + " JSON dizisi geçerli değil."); }
-  if (!Array.isArray(parsed)) throw new Error(label + " JSON dizisi olmalıdır.");
+  try { parsed = JSON.parse(value); } catch { throw createSafeValidationError(label + " JSON dizisi geçerli değil."); }
+  if (!Array.isArray(parsed)) throw createSafeValidationError(label + " JSON dizisi olmalıdır.");
   return parsed;
 }
 
@@ -182,7 +183,7 @@ export function serializeProjectEdgeBandingConsumptionCsv(
     if (csv.length > maxCsvLength) return blockedSerialization("CSV dosyası 5 MB sınırını aşıyor.");
     return Object.freeze({ status: "ready" as const, csv, diagnostics: Object.freeze([]) });
   } catch (error) {
-    return blockedSerialization(error instanceof Error ? error.message : "Kenar bandı CSV doğrulanamadı.");
+    return blockedSerialization(safeThrownMessage(error, "Kenar bandı CSV doğrulanamadı."));
   }
 }
 
@@ -192,22 +193,22 @@ export function parseProjectEdgeBandingConsumptionCsv(input: unknown): ProjectEd
   if (input.length > maxCsvLength) return blockedParse("CSV girdisi 5 MB sınırını aşıyor.");
   try {
     const records = parseCsvRecords(input);
-    if (records.length < 3) throw new Error("CSV metadata ve grup sütunları eksik.");
+    if (records.length < 3) throw createSafeValidationError("CSV metadata ve grup sütunları eksik.");
     exactRow(records[0], metadataColumns, "CSV metadata başlıkları");
     exactRow(records[2], groupColumns, "CSV grup başlıkları");
-    if (records.length - 3 > maxGroups) throw new Error("CSV 1.000 grup sınırını aşıyor.");
+    if (records.length - 3 > maxGroups) throw createSafeValidationError("CSV 1.000 grup sınırını aşıyor.");
 
     const metadataValues = records[1];
     if (metadataValues.length !== metadataColumns.length ||
       metadataValues[0] !== PROJECT_EDGE_BANDING_CONSUMPTION_CSV_FORMAT ||
       metadataValues[1] !== String(PROJECT_EDGE_BANDING_CONSUMPTION_CSV_VERSION) ||
       metadataValues[2] !== "mm" || metadataValues[3] !== "group.unit") {
-      throw new Error("CSV format, sürüm veya birim metadata'sı desteklenmiyor.");
+      throw createSafeValidationError("CSV format, sürüm veya birim metadata'sı desteklenmiyor.");
     }
 
     const groups: ProjectEdgeBandingConsumptionSummary[] = [];
     for (const [index, row] of records.slice(3).entries()) {
-      if (row.length !== groupColumns.length) throw new Error("Kenar bandı CSV satırı " + (index + 1) + " sütun sayısı geçersiz.");
+      if (row.length !== groupColumns.length) throw createSafeValidationError("Kenar bandı CSV satırı " + (index + 1) + " sütun sayısı geçersiz.");
       const label = "Kenar bandı CSV satırı " + (index + 1);
       groups.push({
         edgeBandingId: row[0] === "" ? null : row[0],
@@ -224,11 +225,11 @@ export function parseProjectEdgeBandingConsumptionCsv(input: unknown): ProjectEd
 
     const validatedJson = serializeProjectEdgeBandingConsumptionFile(groups);
     if (validatedJson.status !== "ready" || validatedJson.json === null) {
-      throw new Error(validatedJson.diagnostics.join("; ") || "Kenar bandı grupları doğrulanamadı.");
+      throw createSafeValidationError(validatedJson.diagnostics.join("; ") || "Kenar bandı grupları doğrulanamadı.");
     }
     const validated = parseProjectEdgeBandingConsumptionFile(validatedJson.json);
     if (validated.status !== "ready" || validated.groups === null) {
-      throw new Error(validated.diagnostics.join("; ") || "Kenar bandı grupları doğrulanamadı.");
+      throw createSafeValidationError(validated.diagnostics.join("; ") || "Kenar bandı grupları doğrulanamadı.");
     }
     const file: ProjectEdgeBandingConsumptionCsvFile = {
       format: PROJECT_EDGE_BANDING_CONSUMPTION_CSV_FORMAT,
@@ -238,6 +239,6 @@ export function parseProjectEdgeBandingConsumptionCsv(input: unknown): ProjectEd
     };
     return Object.freeze({ status: "ready" as const, file, groups: validated.groups, diagnostics: Object.freeze([]) });
   } catch (error) {
-    return blockedParse(error instanceof Error ? error.message : "CSV doğrulanamadı.");
+    return blockedParse(safeThrownMessage(error, "CSV doğrulanamadı."));
   }
 }

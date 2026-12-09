@@ -211,6 +211,87 @@ test("DOM-355 material consumption CSV serializer rejects sparse/accessor summar
   assert.deepEqual(parsed.materials, [valid]);
 });
 
+test("DOM-374 material consumption CSV serializer rejects accessor record fields, class-instance and non-dense lists without executing getters or leaking opaque messages", () => {
+  const valid = createSummary()[0];
+  let getterRuns = 0;
+  const accessorField = (key, value) => {
+    const copy = { ...valid };
+    Object.defineProperty(copy, key, {
+      enumerable: true,
+      get() {
+        getterRuns += 1;
+        return value;
+      }
+    });
+    return [copy];
+  };
+
+  for (const input of [
+    accessorField("furnitureIds", ["cab-1"]),
+    accessorField("material", "MDF Lam"),
+    accessorField("thicknessMm", 18)
+  ]) {
+    const result = serializeProjectMaterialConsumptionCsv(input);
+    assert.equal(result.status, "blocked");
+    assert.equal(result.csv, null);
+  }
+  assert.equal(getterRuns, 0);
+
+  const extendedSummaries = [valid];
+  extendedSummaries.extra = "junk";
+  const subclassSummaries = new (class extends Array {})();
+  subclassSummaries.push(valid);
+  const extendedFurnitureIds = { ...valid, furnitureIds: ["cab-1"] };
+  extendedFurnitureIds.furnitureIds.extra = "junk";
+  const subclassFurnitureIds = { ...valid, furnitureIds: ["cab-1"] };
+  subclassFurnitureIds.furnitureIds = new (class extends Array {})("cab-1");
+  class SummaryRecord {
+    constructor() {
+      Object.assign(this, valid);
+    }
+  }
+  const symbolKeyed = { ...valid };
+  symbolKeyed[Symbol("dom374")] = 1;
+
+  for (const input of [
+    extendedSummaries,
+    subclassSummaries,
+    [extendedFurnitureIds],
+    [subclassFurnitureIds],
+    [new SummaryRecord()],
+    [symbolKeyed]
+  ]) {
+    const result = serializeProjectMaterialConsumptionCsv(input);
+    assert.equal(result.status, "blocked");
+    assert.equal(result.csv, null);
+  }
+  assert.equal(getterRuns, 0);
+
+  const proxyEntry = new Proxy(valid, {
+    getOwnPropertyDescriptor() {
+      throw new Error("SECRET-PROXY-LEAK");
+    },
+    ownKeys() {
+      throw new Error("SECRET-PROXY-LEAK");
+    }
+  });
+  const proxyArray = new Proxy([valid], {
+    getOwnPropertyDescriptor() {
+      throw new Error("SECRET-ARRAY-LEAK");
+    }
+  });
+  for (const input of [[proxyEntry], proxyArray]) {
+    const result = serializeProjectMaterialConsumptionCsv(input);
+    assert.equal(result.status, "blocked");
+    assert.equal(result.csv, null);
+    assert.doesNotMatch(result.diagnostics.join("; "), /SECRET/);
+  }
+
+  // Dense valid input still round-trips with mm thickness, quantities and Part/furniture provenance unchanged.
+  const { parsed } = roundTrip([valid]);
+  assert.deepEqual(parsed.materials, [valid]);
+});
+
 test("parser rejects non-text and oversized inputs", () => {
   assert.equal(parseProjectMaterialConsumptionCsv(null).status, "blocked");
   assert.equal(parseProjectMaterialConsumptionCsv("x".repeat(5_000_001)).status, "blocked");
