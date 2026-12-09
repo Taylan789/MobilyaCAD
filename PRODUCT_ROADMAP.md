@@ -6501,3 +6501,8 @@ Bu domain dilimi frontend görünümünü değiştirmez. CNC/makine standardı v
 - **Uyumluluk:** Geçerli dense girdilerin mm ölçüleri (764×720×542 iç), Part adetleri, donanım adet/provenance'ı, kenar bandı atama uzlaşısı ve kaynak istek değişmedi; wire format, fiyat, donanım veya CNC davranışı değişmedi.
 - **Kabul/test:** DOM-377 regresyonu zarf/kimlik/aile/donanım/atama/cutout/çekmece grubu accessor alanları, sparse/ek özellikli/subclass/accessor-öğeli mobilya listeleri, class-instance zarf ve gizli mesaj sızdırmayan fırlatan Proxy zarf durumunda sıfır getter çalışması ile dense geçerli mm/adet eşitliği; yerel shared-domain 1100/1100, hedef project-production testleri 75/75 ve strict shared-domain TypeScript 7.0.2 başarılı. Exact-SHA CI/QA/Pages bekleniyor.
 - **Sonraki adım:** DOM-378 — kalan production sınır denetimi; DOM-362/DOM-335 legacy korpus olmadan kap uydurmadan bloklu kalır.
+
+## DOM-379 — proje kesim planı dosyasında descriptor-safe zarf/sonuç/grup/iç plan sınırları
+
+- **Kabul/test:** DOM-379 regresyonu rapor/sonuç/grup/grup cutPlan/iç plan/tanı accessor düzeyleri, ek özellikli/subclass/sparse listeler, class-instance ve non-enumerable grup alanları, döngüsel plan ve gizli mesaj sızdırmayan fırlatan Proxy grup durumunda sıfır getter çalışması ile dense geçerli mm/adet/kapsam eşitliği ve snapshot round-trip; yerel shared-domain 1101/1101, hedef sheet-cut-plan testleri 78/78 ve strict shared-domain TypeScript 7.0.2 başarılı. Exact-SHA CI/QA/Pages bekleniyor.
+- **Sonraki adım:** DOM-380 — kalan production sınır denetimi; DOM-362/DOM-335 legacy korpus olmadan kap uydurmadan bloklu kalır.

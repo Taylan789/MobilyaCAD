@@ -449,7 +449,7 @@ test("DOM-235 serializer never inspects opaque thrown Proxy values", () => {
   assert.equal(serialized.status, "blocked");
   assert.equal(serialized.json, null);
   assert.deepEqual(serialized.diagnostics, [
-    "Proje kesim planı JSON serileştirmesi güvenli biçimde tamamlanamadı."
+    "Proje kesim planı raporu güvenli biçimde incelenemedi."
   ]);
   assert.deepEqual(trapCalls, {
     getPrototypeOf: 0,
@@ -537,4 +537,104 @@ test("DOM-334 çoklu grup toplam fiziksel placement sayısı 100.000 sınırın�
   assert.equal(parsed.status, "blocked");
   assert.equal(parsed.result, null);
   assert.match(parsed.diagnostics.join(" "), /toplam fiziksel yerleşim sayısı 100\.000 sınırını aşamaz/);
+});
+
+test("DOM-379 sparse/accessor proje kesim planı zarfı, grup ve iç plan alanları getter çalıştırmadan atomik bloklanır", () => {
+  const validReport = () => {
+    const cutPlan = makeCutPlan({ id: "part-dom379" });
+    return report({
+      schemaVersion: 1,
+      sourcePartIds: ["part-dom379"],
+      groups: [group(cutPlan)],
+      projectPartSnapshot: {
+        schemaVersion: 1,
+        parts: [{ id: "part-dom379", snapshot: '{"id":"part-dom379","materialId":"mdf-18"}' }]
+      }
+    });
+  };
+  const defineGetter = (target, key, bump) => {
+    const value = target[key];
+    Object.defineProperty(target, key, {
+      enumerable: true,
+      get() { bump(); return value; }
+    });
+  };
+
+  const accessorCases = [
+    ["report status", (value, bump) => defineGetter(value, "status", bump)],
+    ["result sourcePartIds", (value, bump) => defineGetter(value.result, "sourcePartIds", bump)],
+    ["group groupId", (value, bump) => defineGetter(value.result.groups[0], "groupId", bump)],
+    ["group cutPlan", (value, bump) => defineGetter(value.result.groups[0], "cutPlan", bump)],
+    ["nested cutPlan stockSheet widthMm", (value, bump) => defineGetter(value.result.groups[0].cutPlan.stockSheet, "widthMm", bump)],
+    ["diagnostics element", (value, bump) => {
+      const diagnostics = ["x"];
+      Object.defineProperty(diagnostics, "0", { enumerable: true, get() { bump(); return "x"; } });
+      value.diagnostics = diagnostics;
+    }]
+  ];
+  for (const [name, mutate] of accessorCases) {
+    let getterRuns = 0;
+    const value = validReport();
+    mutate(value, () => { getterRuns += 1; });
+    const serialized = serializeProjectSheetCutPlanJson(value);
+    assert.equal(serialized.status, "blocked", name);
+    assert.equal(serialized.json, null, name);
+    assert.equal(getterRuns, 0, name);
+  }
+
+  const blockedCases = [
+    ["extended groups array", (value) => { value.result.groups.extra = "hacked"; }],
+    ["subclass groups array", (value) => {
+      class Sub extends Array {}
+      value.result.groups = Sub.from(value.result.groups);
+    }],
+    ["class-instance group", (value) => {
+      class GroupRecord {}
+      const instance = new GroupRecord();
+      Object.assign(instance, value.result.groups[0]);
+      value.result.groups = [instance];
+    }],
+    ["sparse group sourcePartIds", (value) => {
+      const ids = [];
+      ids.length = 2;
+      ids[1] = "part-dom379";
+      value.result.groups[0].sourcePartIds = ids;
+    }],
+    ["non-enumerable groupId", (value) => {
+      const record = value.result.groups[0];
+      const groupId = record.groupId;
+      delete record.groupId;
+      Object.defineProperty(record, "groupId", { enumerable: false, value: groupId });
+    }],
+    ["cyclic cutPlan", (value) => {
+      value.result.groups[0].cutPlan.self = value.result.groups[0].cutPlan;
+    }]
+  ];
+  for (const [name, mutate] of blockedCases) {
+    const value = validReport();
+    mutate(value);
+    const serialized = serializeProjectSheetCutPlanJson(value);
+    assert.equal(serialized.status, "blocked", name);
+    assert.equal(serialized.json, null, name);
+  }
+
+  const proxyReport = validReport();
+  proxyReport.result.groups = [new Proxy(proxyReport.result.groups[0], {
+    getOwnPropertyDescriptor() { throw new Error("SECRET-PROXY-MSG"); },
+    ownKeys() { throw new Error("SECRET-PROXY-MSG"); },
+    get() { throw new Error("SECRET-PROXY-MSG"); }
+  })];
+  const proxySerialized = serializeProjectSheetCutPlanJson(proxyReport);
+  assert.equal(proxySerialized.status, "blocked");
+  assert.equal(proxySerialized.json, null);
+  assert.ok(!proxySerialized.diagnostics.join(" ").includes("SECRET-PROXY-MSG"));
+
+  const ready = serializeProjectSheetCutPlanJson(validReport());
+  assert.equal(ready.status, "ready");
+  assert.ok(ready.json);
+  const parsed = parseProjectSheetCutPlanJson(ready.json);
+  assert.equal(parsed.status, "ready");
+  assert.deepEqual(parsed.result.sourcePartIds, ["part-dom379"]);
+  assert.equal(parsed.result.groups[0].cutPlan.stockSheet.widthMm, 1000);
+  assert.equal(parsed.result.groups[0].cutPlan.stockSheet.thicknessMm, 18);
 });
