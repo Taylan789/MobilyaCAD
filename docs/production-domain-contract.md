@@ -3022,3 +3022,12 @@ Kaynak: domain/production/wardrobeConstruction.ts (`validateWardrobeConstruction
 - Bölücü/raf mm yerleşimi, katalog kimliği/kalınlık çözümü ve Part geometri/adet uzlaşısı dense kopya üzerinden hesaplanır.
 - Dense-list doğrulama hatası paylaşılan `createSafeValidationError` factory ile üretilir.
 - Geçerli dense girdilerin mm ölçüleri, adet ve katalog uzlaşısı değişmez. Bu koruma doğrudan domain API çağrılarındaki bozuk in-memory nesneleri hedefler; CNC/makine standardı veya fiziksel atölye onayı sağlamaz.
+
+## DOM-353 — kitaplık bölücü, raf ve raf destek donanımında dense-array doğrulaması
+
+Kaynak: domain/production/bookshelfConstruction.ts (`validateBookshelfConstructionRequest`/`calculateBookshelfConstruction`).
+
+- `verticalDividers`, `shelves` ve per-shelf `supportHardware` listeleri, spec doğrulaması öncesinde her indeks için own data descriptor ister. Sparse (delikli) veya getter/accessor taşıyan listeler ilgili liste etiketiyle (`Kitaplık dikey bölücüleri …` / `Kitaplık rafları …` / `<shelfId> raf destek donanımı …`) güvenli doğrulama hatası verir; getter çalıştırılmaz, delikli ready sonuç döndürülmez, ham TypeError sızdırılmaz ve destek-donanım toplamı delik atlanarak eksik uzlaştırılmaz.
+- Bölücü/raf mm yerleşimi, katalog kimliği/kalınlık çözümü, destek-donanım satırları ve Part geometri/adet uzlaşısı dense kopya üzerinden hesaplanır; mevcut liste üst sınırları korunur.
+- Dense-list doğrulama hatası paylaşılan `createSafeValidationError` factory ile üretilir.
+- Geçerli dense girdilerin mm ölçüleri, adet, donanım satırları ve katalog uzlaşısı değişmez. Bu koruma doğrudan domain API çağrılarındaki bozuk in-memory nesneleri hedefler; CNC/makine standardı veya fiziksel atölye onayı sağlamaz.

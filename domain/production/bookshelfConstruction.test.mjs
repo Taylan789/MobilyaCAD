@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   BOOKSHELF_PANEL_GROUPS,
-  calculateBookshelfConstruction
+  calculateBookshelfConstruction,
+  validateBookshelfConstructionRequest
 } from "./bookshelfConstruction.ts";
 
 const noBanding = { top: false, bottom: false, left: false, right: false };
@@ -497,4 +498,129 @@ test("kitaplık raf destek BOM satırlarında eksik katalog kaynağı, geçersiz
     profile: { shelfCount: 0 },
     shelves: [createShelf({ supportHardware: [valid, { ...valid, hardwareId: "other" }] })]
   })), /yinelenen destek donanımı satır kimliği/);
+});
+
+test("DOM-353 kitaplık dikey bölücü, raf ve raf destek donanımı sparse/accessor listelerini getter çalıştırmadan reddeder", () => {
+  const sparseDividers = [];
+  sparseDividers.length = 2;
+  sparseDividers[1] = createDivider();
+  assert.throws(
+    () => validateBookshelfConstructionRequest(createRequest({
+      profile: { shelfCount: 0 }, verticalDividers: sparseDividers
+    })),
+    /Kitaplık dikey bölücüleri boş veya erişimci içeren öğe taşıyamaz/
+  );
+
+  let dividerGetterRuns = 0;
+  const accessorDividers = [];
+  Object.defineProperty(accessorDividers, "0", {
+    enumerable: true,
+    get() {
+      dividerGetterRuns += 1;
+      return createDivider();
+    }
+  });
+  accessorDividers.length = 1;
+  assert.throws(
+    () => validateBookshelfConstructionRequest(createRequest({
+      profile: { shelfCount: 0 }, verticalDividers: accessorDividers
+    })),
+    /Kitaplık dikey bölücüleri boş veya erişimci içeren öğe taşıyamaz/
+  );
+  assert.equal(dividerGetterRuns, 0);
+
+  const sparseShelves = [];
+  sparseShelves.length = 2;
+  sparseShelves[1] = createShelf();
+  assert.throws(
+    () => calculateBookshelfConstruction(createRequest({
+      profile: { shelfCount: 0 }, verticalDividers: [], shelves: sparseShelves
+    })),
+    /Kitaplık rafları boş veya erişimci içeren öğe taşıyamaz/
+  );
+
+  let shelfGetterRuns = 0;
+  const accessorShelves = [];
+  Object.defineProperty(accessorShelves, "0", {
+    enumerable: true,
+    get() {
+      shelfGetterRuns += 1;
+      return createShelf();
+    }
+  });
+  accessorShelves.length = 1;
+  assert.throws(
+    () => calculateBookshelfConstruction(createRequest({
+      profile: { shelfCount: 0 }, verticalDividers: [], shelves: accessorShelves
+    })),
+    /Kitaplık rafları boş veya erişimci içeren öğe taşıyamaz/
+  );
+  assert.equal(shelfGetterRuns, 0);
+
+  const supportItem = {
+    id: "support-a",
+    hardwareId: "fixture-maker-shelf-support-01",
+    name: "Fixture shelf support",
+    quantity: 4,
+    unit: "adet",
+    sourceReference: "fixture manufacturer catalogue / page 12"
+  };
+  const sparseHardware = [];
+  sparseHardware.length = 2;
+  sparseHardware[1] = supportItem;
+  assert.throws(
+    () => calculateBookshelfConstruction(createRequest({
+      profile: { shelfCount: 0 }, verticalDividers: [],
+      shelves: [createShelf({ supportHardware: sparseHardware })]
+    })),
+    /raf destek donanımı boş veya erişimci içeren öğe taşıyamaz/
+  );
+
+  let hardwareGetterRuns = 0;
+  const accessorHardware = [];
+  Object.defineProperty(accessorHardware, "0", {
+    enumerable: true,
+    get() {
+      hardwareGetterRuns += 1;
+      return supportItem;
+    }
+  });
+  accessorHardware.length = 1;
+  assert.throws(
+    () => calculateBookshelfConstruction(createRequest({
+      profile: { shelfCount: 0 }, verticalDividers: [],
+      shelves: [createShelf({ supportHardware: accessorHardware })]
+    })),
+    /raf destek donanımı boş veya erişimci içeren öğe taşıyamaz/
+  );
+  assert.equal(hardwareGetterRuns, 0);
+
+  // Dense valid bookshelf still resolves mm geometry, quantities and hardware totals unchanged.
+  const result = calculateBookshelfConstruction(createRequest({
+    profile: { shelfCount: 0 },
+    verticalDividers: [createDivider({ id: "center", offsetFromInnerLeftMm: 300 })],
+    shelves: [createShelf({
+      id: "left", leftOffsetMm: 0.04, rightOffsetMm: 300.04,
+      supportHardware: [supportItem]
+    })]
+  }));
+  assert.deepEqual(result.innerDimensionsMm, { width: 764, height: 2000, depth: 282 });
+  assert.deepEqual(result.parts.map((part) => part.id), [
+    "book-1-left-side", "book-1-right-side", "book-1-top", "book-1-bottom",
+    "book-1-vertical-divider-center", "book-1-shelf-left"
+  ]);
+  const divider = result.parts.find((part) => part.id === "book-1-vertical-divider-center");
+  assert.deepEqual([divider.width, divider.length, divider.thickness, divider.quantity], [282, 2000, 18, 1]);
+  const shelf = result.parts.find((part) => part.id === "book-1-shelf-left");
+  assert.deepEqual([shelf.width, shelf.length, shelf.thickness, shelf.quantity], [282, 300, 18, 1]);
+  assert.deepEqual(result.hardwareItems, [{
+    id: "book-1-shelf-left-hardware-support-a",
+    furnitureId: "book-1",
+    hardwareId: "fixture-maker-shelf-support-01",
+    name: "Fixture shelf support",
+    quantity: 4,
+    unit: "adet",
+    sourceReference: "fixture manufacturer catalogue / page 12",
+    sourcePartIds: ["book-1-shelf-left"]
+  }]);
 });

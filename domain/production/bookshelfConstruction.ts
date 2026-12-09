@@ -177,6 +177,19 @@ function requireRecord(value: unknown, label: string): Record<string, unknown> {
   return value;
 }
 
+function denseDataArray(value: unknown, label: string, listMessage: string): unknown[] {
+  if (!Array.isArray(value)) throw createSafeValidationError(listMessage);
+  const items: unknown[] = [];
+  for (let index = 0; index < value.length; index += 1) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+    if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, "value")) {
+      throw createSafeValidationError(label + " boş veya erişimci içeren öğe taşıyamaz.");
+    }
+    items.push(descriptor.value);
+  }
+  return items;
+}
+
 function requirePositiveMm(value: unknown, label: string): number {
   if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
     throw createSafeValidationError(label + " sıfırdan büyük ve sonlu bir mm değeri olmalıdır.");
@@ -330,8 +343,15 @@ function validateBookshelfShelf(value: unknown, index: number): BookshelfShelfSp
       (!Array.isArray(rawSupportHardware) || rawSupportHardware.length > MAX_SHELF_SUPPORT_HARDWARE_ITEMS)) {
     throw createSafeValidationError(id + " raf destek donanımı en fazla " + MAX_SHELF_SUPPORT_HARDWARE_ITEMS + " katalog satırı içeren bir liste olmalıdır.");
   }
+  const denseSupportHardware = rawSupportHardware === undefined
+    ? []
+    : denseDataArray(
+        rawSupportHardware,
+        id + " raf destek donanımı",
+        id + " raf destek donanımı en fazla " + MAX_SHELF_SUPPORT_HARDWARE_ITEMS + " katalog satırı içeren bir liste olmalıdır."
+      );
   const seenSupportHardwareIds = new Set<string>();
-  const supportHardware = (rawSupportHardware ?? []).map((entry, hardwareIndex) => {
+  const supportHardware = denseSupportHardware.map((entry, hardwareIndex) => {
     const item = validateBookshelfShelfSupportHardware(entry, hardwareIndex);
     if (seenSupportHardwareIds.has(item.id)) {
       throw createSafeValidationError(id + " rafında yinelenen destek donanımı satır kimliği: " + item.id + ".");
@@ -452,10 +472,15 @@ export function validateBookshelfConstructionRequest(
     }
   }
 
-  const rawDividers = root.verticalDividers === undefined ? [] : root.verticalDividers;
-  if (!Array.isArray(rawDividers) || rawDividers.length > MAX_VERTICAL_DIVIDERS) {
+  const rawDividerInput = root.verticalDividers === undefined ? [] : root.verticalDividers;
+  if (!Array.isArray(rawDividerInput) || rawDividerInput.length > MAX_VERTICAL_DIVIDERS) {
     throw createSafeValidationError("Kitaplık dikey bölücüleri en fazla " + MAX_VERTICAL_DIVIDERS + " kayıt içeren bir liste olmalıdır.");
   }
+  const rawDividers = denseDataArray(
+    rawDividerInput,
+    "Kitaplık dikey bölücüleri",
+    "Kitaplık dikey bölücüleri en fazla " + MAX_VERTICAL_DIVIDERS + " kayıt içeren bir liste olmalıdır."
+  );
   const seenDividerIds = new Set<string>();
   const verticalDividers = rawDividers.map((entry, index) => {
     const divider = validateBookshelfDivider(entry, index);
@@ -466,10 +491,15 @@ export function validateBookshelfConstructionRequest(
     return divider;
   });
 
-  const rawShelves = root.shelves === undefined ? [] : root.shelves;
-  if (!Array.isArray(rawShelves) || rawShelves.length > MAX_BOOKSHELF_SHELVES) {
+  const rawShelfInput = root.shelves === undefined ? [] : root.shelves;
+  if (!Array.isArray(rawShelfInput) || rawShelfInput.length > MAX_BOOKSHELF_SHELVES) {
     throw createSafeValidationError("Kitaplık rafları en fazla " + MAX_BOOKSHELF_SHELVES + " kayıt içeren bir liste olmalıdır.");
   }
+  const rawShelves = denseDataArray(
+    rawShelfInput,
+    "Kitaplık rafları",
+    "Kitaplık rafları en fazla " + MAX_BOOKSHELF_SHELVES + " kayıt içeren bir liste olmalıdır."
+  );
   const seenShelfIds = new Set<string>();
   const shelves = rawShelves.map((entry, index) => {
     const shelf = validateBookshelfShelf(entry, index);

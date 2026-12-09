@@ -6339,3 +6339,10 @@ Physical CNC/machine/workshop acceptance remains an operator/manufacturer valida
 - **Uyumluluk:** Geçerli dense girdilerin mm ölçüleri, 0.1 mm normalizasyonu, katalog kimliği/kalınlık eşleşmesi, bölücü/raf yerleşimi ve adet uzlaşısı değişmedi.
 - **Kabul/test:** DOM-352 regresyonu sparse/accessor bölücü ve raf listelerinde + sıfır getter çalışması ve dense geçerli geometri/adet eşitliği; yerel shared-domain 1076/1076 ve strict shared-domain TypeScript başarılı. Exact-SHA CI/QA/Pages bekleniyor.
 - **Sonraki adım:** DOM-353 komşu üretim sınır denetimi; DOM-335 legacy korpus olmadan kap uydurmadan bloklu kalır.
+
+## DOM-353 — kitaplık bölücü/rafları ve raf destek donanımında sparse/accessor listeler
+
+- **Teslimat:** `validateBookshelfConstructionRequest`/`validateBookshelfShelf`, `verticalDividers`, `shelves` ve per-shelf `supportHardware` listelerini own data descriptor ile dense listeye çevirmeden `.map` ile okumuyor; sparse veya accessor öğe güvenli doğrulama hatasıyla reddediliyor ve getter çalıştırılmıyor. Önceden accessor listeler getter çalıştırarak ready sonuç üretiyor, sparse bölücü/raf listeleri ham TypeError sızdırıyor ve sparse destek-donanım listesi sessizce kabul edilerek donanım toplamını eksik uzlaştırıyordu.
+- **Uyumluluk:** Geçerli dense girdilerin mm ölçüleri, 0.1 mm normalizasyonu, katalog kimliği/kalınlık eşleşmesi, bölücü/raf yerleşimi, destek-donanım satırları ve adet uzlaşısı değişmedi.
+- **Kabul/test:** DOM-353 regresyonu sparse/accessor bölücü, raf ve destek-donanım listelerinde + sıfır getter çalışması ve dense geçerli geometri/adet/donanım eşitliği; yerel shared-domain 1077/1077 ve strict shared-domain TypeScript başarılı. Exact-SHA CI/QA/Pages bekleniyor.
+- **Sonraki adım:** DOM-354 komşu üretim sınır denetimi; DOM-335 legacy korpus olmadan kap uydurmadan bloklu kalır.
