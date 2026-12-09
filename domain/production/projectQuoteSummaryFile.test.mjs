@@ -319,3 +319,152 @@ test("quote JSON serialization never inspects an opaque thrown Proxy value", () 
   ]);
   assert.equal(opaqueTrapCalls, 0);
 });
+
+test("DOM-375 quote JSON serializer rejects accessor fields, class-instance and non-dense lists without executing getters or leaking opaque messages", () => {
+  let getterRuns = 0;
+  const accessorOn = (target, key, value) => {
+    Object.defineProperty(target, key, {
+      enumerable: true,
+      get() {
+        getterRuns += 1;
+        return value;
+      }
+    });
+  };
+
+  const accessorInputs = [];
+  {
+    const summary = readySummary();
+    accessorOn(summary, "status", "ready");
+    accessorInputs.push(summary);
+  }
+  {
+    const summary = readySummary();
+    accessorOn(summary.costSummary, "status", "ready");
+    accessorInputs.push(summary);
+  }
+  {
+    const summary = readySummary();
+    accessorOn(summary.costSummary.lines[0], "quantity", 2.5);
+    accessorInputs.push(summary);
+  }
+  {
+    const summary = readySummary();
+    accessorOn(summary.costSummary.categoryTotalsMinor, "material", 28750);
+    accessorInputs.push(summary);
+  }
+  {
+    const summary = readySummary();
+    accessorOn(summary.lineSources[0], "sourceId", "mdf-18");
+    accessorInputs.push(summary);
+  }
+  {
+    const summary = readySummary();
+    const ids = ["part-a", "part-b"];
+    accessorOn(ids, "0", "part-a");
+    summary.lineSources[0].sourcePartIds = ids;
+    accessorInputs.push(summary);
+  }
+  {
+    const summary = readySummary();
+    const secondLine = summary.costSummary.lines[1];
+    accessorOn(summary.costSummary.lines, "1", secondLine);
+    accessorInputs.push(summary);
+  }
+
+  for (const input of accessorInputs) {
+    const result = serialize(input);
+    assert.equal(result.status, "blocked");
+    assert.equal(result.json, null);
+  }
+  assert.equal(getterRuns, 0);
+
+  const extendedLineSources = readySummary();
+  extendedLineSources.lineSources.extra = "junk";
+  const subclassLineSources = readySummary();
+  subclassLineSources.lineSources = new (class extends Array {})(
+    ...subclassLineSources.lineSources
+  );
+  const extendedPartIds = readySummary();
+  const extendedIds = ["part-a", "part-b"];
+  extendedIds.extra = "junk";
+  extendedPartIds.lineSources[0].sourcePartIds = extendedIds;
+  const subclassPartIds = readySummary();
+  subclassPartIds.lineSources[0].sourcePartIds = new (class extends Array {})("part-a", "part-b");
+  const sparseLines = readySummary();
+  sparseLines.costSummary.lines = [sparseLines.costSummary.lines[0], , sparseLines.costSummary.lines[2]];
+  class SummaryRecord {
+    constructor() {
+      Object.assign(this, readySummary());
+    }
+  }
+  class LineRecord {
+    constructor() {
+      Object.assign(this, readySummary().costSummary.lines[0]);
+    }
+  }
+  const classLine = readySummary();
+  classLine.costSummary.lines[0] = new LineRecord();
+  const symbolKeyed = readySummary();
+  symbolKeyed[Symbol("dom375")] = 1;
+  const nonEnumerableStatus = readySummary();
+  Object.defineProperty(nonEnumerableStatus, "status", {
+    enumerable: false,
+    value: "ready"
+  });
+
+  for (const input of [
+    extendedLineSources,
+    subclassLineSources,
+    extendedPartIds,
+    subclassPartIds,
+    sparseLines,
+    new SummaryRecord(),
+    classLine,
+    symbolKeyed,
+    nonEnumerableStatus
+  ]) {
+    const result = serialize(input);
+    assert.equal(result.status, "blocked");
+    assert.equal(result.json, null);
+  }
+  assert.equal(getterRuns, 0);
+
+  const proxyTotals = readySummary();
+  proxyTotals.costSummary.categoryTotalsMinor = new Proxy({}, {
+    getOwnPropertyDescriptor() {
+      throw new Error("SECRET-PROXY-LEAK");
+    },
+    ownKeys() {
+      throw new Error("SECRET-PROXY-LEAK");
+    }
+  });
+  const proxyLine = readySummary();
+  proxyLine.costSummary.lines[0] = new Proxy(proxyLine.costSummary.lines[0], {
+    getOwnPropertyDescriptor() {
+      throw new Error("SECRET-LINE-LEAK");
+    },
+    ownKeys() {
+      throw new Error("SECRET-LINE-LEAK");
+    }
+  });
+  for (const input of [proxyTotals, proxyLine]) {
+    const result = serialize(input);
+    assert.equal(result.status, "blocked");
+    assert.equal(result.json, null);
+    assert.doesNotMatch(result.diagnostics.join("; "), /SECRET/);
+  }
+
+  // Dense valid input still round-trips with mm roll lengths, quantities and Part provenance unchanged.
+  const source = readySummary();
+  const before = clone(source);
+  const exported = serialize(source);
+  assert.equal(exported.status, "ready", exported.diagnostics[0]);
+  const parsed = parse(exported.json);
+  assert.equal(parsed.status, "ready", parsed.diagnostics[0]);
+  assert.deepEqual(parsed.summary, source);
+  assert.equal(parsed.summary.lineSources[1].rollLengthMm, 100000);
+  assert.equal(parsed.summary.lineSources[1].purchasedLengthMm, 200000);
+  assert.equal(parsed.summary.costSummary.lines[0].quantity, 2.5);
+  assert.deepEqual(source, before);
+});

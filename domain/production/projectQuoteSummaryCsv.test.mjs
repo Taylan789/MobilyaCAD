@@ -335,3 +335,61 @@ test("parser rejects inconsistent purchased roll length", () => {
 test("CSV parser blocks files above the five-megabyte cap", () => {
   assert.equal(parseProjectQuoteSummaryCsv("x".repeat(5_000_001)).status, "blocked");
 });
+
+test("DOM-375 quote CSV serializer rejects accessor fields and non-dense lists without executing getters, and parser masks opaque JSON errors", () => {
+  let getterRuns = 0;
+  const accessorStatus = readySummary();
+  Object.defineProperty(accessorStatus, "status", {
+    enumerable: true,
+    get() {
+      getterRuns += 1;
+      return "ready";
+    }
+  });
+  const accessorQuantity = readySummary();
+  Object.defineProperty(accessorQuantity.costSummary.lines[0], "quantity", {
+    enumerable: true,
+    get() {
+      getterRuns += 1;
+      return 2.5;
+    }
+  });
+  const extendedLineSources = readySummary();
+  extendedLineSources.lineSources.extra = "junk";
+  const subclassLineSources = readySummary();
+  subclassLineSources.lineSources = new (class extends Array {})(
+    ...subclassLineSources.lineSources
+  );
+
+  for (const input of [accessorStatus, accessorQuantity, extendedLineSources, subclassLineSources]) {
+    const result = serializeProjectQuoteSummaryCsv(input);
+    assert.equal(result.status, "blocked");
+    assert.equal(result.csv, null);
+  }
+  assert.equal(getterRuns, 0);
+
+  // A malformed JSON cell must surface only the registered generic diagnostic, never the parser's opaque message.
+  const exported = serializeProjectQuoteSummaryCsv(readySummary());
+  assert.equal(exported.status, "ready", exported.diagnostics[0]);
+  const corrupted = exported.csv.replace("24000", "2400x");
+  assert.notEqual(corrupted, exported.csv);
+  const parsed = parseProjectQuoteSummaryCsv(corrupted);
+  assert.equal(parsed.status, "blocked");
+  assert.equal(parsed.summary, null);
+  assert.deepEqual(parsed.diagnostics, ["CSV doğrulanamadı."]);
+  assert.doesNotMatch(parsed.diagnostics.join("; "), /position|Unexpected/);
+
+  // Dense valid input still round-trips with mm roll lengths, quantities and provenance unchanged.
+  const source = readySummary();
+  const before = clone(source);
+  const roundTripped = serializeProjectQuoteSummaryCsv(source);
+  assert.equal(roundTripped.status, "ready", roundTripped.diagnostics[0]);
+  const reparsed = parseProjectQuoteSummaryCsv(roundTripped.csv);
+  assert.equal(reparsed.status, "ready", reparsed.diagnostics[0]);
+  assert.deepEqual(reparsed.summary, normalize(source));
+  const roll = reparsed.summary.lineSources.find((item) => item.costLineId === "roll-pvc-1");
+  assert.equal(roll.rollLengthMm, 100000);
+  assert.equal(roll.purchasedLengthMm, 200000);
+  assert.equal(reparsed.summary.costSummary.lines[1].quantity, 250);
+  assert.deepEqual(source, before);
+});

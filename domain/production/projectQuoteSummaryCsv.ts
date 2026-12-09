@@ -8,6 +8,7 @@ import {
   serializeProjectQuoteSummaryFile
 } from "./projectQuoteSummaryFile.ts";
 import type { ProjectQuoteLineSource, ProjectQuoteSummary } from "./projectQuoteSummary.ts";
+import { createSafeValidationError, safeThrownMessage } from "./safeThrownMessage.ts";
 
 export const PROJECT_QUOTE_SUMMARY_CSV_FORMAT = "MobilyaCADProjectQuoteSummaryCsv" as const;
 export const PROJECT_QUOTE_SUMMARY_CSV_VERSION = 1 as const;
@@ -60,12 +61,12 @@ function csvRow(values: readonly unknown[]): string {
 function blankMetaFields(row: readonly string[], names: readonly string[], label: string): void {
   for (const name of names) {
     const index = columnIndex.get(name);
-    if (index === undefined || row[index] !== "") throw new Error(label + " desteklenmeyen satır verisi içeriyor.");
+    if (index === undefined || row[index] !== "") throw createSafeValidationError(label + " desteklenmeyen satır verisi içeriyor.");
   }
 }
 
 function parseCsvRecords(csv: string): string[][] {
-  if (csv.length > maxCsvLength) throw new Error("Teklif CSV dosyası 5 MB sınırını aşıyor.");
+  if (csv.length > maxCsvLength) throw createSafeValidationError("Teklif CSV dosyası 5 MB sınırını aşıyor.");
   const text = csv.charCodeAt(0) === 0xfeff ? csv.slice(1) : csv;
   const records: string[][] = [];
   let row: string[] = [];
@@ -90,13 +91,13 @@ function parseCsvRecords(csv: string): string[][] {
       continue;
     }
     if (afterQuote && char !== "," && char !== "\n" && char !== "\r") {
-      throw new Error("CSV tırnaklı alan sonrasında beklenmeyen karakter içeriyor.");
+      throw createSafeValidationError("CSV tırnaklı alan sonrasında beklenmeyen karakter içeriyor.");
     }
     if (char === '"' && field === "" && !afterQuote) {
       inQuotes = true;
       continue;
     }
-    if (char === '"') throw new Error("CSV tırnak kullanımı geçersiz.");
+    if (char === '"') throw createSafeValidationError("CSV tırnak kullanımı geçersiz.");
     if (char === ",") {
       row.push(field);
       field = "";
@@ -110,12 +111,12 @@ function parseCsvRecords(csv: string): string[][] {
       row = [];
       field = "";
       afterQuote = false;
-      if (records.length > maxLines + 2) throw new Error("CSV satır sınırı aşılıyor.");
+      if (records.length > maxLines + 2) throw createSafeValidationError("CSV satır sınırı aşılıyor.");
       continue;
     }
     field += char;
   }
-  if (inQuotes) throw new Error("CSV tırnaklı alan kapanmamış.");
+  if (inQuotes) throw createSafeValidationError("CSV tırnaklı alan kapanmamış.");
   if (field.length > 0 || row.length > 0 || afterQuote) {
     row.push(field);
     records.push(row);
@@ -125,23 +126,23 @@ function parseCsvRecords(csv: string): string[][] {
 
 function cell(row: readonly string[], name: string): string {
   const index = columnIndex.get(name);
-  if (index === undefined) throw new Error("CSV sözleşme sütunu bulunamadı: " + name + ".");
+  if (index === undefined) throw createSafeValidationError("CSV sözleşme sütunu bulunamadı: " + name + ".");
   return row[index] ?? "";
 }
 
 function parseIntegerCell(value: string, label: string, minimum = 0): number {
-  if (!/^(?:0|[1-9]\d*)$/.test(value)) throw new Error(label + " tam sayı olmalıdır.");
+  if (!/^(?:0|[1-9]\d*)$/.test(value)) throw createSafeValidationError(label + " tam sayı olmalıdır.");
   const number = Number(value);
-  if (!Number.isSafeInteger(number) || number < minimum) throw new Error(label + " güvenli tam sayı aralığında olmalıdır.");
+  if (!Number.isSafeInteger(number) || number < minimum) throw createSafeValidationError(label + " güvenli tam sayı aralığında olmalıdır.");
   return number;
 }
 
 function parseQuantityCell(value: string, label: string): number {
   if (!/^(?:0|[1-9]\d*)(?:\.\d+)?(?:e[+-]?\d+)?$/i.test(value)) {
-    throw new Error(label + " geçerli sayı olmalıdır.");
+    throw createSafeValidationError(label + " geçerli sayı olmalıdır.");
   }
   const number = Number(value);
-  if (!Number.isFinite(number) || number <= 0) throw new Error(label + " pozitif ve sonlu olmalıdır.");
+  if (!Number.isFinite(number) || number <= 0) throw createSafeValidationError(label + " pozitif ve sonlu olmalıdır.");
   return number;
 }
 
@@ -157,23 +158,23 @@ function parseStringArrayCell(value: string, label: string): string[] | undefine
   if (value === "") return undefined;
   const parsed: unknown = JSON.parse(value);
   if (!Array.isArray(parsed) || parsed.some((item) => typeof item !== "string")) {
-    throw new Error(label + " JSON string listesi olmalıdır.");
+    throw createSafeValidationError(label + " JSON string listesi olmalıdır.");
   }
   return parsed as string[];
 }
 
 function parseCategoryTotalsCell(value: string): ProjectCostSummary["categoryTotalsMinor"] {
   const parsed: unknown = JSON.parse(value);
-  if (!isRecord(parsed)) throw new Error("CSV kategori toplamları nesne olmalıdır.");
+  if (!isRecord(parsed)) throw createSafeValidationError("CSV kategori toplamları nesne olmalıdır.");
   const keys = Object.keys(parsed);
   if (keys.length !== PROJECT_COST_CATEGORIES.length || keys.some((key) => !((PROJECT_COST_CATEGORIES as readonly string[]).includes(key)))) {
-    throw new Error("CSV kategori toplamları altı desteklenen kategoriyi eksiksiz içermelidir.");
+    throw createSafeValidationError("CSV kategori toplamları altı desteklenen kategoriyi eksiksiz içermelidir.");
   }
   const totals = {} as ProjectCostSummary["categoryTotalsMinor"];
   for (const category of PROJECT_COST_CATEGORIES) {
     const value = parsed[category];
     if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) {
-      throw new Error(category + " CSV kategori toplamı güvenli ve negatif olmayan tam sayı olmalıdır.");
+      throw createSafeValidationError(category + " CSV kategori toplamı güvenli ve negatif olmayan tam sayı olmalıdır.");
     }
     totals[category] = value;
   }
@@ -195,11 +196,11 @@ function blockedParse(message: string): ProjectQuoteSummaryCsvParseResult {
 function normalizeSummary(value: unknown): ExportableQuoteSummary {
   const serialized = serializeProjectQuoteSummaryFile(value);
   if ((serialized.status !== "ready" && serialized.status !== "empty") || serialized.json === null) {
-    throw new Error(serialized.diagnostics[0] ?? "Teklif özeti CSV için doğrulanamadı.");
+    throw createSafeValidationError(serialized.diagnostics[0] ?? "Teklif özeti CSV için doğrulanamadı.");
   }
   const parsed = parseProjectQuoteSummaryFile(serialized.json);
   if ((parsed.status !== "ready" && parsed.status !== "empty") || parsed.summary === null) {
-    throw new Error(parsed.diagnostics[0] ?? "Teklif özeti CSV için doğrulanmış JSON'a dönüştürülemedi.");
+    throw createSafeValidationError(parsed.diagnostics[0] ?? "Teklif özeti CSV için doğrulanmış JSON'a dönüştürülemedi.");
   }
   return parsed.summary as ExportableQuoteSummary;
 }
@@ -263,17 +264,17 @@ export function serializeProjectQuoteSummaryCsv(value: unknown): ProjectQuoteSum
     const records: string[][] = [[...columns], metadataRow(summary)];
     if (summary.status === "ready") {
       if (summary.costSummary === null || summary.lineSources.length !== summary.costSummary.lines.length) {
-        throw new Error("Hazır teklif CSV satırları ve kaynak eşlemesi eksiksiz olmalıdır.");
+        throw createSafeValidationError("Hazır teklif CSV satırları ve kaynak eşlemesi eksiksiz olmalıdır.");
       }
       for (let index = 0; index < summary.costSummary.lines.length; index += 1) {
         records.push(costLineRow(summary.costSummary.lines[index], summary.lineSources[index]));
       }
     }
     const csv = "\uFEFF" + records.map(csvRow).join("\r\n") + "\r\n";
-    if (csv.length > maxCsvLength) throw new Error("Teklif CSV dosyası 5 MB sınırını aşıyor.");
+    if (csv.length > maxCsvLength) throw createSafeValidationError("Teklif CSV dosyası 5 MB sınırını aşıyor.");
     return Object.freeze({ status: summary.status, csv, diagnostics: Object.freeze([]) });
   } catch (error) {
-    return blockedSerialization(error instanceof Error ? error.message : String(error));
+    return blockedSerialization(safeThrownMessage(error, "Teklif CSV doğrulanamadı."));
   }
 }
 
@@ -282,51 +283,51 @@ export function parseProjectQuoteSummaryCsv(csvValue: unknown): ProjectQuoteSumm
   if (typeof csvValue !== "string") return blockedParse("Teklif CSV dosyası metin olmalıdır.");
   try {
     let records = parseCsvRecords(csvValue);
-    if (records.length < 2) throw new Error("Teklif CSV başlık ve metadata satırı içermelidir.");
+    if (records.length < 2) throw createSafeValidationError("Teklif CSV başlık ve metadata satırı içermelidir.");
     const header = records[0];
     const currentHeader = header.length === columns.length && header.every((value, index) => value === columns[index]);
     const legacyHeader = header.length === legacyColumns.length && header.every((value, index) => value === legacyColumns[index]);
     if (!currentHeader && !legacyHeader) {
-      throw new Error("Teklif CSV sütun başlığı desteklenen v1 sözleşmesiyle uyuşmuyor.");
+      throw createSafeValidationError("Teklif CSV sütun başlığı desteklenen v1 sözleşmesiyle uyuşmuyor.");
     }
     if (legacyHeader) {
       for (const row of records) {
-        if (row.length !== legacyColumns.length) throw new Error("Eski CSV satır sütun sayısı sözleşmayla uyuşmuyor.");
+        if (row.length !== legacyColumns.length) throw createSafeValidationError("Eski CSV satır sütun sayısı sözleşmayla uyuşmuyor.");
       }
       records = records.map(row => [...row, ...Array(columns.length - legacyColumns.length).fill("")]);
       records[0] = [...columns];
     } else {
       for (const row of records.slice(1)) {
-        if (row.length !== columns.length) throw new Error("CSV satır sütun sayısı sözleşmayla uyuşmuyor.");
+        if (row.length !== columns.length) throw createSafeValidationError("CSV satır sütun sayısı sözleşmayla uyuşmuyor.");
       }
     }
     for (const row of records.slice(1)) {
       if (cell(row, "format") !== PROJECT_QUOTE_SUMMARY_CSV_FORMAT ||
           cell(row, "formatVersion") !== String(PROJECT_QUOTE_SUMMARY_CSV_VERSION)) {
-        throw new Error("Teklif CSV biçimi veya sürümü desteklenmiyor.");
+        throw createSafeValidationError("Teklif CSV biçimi veya sürümü desteklenmiyor.");
       }
     }
     const meta = records[1];
-    if (cell(meta, "rowType") !== "meta") throw new Error("CSV ilk veri satırı teklif metadata'sı olmalıdır.");
+    if (cell(meta, "rowType") !== "meta") throw createSafeValidationError("CSV ilk veri satırı teklif metadata'sı olmalıdır.");
     blankMetaFields(meta, lineColumns, "CSV metadata satırı");
     const status = cell(meta, "status");
-    if (status !== "ready" && status !== "empty") throw new Error("CSV teklif durumu ready veya empty olmalıdır.");
+    if (status !== "ready" && status !== "empty") throw createSafeValidationError("CSV teklif durumu ready veya empty olmalıdır.");
     const currencyCode = cell(meta, "currencyCode");
     const requiredLineCount = parseIntegerCell(cell(meta, "requiredLineCount"), "Gerekli teklif satır sayısı");
     const pricedLineCount = parseIntegerCell(cell(meta, "pricedLineCount"), "Fiyatlı teklif satır sayısı");
     const grandTotalMinor = parseIntegerCell(cell(meta, "grandTotalMinor"), "Teklif genel toplamı");
     const categoryTotalsMinor = parseCategoryTotalsCell(cell(meta, "categoryTotalsMinor"));
     const lineRows = records.slice(2);
-    if (lineRows.length > maxLines) throw new Error("CSV teklif satırı sınırını aşıyor.");
+    if (lineRows.length > maxLines) throw createSafeValidationError("CSV teklif satırı sınırını aşıyor.");
     for (const row of lineRows) {
-      if (cell(row, "rowType") !== "line") throw new Error("Metadata satırından sonra yalnızca teklif line satırları bulunabilir.");
+      if (cell(row, "rowType") !== "line") throw createSafeValidationError("Metadata satırından sonra yalnızca teklif line satırları bulunabilir.");
       blankMetaFields(row, ["status", "requiredLineCount", "pricedLineCount", "grandTotalMinor", "categoryTotalsMinor"], "CSV teklif satırı");
     }
 
     if (status === "empty") {
       if (currencyCode !== "" || requiredLineCount !== 0 || pricedLineCount !== 0 || grandTotalMinor !== 0 || lineRows.length !== 0 ||
           PROJECT_COST_CATEGORIES.some((category) => categoryTotalsMinor[category] !== 0)) {
-        throw new Error("Boş teklif CSV sıfır satır, para birimi olmayan ve sıfır toplamlı olmalıdır.");
+        throw createSafeValidationError("Boş teklif CSV sıfır satır, para birimi olmayan ve sıfır toplamlı olmalıdır.");
       }
       const summary: ProjectQuoteSummary = {
         status: "empty", currencyCode: null, requiredLineCount: 0, pricedLineCount: 0,
@@ -336,9 +337,9 @@ export function parseProjectQuoteSummaryCsv(csvValue: unknown): ProjectQuoteSumm
       return Object.freeze({ status: "empty" as const, summary: normalized, diagnostics: Object.freeze([]) });
     }
 
-    if (!currencyPattern.test(currencyCode)) throw new Error("CSV teklif para birimi üç büyük harfli kod olmalıdır.");
+    if (!currencyPattern.test(currencyCode)) throw createSafeValidationError("CSV teklif para birimi üç büyük harfli kod olmalıdır.");
     if (requiredLineCount === 0 || requiredLineCount !== pricedLineCount || requiredLineCount !== lineRows.length) {
-      throw new Error("Hazır teklif CSV satır sayısı metadata ve line satırlarıyla uyuşmalıdır.");
+      throw createSafeValidationError("Hazır teklif CSV satır sayısı metadata ve line satırlarıyla uyuşmalıdır.");
     }
 
     const lines: ProjectCostSummary["lines"] = [];
@@ -352,7 +353,7 @@ export function parseProjectQuoteSummaryCsv(csvValue: unknown): ProjectQuoteSumm
       const unitPriceMinor = parseIntegerCell(cell(row, "unitPriceMinor"), "CSV birim fiyatı");
       const lineTotalMinor = parseIntegerCell(cell(row, "lineTotalMinor"), "CSV satır toplamı");
       const lineCurrency = cell(row, "currencyCode");
-      if (lineCurrency !== currencyCode) throw new Error("CSV teklif satır para birimleri metadata ile uyuşmalıdır.");
+      if (lineCurrency !== currencyCode) throw createSafeValidationError("CSV teklif satır para birimleri metadata ile uyuşmalıdır.");
       const sourceReference = cell(row, "sourceReference");
       const costEdgeDirection = cell(row, "costEdgeDirection");
       const sourceEdgeDirection = cell(row, "sourceEdgeDirection");
@@ -429,9 +430,9 @@ export function parseProjectQuoteSummaryCsv(csvValue: unknown): ProjectQuoteSumm
       }
     };
     const normalized = normalizeSummary(summary);
-    if (normalized.status !== "ready") throw new Error("Hazır CSV teklif domain doğrulamasından geçmedi.");
+    if (normalized.status !== "ready") throw createSafeValidationError("Hazır CSV teklif domain doğrulamasından geçmedi.");
     return Object.freeze({ status: "ready" as const, summary: normalized, diagnostics: Object.freeze([]) });
   } catch (error) {
-    return blockedParse(error instanceof Error ? error.message : String(error));
+    return blockedParse(safeThrownMessage(error, "CSV doğrulanamadı."));
   }
 }
