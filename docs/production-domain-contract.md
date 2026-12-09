@@ -2977,3 +2977,13 @@ Kaynak: domain/production/projectSheetCutPlanFreshness.ts (`validateProjectSheet
 - Snapshot karşılaştırması, Part ID indeksleme ve seçim uzlaşısı dense kopya üzerinden yapılır; bloklu sonuçta kayıtlı plandan gelen `sourcePartIds` korunur.
 - Dense-list doğrulama hatası paylaşılan `createSafeValidationError` factory ile üretilir.
 - Geçerli dense girdilerin mm ölçüleri, adet/quantity uzlaşısı, malzeme/kalınlık/damar kimlikleri, fresh/stale ayrımı ve JSON v1/v2/v3 biçimleri değişmez. Bu koruma doğrudan domain API çağrılarındaki bozuk in-memory nesneleri hedefler; CNC/makine standardı veya fiziksel atölye onayı sağlamaz.
+
+
+## DOM-345 — Part snapshot doğrulamasında dense-array/alan doğrulaması
+
+Kaynak: domain/production/projectPartSnapshot.ts (`validateProjectPartSnapshot`; `compareProjectPartSnapshots` aynı doğrulamayı kullanır).
+
+- Zarf `schemaVersion`/`parts` alanları, her `parts` indeksi ve her kayıt `id`/`snapshot` alanı, okuma öncesinde own data descriptor ister. Sparse (delikli) liste veya getter/accessor taşıyan alan/indeks `... own data property olmalıdır; getter/setter kabul edilmez` hatasıyla atomik reddedilir; getter çalıştırılmaz ve kısmi snapshot döndürülmez.
+- Red, kanonik JSON/boyut/derinlik doğrulamasından önce gerçekleşir; accessor alanlar artık getter çalıştırmadan reddedilir. `createProjectPartSnapshot` yolu (DOM-229/230) değişmedi.
+- Dense-list doğrulama hatası paylaşılan `createSafeValidationError` factory ile üretilir.
+- Geçerli dense girdilerin mm ölçüleri, adet/quantity uzlaşısı, kanonik snapshot bayt (8 MiB) ve derinlik (64) sınırları ile v1 wire formatı değişmez. Bu koruma doğrudan domain API çağrılarındaki bozuk in-memory nesneleri hedefler; CNC/makine standardı veya fiziksel atölye onayı sağlamaz.

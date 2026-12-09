@@ -184,28 +184,35 @@ export function createProjectPartSnapshot(parts: readonly unknown[]): ProjectPar
 export function validateProjectPartSnapshot(value: unknown): ProjectPartSnapshot {
   const source = record(value, "Proje Part snapshot");
   closed(source, ["schemaVersion", "parts"], "Proje Part snapshot");
-  if (source.schemaVersion !== 1 || !Array.isArray(source.parts)) {
+  const schemaVersion = ownDataProperty(source, "schemaVersion", "Proje Part snapshot");
+  const rawParts = ownDataProperty(source, "parts", "Proje Part snapshot");
+  if (schemaVersion !== 1 || !Array.isArray(rawParts)) {
     throw createSafeValidationError("Proje Part snapshot geçerli bir v1 kayıt listesi taşımalıdır.");
   }
   const seen = new Set<string>();
   const budget = createSnapshotEnvelopeBudget();
   const parts: ProjectPartSnapshotEntry[] = [];
-  for (let index = 0; index < source.parts.length; index += 1) {
-    const entry = record(source.parts[index], "Proje Part snapshot kaydının " + (index + 1) + ". öğesi");
+  for (let index = 0; index < rawParts.length; index += 1) {
+    const entryLabel = "Proje Part snapshot kaydının " + (index + 1) + ". öğesi";
+    const entry = record(ownDataProperty(rawParts, String(index), entryLabel), entryLabel);
     closed(entry, ["id", "snapshot"], "Proje Part snapshot kaydı");
-    const id = identifier(entry.id, "Proje Part snapshot kimliği");
+    const id = identifier(
+      ownDataProperty(entry, "id", "Proje Part snapshot kimliği"),
+      "Proje Part snapshot kimliği"
+    );
     if (seen.has(id)) throw createSafeValidationError("Proje Part snapshot içinde yinelenen kimlik var: " + id + ".");
     seen.add(id);
-    if (typeof entry.snapshot !== "string" || entry.snapshot.trim() === "") {
+    const snapshot = ownDataProperty(entry, "snapshot", id + " Part snapshot içeriği");
+    if (typeof snapshot !== "string" || snapshot.trim() === "") {
       throw createSafeValidationError(id + " Part snapshot içeriği boş olmayan JSON metni olmalıdır.");
     }
-    addSnapshotEntryBytes(budget, id, entry.snapshot, index);
-    const parsed = record(JSON.parse(entry.snapshot) as unknown, id + " Part snapshot JSON");
+    addSnapshotEntryBytes(budget, id, snapshot, index);
+    const parsed = record(JSON.parse(snapshot) as unknown, id + " Part snapshot JSON");
     if (parsed.id !== id) throw createSafeValidationError(id + " Part snapshot içindeki kimlikle eşleşmiyor.");
-    if (canonicalJson(parsed, id + " Part snapshot", { bytes: 0 }) !== entry.snapshot) {
+    if (canonicalJson(parsed, id + " Part snapshot", { bytes: 0 }) !== snapshot) {
       throw createSafeValidationError(id + " Part snapshot kanonik JSON biçiminde değil.");
     }
-    parts.push({ id, snapshot: entry.snapshot });
+    parts.push({ id, snapshot });
   }
   finishSnapshotEnvelopeBudget(budget);
   return { schemaVersion: 1, parts };

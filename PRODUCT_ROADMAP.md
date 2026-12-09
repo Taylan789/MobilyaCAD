@@ -6304,3 +6304,10 @@ Physical CNC/machine/workshop acceptance remains an operator/manufacturer valida
 - **Uyumluluk:** Geçerli dense girdilerin mm ölçüleri, adet/malzeme/kalınlık/damar uzlaşısı, fresh/stale ayrımı ve JSON v1/v2/v3 biçimleri değişmedi; bloklu sonuçta kayıtlı `sourcePartIds` korunuyor.
 - **Kabul/test:** DOM-344 regresyonu sparse/accessor Part ve seçim listelerinde + sıfır getter çalışması; yerel shared-domain 1071/1071 ve strict shared-domain TypeScript başarılı. Exact-SHA CI/QA/Pages bekleniyor.
 - **Sonraki adım:** DOM-345 komşu üretim sınır denetimi; DOM-335 legacy korpus olmadan kap uydurmadan bloklu kalır.
+
+## DOM-345 — Part snapshot doğrulamasında sparse/accessor zarf ve kayıt alanları
+
+- **Teslimat:** `validateProjectPartSnapshot`, zarf `schemaVersion`/`parts` alanlarını, `parts` indekslerini ve kayıt `id`/`snapshot` alanlarını own data descriptor ile okuyor; sparse veya accessor girdi atomik reddediliyor ve getter çalıştırılmıyor. Önceden accessor alanlar/indeksler getter çalıştırarak kabul ediliyordu (yerel repro getterRuns=7/3/1, düzeltme sonrası 0).
+- **Uyumluluk:** Geçerli dense snapshot'ların mm ölçüleri, adet uzlaşısı, kanonik JSON bayt/derinlik sınırları ve v1 biçimi değişmedi; `createProjectPartSnapshot` davranışı aynı korundu.
+- **Kabul/test:** DOM-345 regresyonu accessor zarf/indeks/kayıt alanları ve sparse `parts` üzerinde + sıfır getter çalışması; yerel shared-domain 1072/1072 ve strict shared-domain TypeScript başarılı. Exact-SHA CI/QA/Pages bekleniyor.
+- **Sonraki adım:** DOM-346 komşu üretim sınır denetimi; DOM-335 legacy korpus olmadan kap uydurmadan bloklu kalır.

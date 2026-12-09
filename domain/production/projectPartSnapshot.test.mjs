@@ -290,3 +290,55 @@ test("DOM-245 canonical Part snapshot preserves full production geometry and mat
     );
   }
 });
+
+test("DOM-345 validateProjectPartSnapshot rejects sparse/accessor envelope, parts and entry fields without executing getters", () => {
+  let getterCalls = 0;
+  const counting = (value) => () => {
+    getterCalls += 1;
+    return value;
+  };
+
+  const entry = { id: "part-1", snapshot: '{"id":"part-1"}' };
+  const accessorEntry = {};
+  Object.defineProperty(accessorEntry, "id", { enumerable: true, get: counting("part-1") });
+  Object.defineProperty(accessorEntry, "snapshot", { enumerable: true, get: counting('{"id":"part-1"}') });
+  assert.throws(
+    () => validateProjectPartSnapshot({ schemaVersion: 1, parts: [accessorEntry] }),
+    /own data property/
+  );
+  assert.equal(getterCalls, 0);
+
+  const accessorParts = [];
+  Object.defineProperty(accessorParts, "0", {
+    enumerable: true,
+    configurable: true,
+    get: counting(entry)
+  });
+  assert.throws(
+    () => validateProjectPartSnapshot({ schemaVersion: 1, parts: accessorParts }),
+    /own data property/
+  );
+  assert.equal(getterCalls, 0);
+
+  assert.throws(
+    () => validateProjectPartSnapshot({ schemaVersion: 1, parts: new Array(1) }),
+    /own data property/
+  );
+
+  const accessorEnvelope = {};
+  Object.defineProperty(accessorEnvelope, "schemaVersion", { enumerable: true, get: counting(1) });
+  Object.defineProperty(accessorEnvelope, "parts", { enumerable: true, get: counting([entry]) });
+  assert.throws(() => validateProjectPartSnapshot(accessorEnvelope), /own data property/);
+  assert.equal(getterCalls, 0);
+
+  assert.throws(
+    () => compareProjectPartSnapshots({ schemaVersion: 1, parts: [accessorEntry] }, { schemaVersion: 1, parts: [entry] }),
+    /own data property/
+  );
+  assert.equal(getterCalls, 0);
+
+  assert.deepEqual(validateProjectPartSnapshot({ schemaVersion: 1, parts: [entry] }), {
+    schemaVersion: 1,
+    parts: [entry]
+  });
+});
