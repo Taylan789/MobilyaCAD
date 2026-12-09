@@ -3079,3 +3079,11 @@ Kaynak: domain/production/cabinetConstruction.ts (`validateCabinetConstructionRe
 - Panel malzeme kataloğu (`materials`), kayıt içi `thicknessesMm` listeleri ve `panelMaterialOverrides`, validated request döndürülmeden önce own data descriptor ile dense kopyaya alınır. Sparse (delikli), ek özellikli veya getter/accessor taşıyan girdiler ilgili etiketle reddedilir; getter çalıştırılmaz, kaynak istek değiştirilmez ve bozuk katalog validated request içinde taşınmaz.
 - Katalog sayısı mevcut 10.000 sınırı, izinli katalog alanları (`id`/`name`/`category`/`decor`/`thicknessesMm`/`unit`), mm ölçüleri, parça adetleri, 0.1 mm kalınlık ve katalog malzeme kimliği uzlaşısı dense kopya üzerinden korunur; gardırop/kitaplık/TV ünitesi delegasyonları aynı sınırı kullanır. `thicknessesMm` dizi değilse önceki davranış korunur ve değer katalog çözümlemesinde reddedilir.
 - Geçerli dense girdilerin ölçüleri, adetleri ve malzeme/override kimlikleri değişmez. Bu koruma doğrudan domain API çağrılarındaki bozuk in-memory nesneleri hedefler; CNC/makine standardı veya fiziksel atölye onayı sağlamaz.
+
+## DOM-364 — proje levha yerleşim girdisinde dense-array doğrulaması
+
+Kaynak: domain/production/projectSheetNestingInput.ts (`createProjectSheetNestingInput`/`copyDataRecord`/`copyDenseValueList`).
+
+- İstek zarfı, üretim raporu ve sonuç kayıtları, üretim Part listesi ve Part kayıtları, açık seçim `partIds`, `grainDirectionsByPartId` eşlemesi ve `sheet` kaydı, downstream `validateSheetNestingInput` çağrılmadan önce own data descriptor ile dense kopyaya alınır. Sparse (delikli), ek özellikli veya getter/accessor taşıyan girdiler ilgili etiketle bloklanmış atomik sonuç verir; getter çalıştırılmaz, bozuk girdiden ready batch üretilmez ve opaque Proxy hataları mevcut generic tanıya dönüşür.
+- Part/seçim listeleri 100.000 kayıt sınırıyla, kayıt alanları düz JSON nesnesi ve own enumerable data property zorunluluğuyla doğrulanır; mm levha/parça ölçüleri, 0.1 mm normalizasyonu, kerf, malzeme/kalınlık kimlikleri, damar yönleri, quantity ve toplam parça adedi uzlaşısı dense kopya üzerinden korunur.
+- Geçerli dense girdilerin ölçüleri, adetleri ve provenance kimlikleri değişmez. Bu koruma doğrudan domain API çağrılarındaki bozuk in-memory nesneleri hedefler; yerleşim algoritması, kesim planı veya CNC/makine standardı sağlamaz.

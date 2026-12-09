@@ -6410,3 +6410,10 @@ Bu domain dilimi frontend görünümünü değiştirmez. CNC/makine standardı v
 - **Uyumluluk:** Geçerli dense girdilerin mm ölçüleri, parça adetleri, kalınlık/malzeme kimlikleri ve override uzlaşısı değişmedi; wire format, fiyat veya CNC davranışı değişmedi.
 - **Kabul/test:** DOM-363 regresyonu katalog öğesi/alanı, kalınlık öğesi, ek özellik ve override alanında accessor/sparse + sıfır getter çalışması ile dense geçerli ölçü/adet eşitliği; yerel shared-domain 1084/1084 ve strict shared-domain TypeScript başarılı. Exact-SHA CI/QA/Pages bekleniyor.
 - **Sonraki adım:** DOM-362 — DOM-335 legacy korpus önkoşulu; DOM-335 legacy korpus olmadan kap uydurmadan bloklu kalır.
+
+## DOM-364 — proje levha yerleşim girdisinde üretim Part/seçim/damar/levha girdilerinde descriptor-safe doğrulama
+
+- **Teslimat:** `createProjectSheetNestingInput` artık istek zarfını, üretim raporu/sonuç kayıtlarını, üretim Part listesini ve her Part kaydını, açık `partIds` seçimini, `grainDirectionsByPartId` eşlemesini ve levha kaydını alan değeri okumadan önce own-data descriptor ile dense kopyaya alıyor; sparse/accessor/ek özellikli girdiler getter çalıştırmadan atomik `blocked` sonuç veriyor. Önceden accessor Part öğesi/alanı, seçim, damar yönü ve levha alanları getter çalıştırıp `ready` batch döndürüyordu; sparse seçimler delikler atlanarak kabul ediliyordu.
+- **Uyumluluk:** Geçerli dense girdilerin mm ölçüleri (levha/kerf dahil), Part kimlikleri, malzeme/kalınlık kimlikleri, quantity ve toplam parça adedi uzlaşısı değişmedi; wire format, fiyat, donanım veya CNC davranışı değişmedi.
+- **Kabul/test:** DOM-364 regresyonu Part öğesi/alanı, seçim öğesi, sparse Part/seçim listeleri, ek özellikli liste, damar eşleme değeri, istek zarfı alanı ve levha alanında accessor/sparse + sıfır getter çalışması ile dense geçerli ölçü/adet eşitliği; yerel shared-domain 1085/1085 ve strict shared-domain TypeScript (değişen modül + çağıranlar) başarılı. Exact-SHA CI/QA/Pages bekleniyor.
+- **Sonraki adım:** DOM-365 — kalan production sınır denetimi (ör. `projectSheetNestingBatches` rapor/sonuç okumaları); DOM-362/DOM-335 legacy korpus olmadan kap uydurmadan bloklu kalır.

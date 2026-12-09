@@ -197,6 +197,89 @@ test("grain ve sheet envelope kısıtları mevcut nesting validator tarafından 
   );
 });
 
+test("DOM-364: accessor/sparse production Part, selection, grain, sheet and envelope inputs are rejected without executing getters", () => {
+  const cases = [];
+
+  const accessorElementPart = part();
+  const accessorElementParts = [accessorElementPart];
+  let elementRuns = 0;
+  Object.defineProperty(accessorElementParts, "0", {
+    enumerable: true,
+    get() { elementRuns += 1; return accessorElementPart; }
+  });
+  cases.push({ value: request(report(accessorElementParts)), runs: () => elementRuns });
+
+  const accessorIdPart = part();
+  let idRuns = 0;
+  Object.defineProperty(accessorIdPart, "id", {
+    enumerable: true,
+    get() { idRuns += 1; return "part-1"; }
+  });
+  cases.push({ value: request(report([accessorIdPart])), runs: () => idRuns });
+
+  const sparseParts = [];
+  sparseParts[1] = part();
+  cases.push({ value: request(report(sparseParts)), runs: () => 0 });
+
+  const extendedParts = [part()];
+  extendedParts.extra = "x";
+  cases.push({ value: request(report(extendedParts)), runs: () => 0 });
+
+  const accessorPartIds = ["part-1"];
+  let partIdRuns = 0;
+  Object.defineProperty(accessorPartIds, "0", {
+    enumerable: true,
+    get() { partIdRuns += 1; return "part-1"; }
+  });
+  cases.push({ value: request(report([part()]), { partIds: accessorPartIds }), runs: () => partIdRuns });
+
+  const sparsePartIds = [];
+  sparsePartIds[1] = "part-1";
+  cases.push({ value: request(report([part()]), { partIds: sparsePartIds }), runs: () => 0 });
+
+  const accessorGrain = {};
+  let grainRuns = 0;
+  Object.defineProperty(accessorGrain, "part-1", {
+    enumerable: true,
+    get() { grainRuns += 1; return "width"; }
+  });
+  cases.push({
+    value: request(report([part()]), { grainDirectionsByPartId: accessorGrain }),
+    runs: () => grainRuns
+  });
+
+  const accessorRequest = request(report([part()]));
+  const savedReport = accessorRequest.productionReport;
+  let envelopeRuns = 0;
+  Object.defineProperty(accessorRequest, "productionReport", {
+    enumerable: true,
+    get() { envelopeRuns += 1; return savedReport; }
+  });
+  cases.push({ value: accessorRequest, runs: () => envelopeRuns });
+
+  const accessorSheet = { ...sheet };
+  let sheetRuns = 0;
+  Object.defineProperty(accessorSheet, "widthMm", {
+    enumerable: true,
+    get() { sheetRuns += 1; return 2800; }
+  });
+  cases.push({ value: request(report([part()]), { sheet: accessorSheet }), runs: () => sheetRuns });
+
+  for (const { value, runs } of cases) {
+    const result = createProjectSheetNestingInput(value);
+    assert.equal(result.status, "blocked");
+    assert.equal(result.result, null);
+    assert.equal(runs(), 0);
+  }
+
+  const dense = createProjectSheetNestingInput(request(report([part()])));
+  assert.equal(dense.status, "ready");
+  assert.deepEqual(dense.sourcePartIds, ["part-1"]);
+  assert.equal(dense.result?.parts[0].widthMm, 500);
+  assert.equal(dense.result?.parts[0].quantity, 2);
+  assert.equal(dense.result?.totalPieceCount, 2);
+});
+
 test("opaque thrown Proxy values are not inspected by project nesting diagnostics", () => {
   const trapCalls = { getPrototypeOf: 0, get: 0, ownKeys: 0, getOwnPropertyDescriptor: 0 };
   const opaqueThrown = new Proxy({}, {

@@ -56,15 +56,88 @@ function requireIdentifier(value: unknown, label: string): string {
   return value;
 }
 
-function rejectUnknownKeys(
+const REQUEST_KEYS = new Set([
+  "schemaVersion",
+  "productionReport",
+  "sheet",
+  "kerfMm",
+  "partIds",
+  "grainDirectionsByPartId"
+]);
+const MAX_PROJECT_NESTING_PARTS = 100_000;
+const MAX_PROJECT_NESTING_RECORD_KEYS = 100_000;
+
+function copyDataRecord(
   value: RecordValue,
-  allowed: readonly string[],
-  label: string
-): void {
-  const unknownKey = Object.keys(value).find((key) => !allowed.includes(key));
-  if (unknownKey !== undefined) {
-    throw createSafeValidationError(label + " için desteklenmeyen alan: " + unknownKey + ".");
+  label: string,
+  allowedKeys?: ReadonlySet<string>
+): RecordValue {
+  const prototype = Object.getPrototypeOf(value);
+  if (prototype !== Object.prototype && prototype !== null) {
+    throw createSafeValidationError(label + " düz JSON nesnesi olmalıdır.");
   }
+  const keys = Reflect.ownKeys(value);
+  if (keys.length > MAX_PROJECT_NESTING_RECORD_KEYS) {
+    throw createSafeValidationError(label + " alanları güvenli biçimde incelenemedi.");
+  }
+  const copy = Object.create(null) as RecordValue;
+  for (const key of keys) {
+    if (typeof key !== "string") {
+      throw createSafeValidationError(label + " alanları yalnızca metin anahtarı içermelidir.");
+    }
+    if (allowedKeys !== undefined && !allowedKeys.has(key)) {
+      throw createSafeValidationError(label + " için desteklenmeyen alan: " + key + ".");
+    }
+    const descriptor = Object.getOwnPropertyDescriptor(value, key);
+    if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
+      throw createSafeValidationError(label + " alanları own enumerable data property olmalıdır.");
+    }
+    Object.defineProperty(copy, key, {
+      value: descriptor.value,
+      enumerable: true,
+      configurable: true,
+      writable: true
+    });
+  }
+  return copy;
+}
+
+function copyDenseValueList(value: unknown, label: string, maximum: number): unknown[] {
+  if (!Array.isArray(value)) {
+    throw createSafeValidationError(label + " bir liste olmalıdır.");
+  }
+  if (Object.getPrototypeOf(value) !== Array.prototype) {
+    throw createSafeValidationError(label + " standart bir liste olmalıdır.");
+  }
+  const lengthDescriptor = Object.getOwnPropertyDescriptor(value, "length");
+  const length = lengthDescriptor && "value" in lengthDescriptor ? lengthDescriptor.value : undefined;
+  if (
+    typeof length !== "number" ||
+    !Number.isSafeInteger(length) ||
+    length < 0 ||
+    length > maximum
+  ) {
+    throw createSafeValidationError(label + " bir liste olmalıdır ve " + maximum + " kaydı aşmamalıdır.");
+  }
+  const keys = Reflect.ownKeys(value);
+  if (keys.length !== length + 1) {
+    throw createSafeValidationError(label + " yoğun ve ek özelliksiz olmalıdır.");
+  }
+  for (const key of keys) {
+    if (key === "length") continue;
+    if (typeof key !== "string" || !/^(0|[1-9]\d*)$/.test(key) || Number(key) >= length) {
+      throw createSafeValidationError(label + " yalnızca sıralı indeks içermelidir.");
+    }
+  }
+  const copied: unknown[] = [];
+  for (let index = 0; index < length; index += 1) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+    if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
+      throw createSafeValidationError(label + " own enumerable data property içermelidir.");
+    }
+    copied.push(descriptor.value);
+  }
+  return copied;
 }
 
 function blocked(
@@ -97,26 +170,18 @@ export function createProjectSheetNestingInput(
   let excludedPartIds: string[] = [];
 
   try {
-    const request = requireRecord(value, "Proje levha yerleşim isteği");
-    rejectUnknownKeys(
-      request,
-      [
-        "schemaVersion",
-        "productionReport",
-        "sheet",
-        "kerfMm",
-        "partIds",
-        "grainDirectionsByPartId"
-      ],
-      "Proje levha yerleşim isteği"
+    const request = copyDataRecord(
+      requireRecord(value, "Proje levha yerleşim isteği"),
+      "Proje levha yerleşim isteği",
+      REQUEST_KEYS
     );
 
     if (request.schemaVersion !== 1) {
       throw createSafeValidationError("Desteklenmeyen proje levha yerleşim şema sürümü.");
     }
 
-    const productionReport = requireRecord(
-      request.productionReport,
+    const productionReport = copyDataRecord(
+      requireRecord(request.productionReport, "Proje üretim raporu"),
       "Proje üretim raporu"
     );
     if (productionReport.schemaVersion !== 1) {
@@ -129,22 +194,25 @@ export function createProjectSheetNestingInput(
       throw createSafeValidationError(detail);
     }
 
-    const productionResult = requireRecord(
-      productionReport.result,
+    const productionResult = copyDataRecord(
+      requireRecord(productionReport.result, "Proje üretim sonucu"),
       "Proje üretim sonucu"
     );
     if (productionResult.schemaVersion !== 1 || !Array.isArray(productionResult.parts)) {
       throw createSafeValidationError("Proje üretim sonucu geçerli bir v1 Part listesi içermelidir.");
     }
-    if (productionResult.parts.length === 0) {
+    const denseParts = copyDenseValueList(
+      productionResult.parts,
+      "Proje üretim parçaları",
+      MAX_PROJECT_NESTING_PARTS
+    );
+    if (denseParts.length === 0) {
       throw createSafeValidationError("Levha yerleşimi için projede üretim parçası bulunmuyor.");
     }
 
-    const sourceParts = productionResult.parts.map((rawPart, index) => {
-      const part = requireRecord(
-        rawPart,
-        "Proje üretim listesinin " + (index + 1) + ". parçası"
-      );
+    const sourceParts = denseParts.map((rawPart, index) => {
+      const partLabel = "Proje üretim listesinin " + (index + 1) + ". parçası";
+      const part = copyDataRecord(requireRecord(rawPart, partLabel), partLabel);
       const id = requireIdentifier(part.id, "Proje üretim parçası kimliği");
       return { id, part };
     });
@@ -160,12 +228,17 @@ export function createProjectSheetNestingInput(
     if (request.partIds === undefined) {
       selectedPartIds = sourceParts.map((sourcePart) => sourcePart.id);
     } else {
-      if (!Array.isArray(request.partIds) || request.partIds.length === 0) {
+      const densePartIds = copyDenseValueList(
+        request.partIds,
+        "Levha batch parça seçimi",
+        MAX_PROJECT_NESTING_PARTS
+      );
+      if (densePartIds.length === 0) {
         throw createSafeValidationError("Levha batch parça seçimi boş olmayan bir kimlik listesi olmalıdır.");
       }
 
       const selectedSet = new Set<string>();
-      selectedPartIds = request.partIds.map((rawId, index) => {
+      selectedPartIds = densePartIds.map((rawId, index) => {
         const id = requireIdentifier(rawId, "Seçilen " + (index + 1) + ". parça kimliği");
         if (selectedSet.has(id)) {
           throw createSafeValidationError("Levha batch seçiminde yinelenen parça kimliği: " + id + ".");
@@ -187,8 +260,8 @@ export function createProjectSheetNestingInput(
 
     let grainOverrides: RecordValue = {};
     if (request.grainDirectionsByPartId !== undefined) {
-      grainOverrides = requireRecord(
-        request.grainDirectionsByPartId,
+      grainOverrides = copyDataRecord(
+        requireRecord(request.grainDirectionsByPartId, "Parça damar yönü eşlemesi"),
         "Parça damar yönü eşlemesi"
       );
     }
@@ -237,7 +310,7 @@ export function createProjectSheetNestingInput(
 
     const validation = validateSheetNestingInput({
       schemaVersion: 1,
-      sheet: request.sheet,
+      sheet: isRecord(request.sheet) ? copyDataRecord(request.sheet, "Levha") : request.sheet,
       kerfMm: request.kerfMm,
       parts: nestingParts
     });
