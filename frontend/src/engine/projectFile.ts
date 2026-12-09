@@ -1,4 +1,6 @@
 import type { PlacedFurniture, FurniturePart } from "../types/placedFurniture";
+import { readProjectQuoteRevisionHistoryFromProjectFile } from "../../../domain/production/projectQuoteRevisionProjectFile.ts";
+import type { ProjectQuoteRevisionHistory } from "../../../domain/production/projectQuoteRevision.ts";
 import {
   isValidDrawerBoxProjectSpecs,
   resolveDrawerPanelMaterialAssignments
@@ -14,6 +16,12 @@ export interface ProjectRoomDimensions {
   height: number;
 }
 
+export interface ProjectFileEnvelopeState {
+  projectId: string;
+  quoteRevisionHistory: ProjectQuoteRevisionHistory;
+  metadata: Record<string, unknown>;
+}
+
 export interface MobilyaCadProjectFileV1 {
   format: "MobilyaCAD";
   formatVersion: 1;
@@ -22,6 +30,26 @@ export interface MobilyaCadProjectFileV1 {
   furniture: PlacedFurniture[];
   materials?: MaterialCatalogEntry[];
 }
+
+export function createProjectFileEnvelopeState(): ProjectFileEnvelopeState {
+  const projectId = typeof globalThis.crypto?.randomUUID === "function"
+    ? globalThis.crypto.randomUUID()
+    : `mobilyacad-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+  return {
+    projectId,
+    quoteRevisionHistory: { schemaVersion: 1, projectId, revisions: [] },
+    metadata: {},
+  };
+}
+
+export interface MobilyaCadProjectFileV2 extends Omit<MobilyaCadProjectFileV1, "formatVersion"> {
+  formatVersion: 2;
+  projectId: string;
+  quoteRevisionHistory: ProjectQuoteRevisionHistory;
+  envelopeMetadata: Record<string, unknown>;
+}
+
+export type MobilyaCadProjectFile = MobilyaCadProjectFileV1 | MobilyaCadProjectFileV2;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -115,7 +143,8 @@ export function serializeProjectFile(
   room: ProjectRoomDimensions,
   furniture: PlacedFurniture[],
   savedAt = new Date().toISOString(),
-  materials?: readonly MaterialCatalogEntry[]
+  materials?: readonly MaterialCatalogEntry[],
+  envelopeState?: ProjectFileEnvelopeState
 ): string {
   const validatedMaterials = materials === undefined
     ? undefined
@@ -128,20 +157,31 @@ export function serializeProjectFile(
       (error instanceof Error ? error.message : "katalog kimliği doğrulanamadı.")
     );
   }
-  const project: MobilyaCadProjectFileV1 = {
-    format: "MobilyaCAD",
-    formatVersion: 1,
+  const core = {
     savedAt,
-    room: {
-      width: room.width,
-      length: room.length,
-      height: room.height,
-      unit: "mm",
-    },
+    room: { width: room.width, length: room.length, height: room.height, unit: "mm" as const },
     furniture,
     ...(validatedMaterials === undefined ? {} : { materials: validatedMaterials }),
   };
+  if (!envelopeState) {
+    const project: MobilyaCadProjectFileV1 = { format: "MobilyaCAD", formatVersion: 1, ...core };
+    return JSON.stringify(project, null, 2);
+  }
 
+  const reserved = new Set(["format", "formatVersion", "projectId", "quoteRevisionHistory", "savedAt", "room", "furniture", "materials"]);
+  const metadata = Object.fromEntries(Object.entries(envelopeState.metadata).filter(([key]) => !reserved.has(key)));
+  const project = {
+    ...metadata,
+    format: "MobilyaCAD" as const,
+    formatVersion: 2 as const,
+    projectId: envelopeState.projectId,
+    quoteRevisionHistory: envelopeState.quoteRevisionHistory,
+    ...core,
+  };
+  const history = readProjectQuoteRevisionHistoryFromProjectFile(project);
+  if (history.status === "blocked" || history.history === null) {
+    throw new Error(history.diagnostics[0] ?? "Proje JSON v2 zarfı doğrulanamadı.");
+  }
   return JSON.stringify(project, null, 2);
 }
 
@@ -150,7 +190,7 @@ export function serializeProjectFile(
  * Older v1 files without a room unit or drawerBoxSpecs remain compatible;
  * dimensions are interpreted as millimetres, as in the original editor.
  */
-export function parseProjectFile(content: string): MobilyaCadProjectFileV1 {
+export function parseProjectFile(content: string): MobilyaCadProjectFile {
   let parsed: unknown;
   try {
     parsed = JSON.parse(content);
@@ -201,7 +241,7 @@ export function parseProjectFile(content: string): MobilyaCadProjectFileV1 {
 
   if (
     parsed.format !== "MobilyaCAD" ||
-    parsed.formatVersion !== 1 ||
+    (parsed.formatVersion !== 1 && parsed.formatVersion !== 2) ||
     !validRoom ||
     !validFurniture
   ) {
@@ -212,17 +252,32 @@ export function parseProjectFile(content: string): MobilyaCadProjectFileV1 {
     ? { savedAt: parsed.savedAt }
     : {};
 
-  return {
-    format: "MobilyaCAD",
-    formatVersion: 1,
+  const core = {
+    format: "MobilyaCAD" as const,
     ...validSavedAt,
-    room: {
-      width: room.width as number,
-      length: room.length as number,
-      height: room.height as number,
-      unit: "mm",
-    },
+    room: { width: room.width as number, length: room.length as number, height: room.height as number, unit: "mm" as const },
     furniture: parsed.furniture as PlacedFurniture[],
     ...(materials === undefined ? {} : { materials }),
+  };
+  if (parsed.formatVersion === 1) {
+    const legacyEnvelope = readProjectQuoteRevisionHistoryFromProjectFile(parsed);
+    if (legacyEnvelope.status === "blocked") {
+      throw new Error(legacyEnvelope.diagnostics[0] ?? "Proje JSON v1 zarfı doğrulanamadı.");
+    }
+    return { ...core, formatVersion: 1 };
+  }
+
+  const history = readProjectQuoteRevisionHistoryFromProjectFile(parsed);
+  if (history.status === "blocked" || history.history === null || history.projectId === null) {
+    throw new Error(history.diagnostics[0] ?? "Proje JSON v2 zarfı doğrulanamadı.");
+  }
+  const reserved = new Set(["format", "formatVersion", "projectId", "quoteRevisionHistory", "savedAt", "room", "furniture", "materials"]);
+  const envelopeMetadata = Object.fromEntries(Object.entries(parsed).filter(([key]) => !reserved.has(key)));
+  return {
+    ...core,
+    formatVersion: 2,
+    projectId: history.projectId,
+    quoteRevisionHistory: history.history as ProjectQuoteRevisionHistory,
+    envelopeMetadata,
   };
 }
