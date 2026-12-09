@@ -6511,3 +6511,8 @@ Bu domain dilimi frontend görünümünü değiştirmez. CNC/makine standardı v
 
 - **Kabul/test:** DOM-380 regresyonu doğrudan okuyucu ve girdi düzeyinde fırlatan Proxy'ler, export kapısında atomik blocked sonuç ve JSON'suzluk, 100.001 öğeli taşma bloklaması, tam 100.000 öğe sınırında source/furnitureId/family/code/message provenance korunumu ve kaynak rapor mutasyonsuzluğu; yerel shared-domain 1102/1102, hedef export/freshness/nesting-batches/provenance testleri 64/64 ve strict shared-domain TypeScript 7.0.2 (çıkış 0) başarılı. Exact-SHA CI/QA/Pages bekleniyor.
 - **Sonraki adım:** DOM-381 — kalan production sınır denetimi; DOM-362/DOM-335 legacy korpus olmadan kap uydurmadan bloklu kalır.
+
+## DOM-381 — proje kesim planı oluşturmada descriptor-safe zarf, grup, batch, layout ve snapshot kopyalama
+
+- **Kabul/test:** DOM-381 regresyonu istek/batch raporu/grup/batch parça/levha/layout/snapshot düzeylerinde accessor alanlar, ek özellikli/subclass batch listeleri, class-instance ve non-enumerable grup alanları, sembol anahtarlı istek ve gizli mesaj sızdırmayan fırlatan Proxy durumunda sıfır getter çalışması ile atomik blocked sonuç/JSON'suzluk; dense geçerli mm geometri, Part adetleri/kapsamı, JSON round-trip ve kaynak istek mutasyonsuzluğu; yerel shared-domain 1103/1103, hedef proje kesim planı testi 11/11 ve strict shared-domain TypeScript 7.0.2 (çıkış 0) başarılı. Exact-SHA CI/QA/Pages bekleniyor.
+- **Sonraki adım:** DOM-382 — kalan production sınır denetimi; DOM-362/DOM-335 legacy korpus olmadan kap uydurmadan bloklu kalır; doğrudan snapshot API'leri DOM-345/PR #433 sahipliğinde kalır.

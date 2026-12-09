@@ -478,3 +478,140 @@ test("DOM-338 proje kesim planı sparse ve accessor kaynak listelerini getter ç
   }, /boş veya erişimci/);
   assert.equal(getterRuns, 0);
 });
+
+test("DOM-381 proje kesim planı zarf/grup/batch/parça/levha/layout/snapshot kayıtlarını getter çalıştırmadan atomik reddeder", () => {
+  const batchReport = makeBatchReport();
+  const layouts = makeLayouts(batchReport);
+  const batchReportBefore = structuredClone(batchReport);
+  const layoutsBefore = structuredClone(layouts);
+
+  const valid = createProjectSheetCutPlan({
+    schemaVersion: 1,
+    batchReport,
+    layoutReports: layouts
+  });
+  assert.equal(valid.status, "ready");
+  assert.deepEqual(valid.sourcePartIds, ["mdf-part", "plywood-part"]);
+  assert.deepEqual(batchReport, batchReportBefore, "kaynak batch raporu değiştirilmemelidir");
+  assert.deepEqual(layouts, layoutsBefore, "kaynak layout raporları değiştirilmemelidir");
+
+  function accessorOn(mutate) {
+    let getterRuns = 0;
+    const request = {
+      schemaVersion: 1,
+      batchReport: structuredClone(batchReport),
+      layoutReports: structuredClone(layouts)
+    };
+    mutate(request, () => { getterRuns += 1; });
+    return { request, getterRuns: () => getterRuns };
+  }
+  function assertAccessorBlocked(mutate, pattern) {
+    const { request, getterRuns } = accessorOn(mutate);
+    assertBlocked(request, pattern);
+    assert.equal(getterRuns(), 0);
+  }
+
+  assertAccessorBlocked((request, bump) => {
+    Object.defineProperty(request, "schemaVersion", { enumerable: true, get() { bump(); return 1; } });
+  }, /enumerable own data property/);
+  assertAccessorBlocked((request, bump) => {
+    Object.defineProperty(request.batchReport, "status", { enumerable: true, get() { bump(); return "ready"; } });
+  }, /enumerable own data property/);
+  assertAccessorBlocked((request, bump) => {
+    const group = request.batchReport.result.batches[0];
+    Object.defineProperty(group, "materialId", { enumerable: true, get() { bump(); return "mdf-18"; } });
+  }, /enumerable own data property/);
+  assertAccessorBlocked((request, bump) => {
+    const partEntry = request.batchReport.result.batches[0].batch.parts[0];
+    Object.defineProperty(partEntry, "id", { enumerable: true, get() { bump(); return "mdf-part"; } });
+  }, /enumerable own data property/);
+  assertAccessorBlocked((request, bump) => {
+    const sheet = request.batchReport.result.batches[0].batch.sheet;
+    Object.defineProperty(sheet, "materialId", { enumerable: true, get() { bump(); return "mdf-18"; } });
+  }, /enumerable own data property/);
+  assertAccessorBlocked((request, bump) => {
+    Object.defineProperty(request.layoutReports[0], "groupId", {
+      enumerable: true,
+      get() { bump(); return JSON.stringify(["mdf-18", 180]); }
+    });
+  }, /enumerable own data property/);
+  assertAccessorBlocked((request, bump) => {
+    Object.defineProperty(request.batchReport.projectPartSnapshot, "schemaVersion", {
+      enumerable: true,
+      get() { bump(); return 1; }
+    });
+  }, /enumerable own data property/);
+  assertAccessorBlocked((request, bump) => {
+    const entry = request.batchReport.projectPartSnapshot.parts[0];
+    Object.defineProperty(entry, "id", { enumerable: true, get() { bump(); return "mdf-part"; } });
+  }, /enumerable own data property/);
+
+  const extendedBatches = structuredClone(batchReport);
+  extendedBatches.result.batches.extra = "x";
+  assertBlocked({
+    schemaVersion: 1,
+    batchReport: extendedBatches,
+    layoutReports: layouts
+  }, /boş veya erişimci/);
+
+  const extendedParts = structuredClone(batchReport);
+  extendedParts.result.batches[0].batch.parts.extra = "x";
+  assertBlocked({
+    schemaVersion: 1,
+    batchReport: extendedParts,
+    layoutReports: layouts
+  }, /boş veya erişimci/);
+
+  class BatchArray extends Array {}
+  const subclassBatches = structuredClone(batchReport);
+  subclassBatches.result.batches = BatchArray.from(subclassBatches.result.batches);
+  assertBlocked({
+    schemaVersion: 1,
+    batchReport: subclassBatches,
+    layoutReports: layouts
+  }, /standart yoğun dizi/);
+
+  class BatchGroup {}
+  const classGroupReport = structuredClone(batchReport);
+  classGroupReport.result.batches[0] = Object.assign(new BatchGroup(), classGroupReport.result.batches[0]);
+  assertBlocked({
+    schemaVersion: 1,
+    batchReport: classGroupReport,
+    layoutReports: layouts
+  }, /yalnızca düz nesne/);
+
+  const nonEnumerableReport = structuredClone(batchReport);
+  Object.defineProperty(nonEnumerableReport.result.batches[0], "materialId", {
+    enumerable: false,
+    value: "mdf-18"
+  });
+  assertBlocked({
+    schemaVersion: 1,
+    batchReport: nonEnumerableReport,
+    layoutReports: layouts
+  }, /enumerable own data property/);
+
+  const symbolKeyedRequest = {
+    schemaVersion: 1,
+    batchReport,
+    layoutReports: layouts,
+    [Symbol("extra")]: true
+  };
+  assertBlocked(symbolKeyedRequest, /sembol anahtarı/);
+
+  const secret = "DOM-381 gizli proxy mesajı";
+  const throwingProxy = new Proxy(
+    { schemaVersion: 1, batchReport, layoutReports: layouts },
+    {
+      getOwnPropertyDescriptor() { throw new Error(secret); },
+      ownKeys() { throw new Error(secret); },
+      get() { throw new Error(secret); }
+    }
+  );
+  const proxyResult = createProjectSheetCutPlan(throwingProxy);
+  assert.equal(proxyResult.status, "blocked");
+  assert.equal(proxyResult.result, null);
+  assert.equal(proxyResult.json, null);
+  assert.match(proxyResult.diagnostics.join(" "), /güvenli biçimde incelenemedi/);
+  assert.ok(!proxyResult.diagnostics.join(" ").includes(secret), "opaque Proxy mesajı sızdırmamalıdır");
+});
