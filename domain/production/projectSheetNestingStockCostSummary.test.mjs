@@ -299,3 +299,107 @@ test("DOM-139 propagates blocked cut-plan validation and rejects unknown request
     sheetPrices: [...pricesFor(areaReport, [2500, 1000]), { unknown: true }]
   }, /desteklenmeyen alan/);
 });
+
+test("DOM-366: accessor/sparse stock-cost envelope, sheetPrices list and price fields are rejected without executing getters", () => {
+  const areaSummaryRequest = twoGroupRequest();
+  const areaReport = calculateProjectSheetCutPlanAreaSummary(areaSummaryRequest);
+  assert.equal(areaReport.status, "ready", areaReport.diagnostics.join("; "));
+  assert.ok(areaReport.result);
+  const validPrices = () => pricesFor(areaReport, [2500, 1000]);
+  const requestWithPrices = (sheetPrices) => ({ schemaVersion: 1, areaSummaryRequest, sheetPrices });
+
+  const cases = [];
+  const defineAccessor = (target, key) => {
+    const counter = { runs: 0 };
+    const original = target[key];
+    Object.defineProperty(target, key, {
+      enumerable: true,
+      get() { counter.runs += 1; return original; }
+    });
+    return counter;
+  };
+  const addCase = (value, counter) => cases.push({ value, counter });
+
+  for (const field of ["schemaVersion", "areaSummaryRequest", "sheetPrices"]) {
+    const envelope = requestWithPrices(validPrices());
+    addCase(envelope, defineAccessor(envelope, field));
+  }
+
+  const accessorPrices = [];
+  const pricesCounter = { runs: 0 };
+  Object.defineProperty(accessorPrices, "0", {
+    enumerable: true,
+    get() { pricesCounter.runs += 1; return validPrices()[0]; }
+  });
+  Object.defineProperty(accessorPrices, "1", {
+    enumerable: true,
+    get() { pricesCounter.runs += 1; return validPrices()[1]; }
+  });
+  accessorPrices.length = 2;
+  addCase(requestWithPrices(accessorPrices), pricesCounter);
+
+  const sparsePrices = validPrices();
+  sparsePrices.length = 3;
+  addCase(requestWithPrices(sparsePrices), { runs: 0 });
+
+  const extendedPrices = validPrices();
+  extendedPrices.extra = 1;
+  addCase(requestWithPrices(extendedPrices), { runs: 0 });
+
+  for (const field of ["groupId", "materialId", "thicknessMm", "pricePerSheetMinor", "currencyCode", "sourceReference"]) {
+    const accessorPrice = validPrices()[0];
+    const counter = defineAccessor(accessorPrice, field);
+    addCase(requestWithPrices([accessorPrice, validPrices()[1]]), counter);
+  }
+
+  class PriceRecord {
+    constructor(value) { Object.assign(this, value); }
+  }
+  addCase(requestWithPrices([new PriceRecord(validPrices()[0]), validPrices()[1]]), { runs: 0 });
+
+  assert.ok(cases.length >= 12);
+  for (const { value, counter } of cases) {
+    const report = calculateProjectSheetNestingStockCostSummary(value);
+    assert.equal(report.status, "blocked");
+    assert.equal(report.result, null);
+    assert.ok(report.diagnostics.length > 0);
+    assert.equal(counter.runs, 0);
+  }
+
+  const sparseReport = assertBlocked(requestWithPrices(sparsePrices), /boş veya erişimci/);
+  assert.equal(sparseReport.result, null);
+  assertBlocked(requestWithPrices(extendedPrices), /boş veya erişimci/);
+
+  const proxyEnvelope = new Proxy(requestWithPrices(validPrices()), {
+    ownKeys() { throw new Error("SECRET-PROXY-MESSAGE"); },
+    get(target, key) { return target[key]; },
+    getOwnPropertyDescriptor(target, key) { return Object.getOwnPropertyDescriptor(target, key); }
+  });
+  const proxyReport = assertBlocked(proxyEnvelope, /güvenli biçimde doğrulanamadı/);
+  assert.doesNotMatch(proxyReport.diagnostics.join(" "), /SECRET-PROXY-MESSAGE/);
+
+  const sheetPrices = [
+    price(areaReport.result.groups[1], 1000, { sourceReference: "kontrplak-fiyat:v2" }),
+    price(areaReport.result.groups[0], 2500, { sourceReference: "mdf-fiyat:v4" })
+  ];
+  const denseRequest = requestWithPrices(sheetPrices);
+  const before = JSON.stringify(denseRequest);
+  const dense = calculateProjectSheetNestingStockCostSummary(denseRequest);
+  assert.equal(dense.status, "ready");
+  assert.ok(dense.result);
+  assert.deepEqual(dense.result.totals, { sheetCount: 3, stockSheetPurchaseCostMinor: 6000 });
+  assert.deepEqual(dense.result.groups.map(group => [
+    group.materialId,
+    group.thicknessMm,
+    group.sourcePartIds,
+    group.sheetCount,
+    group.pricePerSheetMinor,
+    group.stockSheetCostMinor,
+    group.currencyCode,
+    group.sourceReference
+  ]), [
+    ["mdf-18", 18, ["part-mdf"], 2, 2500, 5000, "TRY", "mdf-fiyat:v4"],
+    ["plywood-8", 8, ["part-plywood"], 1, 1000, 1000, "TRY", "kontrplak-fiyat:v2"]
+  ]);
+  assert.equal(JSON.stringify(denseRequest), before);
+});
