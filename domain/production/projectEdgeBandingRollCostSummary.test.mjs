@@ -309,3 +309,61 @@ test("DOM-361: rulo planı zarfı, satır alanları ve kaynak kimlikleri accesso
   assert.deepEqual(dense.lineSources[0].partIds, ["part-a"]);
   assert.deepEqual(dense.lineSources[0].furnitureIds, ["cab-a"]);
 });
+
+test("DOM-392: iptal edilmiş ve fırlatan Proxy rulo planı girdileri ham mesaj sızdırmadan atomik bloklanır", () => {
+  const secret = "DOM392_GIZLI_PROXY_MESAJI";
+  const prices = [price(), price({ edgeBandingId: "pvc-b", unitPriceMinor: 12000 })];
+  const assertBlockedWithoutLeak = (result) => {
+    assert.equal(result.status, "blocked");
+    assert.equal(result.costSummary, null);
+    assert.deepEqual(result.lineSources, []);
+    assert.equal(result.diagnostics.length, 1);
+    assert.equal(result.diagnostics.join("\n").includes(secret), false);
+    assert.equal(result.diagnostics.join("\n").includes("IsArray"), false);
+    assert.equal(result.diagnostics.join("\n").includes("revoked"), false);
+  };
+
+  const revokedPlan = Proxy.revocable(readyRollPlan(), {});
+  revokedPlan.revoke();
+  const revokedResult = calculateProjectEdgeBandingRollCostSummary(revokedPlan.proxy, prices);
+  assertBlockedWithoutLeak(revokedResult);
+  assert.equal(revokedResult.diagnostics[0], "Kenar bandı rulo maliyet özeti güvenli biçimde incelenemedi.");
+
+  const throwingEnvelope = new Proxy(readyRollPlan(), {
+    getPrototypeOf() {
+      throw new Error(secret);
+    }
+  });
+  assertBlockedWithoutLeak(calculateProjectEdgeBandingRollCostSummary(throwingEnvelope, prices));
+
+  const planWithThrowingPartIds = readyRollPlan();
+  planWithThrowingPartIds.plans[1].partIds = new Proxy(["part-a"], {
+    ownKeys() {
+      throw new Error(secret);
+    }
+  });
+  assertBlockedWithoutLeak(calculateProjectEdgeBandingRollCostSummary(planWithThrowingPartIds, prices));
+
+  const revokedPrices = Proxy.revocable(prices, {});
+  revokedPrices.revoke();
+  assertBlockedWithoutLeak(calculateProjectEdgeBandingRollCostSummary(readyRollPlan(), revokedPrices.proxy));
+
+  const densePlan = readyRollPlan();
+  const densePrices = [price(), price({ edgeBandingId: "pvc-b", unitPriceMinor: 12000 })];
+  const denseSnapshot = JSON.parse(JSON.stringify({ densePlan, densePrices }));
+  const ready = calculateProjectEdgeBandingRollCostSummary(densePlan, densePrices);
+  assert.equal(ready.status, "ready");
+  assert.equal(ready.currencyCode, "TRY");
+  assert.equal(ready.requiredLineCount, 2);
+  assert.equal(ready.pricedLineCount, 2);
+  assert.equal(ready.costSummary?.grandTotalMinor, 62000);
+  assert.deepEqual(ready.lineSources.map((source) => [source.edgeBandingId, source.rollCount, source.rollLengthMm, source.purchasedLengthMm]), [
+    ["pvc-a", 2, 500, 1000],
+    ["pvc-b", 1, 1000, 1000]
+  ]);
+  assert.deepEqual(ready.lineSources[0].partIds, ["part-a"]);
+  assert.deepEqual(ready.lineSources[0].furnitureIds, ["cab-a"]);
+  assert.equal(ready.lineSources[0].planSourceReference, "rulo-a:v1");
+  assert.equal(ready.lineSources[0].priceSourceReference, "atolye-fiyat-listesi:v2");
+  assert.deepEqual({ densePlan, densePrices }, denseSnapshot);
+});
