@@ -150,3 +150,55 @@ test("DOM-299 malformed and oversized JSON remain blocked by grammar and UTF-8 g
   assert.equal(oversizedResult.status, "blocked");
   assert.match(oversizedResult.diagnostics.join(" | "), /1 MiB UTF-8/);
 });
+
+test("DOM-385 serialize rejects opaque Proxy and accessor inputs without leaking messages or running getters", () => {
+  const secret = "SECRET-SOURCE-MAP-PROXY-MESSAGE";
+  const hostileProxy = (value) => new Proxy(value, {
+    getPrototypeOf() { throw new Error(secret); },
+    ownKeys() { throw new Error(secret); },
+    getOwnPropertyDescriptor() { throw new Error(secret); },
+    get() { throw new Error(secret); }
+  });
+
+  const rootResult = serializeProjectQuoteRevisionSourceMapComparisonFile(
+    hostileProxy({ status: "ready", comparison: createComparison(), diagnostics: [] })
+  );
+  assert.equal(rootResult.status, "blocked");
+  assert.equal(rootResult.json, null);
+  assert.deepEqual(rootResult.diagnostics, ["Kaynak karşılaştırması güvenli biçimde aktarılamadı."]);
+  assert.equal(JSON.stringify(rootResult).includes(secret), false);
+
+  const nestedResult = serializeProjectQuoteRevisionSourceMapComparisonFile({
+    status: "ready",
+    comparison: hostileProxy(createComparison()),
+    diagnostics: []
+  });
+  assert.equal(nestedResult.status, "blocked");
+  assert.equal(nestedResult.json, null);
+  assert.deepEqual(nestedResult.diagnostics, ["Kaynak karşılaştırması güvenli biçimde aktarılamadı."]);
+  assert.equal(JSON.stringify(nestedResult).includes(secret), false);
+
+  let getterRuns = 0;
+  const accessorInput = { comparison: createComparison(), diagnostics: [] };
+  Object.defineProperty(accessorInput, "status", {
+    enumerable: true,
+    get() { getterRuns += 1; return "ready"; }
+  });
+  const accessorResult = serializeProjectQuoteRevisionSourceMapComparisonFile(accessorInput);
+  assert.equal(accessorResult.status, "blocked");
+  assert.equal(getterRuns, 0);
+
+  class Envelope { }
+  const classResult = serializeProjectQuoteRevisionSourceMapComparisonFile(
+    Object.assign(new Envelope(), { status: "ready", comparison: createComparison(), diagnostics: [] })
+  );
+  assert.equal(classResult.status, "blocked");
+  assert.match(classResult.diagnostics.join(" | "), /düz JSON nesnesi/);
+
+  const validAgain = serializeProjectQuoteRevisionSourceMapComparisonFile({
+    status: "ready",
+    comparison: createComparison(),
+    diagnostics: []
+  });
+  assert.equal(validAgain.status, "ready", validAgain.diagnostics.join(" | "));
+});
