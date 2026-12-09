@@ -72,6 +72,19 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function denseDataArray(value: unknown, label: string): unknown[] {
+  if (!Array.isArray(value)) throw new Error(label + " liste olmalıdır.");
+  const items: unknown[] = [];
+  for (let index = 0; index < value.length; index += 1) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+    if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, "value")) {
+      throw new Error(label + " boş veya erişimci içeren öğe taşıyamaz.");
+    }
+    items.push(descriptor.value);
+  }
+  return items;
+}
+
 function diagnosticMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -119,7 +132,7 @@ function validateSourceIds(value: unknown, label: string): string[] {
     throw new Error(label + " en fazla " + maxSourceIds + " kaynak kimliğinden oluşan bir liste olmalıdır.");
   }
   const ids = new Set<string>();
-  for (const [index, rawId] of value.entries()) {
+  for (const [index, rawId] of denseDataArray(value, label).entries()) {
     const id = requireText(rawId, label + " " + (index + 1) + ". kimliği", 128);
     if (ids.has(id)) throw new Error(label + " içinde yinelenen kaynak kimliği: " + id + ".");
     ids.add(id);
@@ -131,7 +144,7 @@ function validateTextList(value: unknown, label: string, maximum = maxPlans): st
   if (!Array.isArray(value) || value.length > maximum) {
     throw new Error(label + " geçerli bir liste olmalıdır.");
   }
-  return value.map((item, index) => requireText(item, label + " " + (index + 1), 500));
+  return denseDataArray(value, label).map((item, index) => requireText(item, label + " " + (index + 1), 500));
 }
 
 function blockedResult(diagnostics: string[], requiredLineCount = 0): ProjectEdgeBandingRollCostSummary {
@@ -170,15 +183,16 @@ function validateRollPlan(value: unknown): {
   }
   if (missingRollSpecs.length !== 0 || diagnostics.length !== 0) throw new Error("Hazır rulo planı eksik tanım veya tanı içermemelidir.");
   if (!Array.isArray(value.plans) || value.plans.length > maxPlans) throw new Error("Rulo planları geçerli ve 1.000 satırı aşmayan bir liste olmalıdır.");
+  const densePlans = denseDataArray(value.plans, "Rulo planları");
   if (value.status === "empty") {
-    if (value.plans.length !== 0) throw new Error("Boş rulo planı satın alım satırı içermemelidir.");
+    if (densePlans.length !== 0) throw new Error("Boş rulo planı satın alım satırı içermemelidir.");
     return { status: "empty", plans: [], missingRollSpecs: [], diagnostics: [] };
   }
-  if (value.plans.length === 0) throw new Error("Ready rulo planı en az bir satın alım satırı içermelidir.");
+  if (densePlans.length === 0) throw new Error("Ready rulo planı en az bir satın alım satırı içermelidir.");
 
   const plans: ValidatedRollPlan[] = [];
   const seen = new Set<string>();
-  for (const [index, rawPlan] of value.plans.entries()) {
+  for (const [index, rawPlan] of densePlans.entries()) {
     const label = "Rulo planının " + (index + 1) + ". satırı";
     if (!isRecord(rawPlan)) throw new Error(label + " geçerli bir nesne olmalıdır.");
     for (const key of Object.keys(rawPlan)) if (!allowedPlanKeys.has(key)) throw new Error(label + " desteklenmeyen alan içeriyor: " + key + ".");

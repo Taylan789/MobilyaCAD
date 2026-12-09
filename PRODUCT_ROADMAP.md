@@ -6367,3 +6367,10 @@ Physical CNC/machine/workshop acceptance remains an operator/manufacturer valida
 - **Uyumluluk:** Geçerli dense girdilerin mm/m uzunluk toplamları, 1.000 grup ve 10.000 kimlik sınırları, adet uzlaşısı, Part/furnitureIds provenance sıra kontrolleri ve JSON v1 round-trip davranışı değişmedi.
 - **Kabul/test:** DOM-357 regresyonu sparse/accessor grup, Part kimliği ve mobilya kimliği listelerinde + sıfır getter çalışması ve dense geçerli round-trip eşitliği; yerel shared-domain 1080/1080 ve strict shared-domain TypeScript başarılı. Exact-SHA CI/QA/Pages bekleniyor.
 - **Sonraki adım:** DOM-358 komşu üretim sınır denetimi; DOM-335 legacy korpus olmadan kap uydurmadan bloklu kalır.
+
+## DOM-358 — kenar bandı rulo maliyet özetinde sparse/accessor plan ve kimlik listeleri
+
+- **Teslimat:** `calculateProjectEdgeBandingRollCostSummary`/`validateRollPlan`/`validateTextList`/`validateSourceIds`, `plans`, `missingRollSpecs`, `diagnostics` ve satır `partIds`/`furnitureIds` listelerini own data descriptor ile dense listeye çevirmeden `.entries()`/`.map` ile okumuyor; sparse veya accessor öğe atomik bloklanmış sonuç veriyor, getter çalıştırılmıyor. Önceden accessor `partIds` getter çalıştırıp ready fiyatlandırma döndürüyor, accessor `plans[0]` getter'ı 782 kez çalıştırıp ham stack-overflow teşhisi sızdırıyordu.
+- **Uyumluluk:** Geçerli dense girdilerin mm rulo uzunlukları, yukarı yuvarlanan rulo adedi, satın alınan/kalan uzunluk uzlaşısı, 1.000 plan ve 10.000 kimlik sınırları, Part/furnitureIds provenance ve rulo fiyat davranışı değişmedi.
+- **Kabul/test:** DOM-358 regresyonu sparse/accessor plan, eksik tanım, tanı ve kimlik listelerinde + sıfır getter çalışması ve dense geçerli fiyat eşitliği; yerel shared-domain 1081/1081 ve strict shared-domain TypeScript başarılı. Exact-SHA CI/QA/Pages bekleniyor.
+- **Sonraki adım:** DOM-359 komşu üretim sınır denetimi; DOM-335 legacy korpus olmadan kap uydurmadan bloklu kalır.
