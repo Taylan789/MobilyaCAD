@@ -1,5 +1,6 @@
 import { preflightJsonDuplicateObjectKeys } from "./jsonDuplicateKeyPreflight.ts";
 import { hasUtf8ByteLengthAtMost } from "./jsonUtf8ByteLimit.ts";
+import { createSafeValidationError, safeThrownMessage } from "./safeThrownMessage.ts";
 import {
   validateProjectQuoteRevisionHistory,
   type ProjectQuoteRevisionHistoryResult
@@ -37,21 +38,21 @@ function blockedParse(message: string): ProjectQuoteRevisionHistoryResult {
 
 /** Serializes only a fully validated quote history into a standalone v1 JSON envelope. */
 export function serializeProjectQuoteRevisionHistoryFile(historyValue: unknown): ProjectQuoteRevisionFileSerializationResult {
-  const validated = validateProjectQuoteRevisionHistory(historyValue);
-  if (validated.status === "blocked" || validated.history === null) {
-    return blockedSerialization(validated.diagnostics[0] ?? "Teklif revizyon geçmişi JSON dosyasına dönüştürülemedi.");
-  }
   try {
+    const validated = validateProjectQuoteRevisionHistory(historyValue);
+    if (validated.status === "blocked" || validated.history === null) {
+      return blockedSerialization(validated.diagnostics[0] ?? "Teklif revizyon geçmişi JSON dosyasına dönüştürülemedi.");
+    }
     const json = JSON.stringify({
       fileType: PROJECT_QUOTE_REVISION_FILE_TYPE,
       schemaVersion: 1,
       history: validated.history
     });
-    if (typeof json !== "string") throw new Error("Teklif revizyon geçmişi JSON metnine dönüştürülemedi.");
+    if (typeof json !== "string") throw createSafeValidationError("Teklif revizyon geçmişi JSON metnine dönüştürülemedi.");
     if (exceedsFileByteLimit(json)) return blockedSerialization(fileSizeLimitMessage);
     return Object.freeze({ status: validated.status, json, diagnostics: Object.freeze([]) });
   } catch (error) {
-    return blockedSerialization(error instanceof Error ? error.message : String(error));
+    return blockedSerialization(safeThrownMessage(error, "Teklif revizyon geçmişi JSON dosyası güvenli biçimde incelenemedi."));
   }
 }
 
@@ -73,5 +74,9 @@ export function parseProjectQuoteRevisionHistoryFile(jsonValue: unknown): Projec
   if (unknownKey !== undefined) return blockedParse("Teklif revizyon geçmişi dosyasında desteklenmeyen alan: " + unknownKey + ".");
   if (parsed.fileType !== PROJECT_QUOTE_REVISION_FILE_TYPE) return blockedParse("Dosya türü MobilyaCAD teklif revizyon geçmişi değildir.");
   if (parsed.schemaVersion !== 1) return blockedParse("Desteklenmeyen teklif revizyon geçmişi dosya sürümü.");
-  return validateProjectQuoteRevisionHistory(parsed.history);
+  try {
+    return validateProjectQuoteRevisionHistory(parsed.history);
+  } catch (error) {
+    return blockedParse(safeThrownMessage(error, "Teklif revizyon geçmişi dosyası güvenli biçimde incelenemedi."));
+  }
 }

@@ -1217,6 +1217,52 @@ test("teklif revizyon geçmişi JSON import/export 1 MiB UTF-8 sınırını aş�
   assert.match(parsed.diagnostics[0], /1 MiB UTF-8/);
 });
 
+test("DOM-397: iptal edilmiş Proxy geçmiş girdisi ham hata fırlatmadan ve gizli mesaj sızdırmadan atomik bloklanır", () => {
+  const secret = "DOM397_GIZLI_MESAJ";
+  const assertNoLeak = (diagnostics) => {
+    const joined = diagnostics.join("\n");
+    assert.equal(joined.includes(secret), false);
+    assert.equal(joined.includes("IsArray"), false);
+    assert.equal(joined.includes("revoked"), false);
+  };
+
+  const denseHistory = createTwoRevisionHistory();
+  const denseBefore = JSON.stringify(denseHistory);
+  const ready = serializeProjectQuoteRevisionHistoryFile(denseHistory);
+  assert.equal(ready.status, "ready", ready.diagnostics.join("; "));
+  assert.equal(JSON.stringify(denseHistory), denseBefore);
+  const parsed = parseProjectQuoteRevisionHistoryFile(ready.json);
+  assert.equal(parsed.status, "ready", parsed.diagnostics.join("; "));
+  assert.equal(parsed.history?.revisions.length, 2);
+  assert.equal(
+    parsed.history?.revisions[1].pricingSnapshot.quoteSummary.costSummary.grandTotalMinor,
+    denseHistory.revisions[1].pricingSnapshot.quoteSummary.costSummary.grandTotalMinor
+  );
+
+  const revoked = Proxy.revocable({ schemaVersion: 1, projectId: "project-42", revisions: [] }, {});
+  revoked.revoke();
+  const blockedRevoked = serializeProjectQuoteRevisionHistoryFile(revoked.proxy);
+  assert.equal(blockedRevoked.status, "blocked");
+  assert.equal(blockedRevoked.json, null);
+  assert.equal(blockedRevoked.diagnostics[0], "Teklif revizyon geçmişi JSON dosyası güvenli biçimde incelenemedi.");
+  assertNoLeak(blockedRevoked.diagnostics);
+
+  const throwingOwnKeys = new Proxy(
+    { schemaVersion: 1, projectId: "project-42", revisions: [] },
+    { ownKeys() { throw new Error(secret); } }
+  );
+  const blockedOwnKeys = serializeProjectQuoteRevisionHistoryFile(throwingOwnKeys);
+  assert.equal(blockedOwnKeys.status, "blocked");
+  assert.equal(blockedOwnKeys.json, null);
+  assertNoLeak(blockedOwnKeys.diagnostics);
+
+  const blockedParseRevoked = parseProjectQuoteRevisionHistoryFile(revoked.proxy);
+  assert.equal(blockedParseRevoked.status, "blocked");
+  assert.equal(blockedParseRevoked.history, null);
+  assert.equal(blockedParseRevoked.diagnostics[0], "Teklif revizyon geçmişi dosyası JSON metni olmalıdır.");
+  assertNoLeak(blockedParseRevoked.diagnostics);
+});
+
 test("DOM-060 yeni revizyonlarda kaynak satır eşlemesi eksik veya yinelenen olamaz", () => {
   const missingLineMapping = createSnapshot();
   missingLineMapping.quoteSummary.lineSources.pop();
