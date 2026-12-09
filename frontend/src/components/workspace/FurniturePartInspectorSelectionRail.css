@@ -127,3 +127,181 @@
     outline: 1px solid CanvasText;
   }
 }
+
+
+/* UI-PART-MATERIAL-RAIL-001 — keep material identity and assignment readable in the narrow inspector. */
+.cad-part-inspector .cad-part-material-group {
+  display: grid;
+  min-width: 0;
+  gap: 9px;
+  padding: 10px;
+  border: 1px solid rgba(116, 151, 173, .24);
+  border-radius: 6px;
+  background: linear-gradient(145deg, rgba(35, 53, 64, .48), rgba(19, 31, 39, .62));
+}
+
+.cad-part-inspector .cad-part-material-summary {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: 28px minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid rgba(116, 151, 173, .2);
+  border-radius: 5px;
+  background: rgba(12, 22, 29, .48);
+}
+
+.cad-part-inspector .cad-part-material-summary__copy,
+.cad-part-inspector .cad-part-material-summary__title {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 5px 8px;
+}
+
+.cad-part-inspector .cad-part-material-summary__title strong {
+  min-width: 0;
+  color: #e2edf3;
+  font-size: 10px;
+  overflow-wrap: anywhere;
+}
+
+.cad-part-inspector .cad-part-material-summary__copy > small {
+  flex-basis: 100%;
+  color: #9eb2be;
+  font-size: 8px;
+  line-height: 1.4;
+}
+
+.cad-part-inspector .cad-part-material-summary__copy code {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  color: #91b4c9;
+  font-size: 8px;
+}
+
+.cad-part-inspector .cad-part-material-thickness {
+  grid-column: 2;
+  color: #b5c8d3;
+  font-size: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.cad-part-inspector .cad-part-material-select {
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  padding: 7px 28px 7px 9px;
+  color: #e4edf2;
+  border: 1px solid rgba(127, 158, 177, .38);
+  border-radius: 4px;
+  background: #101b22;
+  font-size: 10px;
+  line-height: 1.35;
+}
+
+.cad-part-inspector .cad-part-material-select:hover {
+  border-color: #7899ad;
+}
+
+.cad-part-inspector .cad-part-material-select:focus-visible,
+.cad-part-inspector .cad-part-material-usage summary:focus-visible,
+.cad-part-inspector .cad-part-material-usage button:focus-visible {
+  outline: 2px solid #a9c7d8;
+  outline-offset: 2px;
+}
+
+.cad-part-inspector .cad-part-material-usage {
+  min-width: 0;
+  border: 1px solid rgba(116, 151, 173, .2);
+  border-radius: 5px;
+  background: rgba(12, 22, 29, .36);
+}
+
+.cad-part-inspector .cad-part-material-usage summary {
+  display: flex;
+  min-height: 36px;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 9px;
+  color: #b9cbd5;
+  cursor: pointer;
+  font-size: 9px;
+}
+
+.cad-part-inspector .cad-part-material-usage summary strong {
+  margin-left: auto;
+  color: #91b4c9;
+  font-variant-numeric: tabular-nums;
+}
+
+.cad-part-inspector .cad-part-material-usage__list {
+  display: grid;
+  gap: 4px;
+  padding: 6px;
+  border-top: 1px solid rgba(116, 151, 173, .18);
+}
+
+.cad-part-inspector .cad-part-material-usage__list button {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 3px 8px;
+  padding: 7px;
+  color: #dce7ed;
+  border: 1px solid rgba(116, 151, 173, .16);
+  border-radius: 4px;
+  background: rgba(35, 53, 64, .34);
+  text-align: left;
+}
+
+.cad-part-inspector .cad-part-material-usage__list button span,
+.cad-part-inspector .cad-part-material-usage__list button strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 9px;
+}
+
+.cad-part-inspector .cad-part-material-usage__list button small {
+  grid-column: 1 / -1;
+  color: #91a7b4;
+  font-size: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cad-part-inspector .cad-part-material-select,
+  .cad-part-inspector .cad-part-material-usage button {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .cad-part-inspector .cad-part-material-group,
+  .cad-part-inspector .cad-part-material-summary,
+  .cad-part-inspector .cad-part-material-usage,
+  .cad-part-inspector .cad-part-material-usage__list button {
+    color: CanvasText;
+    border: 1px solid CanvasText !important;
+    background: Canvas !important;
+    box-shadow: none !important;
+  }
+
+  .cad-part-inspector .cad-part-material-select {
+    color: FieldText !important;
+    border: 1px solid ButtonText !important;
+    background: Field !important;
+  }
+
+  .cad-part-inspector .cad-part-material-summary__title strong,
+  .cad-part-inspector .cad-part-material-summary__copy > small,
+  .cad-part-inspector .cad-part-material-summary__copy code,
+  .cad-part-inspector .cad-part-material-thickness,
+  .cad-part-inspector .cad-part-material-usage summary,
+  .cad-part-inspector .cad-part-material-usage__list button,
+  .cad-part-inspector .cad-part-material-usage__list button small {
+    color: CanvasText !important;
+  }
+}
