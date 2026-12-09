@@ -3055,3 +3055,11 @@ Kaynak: domain/production/projectEdgeBandingConsumptionFile.ts (`serializeProjec
 - Üst düzey grup listesi ile grup `partIds` ve `furnitureIds` listeleri, `.entries()`/doğrudan döngü ile okunmadan önce her indeks için own data descriptor ister. Sparse (delikli) veya getter/accessor taşıyan listeler ilgili liste etiketiyle (`Kenar bandı grupları …` / `<grup etiketi> Part kimlikleri …` / `<grup etiketi> mobilya kimlikleri …`) bloklanmış atomik sonuç verir; getter çalıştırılmaz, delikli ready JSON döndürülmez.
 - Grup sayısı mevcut 1.000 sınırıyla, toplam Part/mobilya kimliği mevcut 10.000 sınırlarıyla, Part/furnitureIds kimlik sıra ve benzersizlik kontrolleri dense kopya üzerinden korunur; mm/m birimleri, adet uzlaşısı ve JSON v1 biçimi değişmez. Sınırı aşan üst liste, öğeleri okunmadan reddedilir.
 - Geçerli dense girdilerin birimleri, adetleri, provenance uzlaşısı ve round-trip davranışı değişmez. Bu koruma doğrudan domain API çağrılarındaki bozuk in-memory nesneleri hedefler; CNC/makine standardı veya fiziksel atölye onayı sağlamaz.
+
+## DOM-359 — kenar bandı rulo maliyet CSV kaynak ve maliyet satırı listelerinde dense-array doğrulaması
+
+Kaynak: domain/production/projectEdgeBandingRollCostCsv.ts (`serializeProjectEdgeBandingRollCostCsv`/`validateReadySummary`/`validateSortedIds`).
+
+- Üst düzey `lineSources` listesi, `costSummary.lines` listesi ve kaynak `partIds`/`furnitureIds` listeleri, `.map`/indeks/`.entries()` ile okunmadan önce her indeks için own data descriptor ister. Sparse (delikli) veya getter/accessor taşıyan listeler ilgili liste etiketiyle (`Rulo maliyet kaynakları …` / `Rulo maliyet satırları …` / `<kaynak etiketi> Part ID'leri …`) bloklanmış atomik sonuç verir; getter çalıştırılmaz, delikli ready CSV döndürülmez ve ham TypeError sızdırılmaz.
+- Satır sayısı mevcut 1.000 sınırıyla, satır/uzunluk/adet ve para birimi toplamı uzlaşısı, Part/furnitureIds kimlik sıra ve benzersizlik kontrolleri dense kopya üzerinden korunur; mm birimi ve CSV v1 biçimi değişmez.
+- Geçerli dense girdilerin birimleri, adetleri, provenance uzlaşısı ve round-trip davranışı değişmez. Bu koruma doğrudan domain API çağrılarındaki bozuk in-memory nesneleri hedefler; CNC/makine standardı veya fiziksel atölye onayı sağlamaz.

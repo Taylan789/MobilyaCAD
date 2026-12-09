@@ -265,3 +265,95 @@ testFn("serialization and parsing do not mutate inputs and parsed summary is fro
 testFn("CSV size limit blocks oversized inputs", () => {
   assert.match(parse(" ".repeat(5_000_001)).diagnostics[0], /5 MB/);
 });
+
+testFn("DOM-359 roll-cost CSV rejects sparse/accessor line-source, cost-line and source-id arrays without executing getters", () => {
+  const sparseSources = readySummary();
+  const sparseLineSources = [];
+  sparseLineSources.length = 2;
+  sparseLineSources[1] = sparseSources.lineSources[1];
+  sparseSources.lineSources = sparseLineSources;
+  const sparseSourcesResult = serialize(sparseSources);
+  assert.equal(sparseSourcesResult.status, "blocked");
+  assert.equal(sparseSourcesResult.csv, null);
+  assert.match(sparseSourcesResult.diagnostics.join("; "), /Rulo maliyet kaynakları boş veya erişimci içeren öğe taşıyamaz/);
+  assert.doesNotMatch(sparseSourcesResult.diagnostics.join("; "), /Cannot read properties/);
+
+  const accessorSources = readySummary();
+  let sourceGetterRuns = 0;
+  const accessorLineSources = [];
+  const capturedSource = accessorSources.lineSources[0];
+  Object.defineProperty(accessorLineSources, "0", {
+    enumerable: true,
+    get() {
+      sourceGetterRuns += 1;
+      return capturedSource;
+    }
+  });
+  accessorLineSources[1] = accessorSources.lineSources[1];
+  accessorSources.lineSources = accessorLineSources;
+  const accessorSourcesResult = serialize(accessorSources);
+  assert.equal(accessorSourcesResult.status, "blocked");
+  assert.equal(accessorSourcesResult.csv, null);
+  assert.equal(sourceGetterRuns, 0);
+
+  const sparseCostLines = readySummary();
+  const sparseLines = [];
+  sparseLines.length = 2;
+  sparseLines[1] = sparseCostLines.costSummary.lines[1];
+  sparseCostLines.costSummary = { ...sparseCostLines.costSummary, lines: sparseLines };
+  const sparseCostLinesResult = serialize(sparseCostLines);
+  assert.equal(sparseCostLinesResult.status, "blocked");
+  assert.equal(sparseCostLinesResult.csv, null);
+  assert.match(sparseCostLinesResult.diagnostics.join("; "), /Rulo maliyet satırları boş veya erişimci içeren öğe taşıyamaz/);
+  assert.doesNotMatch(sparseCostLinesResult.diagnostics.join("; "), /Cannot read properties/);
+
+  const accessorCostLines = readySummary();
+  let costLineGetterRuns = 0;
+  const accessorLines = [];
+  const capturedLine = accessorCostLines.costSummary.lines[0];
+  Object.defineProperty(accessorLines, "0", {
+    enumerable: true,
+    get() {
+      costLineGetterRuns += 1;
+      return capturedLine;
+    }
+  });
+  accessorLines[1] = accessorCostLines.costSummary.lines[1];
+  accessorCostLines.costSummary = { ...accessorCostLines.costSummary, lines: accessorLines };
+  const accessorCostLinesResult = serialize(accessorCostLines);
+  assert.equal(accessorCostLinesResult.status, "blocked");
+  assert.equal(accessorCostLinesResult.csv, null);
+  assert.equal(costLineGetterRuns, 0);
+
+  const sparsePartIds = readySummary();
+  const sparseIds = [];
+  sparseIds.length = 2;
+  sparseIds[1] = "part-z";
+  sparsePartIds.lineSources[0].partIds = sparseIds;
+  const sparsePartIdsResult = serialize(sparsePartIds);
+  assert.equal(sparsePartIdsResult.status, "blocked");
+  assert.equal(sparsePartIdsResult.csv, null);
+  assert.match(sparsePartIdsResult.diagnostics.join("; "), /Part ID'leri boş veya erişimci içeren öğe taşıyamaz/);
+
+  const accessorPartIds = readySummary();
+  let partIdGetterRuns = 0;
+  const accessorIds = ["part-z"];
+  Object.defineProperty(accessorIds, "0", {
+    enumerable: true,
+    get() {
+      partIdGetterRuns += 1;
+      return "part-a";
+    }
+  });
+  accessorPartIds.lineSources[0].partIds = accessorIds;
+  const accessorPartIdsResult = serialize(accessorPartIds);
+  assert.equal(accessorPartIdsResult.status, "blocked");
+  assert.equal(accessorPartIdsResult.csv, null);
+  assert.equal(partIdGetterRuns, 0);
+
+  // Dense valid input still round-trips with mm lengths, roll quantities and provenance unchanged.
+  const source = readySummary();
+  const exported = serialize(source);
+  assert.equal(exported.status, "ready");
+  assert.deepEqual(parse(exported.csv).summary, source);
+});

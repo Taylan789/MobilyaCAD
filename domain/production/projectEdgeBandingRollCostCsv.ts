@@ -79,6 +79,19 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function denseDataArray(value: unknown, label: string): unknown[] {
+  if (!Array.isArray(value)) throw new Error(label + " liste olmalıdır.");
+  const items: unknown[] = [];
+  for (let index = 0; index < value.length; index += 1) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+    if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, "value")) {
+      throw new Error(label + " boş veya erişimci içeren öğe taşıyamaz.");
+    }
+    items.push(descriptor.value);
+  }
+  return items;
+}
+
 function requireExactKeys(value: Record<string, unknown>, allowed: Set<string>, label: string): void {
   for (const key of Object.keys(value)) {
     if (!allowed.has(key)) throw new Error(label + " desteklenmeyen alan içeriyor: " + key + ".");
@@ -131,7 +144,7 @@ function validateSortedIds(value: unknown, label: string): string[] {
     throw new Error(label + " en fazla " + maxSourceIds + " kimlik içeren liste olmalıdır.");
   }
   const items: string[] = [];
-  for (const [index, raw] of value.entries()) {
+  for (const [index, raw] of denseDataArray(value, label).entries()) {
     const item = requireText(raw, label + " " + (index + 1), 128);
     if (index > 0 && compareText(items[index - 1], item) >= 0) {
       throw new Error(label + " sıralı ve benzersiz olmalıdır.");
@@ -199,7 +212,7 @@ function validateReadySummary(value: ProjectEdgeBandingRollCostSummary): Normali
   if (!Array.isArray(value.lineSources) || value.lineSources.length !== requiredLineCount) {
     throw new Error("Rulo maliyet kaynakları satır sayısıyla uyuşmalıdır.");
   }
-  const lineSources = value.lineSources.map(validateLineSource);
+  const lineSources = denseDataArray(value.lineSources, "Rulo maliyet kaynakları").map(validateLineSource);
   for (let index = 0; index < lineSources.length; index += 1) {
     if (index > 0 && compareText(lineSources[index - 1].edgeBandingId, lineSources[index].edgeBandingId) >= 0) {
       throw new Error("Rulo maliyet kaynakları katalog kimliğine göre sıralı ve benzersiz olmalıdır.");
@@ -212,6 +225,7 @@ function validateReadySummary(value: ProjectEdgeBandingRollCostSummary): Normali
       !Array.isArray(rawCost.lines) || rawCost.lines.length !== requiredLineCount) {
     throw new Error("Rulo maliyet satırları, adet veya para birimiyle uyuşmuyor.");
   }
+  const denseCostLines = denseDataArray(rawCost.lines, "Rulo maliyet satırları");
   if (!isRecord(rawCost.categoryTotalsMinor)) throw new Error("Rulo maliyet kategori toplamları geçerli olmalıdır.");
   requireExactKeys(rawCost.categoryTotalsMinor, new Set<string>(PROJECT_COST_CATEGORIES), "Rulo maliyet kategori toplamları");
   const declaredTotals: Record<string, number> = {};
@@ -223,7 +237,7 @@ function validateReadySummary(value: ProjectEdgeBandingRollCostSummary): Normali
   const declaredLineTotals: number[] = [];
   for (let index = 0; index < requiredLineCount; index += 1) {
     const lineSource = lineSources[index];
-    const rawLine = rawCost.lines[index];
+    const rawLine = denseCostLines[index];
     const label = "Rulo maliyetinin " + (index + 1) + ". satırı";
     if (!isRecord(rawLine)) throw new Error(label + " geçerli bir nesne olmalıdır.");
     requireExactKeys(rawLine, costLineKeys, label);

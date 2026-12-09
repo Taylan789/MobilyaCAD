@@ -6367,3 +6367,10 @@ Physical CNC/machine/workshop acceptance remains an operator/manufacturer valida
 - **Uyumluluk:** Geçerli dense girdilerin mm/m uzunluk toplamları, 1.000 grup ve 10.000 kimlik sınırları, adet uzlaşısı, Part/furnitureIds provenance sıra kontrolleri ve JSON v1 round-trip davranışı değişmedi.
 - **Kabul/test:** DOM-357 regresyonu sparse/accessor grup, Part kimliği ve mobilya kimliği listelerinde + sıfır getter çalışması ve dense geçerli round-trip eşitliği; yerel shared-domain 1080/1080 ve strict shared-domain TypeScript başarılı. Exact-SHA CI/QA/Pages bekleniyor.
 - **Sonraki adım:** DOM-358 komşu üretim sınır denetimi; DOM-335 legacy korpus olmadan kap uydurmadan bloklu kalır.
+
+## DOM-359 — kenar bandı rulo maliyet CSV'sinde sparse/accessor kaynak ve maliyet satırı listeleri
+
+- **Teslimat:** `serializeProjectEdgeBandingRollCostCsv`/`validateReadySummary`/`validateSortedIds`, `lineSources`, `costSummary.lines` ve kaynak `partIds`/`furnitureIds` listelerini own data descriptor ile dense listeye çevirmeden `.map`/indeks/`.entries()` ile okumuyor; sparse veya accessor öğe atomik bloklanmış sonuç veriyor, getter çalıştırılmıyor, ham TypeError sızdırılmıyor. Önceden accessor öğeler getter çalıştırıp ready CSV döndürüyor, sparse kaynak listesi ham TypeError veriyordu.
+- **Uyumluluk:** Geçerli dense girdilerin mm rulo/satın alma uzunlukları, rulo adetleri, para birimi ve satır toplamları, Part/furnitureIds provenance sıra kontrolleri ve CSV v1 round-trip davranışı değişmedi.
+- **Kabul/test:** DOM-359 regresyonu sparse/accessor kaynak, maliyet satırı ve Part kimliği listelerinde + sıfır getter çalışması ve dense geçerli round-trip eşitliği; yerel shared-domain 1081/1081 ve strict shared-domain TypeScript başarılı. Exact-SHA CI/QA/Pages bekleniyor.
+- **Sonraki adım:** DOM-360 komşu üretim sınır denetimi; DOM-335 legacy korpus olmadan kap uydurmadan bloklu kalır.
