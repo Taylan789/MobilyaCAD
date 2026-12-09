@@ -181,11 +181,13 @@ test("project descriptor and ownKeys reflection trap failures return blocked ins
   });
   const read = readProjectEdgeBandingRollPricingFromProjectFile(descriptorTrapProject);
   assert.equal(read.status, "blocked");
-  assert.match(read.diagnostics.join(" "), /descriptor trap failed/);
+  assert.deepEqual(read.diagnostics, ["MobilyaCAD proje zarfı güvenli biçimde okunamadı."]);
+  assert.equal(JSON.stringify(read).includes("descriptor trap failed"), false);
   const descriptorWrite = setProjectEdgeBandingRollPricingInProjectFile(descriptorTrapProject, pricing());
   assert.equal(descriptorWrite.status, "blocked");
   assert.equal(descriptorWrite.project, null);
-  assert.match(descriptorWrite.diagnostics.join(" "), /descriptor trap failed/);
+  assert.deepEqual(descriptorWrite.diagnostics, ["MobilyaCAD proje zarfı güvenli biçimde okunamadı."]);
+  assert.equal(JSON.stringify(descriptorWrite).includes("descriptor trap failed"), false);
 
   const ownKeysTrapProject = new Proxy(project(), {
     ownKeys() { throw new Error("project ownKeys trap failed"); }
@@ -193,7 +195,8 @@ test("project descriptor and ownKeys reflection trap failures return blocked ins
   const ownKeysWrite = setProjectEdgeBandingRollPricingInProjectFile(ownKeysTrapProject, pricing());
   assert.equal(ownKeysWrite.status, "blocked");
   assert.equal(ownKeysWrite.project, null);
-  assert.match(ownKeysWrite.diagnostics.join(" "), /ownKeys trap failed/);
+  assert.deepEqual(ownKeysWrite.diagnostics, ["MobilyaCAD proje zarfı güvenli biçimde okunamadı."]);
+  assert.equal(JSON.stringify(ownKeysWrite).includes("ownKeys trap failed"), false);
 });
 
 test("v2 writes deep-clone and freeze unrelated project metadata", () => {
@@ -247,4 +250,58 @@ test("v2 write clone enforces the shared 16 MiB and 64-level envelope bounds", (
   );
   assert.equal(tooLarge.status, "blocked");
   assert.match(tooLarge.diagnostics.join(" "), /16 MiB UTF-8/);
+});
+
+test("DOM-387 opaque Proxy reflection failures never leak trap messages in roll-pricing project file read/write", () => {
+  const secret = "secret-proxy-token-dom387";
+  const throwingProject = new Proxy(project(), {
+    getOwnPropertyDescriptor(target, key) {
+      if (key === "format") throw new Error(secret);
+      return Reflect.getOwnPropertyDescriptor(target, key);
+    }
+  });
+  const rootRead = readProjectEdgeBandingRollPricingFromProjectFile(throwingProject);
+  assert.equal(rootRead.status, "blocked");
+  assert.equal(rootRead.pricing, null);
+  assert.deepEqual(rootRead.diagnostics, ["MobilyaCAD proje zarfı güvenli biçimde okunamadı."]);
+  assert.equal(JSON.stringify(rootRead).includes(secret), false);
+  const rootWrite = setProjectEdgeBandingRollPricingInProjectFile(throwingProject, pricing());
+  assert.equal(rootWrite.status, "blocked");
+  assert.equal(rootWrite.project, null);
+  assert.equal(rootWrite.pricing, null);
+  assert.deepEqual(rootWrite.diagnostics, ["MobilyaCAD proje zarfı güvenli biçimde okunamadı."]);
+  assert.equal(JSON.stringify(rootWrite).includes(secret), false);
+
+  const throwingPricing = new Proxy(pricing(), {
+    getOwnPropertyDescriptor(target, key) {
+      if (key === "schemaVersion") throw new Error(secret);
+      return Reflect.getOwnPropertyDescriptor(target, key);
+    }
+  });
+  const pricingWrite = setProjectEdgeBandingRollPricingInProjectFile(project(), throwingPricing);
+  assert.equal(pricingWrite.status, "blocked");
+  assert.equal(pricingWrite.project, null);
+  assert.equal(pricingWrite.pricing, null);
+  assert.deepEqual(pricingWrite.diagnostics, ["Kenar bandı rulo girdileri güvenli biçimde güncellenemedi."]);
+  assert.equal(JSON.stringify(pricingWrite).includes(secret), false);
+
+  const savedProject = project({ edgeBandingRollPricing: pricing() });
+  const throwingSaved = new Proxy(savedProject, {
+    getOwnPropertyDescriptor(target, key) {
+      if (key === "edgeBandingRollPricing") throw new Error(secret);
+      return Reflect.getOwnPropertyDescriptor(target, key);
+    }
+  });
+  const savedRead = readProjectEdgeBandingRollPricingFromProjectFile(throwingSaved);
+  assert.equal(savedRead.status, "blocked");
+  assert.equal(savedRead.pricing, null);
+  assert.deepEqual(savedRead.diagnostics, ["Kenar bandı rulo girdileri güvenli biçimde okunamadı."]);
+  assert.equal(JSON.stringify(savedRead).includes(secret), false);
+
+  const denseInput = pricing();
+  const denseWrite = setProjectEdgeBandingRollPricingInProjectFile(project(), denseInput);
+  assert.equal(denseWrite.status, "ready", denseWrite.diagnostics.join("; "));
+  assert.deepEqual(denseWrite.pricing.rollSpecs.map((spec) => [spec.edgeBandingId, spec.rollLengthMm, spec.wasteAllowanceMm]), [["pvc-a", 100000, 0], ["pvc-b", 50000, 25]]);
+  assert.deepEqual(denseWrite.pricing.rollPriceTable.map((price) => [price.edgeBandingId, price.unit, price.unitPriceMinor, price.currencyCode]), [["pvc-a", "rulo", 0, "TRY"], ["pvc-b", "rulo", 12000, "TRY"]]);
+  assert.deepEqual(denseInput, pricing());
 });

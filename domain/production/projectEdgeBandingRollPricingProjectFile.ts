@@ -1,3 +1,4 @@
+import { createSafeValidationError, safeThrownMessage } from "./safeThrownMessage.ts";
 import type { ProjectEdgeBandingRollPlanSpec } from "./projectEdgeBandingRollPlan.ts";
 import type { ProjectEdgeBandingRollPriceInput } from "./projectEdgeBandingRollCostSummary.ts";
 
@@ -38,7 +39,7 @@ interface JsonResourceBudget { bytes: number; }
 
 function addJsonBytes(budget: JsonResourceBudget, bytes: number): void {
   if (bytes > maxProjectEnvelopeBytes - budget.bytes) {
-    throw new Error("Proje JSON v2 zarfı 16 MiB UTF-8 boyut sınırını aşamaz.");
+    throw createSafeValidationError("Proje JSON v2 zarfı 16 MiB UTF-8 boyut sınırını aşamaz.");
   }
   budget.bytes += bytes;
 }
@@ -98,17 +99,17 @@ function cloneAndFreezeJsonValue(
     return value;
   }
   if (typeof value === "number") {
-    if (!Number.isFinite(value)) throw new Error("Proje zarfı JSON uyumlu olmayan sayısal değer içeriyor.");
+    if (!Number.isFinite(value)) throw createSafeValidationError("Proje zarfı JSON uyumlu olmayan sayısal değer içeriyor.");
     const serialized = JSON.stringify(value);
-    if (typeof serialized !== "string") throw new Error("Proje zarfı JSON uyumlu olmayan sayısal değer içeriyor.");
+    if (typeof serialized !== "string") throw createSafeValidationError("Proje zarfı JSON uyumlu olmayan sayısal değer içeriyor.");
     addJsonBytes(budget, serialized.length);
     return value;
   }
-  if (typeof value !== "object") throw new Error("Proje zarfı JSON uyumlu olmayan değer içeriyor.");
+  if (typeof value !== "object") throw createSafeValidationError("Proje zarfı JSON uyumlu olmayan değer içeriyor.");
   if (depth > maxProjectEnvelopeDepth) {
-    throw new Error("Proje JSON v2 zarfı en fazla 64 iç içe nesne/dizi seviyesi içerebilir.");
+    throw createSafeValidationError("Proje JSON v2 zarfı en fazla 64 iç içe nesne/dizi seviyesi içerebilir.");
   }
-  if (ancestors.has(value)) throw new Error("Proje zarfı döngüsel veri içeriyor.");
+  if (ancestors.has(value)) throw createSafeValidationError("Proje zarfı döngüsel veri içeriyor.");
   ancestors.add(value);
 
   let cloned: unknown;
@@ -116,7 +117,7 @@ function cloneAndFreezeJsonValue(
     const lengthDescriptor = Object.getOwnPropertyDescriptor(value, "length");
     const length = lengthDescriptor && "value" in lengthDescriptor ? lengthDescriptor.value : undefined;
     if (typeof length !== "number" || !Number.isSafeInteger(length) || length < 0) {
-      throw new Error("Proje zarfı JSON dışı dizi alanı içeriyor.");
+      throw createSafeValidationError("Proje zarfı JSON dışı dizi alanı içeriyor.");
     }
     const keys = Object.keys(value);
     const ownNames = Object.getOwnPropertyNames(value);
@@ -125,7 +126,7 @@ function cloneAndFreezeJsonValue(
       keys.length !== length ||
       ownNames.length !== length + 1
     ) {
-      throw new Error("Proje zarfı JSON dışı dizi alanı içeriyor.");
+      throw createSafeValidationError("Proje zarfı JSON dışı dizi alanı içeriyor.");
     }
     addJsonBytes(budget, 1);
     const copy: unknown[] = [];
@@ -133,7 +134,7 @@ function cloneAndFreezeJsonValue(
       if (index > 0) addJsonBytes(budget, 1);
       const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
       if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
-        throw new Error("Proje zarfı JSON dışı dizi alanı içeriyor.");
+        throw createSafeValidationError("Proje zarfı JSON dışı dizi alanı içeriyor.");
       }
       copy.push(cloneAndFreezeJsonValue(descriptor.value, ancestors, budget, depth + 1));
     }
@@ -142,12 +143,12 @@ function cloneAndFreezeJsonValue(
   } else {
     const prototype = Object.getPrototypeOf(value);
     if (prototype !== Object.prototype && prototype !== null) {
-      throw new Error("Proje zarfı düz JSON nesnesi içermelidir.");
+      throw createSafeValidationError("Proje zarfı düz JSON nesnesi içermelidir.");
     }
     const keys = Object.keys(value);
     const ownNames = Object.getOwnPropertyNames(value);
     if (ownNames.length !== keys.length || Object.getOwnPropertySymbols(value).length !== 0) {
-      throw new Error("Proje zarfı JSON dışı nesne alanı içeriyor.");
+      throw createSafeValidationError("Proje zarfı JSON dışı nesne alanı içeriyor.");
     }
     addJsonBytes(budget, 1);
     const copy: Record<string, unknown> = {};
@@ -158,7 +159,7 @@ function cloneAndFreezeJsonValue(
       addJsonBytes(budget, 1);
       const descriptor = Object.getOwnPropertyDescriptor(value, key);
       if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
-        throw new Error("Proje zarfı JSON dışı nesne alanı içeriyor.");
+        throw createSafeValidationError("Proje zarfı JSON dışı nesne alanı içeriyor.");
       }
       const child = cloneAndFreezeJsonValue(descriptor.value, ancestors, budget, depth + 1);
       Object.defineProperty(copy, key, {
@@ -180,7 +181,7 @@ function readOwnEnumerableDataProperty(value: Record<string, unknown>, key: stri
   const descriptor = Object.getOwnPropertyDescriptor(value, key);
   if (!descriptor) return undefined;
   if (!descriptor.enumerable || !("value" in descriptor)) {
-    throw new Error("Proje JSON alanları own enumerable data property olmalıdır.");
+    throw createSafeValidationError("Proje JSON alanları own enumerable data property olmalıdır.");
   }
   return descriptor.value;
 }
@@ -189,18 +190,18 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 function requireText(value: unknown, label: string, max: number): string {
-  if (typeof value !== "string" || value.trim() === "" || value.trim() !== value || value.length > max) throw new Error(label + " boş olmayan, kenar boşluğu içermeyen ve en fazla " + max + " karakterlik metin olmalıdır.");
+  if (typeof value !== "string" || value.trim() === "" || value.trim() !== value || value.length > max) throw createSafeValidationError(label + " boş olmayan, kenar boşluğu içermeyen ve en fazla " + max + " karakterlik metin olmalıdır.");
   return value;
 }
 function requireId(value: unknown, label: string): string {
   const id = requireText(value, label, 64);
-  if (!idPattern.test(id)) throw new Error(label + " geçersiz.");
+  if (!idPattern.test(id)) throw createSafeValidationError(label + " geçersiz.");
   return id;
 }
 function mmTenths(value: unknown, label: string, allowZero: boolean): number {
-  if (typeof value !== "number" || !Number.isFinite(value) || value < (allowZero ? 0 : 0.1) || value > maxMm) throw new Error(label + " geçerli, " + (allowZero ? "negatif olmayan" : "en az 0.1") + " ve en fazla " + maxMm + " mm olmalıdır.");
+  if (typeof value !== "number" || !Number.isFinite(value) || value < (allowZero ? 0 : 0.1) || value > maxMm) throw createSafeValidationError(label + " geçerli, " + (allowZero ? "negatif olmayan" : "en az 0.1") + " ve en fazla " + maxMm + " mm olmalıdır.");
   const tenths = Math.round(value * 10);
-  if (!Number.isSafeInteger(tenths) || Math.abs(tenths / 10 - value) > 1e-8) throw new Error(label + " en fazla 0.1 mm hassasiyetinde olmalıdır.");
+  if (!Number.isSafeInteger(tenths) || Math.abs(tenths / 10 - value) > 1e-8) throw createSafeValidationError(label + " en fazla 0.1 mm hassasiyetinde olmalıdır.");
   return tenths;
 }
 function mm(tenths: number): number { return tenths / 10; }
@@ -253,27 +254,27 @@ function inspect(value: unknown, cloneEnvelope = false): Envelope {
     }
     return { status: "ready", project: clonedProject, projectId, diagnostics: [] };
   } catch (error) {
-    return blockedEnvelope(error instanceof Error ? error.message : String(error));
+    return blockedEnvelope(safeThrownMessage(error, "MobilyaCAD proje zarfı güvenli biçimde okunamadı."));
   }
 }
 
 function validatePricing(value: unknown): ProjectEdgeBandingRollPricingInput {
   const safeValue = cloneAndFreezeJsonValue(value, new WeakSet<object>(), { bytes: 0 });
-  if (!isRecord(safeValue)) throw new Error("Kenar bandı rulo fiyatlama uzantısı geçerli bir nesne olmalıdır.");
-  for (const key of Object.keys(safeValue)) if (!envelopeKeys.has(key)) throw new Error("Rulo fiyatlama uzantısı desteklenmeyen alan içeriyor: " + key + ".");
-  if (readOwnEnumerableDataProperty(safeValue, "schemaVersion") !== 1) throw new Error("Kenar bandı rulo fiyatlama uzantısı yalnızca schemaVersion 1 destekler.");
+  if (!isRecord(safeValue)) throw createSafeValidationError("Kenar bandı rulo fiyatlama uzantısı geçerli bir nesne olmalıdır.");
+  for (const key of Object.keys(safeValue)) if (!envelopeKeys.has(key)) throw createSafeValidationError("Rulo fiyatlama uzantısı desteklenmeyen alan içeriyor: " + key + ".");
+  if (readOwnEnumerableDataProperty(safeValue, "schemaVersion") !== 1) throw createSafeValidationError("Kenar bandı rulo fiyatlama uzantısı yalnızca schemaVersion 1 destekler.");
   const rollSpecsValue = readOwnEnumerableDataProperty(safeValue, "rollSpecs");
   const rollPriceTableValue = readOwnEnumerableDataProperty(safeValue, "rollPriceTable");
-  if (!Array.isArray(rollSpecsValue) || rollSpecsValue.length > maxEntries) throw new Error("Rulo ölçü tanımları liste olmalı ve 1.000 satırı aşmamalıdır.");
-  if (!Array.isArray(rollPriceTableValue) || rollPriceTableValue.length > maxEntries) throw new Error("Rulo fiyat tablosu liste olmalı ve 1.000 satırı aşmamalıdır.");
+  if (!Array.isArray(rollSpecsValue) || rollSpecsValue.length > maxEntries) throw createSafeValidationError("Rulo ölçü tanımları liste olmalı ve 1.000 satırı aşmamalıdır.");
+  if (!Array.isArray(rollPriceTableValue) || rollPriceTableValue.length > maxEntries) throw createSafeValidationError("Rulo fiyat tablosu liste olmalı ve 1.000 satırı aşmamalıdır.");
   const specs: ProjectEdgeBandingRollPlanSpec[] = [];
   const specIds = new Set<string>();
   for (const [i, raw] of rollSpecsValue.entries()) {
     const label = "Rulo ölçü tanımının " + (i + 1) + ". satırı";
-    if (!isRecord(raw)) throw new Error(label + " nesne olmalıdır.");
-    for (const key of Object.keys(raw)) if (!specKeys.has(key)) throw new Error(label + " desteklenmeyen alan içeriyor: " + key + ".");
+    if (!isRecord(raw)) throw createSafeValidationError(label + " nesne olmalıdır.");
+    for (const key of Object.keys(raw)) if (!specKeys.has(key)) throw createSafeValidationError(label + " desteklenmeyen alan içeriyor: " + key + ".");
     const edgeBandingId = requireId(readOwnEnumerableDataProperty(raw, "edgeBandingId"), label + " katalog kimliği");
-    if (specIds.has(edgeBandingId)) throw new Error("Yinelenen rulo ölçü tanımı: " + edgeBandingId + ".");
+    if (specIds.has(edgeBandingId)) throw createSafeValidationError("Yinelenen rulo ölçü tanımı: " + edgeBandingId + ".");
     specIds.add(edgeBandingId);
     const rollLengthMm = mm(mmTenths(readOwnEnumerableDataProperty(raw, "rollLengthMm"), label + " rulo uzunluğu", false));
     const wasteValue = readOwnEnumerableDataProperty(raw, "wasteAllowanceMm");
@@ -286,16 +287,16 @@ function validatePricing(value: unknown): ProjectEdgeBandingRollPricingInput {
   const priceIds = new Set<string>();
   for (const [i, raw] of rollPriceTableValue.entries()) {
     const label = "Rulo fiyatının " + (i + 1) + ". satırı";
-    if (!isRecord(raw)) throw new Error(label + " nesne olmalıdır.");
-    for (const key of Object.keys(raw)) if (!priceKeys.has(key)) throw new Error(label + " desteklenmeyen alan içeriyor: " + key + ".");
+    if (!isRecord(raw)) throw createSafeValidationError(label + " nesne olmalıdır.");
+    for (const key of Object.keys(raw)) if (!priceKeys.has(key)) throw createSafeValidationError(label + " desteklenmeyen alan içeriyor: " + key + ".");
     const edgeBandingId = requireId(readOwnEnumerableDataProperty(raw, "edgeBandingId"), label + " katalog kimliği");
-    if (priceIds.has(edgeBandingId)) throw new Error("Yinelenen rulo fiyatı: " + edgeBandingId + ".");
+    if (priceIds.has(edgeBandingId)) throw createSafeValidationError("Yinelenen rulo fiyatı: " + edgeBandingId + ".");
     priceIds.add(edgeBandingId);
-    if (readOwnEnumerableDataProperty(raw, "unit") !== "rulo") throw new Error(label + " birimi rulo olmalıdır.");
+    if (readOwnEnumerableDataProperty(raw, "unit") !== "rulo") throw createSafeValidationError(label + " birimi rulo olmalıdır.");
     const unitPriceMinor = readOwnEnumerableDataProperty(raw, "unitPriceMinor");
-    if (typeof unitPriceMinor !== "number" || !Number.isSafeInteger(unitPriceMinor) || unitPriceMinor < 0) throw new Error(label + " fiyatı negatif olmayan güvenli bir tam sayı olmalıdır.");
+    if (typeof unitPriceMinor !== "number" || !Number.isSafeInteger(unitPriceMinor) || unitPriceMinor < 0) throw createSafeValidationError(label + " fiyatı negatif olmayan güvenli bir tam sayı olmalıdır.");
     const currencyCode = readOwnEnumerableDataProperty(raw, "currencyCode");
-    if (typeof currencyCode !== "string" || !currencyPattern.test(currencyCode)) throw new Error(label + " para birimi üç büyük harfli ISO kodu olmalıdır.");
+    if (typeof currencyCode !== "string" || !currencyPattern.test(currencyCode)) throw createSafeValidationError(label + " para birimi üç büyük harfli ISO kodu olmalıdır.");
     const sourceValue = readOwnEnumerableDataProperty(raw, "sourceReference");
     const sourceReference = sourceValue === undefined ? undefined : requireText(sourceValue, label + " kaynak referansı", 256);
     prices.push({ edgeBandingId, unit: "rulo", unitPriceMinor, currencyCode, ...(sourceReference === undefined ? {} : { sourceReference }) });
@@ -314,12 +315,12 @@ function readPricingFromEnvelope(envelope: Envelope): ProjectEdgeBandingRollPric
       const pricing = deepFreeze({ schemaVersion: 1 as const, rollSpecs: [] as ProjectEdgeBandingRollPlanSpec[], rollPriceTable: [] as ProjectEdgeBandingRollPriceInput[] });
       return Object.freeze({ status: "empty", projectId: envelope.projectId, pricing, diagnostics: Object.freeze([]) });
     }
-    if (!descriptor.enumerable || !("value" in descriptor)) throw new Error("Proje JSON v2 rulo uzantısı own enumerable data property olmalıdır.");
+    if (!descriptor.enumerable || !("value" in descriptor)) throw createSafeValidationError("Proje JSON v2 rulo uzantısı own enumerable data property olmalıdır.");
     const pricing = deepFreeze(validatePricing(descriptor.value));
     const status = pricing.rollSpecs.length === 0 && pricing.rollPriceTable.length === 0 ? "empty" as const : "ready" as const;
     return Object.freeze({ status, projectId: envelope.projectId, pricing, diagnostics: Object.freeze([]) });
   } catch (error) {
-    return blockedRead(error instanceof Error ? error.message : String(error));
+    return blockedRead(safeThrownMessage(error, "Kenar bandı rulo girdileri güvenli biçimde okunamadı."));
   }
 }
 
@@ -337,7 +338,7 @@ export function setProjectEdgeBandingRollPricingInProjectFile(projectValue: unkn
   if (current.status === "blocked") return blockedWrite(current.diagnostics[0] ?? "Mevcut rulo girdileri doğrulanamadı.");
   let pricing: DeepReadonly<ProjectEdgeBandingRollPricingInput>;
   try { pricing = deepFreeze(validatePricing(pricingValue)); }
-  catch (error) { return blockedWrite(error instanceof Error ? error.message : String(error)); }
+  catch (error) { return blockedWrite(safeThrownMessage(error, "Kenar bandı rulo girdileri güvenli biçimde güncellenemedi.")); }
   const nextProject: Record<string, unknown> = { ...envelope.project };
   if (pricing.rollSpecs.length === 0 && pricing.rollPriceTable.length === 0) delete nextProject[PROJECT_EDGE_BANDING_ROLL_PRICING_FIELD];
   else Object.defineProperty(nextProject, PROJECT_EDGE_BANDING_ROLL_PRICING_FIELD, { value: pricing, enumerable: true, configurable: true, writable: true });
