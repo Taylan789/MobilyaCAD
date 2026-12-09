@@ -19,6 +19,7 @@ import "./MaterialCatalogManagerContainerLayout.css";
 import "./MaterialCatalogUsageTrace.css";
 import "./MaterialCatalogEditingContext.css";
 import "./MaterialCatalogManagerInventoryDensity.css";
+import "./MaterialCatalogManagerRegisterMetrics.css";
 
 interface MaterialCatalogManagerProps {
   materials: MaterialCatalogEntry[];
