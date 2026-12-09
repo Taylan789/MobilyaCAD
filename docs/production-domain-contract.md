@@ -2986,3 +2986,12 @@ Kaynak: domain/production/panelCutoutGeometry.ts (`calculatePanelCutoutGeometry`
 - Açıklık kimliği/konum/boyut normalizasyonu, çakışma-temas reddi, net alan/hacim/çevre ve kenar bantlama toplamları dense kopya üzerinden hesaplanır.
 - Dense-list doğrulama hatası paylaşılan `createSafeValidationError` factory ile üretilir.
 - Geçerli dense girdilerin mm ölçüleri, 0.1 mm normalizasyonu ve geometri uzlaşısı değişmez. Bu koruma doğrudan domain API çağrılarındaki bozuk in-memory nesneleri hedefler; CNC/makine standardı veya fiziksel atölye onayı sağlamaz.
+
+## DOM-349 — özel panel kataloğunda dense-array doğrulaması
+
+Kaynak: domain/production/panelConstruction.ts (`validatePanelConstructionRequest`/`calculatePanelConstruction`).
+
+- `materials` listesi ve her katalog kaydı için `thicknessesMm` listesi, normalizasyon öncesinde her indeks için own data descriptor ister. Sparse (delikli) veya getter/accessor taşıyan listeler ilgili liste etiketiyle (`Özel panel malzeme kataloğu …` / `<id> panel kalınlıkları …`) güvenli doğrulama hatası verir; getter çalıştırılmaz ve delikli ready sonuç döndürülmez.
+- Katalog kimliği/adı, kalınlık 0.1 mm normalizasyonu ve Part malzeme/kalınlık/adet çözümü dense kopya üzerinden hesaplanır.
+- Dense-list doğrulama hatası paylaşılan `createSafeValidationError` factory ile üretilir.
+- Geçerli dense girdilerin mm ölçüleri, adet ve katalog uzlaşısı değişmez. Bu koruma doğrudan domain API çağrılarındaki bozuk in-memory nesneleri hedefler; CNC/makine standardı veya fiziksel atölye onayı sağlamaz.

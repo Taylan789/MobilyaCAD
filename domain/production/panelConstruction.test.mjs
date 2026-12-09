@@ -142,6 +142,66 @@ test("aile, damar, kenar bayrakları ve bilinmeyen alanlar açıkça doğrulanı
   );
 });
 
+test("DOM-349 özel panel malzeme kataloğu ve kalınlık listelerindeki sparse/accessor öğeleri getter çalıştırmadan reddeder", () => {
+  const sparseMaterials = [];
+  sparseMaterials.length = 2;
+  sparseMaterials[1] = materials[0];
+  assert.throws(
+    () => validatePanelConstructionRequest(createRequest({ materials: sparseMaterials })),
+    /Özel panel malzeme kataloğu boş veya erişimci içeren öğe taşıyamaz/
+  );
+
+  let getterRuns = 0;
+  const accessorMaterials = [];
+  Object.defineProperty(accessorMaterials, "0", {
+    enumerable: true,
+    get() {
+      getterRuns += 1;
+      return materials[0];
+    }
+  });
+  accessorMaterials.length = 1;
+  assert.throws(
+    () => validatePanelConstructionRequest(createRequest({ materials: accessorMaterials })),
+    /Özel panel malzeme kataloğu boş veya erişimci içeren öğe taşıyamaz/
+  );
+  assert.equal(getterRuns, 0);
+
+  const sparseThicknesses = [];
+  sparseThicknesses.length = 2;
+  sparseThicknesses[1] = 18;
+  assert.throws(
+    () => validatePanelConstructionRequest(createRequest({
+      materials: [{ ...materials[0], thicknessesMm: sparseThicknesses }]
+    })),
+    /panel kalınlıkları boş veya erişimci içeren öğe taşıyamaz/
+  );
+
+  let thicknessGetterRuns = 0;
+  const accessorThicknesses = [];
+  Object.defineProperty(accessorThicknesses, "0", {
+    enumerable: true,
+    get() {
+      thicknessGetterRuns += 1;
+      return 18;
+    }
+  });
+  accessorThicknesses.length = 1;
+  assert.throws(
+    () => validatePanelConstructionRequest(createRequest({
+      materials: [{ ...materials[0], thicknessesMm: accessorThicknesses }]
+    })),
+    /panel kalınlıkları boş veya erişimci içeren öğe taşıyamaz/
+  );
+  assert.equal(thicknessGetterRuns, 0);
+
+  // Dense valid catalogue still resolves mm thickness and quantity unchanged.
+  const result = calculatePanelConstruction(createRequest());
+  assert.equal(result.parts[0].materialId, "mdf-18");
+  assert.equal(result.parts[0].thickness, 18);
+  assert.equal(result.parts[0].quantity, 2);
+});
+
 test("doğrulama ve hesaplama kaynak isteği değiştirmez", () => {
   const request = createRequest();
   const before = JSON.stringify(request);
