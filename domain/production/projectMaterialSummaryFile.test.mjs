@@ -200,3 +200,64 @@ test("DOM-302 allows repeated field names in separate material-group objects", (
   assert.deepEqual(parsed.materials.map((group) => group.material), ["MDF Lam", "Oak"]);
   assert.deepEqual(parsed.materials.map((group) => group.materialId), ["mdf-18", "oak-18"]);
 });
+
+test("DOM-356 material summary JSON serializer rejects sparse/accessor summary and part-id arrays without executing getters", () => {
+  const valid = createSummary()[0];
+
+  const sparseSummaries = [];
+  sparseSummaries.length = 2;
+  sparseSummaries[1] = valid;
+  const sparseResult = serializeProjectMaterialConsumptionSummaryFile(sparseSummaries);
+  assert.equal(sparseResult.status, "blocked");
+  assert.equal(sparseResult.json, null);
+  assert.match(sparseResult.diagnostics.join("; "), /Malzeme özeti boş veya erişimci içeren öğe taşıyamaz/);
+  assert.doesNotMatch(sparseResult.diagnostics.join("; "), /Cannot read properties/);
+
+  let summaryGetterRuns = 0;
+  const accessorSummaries = [];
+  Object.defineProperty(accessorSummaries, "0", {
+    enumerable: true,
+    get() {
+      summaryGetterRuns += 1;
+      return valid;
+    }
+  });
+  accessorSummaries.length = 1;
+  const accessorResult = serializeProjectMaterialConsumptionSummaryFile(accessorSummaries);
+  assert.equal(accessorResult.status, "blocked");
+  assert.equal(accessorResult.json, null);
+  assert.equal(summaryGetterRuns, 0);
+
+  const sparsePartIds = [];
+  sparsePartIds.length = 3;
+  sparsePartIds[1] = "part-a";
+  sparsePartIds[2] = "part-b";
+  const sparsePartIdsResult = serializeProjectMaterialConsumptionSummaryFile([{ ...valid, partIds: sparsePartIds }]);
+  assert.equal(sparsePartIdsResult.status, "blocked");
+  assert.equal(sparsePartIdsResult.json, null);
+  assert.match(sparsePartIdsResult.diagnostics.join("; "), /Part kimlikleri boş veya erişimci içeren öğe taşıyamaz/);
+
+  let partIdGetterRuns = 0;
+  const accessorPartIds = ["part-b"];
+  Object.defineProperty(accessorPartIds, "0", {
+    enumerable: true,
+    get() {
+      partIdGetterRuns += 1;
+      return "part-a";
+    }
+  });
+  const accessorPartIdsResult = serializeProjectMaterialConsumptionSummaryFile([{ ...valid, partIds: accessorPartIds }]);
+  assert.equal(accessorPartIdsResult.status, "blocked");
+  assert.equal(accessorPartIdsResult.json, null);
+  assert.equal(partIdGetterRuns, 0);
+
+  // Dense valid input still round-trips with mm/m2/m3 units, quantities and Part provenance unchanged.
+  const serialized = serializeProjectMaterialConsumptionSummaryFile([valid]);
+  assert.equal(serialized.status, "ready");
+  const parsed = parseProjectMaterialConsumptionSummaryFile(serialized.json);
+  assert.equal(parsed.status, "ready");
+  assert.deepEqual(parsed.materials[0].partIds, ["part-a", "part-b"]);
+  assert.equal(parsed.materials[0].totalQuantity, 3);
+  assert.equal(parsed.materials[0].panelAreaM2, 0.46);
+  assert.equal(parsed.materials[0].volumeM3, 0.00828);
+});

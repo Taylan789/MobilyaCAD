@@ -3039,3 +3039,11 @@ Kaynak: domain/production/projectMaterialSummaryCsv.ts (`serializeProjectMateria
 - Üst düzey malzeme özeti listesi ve grup `furnitureIds` listesi, `.map`/`.entries()` ile okunmadan önce her indeks için own data descriptor ister. Sparse (delikli) veya getter/accessor taşıyan listeler ilgili liste etiketiyle (`Malzeme özeti …` / `<grup etiketi> mobilya kimlikleri …`) bloklanmış atomik sonuç verir; getter çalıştırılmaz, delikli ready CSV döndürülmez ve ham TypeError sızdırılmaz.
 - Malzeme grubu sayısı mevcut 1.000 sınırıyla, Part/furnitureIds kimlik sıra ve benzersizlik kontrolleri dense kopya üzerinden korunur; mm/m²/m³ birimleri, adet uzlaşısı ve CSV v1 biçimi değişmez.
 - Geçerli dense girdilerin birimleri, adetleri, provenance uzlaşısı ve round-trip davranışı değişmez. Bu koruma doğrudan domain API çağrılarındaki bozuk in-memory nesneleri hedefler; CNC/makine standardı veya fiziksel atölye onayı sağlamaz.
+
+## DOM-356 — malzeme tüketim özeti JSON özet ve Part kimlik listelerinde dense-array doğrulaması
+
+Kaynak: domain/production/projectMaterialSummaryFile.ts (`serializeProjectMaterialConsumptionSummaryFile`/`validateMaterialSummaries`/`validateMaterialSummary`/`stripFurnitureIds`).
+
+- Üst düzey malzeme özeti listesi ve grup `partIds` listesi, `.map`/`.entries()` ile okunmadan önce her indeks için own data descriptor ister. Sparse (delikli) veya getter/accessor taşıyan listeler ilgili liste etiketiyle (`Malzeme özeti …` / `<grup etiketi> Part kimlikleri …`) bloklanmış atomik sonuç verir; getter çalıştırılmaz, delikli ready JSON döndürülmez ve ham TypeError sızdırılmaz.
+- Malzeme grubu sayısı mevcut 1.000 sınırıyla, Part kimlik sıra ve benzersizlik kontrolleri dense kopya üzerinden korunur; mm/m²/m³ birimleri, adet uzlaşısı ve JSON v1 biçimi değişmez. Sınırı aşan üst liste, öğeleri okunmadan reddedilir.
+- Geçerli dense girdilerin birimleri, adetleri, provenance uzlaşısı ve round-trip davranışı değişmez. Bu koruma doğrudan domain API çağrılarındaki bozuk in-memory nesneleri hedefler; CNC/makine standardı veya fiziksel atölye onayı sağlamaz.

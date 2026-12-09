@@ -6353,3 +6353,10 @@ Physical CNC/machine/workshop acceptance remains an operator/manufacturer valida
 - **Uyumluluk:** Geçerli dense girdilerin mm/m²/m³ birimleri, 1.000 grup sınırı, adet uzlaşısı, Part/furnitureIds provenance sıra kontrolleri ve CSV v1 round-trip davranışı değişmedi.
 - **Kabul/test:** DOM-355 regresyonu sparse/accessor özet ve furnitureIds listelerinde + sıfır getter çalışması ve dense geçerli round-trip eşitliği; yerel shared-domain 1078/1078 ve strict shared-domain TypeScript başarılı. Exact-SHA CI/QA/Pages bekleniyor.
 - **Sonraki adım:** DOM-356 komşu üretim sınır denetimi; DOM-335 legacy korpus olmadan kap uydurmadan bloklu kalır.
+
+## DOM-356 — malzeme tüketim özeti JSON'ında sparse/accessor özet ve Part kimlik listeleri
+
+- **Teslimat:** `serializeProjectMaterialConsumptionSummaryFile`/`validateMaterialSummaries`/`validateMaterialSummary`/`stripFurnitureIds`, üst düzey malzeme özeti listesini ve grup `partIds` listesini own data descriptor ile dense listeye çevirmeden `.map`/`.entries()` ile okumuyor; sparse veya accessor öğe atomik bloklanmış sonuç veriyor, getter çalıştırılmıyor ve ham TypeError sızdırılmıyor. Önceden sparse üst liste ham `TypeError: Cannot read properties of undefined (reading 'materialId')` sızdırıyor, accessor öğeler getter çalıştırıyordu.
+- **Uyumluluk:** Geçerli dense girdilerin mm/m²/m³ birimleri, 1.000 grup sınırı, adet uzlaşısı, Part kimlik sıra/benzersizlik kontrolleri ve JSON v1 round-trip davranışı değişmedi.
+- **Kabul/test:** DOM-356 regresyonu sparse/accessor özet ve Part kimlik listelerinde + sıfır getter çalışması ve dense geçerli round-trip eşitliği; yerel shared-domain 1079/1079 ve strict shared-domain TypeScript başarılı. Exact-SHA CI/QA/Pages bekleniyor.
+- **Sonraki adım:** DOM-357 komşu üretim sınır denetimi; DOM-335 legacy korpus olmadan kap uydurmadan bloklu kalır.

@@ -46,6 +46,19 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function denseDataArray(value: unknown, label: string): unknown[] {
+  if (!Array.isArray(value)) throw new Error(label + " liste olmalıdır.");
+  const items: unknown[] = [];
+  for (let index = 0; index < value.length; index += 1) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+    if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, "value")) {
+      throw new Error(label + " boş veya erişimci içeren öğe taşıyamaz.");
+    }
+    items.push(descriptor.value);
+  }
+  return items;
+}
+
 function requireExactKeys(value: Record<string, unknown>, allowed: Set<string>, label: string): void {
   for (const key of Object.keys(value)) {
     if (!allowed.has(key)) throw new Error(label + " desteklenmeyen alan içeriyor: " + key + ".");
@@ -110,9 +123,10 @@ function validateMaterialSummary(
   if (!Array.isArray(value.partIds) || value.partIds.length === 0 || value.partIds.length > maxPartIds) {
     throw new Error(label + " Part kimlikleri boş olmayan ve sınır içinde bir liste olmalıdır.");
   }
+  const densePartIds = denseDataArray(value.partIds, label + " Part kimlikleri");
   const partIds: string[] = [];
   const localPartIds = new Set<string>();
-  for (const [partIndex, rawId] of value.partIds.entries()) {
+  for (const [partIndex, rawId] of densePartIds.entries()) {
     const partId = requireText(rawId, label + " Part kimliği " + (partIndex + 1), 128);
     if (localPartIds.has(partId)) throw new Error(label + " yinelenen Part kimliği içeriyor: " + partId + ".");
     if (seenPartIds.has(partId)) throw new Error("Birden fazla malzeme grubunda aynı Part kimliği bulunuyor: " + partId + ".");
@@ -171,7 +185,8 @@ function validateMaterialSummaries(value: unknown): ProjectMaterialConsumptionSu
   }
   const seenPartIds = new Set<string>();
   const groupIdentities = new Set<string>();
-  const summaries = value.map((entry, index) => validateMaterialSummary(entry, index, seenPartIds));
+  const summaries = denseDataArray(value, "Malzeme özeti")
+    .map((entry, index) => validateMaterialSummary(entry, index, seenPartIds));
   if (seenPartIds.size > maxPartIds) throw new Error("Malzeme özetindeki toplam Part kimliği " + maxPartIds + " sınırını aşıyor.");
   for (let index = 0; index < summaries.length; index += 1) {
     const current = summaries[index];
@@ -203,7 +218,9 @@ function blockedParse(message: string): ProjectMaterialConsumptionSummaryFilePar
 
 function stripFurnitureIds(value: unknown): unknown {
   if (!Array.isArray(value)) return value;
-  return value.map((entry) => {
+  // Oversized lists are rejected by validateMaterialSummaries before any element is read.
+  if (value.length > maxMaterialGroups) return value;
+  return denseDataArray(value, "Malzeme özeti").map((entry) => {
     if (!isRecord(entry)) return entry;
     const summary = { ...entry };
     delete summary.furnitureIds;
