@@ -28,6 +28,18 @@ const EDGE_BANDING_CONSUMPTION_JSON_SCAN_MAX_DEPTH = 64;
 type Edge = typeof edges[number];
 
 function isRecord(value: unknown): value is Record<string, unknown> { return typeof value === "object" && value !== null && !Array.isArray(value); }
+function denseDataArray(value: unknown, label: string): unknown[] {
+  if (!Array.isArray(value)) throw new Error(label + " liste olmalıdır.");
+  const items: unknown[] = [];
+  for (let index = 0; index < value.length; index += 1) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+    if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, "value")) {
+      throw new Error(label + " boş veya erişimci içeren öğe taşıyamaz.");
+    }
+    items.push(descriptor.value);
+  }
+  return items;
+}
 function exactKeys(value: Record<string, unknown>, allowed: Set<string>, label: string): void {
   for (const key of Object.keys(value)) if (!allowed.has(key)) throw new Error(label + " desteklenmeyen alan içeriyor: " + key + ".");
 }
@@ -62,8 +74,9 @@ function validateGroup(value: unknown, index: number, partSet: Set<string>, furn
   if (edge !== undefined && (typeof edge !== "string" || !edges.includes(edge as Edge))) throw new Error(label + " yönü geçersiz.");
 
   if (!Array.isArray(value.partIds) || value.partIds.length < 1 || value.partIds.length > maxIds) throw new Error(label + " Part listesi geçersiz.");
+  const densePartIds = denseDataArray(value.partIds, label + " Part kimlikleri");
   const partIds: string[] = [], localParts = new Set<string>();
-  for (const raw of value.partIds) {
+  for (const raw of densePartIds) {
     const partId = textValue(raw, label + " Part kimliği");
     if (localParts.has(partId)) throw new Error(label + " yinelenen Part kimliği içeriyor.");
     if (partIds.length && compareText(partIds[partIds.length - 1], partId) > 0) throw new Error(label + " Part kimlikleri sıralı olmalıdır.");
@@ -71,8 +84,9 @@ function validateGroup(value: unknown, index: number, partSet: Set<string>, furn
     if (partSet.size > maxIds) throw new Error("Toplam Part kimliği 10.000 sınırını aşıyor.");
   }
   if (!Array.isArray(value.furnitureIds) || value.furnitureIds.length < 1 || value.furnitureIds.length > maxIds) throw new Error(label + " mobilya listesi geçersiz.");
+  const denseFurnitureIds = denseDataArray(value.furnitureIds, label + " mobilya kimlikleri");
   const furnitureIds: string[] = [], localFurniture = new Set<string>();
-  for (const raw of value.furnitureIds) {
+  for (const raw of denseFurnitureIds) {
     const furnitureId = textValue(raw, label + " mobilya kimliği");
     if (localFurniture.has(furnitureId)) throw new Error(label + " yinelenen mobilya kimliği içeriyor.");
     if (furnitureIds.length && compareText(furnitureIds[furnitureIds.length - 1], furnitureId) > 0) throw new Error(label + " mobilya kimlikleri sıralı olmalıdır.");
@@ -92,7 +106,7 @@ function validateGroup(value: unknown, index: number, partSet: Set<string>, furn
 function validateGroups(value: unknown): ProjectEdgeBandingConsumptionSummary[] {
   if (!Array.isArray(value) || value.length > maxGroups) throw new Error("Kenar bandı grupları liste olmalı ve 1.000 sınırını aşmamalıdır.");
   const keys = new Set<string>(), partSet = new Set<string>(), furnitureSet = new Set<string>(), groups: ProjectEdgeBandingConsumptionSummary[] = [];
-  for (const [index, raw] of value.entries()) {
+  for (const [index, raw] of denseDataArray(value, "Kenar bandı grupları").entries()) {
     const group = validateGroup(raw, index, partSet, furnitureSet);
     const key = JSON.stringify([group.edgeBandingId, group.unit, group.edge ?? null]);
     if (keys.has(key)) throw new Error("Yinelenen kenar bandı grup kimliği.");

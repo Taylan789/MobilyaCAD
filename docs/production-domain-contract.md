@@ -3047,3 +3047,11 @@ Kaynak: domain/production/projectMaterialSummaryFile.ts (`serializeProjectMateri
 - Üst düzey malzeme özeti listesi ve grup `partIds` listesi, `.map`/`.entries()` ile okunmadan önce her indeks için own data descriptor ister. Sparse (delikli) veya getter/accessor taşıyan listeler ilgili liste etiketiyle (`Malzeme özeti …` / `<grup etiketi> Part kimlikleri …`) bloklanmış atomik sonuç verir; getter çalıştırılmaz, delikli ready JSON döndürülmez ve ham TypeError sızdırılmaz.
 - Malzeme grubu sayısı mevcut 1.000 sınırıyla, Part kimlik sıra ve benzersizlik kontrolleri dense kopya üzerinden korunur; mm/m²/m³ birimleri, adet uzlaşısı ve JSON v1 biçimi değişmez. Sınırı aşan üst liste, öğeleri okunmadan reddedilir.
 - Geçerli dense girdilerin birimleri, adetleri, provenance uzlaşısı ve round-trip davranışı değişmez. Bu koruma doğrudan domain API çağrılarındaki bozuk in-memory nesneleri hedefler; CNC/makine standardı veya fiziksel atölye onayı sağlamaz.
+
+## DOM-357 — kenar bandı tüketim JSON grup ve kimlik listelerinde dense-array doğrulaması
+
+Kaynak: domain/production/projectEdgeBandingConsumptionFile.ts (`serializeProjectEdgeBandingConsumptionFile`/`validateGroups`/`validateGroup`).
+
+- Üst düzey grup listesi ile grup `partIds` ve `furnitureIds` listeleri, `.entries()`/doğrudan döngü ile okunmadan önce her indeks için own data descriptor ister. Sparse (delikli) veya getter/accessor taşıyan listeler ilgili liste etiketiyle (`Kenar bandı grupları …` / `<grup etiketi> Part kimlikleri …` / `<grup etiketi> mobilya kimlikleri …`) bloklanmış atomik sonuç verir; getter çalıştırılmaz, delikli ready JSON döndürülmez.
+- Grup sayısı mevcut 1.000 sınırıyla, toplam Part/mobilya kimliği mevcut 10.000 sınırlarıyla, Part/furnitureIds kimlik sıra ve benzersizlik kontrolleri dense kopya üzerinden korunur; mm/m birimleri, adet uzlaşısı ve JSON v1 biçimi değişmez. Sınırı aşan üst liste, öğeleri okunmadan reddedilir.
+- Geçerli dense girdilerin birimleri, adetleri, provenance uzlaşısı ve round-trip davranışı değişmez. Bu koruma doğrudan domain API çağrılarındaki bozuk in-memory nesneleri hedefler; CNC/makine standardı veya fiziksel atölye onayı sağlamaz.

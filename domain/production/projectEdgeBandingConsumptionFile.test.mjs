@@ -236,3 +236,90 @@ test("DOM-304 rejects non-canonical group order without returning partial data",
     "Kenar bandı grupları kanonik sırada olmalıdır."
   ]);
 });
+
+test("DOM-357 edge-banding consumption JSON rejects sparse/accessor group, Part-id and furniture-id arrays without executing getters", () => {
+  const valid = {
+    edgeBandingId: "pvc-top", unit: "mm", partLineCount: 2, totalQuantity: 1100,
+    totalLengthMm: 1100, edgeCount: 3, partIds: ["part-a", "part-b"], furnitureIds: ["cab-a", "cab-b"]
+  };
+
+  const sparseGroups = [];
+  sparseGroups.length = 2;
+  sparseGroups[1] = valid;
+  const sparseResult = serializeProjectEdgeBandingConsumptionFile(sparseGroups);
+  assert.equal(sparseResult.status, "blocked");
+  assert.equal(sparseResult.json, null);
+  assert.match(sparseResult.diagnostics.join("; "), /Kenar bandı grupları boş veya erişimci içeren öğe taşıyamaz/);
+  assert.doesNotMatch(sparseResult.diagnostics.join("; "), /Cannot read properties/);
+
+  let groupGetterRuns = 0;
+  const accessorGroups = [];
+  Object.defineProperty(accessorGroups, "0", {
+    enumerable: true,
+    get() {
+      groupGetterRuns += 1;
+      return valid;
+    }
+  });
+  accessorGroups.length = 1;
+  const accessorResult = serializeProjectEdgeBandingConsumptionFile(accessorGroups);
+  assert.equal(accessorResult.status, "blocked");
+  assert.equal(accessorResult.json, null);
+  assert.equal(groupGetterRuns, 0);
+
+  const sparsePartIds = [];
+  sparsePartIds.length = 3;
+  sparsePartIds[1] = "part-a";
+  sparsePartIds[2] = "part-b";
+  const sparsePartIdsResult = serializeProjectEdgeBandingConsumptionFile([{ ...valid, partIds: sparsePartIds }]);
+  assert.equal(sparsePartIdsResult.status, "blocked");
+  assert.equal(sparsePartIdsResult.json, null);
+  assert.match(sparsePartIdsResult.diagnostics.join("; "), /Part kimlikleri boş veya erişimci içeren öğe taşıyamaz/);
+
+  let partIdGetterRuns = 0;
+  const accessorPartIds = ["part-b"];
+  Object.defineProperty(accessorPartIds, "0", {
+    enumerable: true,
+    get() {
+      partIdGetterRuns += 1;
+      return "part-a";
+    }
+  });
+  const accessorPartIdsResult = serializeProjectEdgeBandingConsumptionFile([{ ...valid, partIds: accessorPartIds }]);
+  assert.equal(accessorPartIdsResult.status, "blocked");
+  assert.equal(accessorPartIdsResult.json, null);
+  assert.equal(partIdGetterRuns, 0);
+
+  const sparseFurnitureIds = [];
+  sparseFurnitureIds.length = 3;
+  sparseFurnitureIds[1] = "cab-a";
+  sparseFurnitureIds[2] = "cab-b";
+  const sparseFurnitureIdsResult = serializeProjectEdgeBandingConsumptionFile([{ ...valid, furnitureIds: sparseFurnitureIds }]);
+  assert.equal(sparseFurnitureIdsResult.status, "blocked");
+  assert.equal(sparseFurnitureIdsResult.json, null);
+  assert.match(sparseFurnitureIdsResult.diagnostics.join("; "), /mobilya kimlikleri boş veya erişimci içeren öğe taşıyamaz/);
+
+  let furnitureIdGetterRuns = 0;
+  const accessorFurnitureIds = ["cab-b"];
+  Object.defineProperty(accessorFurnitureIds, "0", {
+    enumerable: true,
+    get() {
+      furnitureIdGetterRuns += 1;
+      return "cab-a";
+    }
+  });
+  const accessorFurnitureIdsResult = serializeProjectEdgeBandingConsumptionFile([{ ...valid, furnitureIds: accessorFurnitureIds }]);
+  assert.equal(accessorFurnitureIdsResult.status, "blocked");
+  assert.equal(accessorFurnitureIdsResult.json, null);
+  assert.equal(furnitureIdGetterRuns, 0);
+
+  // Dense valid input still round-trips with mm units, quantities and Part/furniture provenance unchanged.
+  const serialized = serializeProjectEdgeBandingConsumptionFile([valid]);
+  assert.equal(serialized.status, "ready");
+  const parsed = parseProjectEdgeBandingConsumptionFile(serialized.json);
+  assert.equal(parsed.status, "ready");
+  assert.deepEqual(parsed.groups, [valid]);
+  assert.equal(parsed.groups[0].totalLengthMm, 1100);
+  assert.equal(parsed.groups[0].totalQuantity, 1100);
+  assert.equal(parsed.groups[0].edgeCount, 3);
+});

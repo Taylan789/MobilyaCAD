@@ -6360,3 +6360,10 @@ Physical CNC/machine/workshop acceptance remains an operator/manufacturer valida
 - **Uyumluluk:** Geçerli dense girdilerin mm/m²/m³ birimleri, 1.000 grup sınırı, adet uzlaşısı, Part kimlik sıra/benzersizlik kontrolleri ve JSON v1 round-trip davranışı değişmedi.
 - **Kabul/test:** DOM-356 regresyonu sparse/accessor özet ve Part kimlik listelerinde + sıfır getter çalışması ve dense geçerli round-trip eşitliği; yerel shared-domain 1079/1079 ve strict shared-domain TypeScript başarılı. Exact-SHA CI/QA/Pages bekleniyor.
 - **Sonraki adım:** DOM-357 komşu üretim sınır denetimi; DOM-335 legacy korpus olmadan kap uydurmadan bloklu kalır.
+
+## DOM-357 — kenar bandı tüketim JSON'ında sparse/accessor grup ve kimlik listeleri
+
+- **Teslimat:** `serializeProjectEdgeBandingConsumptionFile`/`validateGroups`/`validateGroup`, üst düzey grup listesini ve grup `partIds`/`furnitureIds` listelerini own data descriptor ile dense listeye çevirmeden `.entries()`/doğrudan döngü ile okumuyor; sparse veya accessor öğe atomik bloklanmış sonuç veriyor, getter çalıştırılmıyor. Önceden accessor grup/mobilya kimliği öğeleri getter çalıştırıp ready JSON döndürüyordu.
+- **Uyumluluk:** Geçerli dense girdilerin mm/m uzunluk toplamları, 1.000 grup ve 10.000 kimlik sınırları, adet uzlaşısı, Part/furnitureIds provenance sıra kontrolleri ve JSON v1 round-trip davranışı değişmedi.
+- **Kabul/test:** DOM-357 regresyonu sparse/accessor grup, Part kimliği ve mobilya kimliği listelerinde + sıfır getter çalışması ve dense geçerli round-trip eşitliği; yerel shared-domain 1080/1080 ve strict shared-domain TypeScript başarılı. Exact-SHA CI/QA/Pages bekleniyor.
+- **Sonraki adım:** DOM-358 komşu üretim sınır denetimi; DOM-335 legacy korpus olmadan kap uydurmadan bloklu kalır.
