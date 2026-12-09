@@ -243,6 +243,67 @@ test("malzeme kataloğunda yinelenen kimlik veya kalınlık reddedilir", () => {
   );
 });
 
+test("DOM-350 çekmece panel kataloğu ve kalınlık listelerindeki sparse/accessor öğeleri getter çalıştırmadan reddeder", () => {
+  const sparseMaterials = [];
+  sparseMaterials.length = 2;
+  sparseMaterials[1] = materials[0];
+  assert.throws(
+    () => validateDrawerBoxConstructionRequest(createRequest({ materials: sparseMaterials })),
+    /Çekmece panel malzeme kataloğu boş veya erişimci içeren öğe taşıyamaz/
+  );
+
+  let getterRuns = 0;
+  const accessorMaterials = [];
+  Object.defineProperty(accessorMaterials, "0", {
+    enumerable: true,
+    get() {
+      getterRuns += 1;
+      return materials[0];
+    }
+  });
+  accessorMaterials.length = 1;
+  assert.throws(
+    () => validateDrawerBoxConstructionRequest(createRequest({ materials: accessorMaterials })),
+    /Çekmece panel malzeme kataloğu boş veya erişimci içeren öğe taşıyamaz/
+  );
+  assert.equal(getterRuns, 0);
+
+  const sparseThicknesses = [];
+  sparseThicknesses.length = 2;
+  sparseThicknesses[1] = 18;
+  assert.throws(
+    () => validateDrawerBoxConstructionRequest(createRequest({
+      materials: [{ ...materials[0], thicknessesMm: sparseThicknesses }]
+    })),
+    /panel kalınlıkları boş veya erişimci içeren öğe taşıyamaz/
+  );
+
+  let thicknessGetterRuns = 0;
+  const accessorThicknesses = [];
+  Object.defineProperty(accessorThicknesses, "0", {
+    enumerable: true,
+    get() {
+      thicknessGetterRuns += 1;
+      return 18;
+    }
+  });
+  accessorThicknesses.length = 1;
+  assert.throws(
+    () => validateDrawerBoxConstructionRequest(createRequest({
+      materials: [{ ...materials[0], thicknessesMm: accessorThicknesses }]
+    })),
+    /panel kalınlıkları boş veya erişimci içeren öğe taşıyamaz/
+  );
+  assert.equal(thicknessGetterRuns, 0);
+
+  // Dense valid catalogue still resolves mm geometry and quantities unchanged.
+  const result = calculateDrawerBoxConstruction(createRequest());
+  assert.equal(result.innerWidthMm, 468);
+  assert.equal(result.bottomLengthMm, 418);
+  assert.deepEqual(result.parts.map((part) => part.quantity), [4, 4, 2, 2]);
+  assert.deepEqual(result.parts.map((part) => part.thickness), [16, 16, 8, 18]);
+});
+
 test("istek ve nested kenar ayarları hesaplama sırasında değiştirilmez", () => {
   const request = createRequest();
   const before = JSON.stringify(request);

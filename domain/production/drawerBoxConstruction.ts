@@ -92,6 +92,19 @@ export interface DrawerBoxConstructionResult {
 
 type RecordValue = Record<string, unknown>;
 
+function denseDataArray(value: unknown, label: string, listMessage: string): unknown[] {
+  if (!Array.isArray(value)) throw createSafeValidationError(listMessage);
+  const items: unknown[] = [];
+  for (let index = 0; index < value.length; index += 1) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+    if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, "value")) {
+      throw createSafeValidationError(label + " boş veya erişimci içeren öğe taşıyamaz.");
+    }
+    items.push(descriptor.value);
+  }
+  return items;
+}
+
 function isRecord(value: unknown): value is RecordValue {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -143,12 +156,14 @@ function requirePositiveCount(value: unknown, label: string): number {
 }
 
 function normalizeMaterialCatalog(value: unknown): DrawerPanelMaterialCatalogEntry[] {
-  if (!Array.isArray(value)) {
-    throw createSafeValidationError("Çekmece panel malzeme kataloğu bir liste olmalıdır.");
-  }
+  const rawEntries = denseDataArray(
+    value,
+    "Çekmece panel malzeme kataloğu",
+    "Çekmece panel malzeme kataloğu bir liste olmalıdır."
+  );
 
   const seenIds = new Set<string>();
-  return value.map((entry, index) => {
+  return rawEntries.map((entry, index) => {
     const material = requireRecord(entry, "Panel malzeme kataloğunun " + (index + 1) + ". kaydı");
     requireOnlyKeys(
       material,
@@ -168,12 +183,17 @@ function normalizeMaterialCatalog(value: unknown): DrawerPanelMaterialCatalogEnt
     if (material.category !== "panel" || material.unit !== "mm") {
       throw createSafeValidationError(id + " yalnızca mm birimli panel malzemesi olabilir.");
     }
-    if (!Array.isArray(material.thicknessesMm) || material.thicknessesMm.length === 0) {
+    const rawThicknesses = denseDataArray(
+      material.thicknessesMm,
+      id + " panel kalınlıkları",
+      id + " için en az bir panel kalınlığı tanımlanmalıdır."
+    );
+    if (rawThicknesses.length === 0) {
       throw createSafeValidationError(id + " için en az bir panel kalınlığı tanımlanmalıdır.");
     }
 
     const seenThicknesses = new Set<number>();
-    const thicknessesMm = material.thicknessesMm.map((thickness) => {
+    const thicknessesMm = rawThicknesses.map((thickness) => {
       const normalizedThickness = requirePositiveMm(thickness, id + " panel kalınlığı");
       if (seenThicknesses.has(normalizedThickness)) {
         throw createSafeValidationError(id + " için yinelenen panel kalınlığı bulundu.");
