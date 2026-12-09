@@ -156,6 +156,61 @@ test("serializer and parser do not mutate source material summaries", () => {
   assert.equal(JSON.stringify(input), before);
 });
 
+test("DOM-355 material consumption CSV serializer rejects sparse/accessor summary and furniture-id arrays without executing getters", () => {
+  const valid = createSummary()[0];
+
+  const sparseSummaries = [];
+  sparseSummaries.length = 2;
+  sparseSummaries[1] = valid;
+  const sparseResult = serializeProjectMaterialConsumptionCsv(sparseSummaries);
+  assert.equal(sparseResult.status, "blocked");
+  assert.equal(sparseResult.csv, null);
+  assert.match(sparseResult.diagnostics.join("; "), /Malzeme özeti boş veya erişimci içeren öğe taşıyamaz/);
+  assert.doesNotMatch(sparseResult.diagnostics.join("; "), /Cannot read properties/);
+
+  let summaryGetterRuns = 0;
+  const accessorSummaries = [];
+  Object.defineProperty(accessorSummaries, "0", {
+    enumerable: true,
+    get() {
+      summaryGetterRuns += 1;
+      return valid;
+    }
+  });
+  accessorSummaries.length = 1;
+  const accessorResult = serializeProjectMaterialConsumptionCsv(accessorSummaries);
+  assert.equal(accessorResult.status, "blocked");
+  assert.equal(accessorResult.csv, null);
+  assert.equal(summaryGetterRuns, 0);
+
+  const sparseFurnitureIds = [];
+  sparseFurnitureIds.length = 2;
+  sparseFurnitureIds[1] = "cab-1";
+  const sparseFurnitureResult = serializeProjectMaterialConsumptionCsv([{ ...valid, furnitureIds: sparseFurnitureIds }]);
+  assert.equal(sparseFurnitureResult.status, "blocked");
+  assert.equal(sparseFurnitureResult.csv, null);
+  assert.match(sparseFurnitureResult.diagnostics.join("; "), /mobilya kimlikleri boş veya erişimci içeren öğe taşıyamaz/);
+
+  let furnitureIdGetterRuns = 0;
+  const accessorFurnitureIds = [];
+  Object.defineProperty(accessorFurnitureIds, "0", {
+    enumerable: true,
+    get() {
+      furnitureIdGetterRuns += 1;
+      return "cab-1";
+    }
+  });
+  accessorFurnitureIds.length = 1;
+  const accessorFurnitureResult = serializeProjectMaterialConsumptionCsv([{ ...valid, furnitureIds: accessorFurnitureIds }]);
+  assert.equal(accessorFurnitureResult.status, "blocked");
+  assert.equal(accessorFurnitureResult.csv, null);
+  assert.equal(furnitureIdGetterRuns, 0);
+
+  // Dense valid input still round-trips with mm units, quantities and provenance unchanged.
+  const { parsed } = roundTrip([valid]);
+  assert.deepEqual(parsed.materials, [valid]);
+});
+
 test("parser rejects non-text and oversized inputs", () => {
   assert.equal(parseProjectMaterialConsumptionCsv(null).status, "blocked");
   assert.equal(parseProjectMaterialConsumptionCsv("x".repeat(5_000_001)).status, "blocked");

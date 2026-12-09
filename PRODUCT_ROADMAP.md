@@ -6346,3 +6346,10 @@ Physical CNC/machine/workshop acceptance remains an operator/manufacturer valida
 - **Uyumluluk:** Geçerli dense girdilerin mm ölçüleri, 0.1 mm normalizasyonu, katalog kimliği/kalınlık eşleşmesi, bölücü/raf yerleşimi, destek-donanım satırları ve adet uzlaşısı değişmedi.
 - **Kabul/test:** DOM-353 regresyonu sparse/accessor bölücü, raf ve destek-donanım listelerinde + sıfır getter çalışması ve dense geçerli geometri/adet/donanım eşitliği; yerel shared-domain 1077/1077 ve strict shared-domain TypeScript başarılı. Exact-SHA CI/QA/Pages bekleniyor.
 - **Sonraki adım:** DOM-354 komşu üretim sınır denetimi; DOM-335 legacy korpus olmadan kap uydurmadan bloklu kalır.
+
+## DOM-355 — malzeme tüketim CSV'sinde sparse/accessor özet ve furnitureIds listeleri
+
+- **Teslimat:** `serializeProjectMaterialConsumptionCsv`/`validateFurnitureIds`, üst düzey malzeme özeti listesini ve grup `furnitureIds` listesini own data descriptor ile dense listeye çevirmeden `.map`/`.entries()` ile okumuyor; sparse veya accessor öğe atomik bloklanmış sonuç veriyor, getter çalıştırılmıyor ve ham TypeError sızdırılmıyor. Önceden accessor üst liste getter'ı iki kez çalıştırıp ready CSV üretiyor, accessor `furnitureIds` öğesi getter çalıştırıyor ve sparse üst liste ham TypeError sızdırıyordu. DOM-354 (`tvUnitConstruction`) paralel koşuda sahiplenildi (PR #436) ve tekrarlanmadı.
+- **Uyumluluk:** Geçerli dense girdilerin mm/m²/m³ birimleri, 1.000 grup sınırı, adet uzlaşısı, Part/furnitureIds provenance sıra kontrolleri ve CSV v1 round-trip davranışı değişmedi.
+- **Kabul/test:** DOM-355 regresyonu sparse/accessor özet ve furnitureIds listelerinde + sıfır getter çalışması ve dense geçerli round-trip eşitliği; yerel shared-domain 1078/1078 ve strict shared-domain TypeScript başarılı. Exact-SHA CI/QA/Pages bekleniyor.
+- **Sonraki adım:** DOM-356 komşu üretim sınır denetimi; DOM-335 legacy korpus olmadan kap uydurmadan bloklu kalır.

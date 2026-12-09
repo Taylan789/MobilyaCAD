@@ -165,13 +165,31 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function denseDataArray(value: unknown, label: string, listMessage: string): unknown[] {
+  if (!Array.isArray(value)) throw new Error(listMessage);
+  const items: unknown[] = [];
+  for (let index = 0; index < value.length; index += 1) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+    if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, "value")) {
+      throw new Error(label + " boş veya erişimci içeren öğe taşıyamaz.");
+    }
+    items.push(descriptor.value);
+  }
+  return items;
+}
+
 function validateFurnitureIds(value: unknown, label: string): string[] | undefined {
   if (value === undefined) return undefined;
   if (!Array.isArray(value) || value.length === 0 || value.length > maxPartIds) {
     throw new Error(label + " mobilya kimlikleri boş olmayan ve sınır içinde bir liste olmalıdır.");
   }
+  const denseIds = denseDataArray(
+    value,
+    label + " mobilya kimlikleri",
+    label + " mobilya kimlikleri boş olmayan ve sınır içinde bir liste olmalıdır."
+  );
   const ids: string[] = [];
-  for (const [index, rawId] of value.entries()) {
+  for (const [index, rawId] of denseIds.entries()) {
     if (typeof rawId !== "string" || rawId.trim() === "" || rawId.trim() !== rawId || rawId.length > 128) {
       throw new Error(label + " mobilya kimliği " + (index + 1) + " geçersiz.");
     }
@@ -190,13 +208,21 @@ export function serializeProjectMaterialConsumptionCsv(
 ): ProjectMaterialConsumptionCsvSerializationResult {
   try {
     if (!Array.isArray(value)) throw new Error("Malzeme tüketim özeti liste olmalıdır.");
-    const furnitureIdsByGroup = value.map((group, index) =>
+    if (value.length > maxGroups) {
+      throw new Error("Malzeme özetleri liste olmalı ve " + maxGroups + " grup sınırını aşmamalıdır.");
+    }
+    const denseValue = denseDataArray(
+      value,
+      "Malzeme özeti",
+      "Malzeme tüketim özeti liste olmalıdır."
+    );
+    const furnitureIdsByGroup = denseValue.map((group, index) =>
       isRecord(group) ? validateFurnitureIds(group.furnitureIds, "Malzeme grubu " + (index + 1)) : undefined
     );
     const totalFurnitureIds = furnitureIdsByGroup.reduce((total, ids) => total + (ids?.length ?? 0), 0);
     if (totalFurnitureIds > maxPartIds) throw new Error("CSV mobilya kimliği toplamı " + maxPartIds + " sınırını aşıyor.");
 
-    const validatedJson = serializeProjectMaterialConsumptionSummaryFile(value);
+    const validatedJson = serializeProjectMaterialConsumptionSummaryFile(denseValue);
     if (validatedJson.status !== "ready" || validatedJson.json === null) {
       return blockedSerialization(validatedJson.diagnostics.join("; ") || "Malzeme tüketim özeti doğrulanamadı.");
     }
