@@ -472,3 +472,59 @@ test("DOM-236 single-plan serializer and area summary never inspect opaque throw
     getOwnPropertyDescriptor: 0
   });
 });
+
+test("DOM-343 sparse ve accessor kesim planı dizi girdilerini getter çalıştırmadan atomik reddeder", () => {
+  const input = batch();
+  const layout = calculateSheetNestingLayout(input);
+  const sparseArray = (valid) => {
+    const items = [];
+    items.length = 2;
+    items[1] = valid;
+    return items;
+  };
+  const accessorArray = (valid, counter) => {
+    const items = [];
+    Object.defineProperty(items, "0", {
+      enumerable: true,
+      get() { counter.runs += 1; return valid; }
+    });
+    items.length = 1;
+    return items;
+  };
+
+  blocked(
+    { schemaVersion: 1, batch: { ...input, parts: sparseArray(input.parts[0]) }, layout },
+    /Levha nesting batch parçaları boş veya erişimci/
+  );
+  blocked(
+    { schemaVersion: 1, batch: input, layout: { ...layout, result: { ...layout.result, sheets: sparseArray(layout.result.sheets[0]) } } },
+    /Yerleşim levhaları boş veya erişimci/
+  );
+  const sparseSheet = structuredClone(layout.result.sheets[0]);
+  sparseSheet.placements = sparseArray(sparseSheet.placements[0]);
+  blocked(
+    { schemaVersion: 1, batch: input, layout: { ...layout, result: { ...layout.result, sheets: [sparseSheet] } } },
+    /Yerleşim placement kayıtları boş veya erişimci/
+  );
+
+  const counter = { runs: 0 };
+  blocked(
+    { schemaVersion: 1, batch: { ...input, parts: accessorArray(structuredClone(input.parts[0]), counter) }, layout },
+    /Levha nesting batch parçaları boş veya erişimci/
+  );
+  blocked(
+    { schemaVersion: 1, batch: input, layout: { ...layout, result: { ...layout.result, sheets: accessorArray(layout.result.sheets[0], counter) } } },
+    /Yerleşim levhaları boş veya erişimci/
+  );
+  const accessorSheet = structuredClone(layout.result.sheets[0]);
+  accessorSheet.placements = accessorArray(accessorSheet.placements[0], counter);
+  blocked(
+    { schemaVersion: 1, batch: input, layout: { ...layout, result: { ...layout.result, sheets: [accessorSheet] } } },
+    /Yerleşim placement kayıtları boş veya erişimci/
+  );
+  blocked(
+    { schemaVersion: 1, batch: input, layout: { schemaVersion: 1, status: "blocked", result: null, diagnostics: accessorArray("blocked", counter) } },
+    /Yerleşim raporu tanıları boş veya erişimci/
+  );
+  assert.equal(counter.runs, 0);
+});

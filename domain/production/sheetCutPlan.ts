@@ -61,6 +61,18 @@ function closed(value: Rec, allowed: readonly string[], label: string): void {
   const extra = Object.keys(value).find((key) => !allowed.includes(key));
   if (extra !== undefined) throw createSafeValidationError(label + " için desteklenmeyen alan: " + extra + ".");
 }
+function denseDataArray(value: unknown, label: string): unknown[] {
+  if (!Array.isArray(value)) throw createSafeValidationError(label + " bir liste olmalıdır.");
+  const items: unknown[] = [];
+  for (let index = 0; index < value.length; index += 1) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+    if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, "value")) {
+      throw createSafeValidationError(label + " boş veya erişimci içeren öğe taşıyamaz.");
+    }
+    items.push(descriptor.value);
+  }
+  return items;
+}
 function identifier(value: unknown, label: string): string {
   if (typeof value !== "string" || value.trim() === "" || value.trim() !== value) {
     throw createSafeValidationError(label + " boş olmayan ve kenar boşluğu içermeyen bir metin olmalıdır.");
@@ -306,8 +318,8 @@ function normalizeBatch(value: unknown): SheetNestingBatchResult {
   const input = record(value, "Levha nesting batch sonucu");
   closed(input, ["schemaVersion", "sheet", "kerfMm", "parts", "totalPieceCount"], "Levha nesting batch sonucu");
   if (input.schemaVersion !== 1) throw createSafeValidationError("Desteklenmeyen levha nesting batch şema sürümü.");
-  if (!Array.isArray(input.parts)) throw createSafeValidationError("Levha nesting batch parçaları bir liste olmalıdır.");
-  const parts = input.parts.map((raw, index) => {
+  const rawParts = denseDataArray(input.parts, "Levha nesting batch parçaları");
+  const parts = rawParts.map((raw, index) => {
     const part = record(raw, "Levha nesting batch parçasının " + (index + 1) + ". kaydı");
     closed(part, [
       "id", "materialId", "widthMm", "lengthMm", "thicknessMm",
@@ -348,13 +360,14 @@ export function createSheetCutPlan(value: unknown): SheetCutPlanReport {
     closed(report, ["schemaVersion", "status", "result", "diagnostics"], "Levha yerleşim raporu");
     if (report.schemaVersion !== 1) throw createSafeValidationError("Desteklenmeyen levha yerleşim raporu şema sürümü.");
     if (report.status === "blocked") {
-      if (report.result !== null || !Array.isArray(report.diagnostics)) {
+      if (report.result !== null) {
         throw createSafeValidationError("Blocked yerleşim raporu geçerli tanı ve null sonuç taşımalıdır.");
       }
-      const diagnostics = report.diagnostics.filter(
+      const rawDiagnostics = denseDataArray(report.diagnostics, "Yerleşim raporu tanıları");
+      const diagnostics = rawDiagnostics.filter(
         (item): item is string => typeof item === "string" && item.trim() !== ""
       );
-      if (diagnostics.length !== report.diagnostics.length || diagnostics.length === 0) {
+      if (diagnostics.length !== rawDiagnostics.length || diagnostics.length === 0) {
         throw createSafeValidationError("Blocked yerleşim raporu boş olmayan metin tanıları taşımalıdır.");
       }
       throw createSafeValidationError(diagnostics.join(" "));
@@ -362,7 +375,7 @@ export function createSheetCutPlan(value: unknown): SheetCutPlanReport {
     if (report.status !== "ready" && report.status !== "empty") {
       throw createSafeValidationError("Yerleşim raporu ready, empty veya blocked durumunda olmalıdır.");
     }
-    if (!Array.isArray(report.diagnostics) || report.diagnostics.length !== 0) {
+    if (denseDataArray(report.diagnostics, "Yerleşim raporu tanıları").length !== 0) {
       throw createSafeValidationError("Ready/empty yerleşim raporu tanı içermemelidir.");
     }
 
@@ -392,31 +405,32 @@ export function createSheetCutPlan(value: unknown): SheetCutPlanReport {
       !Number.isSafeInteger(layout.totalPieceCount) ||
       layout.totalPieceCount !== batch.totalPieceCount
     ) throw createSafeValidationError("Yerleşim toplam parça adedi doğrulanmış batch ile eşleşmiyor.");
-    if (!Array.isArray(layout.sheets)) throw createSafeValidationError("Yerleşim levhaları bir liste olmalıdır.");
+    const rawSheets = denseDataArray(layout.sheets, "Yerleşim levhaları");
     if (
-      (batch.totalPieceCount === 0 && (report.status !== "empty" || layout.sheets.length !== 0)) ||
-      (batch.totalPieceCount > 0 && (report.status !== "ready" || layout.sheets.length === 0))
+      (batch.totalPieceCount === 0 && (report.status !== "empty" || rawSheets.length !== 0)) ||
+      (batch.totalPieceCount > 0 && (report.status !== "ready" || rawSheets.length === 0))
     ) throw createSafeValidationError("Yerleşim empty/ready durumu batch parça adediyle eşleşmiyor.");
 
     const partsById = new Map<string, Part>();
     for (const part of batch.parts) partsById.set(part.id, part);
     const seen = new Set<string>();
     let placementCount = 0;
-    const sheets: SheetCutPlanSheet[] = layout.sheets.map((rawSheet, offset) => {
+    const sheets: SheetCutPlanSheet[] = rawSheets.map((rawSheet, offset) => {
       const sheet = record(rawSheet, "Yerleşim levhası kaydı");
       closed(sheet, ["index", "placements", "pieceCount"], "Yerleşim levhası kaydı");
       const index = offset + 1;
       if (sheet.index !== index) throw createSafeValidationError("Yerleşim levha indeksleri 1'den başlayan kesintisiz sırada olmalıdır.");
-      if (!Array.isArray(sheet.placements) || sheet.placements.length === 0) {
+      const rawPlacements = denseDataArray(sheet.placements, "Yerleşim placement kayıtları");
+      if (rawPlacements.length === 0) {
         throw createSafeValidationError("Yerleşim levhası boş olmayan placement listesi taşımalıdır.");
       }
       if (
         typeof sheet.pieceCount !== "number" ||
         !Number.isSafeInteger(sheet.pieceCount) ||
-        sheet.pieceCount !== sheet.placements.length
+        sheet.pieceCount !== rawPlacements.length
       ) throw createSafeValidationError("Yerleşim levhası parça adedi placement sayısıyla eşleşmiyor.");
 
-      const placements: SheetCutPlanPlacement[] = sheet.placements.map((rawPlacement, placementOffset) => {
+      const placements: SheetCutPlanPlacement[] = rawPlacements.map((rawPlacement, placementOffset) => {
         const item = record(rawPlacement, "Yerleşim placement kaydının " + (placementOffset + 1) + ". öğesi");
         closed(item, [
           "sourcePartId", "pieceNumber", "xMm", "yMm", "widthMm", "lengthMm", "rotationDeg"
@@ -538,11 +552,9 @@ function validateSheetCutPlanResult(value: unknown): SheetCutPlanReport {
   if (plan.schemaVersion !== 1 || plan.strategy !== "deterministic-shelf-v1") {
     throw createSafeValidationError("Desteklenmeyen kesim planı şema sürümü veya yerleşim stratejisi.");
   }
-  if (!Array.isArray(plan.sourceParts)) {
-    throw createSafeValidationError("Kesim planı kaynak parçaları bir liste olmalıdır.");
-  }
+  const rawSourceParts = denseDataArray(plan.sourceParts, "Kesim planı kaynak parçaları");
 
-  const parts = plan.sourceParts.map((rawPart, offset) => {
+  const parts = rawSourceParts.map((rawPart, offset) => {
     const part = record(rawPart, "Kesim planı kaynak parçasının " + (offset + 1) + ". kaydı");
     closed(
       part,
@@ -561,16 +573,12 @@ function validateSheetCutPlanResult(value: unknown): SheetCutPlanReport {
     };
   });
 
-  if (!Array.isArray(plan.sheets)) {
-    throw createSafeValidationError("Kesim planı levhaları bir liste olmalıdır.");
-  }
-  const sheets = plan.sheets.map((rawSheet, offset) => {
+  const rawPlanSheets = denseDataArray(plan.sheets, "Kesim planı levhaları");
+  const sheets = rawPlanSheets.map((rawSheet, offset) => {
     const sheet = record(rawSheet, "Kesim planı levhasının " + (offset + 1) + ". kaydı");
     closed(sheet, ["index", "pieceCount", "placements"], "Kesim planı levhası");
-    if (!Array.isArray(sheet.placements)) {
-      throw createSafeValidationError("Kesim planı placement kayıtları bir liste olmalıdır.");
-    }
-    const placements = sheet.placements.map((rawPlacement, placementOffset) => {
+    const rawPlacements = denseDataArray(sheet.placements, "Kesim planı placement kayıtları");
+    const placements = rawPlacements.map((rawPlacement, placementOffset) => {
       const item = record(
         rawPlacement,
         "Kesim planı placement kaydının " + (placementOffset + 1) + ". öğesi"
@@ -654,13 +662,14 @@ export function calculateSheetCutPlanAreaSummary(value: unknown): SheetCutPlanAr
       throw createSafeValidationError("Desteklenmeyen kesim planı alan özeti şema sürümü.");
     }
     if (report.status === "blocked") {
-      if (report.result !== null || !Array.isArray(report.diagnostics)) {
+      if (report.result !== null) {
         throw createSafeValidationError("Blocked kesim planı raporu null sonuç ve tanı listesi taşımalıdır.");
       }
-      const diagnostics = report.diagnostics.filter(
+      const rawDiagnostics = denseDataArray(report.diagnostics, "Kesim planı alan özeti tanıları");
+      const diagnostics = rawDiagnostics.filter(
         (item): item is string => typeof item === "string" && item.trim() !== ""
       );
-      if (diagnostics.length !== report.diagnostics.length || diagnostics.length === 0) {
+      if (diagnostics.length !== rawDiagnostics.length || diagnostics.length === 0) {
         throw createSafeValidationError("Blocked kesim planı raporu boş olmayan metin tanıları taşımalıdır.");
       }
       return { schemaVersion: 1, status: "blocked", result: null, diagnostics };
@@ -668,7 +677,7 @@ export function calculateSheetCutPlanAreaSummary(value: unknown): SheetCutPlanAr
     if (report.status !== "ready" && report.status !== "empty") {
       throw createSafeValidationError("Kesim planı alan özeti ready, empty veya blocked durumunda olmalıdır.");
     }
-    if (!Array.isArray(report.diagnostics) || report.diagnostics.length !== 0) {
+    if (denseDataArray(report.diagnostics, "Kesim planı alan özeti tanıları").length !== 0) {
       throw createSafeValidationError("Ready/empty kesim planı raporu tanı içermemelidir.");
     }
 
@@ -781,13 +790,14 @@ export function serializeSheetCutPlanJson(value: unknown): SheetCutPlanJsonRepor
       throw createSafeValidationError("Desteklenmeyen kesim planı rapor şema sürümü.");
     }
     if (report.status === "blocked") {
-      if (report.result !== null || !Array.isArray(report.diagnostics)) {
+      if (report.result !== null) {
         throw createSafeValidationError("Blocked kesim planı raporu null sonuç ve tanı listesi taşımalıdır.");
       }
-      const diagnostics = report.diagnostics.filter(
+      const rawDiagnostics = denseDataArray(report.diagnostics, "Kesim planı raporu tanıları");
+      const diagnostics = rawDiagnostics.filter(
         (item): item is string => typeof item === "string" && item.trim() !== ""
       );
-      if (diagnostics.length !== report.diagnostics.length || diagnostics.length === 0) {
+      if (diagnostics.length !== rawDiagnostics.length || diagnostics.length === 0) {
         throw createSafeValidationError("Blocked kesim planı raporu boş olmayan metin tanıları taşımalıdır.");
       }
       return { schemaVersion: 1, status: "blocked", json: null, diagnostics };
@@ -795,7 +805,7 @@ export function serializeSheetCutPlanJson(value: unknown): SheetCutPlanJsonRepor
     if (report.status !== "ready" && report.status !== "empty") {
       throw createSafeValidationError("Kesim planı raporu ready, empty veya blocked durumunda olmalıdır.");
     }
-    if (!Array.isArray(report.diagnostics) || report.diagnostics.length !== 0) {
+    if (denseDataArray(report.diagnostics, "Kesim planı raporu tanıları").length !== 0) {
       throw createSafeValidationError("Ready/empty kesim planı raporu tanı içermemelidir.");
     }
 
