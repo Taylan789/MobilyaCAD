@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 
 import "./ProductionWorkspace.css";
+import "./production-scope-register-004.css";
 
 type ProductionSection = "report" | "materials";
 
