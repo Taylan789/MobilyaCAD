@@ -494,3 +494,71 @@
     background: Highlight;
   }
 }
+
+
+/* UI-DRAWER-WORKBENCH-REGISTER-001 — make the live drawer specification read like a measured shop-floor record. */
+.cad-drawer-configurator > .cad-production-summary {
+  padding: 11px 12px;
+  border: 1px solid rgba(132, 164, 182, .28);
+  border-left: 2px solid #86abc1;
+  border-radius: 5px;
+  background: linear-gradient(105deg, rgba(54, 79, 94, .28), rgba(17, 29, 37, .82) 62%);
+}
+.cad-drawer-configurator > .cad-production-summary > span {
+  color: #91a9b6;
+  font-size: 9px;
+  font-weight: 650;
+  letter-spacing: .075em;
+  text-transform: uppercase;
+}
+.cad-drawer-configurator > .cad-production-summary > strong {
+  color: #e0ebf1;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.025em;
+}
+.cad-drawer-configurator > .cad-drawer-config-note {
+  max-width: 72ch;
+  padding: 8px 10px;
+  border-left: 1px solid #607e90;
+  background: rgba(20, 33, 42, .55);
+  color: #9aadb8;
+  font-size: 10px;
+  line-height: 1.55;
+}
+.cad-drawer-configurator > .cad-production-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 5px 12px;
+  padding: 11px 12px;
+  border-radius: 5px;
+  background: rgba(18, 30, 38, .82);
+  border-color: rgba(111, 143, 160, .3);
+}
+.cad-drawer-configurator > .cad-production-card > strong { color: #dce8ee; font-size: 11px; }
+.cad-drawer-configurator > .cad-production-card > span {
+  grid-column: 1 / -1;
+  color: #c1d5e0;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .02em;
+}
+.cad-drawer-configurator > .cad-production-card > small { color: #8fa4b0; font-size: 9px; }
+.cad-drawer-configurator .cad-drawer-config-field-grid > .cad-field input {
+  min-height: 35px;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 600px) {
+  .cad-drawer-configurator > .cad-production-card { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cad-drawer-configurator > .cad-production-card,
+  .cad-drawer-configurator .cad-drawer-config-field-grid > .cad-field { transition: none !important; }
+}
+@media (forced-colors: active) {
+  .cad-drawer-configurator > .cad-production-summary,
+  .cad-drawer-configurator > .cad-drawer-config-note,
+  .cad-drawer-configurator > .cad-production-card { border-color: CanvasText; background: Canvas; color: CanvasText; }
+  .cad-drawer-configurator > .cad-production-summary > strong,
+  .cad-drawer-configurator > .cad-production-card > span { color: CanvasText; }
+}
