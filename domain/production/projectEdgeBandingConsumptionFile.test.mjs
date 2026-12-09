@@ -323,3 +323,98 @@ test("DOM-357 edge-banding consumption JSON rejects sparse/accessor group, Part-
   assert.equal(parsed.groups[0].totalQuantity, 1100);
   assert.equal(parsed.groups[0].edgeCount, 3);
 });
+
+test("DOM-372 edge-banding consumption JSON rejects accessor/Proxy/class group records and non-dense lists without executing getters or leaking thrown messages", () => {
+  const valid = {
+    edgeBandingId: "pvc-top", unit: "mm", partLineCount: 2, totalQuantity: 1100,
+    totalLengthMm: 1100, edgeCount: 3, partIds: ["part-a", "part-b"], furnitureIds: ["cab-a", "cab-b"]
+  };
+  const secret = "DOM-372 consumption proxy secret";
+  const before = JSON.stringify(valid);
+
+  let fieldGetterCalls = 0;
+  const accessorGroup = { ...valid };
+  delete accessorGroup.totalLengthMm;
+  Object.defineProperty(accessorGroup, "totalLengthMm", {
+    enumerable: true,
+    get() { fieldGetterCalls += 1; return 1100; }
+  });
+  const accessorResult = serializeProjectEdgeBandingConsumptionFile([accessorGroup]);
+  assert.equal(accessorResult.status, "blocked");
+  assert.equal(accessorResult.json, null);
+  assert.match(accessorResult.diagnostics.join("; "), /Kenar bandı grubu 1\.totalLengthMm enumerable own data property/);
+  assert.equal(fieldGetterCalls, 0);
+
+  let idGetterCalls = 0;
+  const accessorIdGroup = { ...valid };
+  delete accessorIdGroup.edgeBandingId;
+  Object.defineProperty(accessorIdGroup, "edgeBandingId", {
+    enumerable: true,
+    get() { idGetterCalls += 1; return "pvc-top"; }
+  });
+  const accessorIdResult = serializeProjectEdgeBandingConsumptionFile([accessorIdGroup]);
+  assert.equal(accessorIdResult.status, "blocked");
+  assert.match(accessorIdResult.diagnostics.join("; "), /Kenar bandı grubu 1\.edgeBandingId enumerable own data property/);
+  assert.equal(idGetterCalls, 0);
+
+  const proxyGroup = new Proxy({ ...valid }, {
+    getOwnPropertyDescriptor() { throw new Error(secret); }
+  });
+  const proxyGroupResult = serializeProjectEdgeBandingConsumptionFile([proxyGroup]);
+  assert.equal(proxyGroupResult.status, "blocked");
+  assert.equal(proxyGroupResult.json, null);
+  assert.deepEqual(proxyGroupResult.diagnostics, ["Kenar bandı tüketimi doğrulanamadı."]);
+  assert.equal(proxyGroupResult.diagnostics.join(" ").includes(secret), false);
+
+  const proxyGroups = new Proxy([valid], {
+    ownKeys() { throw new Error(secret); }
+  });
+  const proxyGroupsResult = serializeProjectEdgeBandingConsumptionFile(proxyGroups);
+  assert.equal(proxyGroupsResult.status, "blocked");
+  assert.deepEqual(proxyGroupsResult.diagnostics, ["Kenar bandı tüketimi doğrulanamadı."]);
+  assert.equal(proxyGroupsResult.diagnostics.join(" ").includes(secret), false);
+
+  class GroupRecord { constructor() { Object.assign(this, valid); } }
+  const classGroupResult = serializeProjectEdgeBandingConsumptionFile([new GroupRecord()]);
+  assert.equal(classGroupResult.status, "blocked");
+  assert.match(classGroupResult.diagnostics.join("; "), /Kenar bandı grubu 1 yalnızca düz nesne olmalıdır/);
+
+  const symbolGroup = { ...valid };
+  symbolGroup[Symbol("dom372")] = "mm";
+  const symbolGroupResult = serializeProjectEdgeBandingConsumptionFile([symbolGroup]);
+  assert.equal(symbolGroupResult.status, "blocked");
+  assert.match(symbolGroupResult.diagnostics.join("; "), /Kenar bandı grubu 1 sembol anahtarı içeremez/);
+
+  const extendedGroups = [valid];
+  extendedGroups.extra = "x";
+  const extendedGroupsResult = serializeProjectEdgeBandingConsumptionFile(extendedGroups);
+  assert.equal(extendedGroupsResult.status, "blocked");
+  assert.match(extendedGroupsResult.diagnostics.join("; "), /Kenar bandı grupları yoğun ve ek özelliksiz olmalıdır/);
+
+  class GroupList extends Array {}
+  const subclassGroupsResult = serializeProjectEdgeBandingConsumptionFile(new GroupList(valid));
+  assert.equal(subclassGroupsResult.status, "blocked");
+  assert.match(subclassGroupsResult.diagnostics.join("; "), /Kenar bandı grupları yalnızca standart dizi olmalıdır/);
+
+  const extendedPartIds = [...valid.partIds];
+  extendedPartIds.extra = "x";
+  const extendedPartIdsResult = serializeProjectEdgeBandingConsumptionFile([{ ...valid, partIds: extendedPartIds }]);
+  assert.equal(extendedPartIdsResult.status, "blocked");
+  assert.match(extendedPartIdsResult.diagnostics.join("; "), /Part kimlikleri yoğun ve ek özelliksiz olmalıdır/);
+
+  const extendedFurnitureIds = [...valid.furnitureIds];
+  extendedFurnitureIds.extra = "x";
+  const extendedFurnitureIdsResult = serializeProjectEdgeBandingConsumptionFile([{ ...valid, furnitureIds: extendedFurnitureIds }]);
+  assert.equal(extendedFurnitureIdsResult.status, "blocked");
+  assert.match(extendedFurnitureIdsResult.diagnostics.join("; "), /mobilya kimlikleri yoğun ve ek özelliksiz olmalıdır/);
+
+  // Dense valid input is unchanged and still round-trips with mm quantities/provenance.
+  assert.equal(JSON.stringify(valid), before);
+  const serialized = serializeProjectEdgeBandingConsumptionFile([valid]);
+  assert.equal(serialized.status, "ready");
+  const parsed = parseProjectEdgeBandingConsumptionFile(serialized.json);
+  assert.equal(parsed.status, "ready");
+  assert.deepEqual(parsed.groups, [valid]);
+  assert.equal(parsed.groups[0].totalLengthMm, 1100);
+  assert.equal(parsed.groups[0].totalQuantity, 1100);
+});
