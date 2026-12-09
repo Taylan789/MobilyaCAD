@@ -1,0 +1,52 @@
+/* UI-PRODUCTION-SCOPE-REGISTER-004 — make the real production boundary readable as a technical register. */
+.mc-production-studio__scope {
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 11px;
+  border: 1px solid rgba(195, 148, 112, .28);
+  border-left: 2px solid #bd906e;
+  border-radius: 4px;
+  background: linear-gradient(105deg, rgba(146, 116, 93, .12), rgba(146, 116, 93, .035));
+}
+.mc-production-studio__scope > svg { margin-top: 2px; color: #d0a17d; }
+.mc-production-studio__scope strong {
+  color: #e1bd9f;
+  font-size: 10px;
+  font-weight: 760;
+  letter-spacing: .045em;
+}
+.mc-production-studio__scope p {
+  max-width: 34ch;
+  color: #b7aaa0;
+  font-size: 10px;
+  line-height: 1.65;
+}
+.mc-production-studio__navigation button:focus-visible,
+.mc-production-studio__back:focus-visible {
+  outline: 2px solid #91b4ca;
+  outline-offset: 2px;
+}
+.mc-production-studio__project-row {
+  align-items: baseline;
+  min-height: 28px;
+}
+.mc-production-studio__project-row b {
+  text-align: right;
+  font-feature-settings: "tnum";
+}
+@media (min-width: 821px) and (max-width: 1100px) {
+  .mc-production-studio__scope p { max-width: 29ch; font-size: 9px; }
+}
+@media (max-height: 700px) and (min-width: 821px) {
+  .mc-production-studio__scope { padding: 8px; }
+  .mc-production-studio__scope p { line-height: 1.45; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mc-production-studio__scope,
+  .mc-production-studio__scope * { transition-duration: .01ms !important; animation-duration: .01ms !important; }
+}
+@media (forced-colors: active) {
+  .mc-production-studio__scope { border: 1px solid CanvasText; border-left: 3px solid Highlight; }
+  .mc-production-studio__navigation button:focus-visible,
+  .mc-production-studio__back:focus-visible { outline-color: Highlight; }
+}
