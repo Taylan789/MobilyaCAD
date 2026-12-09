@@ -4,7 +4,7 @@ import test from "node:test";
 import { BODY_PANEL_GROUPS } from "./bodyPanelMaterials.ts";
 import { BOOKSHELF_PANEL_GROUPS } from "./bookshelfConstruction.ts";
 import { calculateCabinetProjectProduction } from "./projectProduction.ts";
-import { calculateProjectHardwareBomTrace, calculateProjectHardwareConsumptionSummary, calculateProjectMaterialConsumptionSummary } from "./projectMaterialSummary.ts";
+import { calculateProjectEdgeBandingConsumptionSummary, calculateProjectHardwareBomTrace, calculateProjectHardwareConsumptionSummary, calculateProjectMaterialConsumptionSummary } from "./projectMaterialSummary.ts";
 
 const noBanding = { top: false, bottom: false, left: false, right: false };
 const materials = [
@@ -723,4 +723,145 @@ test("DOM-310 hardware BOM proxy reflection failures are contained", () => {
   assert.ok(thrown instanceof Error);
   assert.match(thrown.message, /Proje donanım kalemleri güvenli biçimde incelenemedi/);
   assert.equal(thrown.message.includes("BOM reflection trap"), false);
+});
+
+test("DOM-384 sparse/accessor-backed envelope, furniture, Part and nested inputs are rejected by material summaries without executing getters", () => {
+  const baseline = createProject([createRequest("cab-dom384", { edgeBanding: { leftSide: { top: true } } })]);
+  const summariesBefore = calculateProjectMaterialConsumptionSummary(baseline);
+  assert.deepEqual(calculateProjectMaterialConsumptionSummary(structuredClone(baseline)), summariesBefore);
+  assert.ok(summariesBefore[0].thicknessMm === 18 && summariesBefore[0].totalQuantity >= 1);
+
+  let getterRuns = 0;
+  const accessor = (target, key, value) => {
+    Object.defineProperty(target, key, {
+      configurable: true,
+      enumerable: true,
+      get() {
+        getterRuns += 1;
+        return value;
+      }
+    });
+    return target;
+  };
+  const secret = "DOM-384 reflection secret";
+  const hostileProxy = (value) => new Proxy(value, {
+    getOwnPropertyDescriptor() { throw new Error(secret); },
+    ownKeys() { throw new Error(secret); },
+    get() { throw new Error(secret); }
+  });
+
+  const cases = [
+    (production) => accessor(production, "schemaVersion", 1),
+    (production) => accessor(production.furniture[0], "furnitureId", production.furniture[0].furnitureId),
+    (production) => {
+      const parts = [production.parts[0]];
+      accessor(parts, "0", production.parts[0]);
+      production.parts = parts;
+      return production;
+    },
+    (production) => {
+      const parts = [production.parts[0]];
+      parts.length = 2;
+      production.parts = parts;
+      return production;
+    },
+    (production) => { production.parts.extra = 1; return production; },
+    (production) => accessor(production.parts[0], "width", production.parts[0].width),
+    (production) => accessor(production.parts[0], "materialId", "mdf-18"),
+    (production) => accessor(production.parts[0], "quantity", production.parts[0].quantity),
+    (production) => accessor(production.parts[0].edgeBanding, "top", true),
+    (production) => {
+      const entry = { edgeBandingId: "band-1", unit: "mm" };
+      accessor(entry, "unit", "mm");
+      production.parts[0].edgeBandingByEdge = { top: entry };
+      return production;
+    },
+    (production) => {
+      class PartRecord {}
+      const record = new PartRecord();
+      Object.assign(record, production.parts[0]);
+      production.parts[0] = record;
+      return production;
+    },
+    (production) => { production.parts[0][Symbol("dom384")] = 1; return production; },
+    (production) => {
+      const part = { ...production.parts[0] };
+      Object.defineProperty(part, "quantity", { configurable: true, enumerable: false, value: part.quantity });
+      production.parts[0] = part;
+      return production;
+    },
+    (production) => { production.parts[0] = hostileProxy(production.parts[0]); return production; },
+    () => hostileProxy(structuredClone(baseline))
+  ];
+
+  for (const mutate of cases) {
+    getterRuns = 0;
+    const hostile = mutate(structuredClone(baseline));
+    let thrown;
+    try {
+      calculateProjectMaterialConsumptionSummary(hostile);
+    } catch (error) {
+      thrown = error;
+    }
+    assert.ok(thrown instanceof Error, "hostile input must throw");
+    assert.equal(thrown.message.includes(secret), false);
+    assert.equal(getterRuns, 0);
+    assert.throws(() => calculateProjectEdgeBandingConsumptionSummary(hostile));
+    assert.equal(getterRuns, 0);
+  }
+});
+
+test("DOM-384 panel-geometry and hardware-trace Part snapshots reject accessor inputs without executing getters", () => {
+  const request = createRequest("cab-dom384-cutout", { shelfCount: 1 });
+  request.profile.edgeBandingByGroup.shelf = { ...noBanding, left: true };
+  const baseline = createProject([request]);
+  const shelf = baseline.parts.find((part) => part.id === "cab-dom384-cutout-shelf");
+  assert.ok(shelf);
+  const panelGeometry = {
+    schemaVersion: 1, widthMm: shelf.width, lengthMm: shelf.length, thicknessMm: shelf.thickness,
+    outerEdgeBanding: shelf.edgeBanding,
+    cutouts: [{ id: "dom384-opening", xMm: 10, yMm: 10, widthMm: 100, lengthMm: 80,
+      edgeBanding: { top: true, bottom: false, left: true, right: false } }]
+  };
+  const profiled = calculateCabinetProjectProduction({
+    schemaVersion: 1, furniture: [request], panelCutouts: [{ partId: shelf.id, geometry: panelGeometry }]
+  });
+  const denseBefore = calculateProjectMaterialConsumptionSummary(profiled);
+  assert.deepEqual(calculateProjectMaterialConsumptionSummary(structuredClone(profiled)), denseBefore);
+
+  let getterRuns = 0;
+  const accessor = (target, key, value) => Object.defineProperty(target, key, {
+    configurable: true,
+    enumerable: true,
+    get() {
+      getterRuns += 1;
+      return value;
+    }
+  });
+
+  const geometryHostile = structuredClone(profiled);
+  const geometryPart = geometryHostile.parts.find((part) => part.id === shelf.id);
+  accessor(geometryPart.panelGeometry, "widthMm", geometryPart.panelGeometry.widthMm);
+  assert.throws(() => calculateProjectMaterialConsumptionSummary(geometryHostile));
+  assert.equal(getterRuns, 0);
+
+  const cutoutHostile = structuredClone(profiled);
+  const cutoutPart = cutoutHostile.parts.find((part) => part.id === shelf.id);
+  accessor(cutoutPart.panelGeometry.cutouts[0], "xMm", cutoutPart.panelGeometry.cutouts[0].xMm);
+  assert.throws(() => calculateProjectMaterialConsumptionSummary(cutoutHostile));
+  assert.equal(getterRuns, 0);
+
+  const traced = structuredClone(baseline);
+  const linkedId = traced.parts[0].id;
+  traced.hardwareItems = [{
+    id: "bom-dom384", furnitureId: "cab-dom384-cutout", hardwareId: "hinge-110",
+    name: "Menteşe", quantity: 2, unit: "adet", sourcePartIds: [linkedId]
+  }];
+  const traceBefore = calculateProjectHardwareBomTrace(traced);
+  assert.equal(traceBefore[0].sourceParts[0].partId, linkedId);
+  assert.equal(traceBefore[0].bomQuantity, 2);
+  const partName = traced.parts[0].name;
+  accessor(traced.parts[0], "name", partName);
+  assert.throws(() => calculateProjectHardwareBomTrace(traced));
+  assert.equal(getterRuns, 0);
 });
