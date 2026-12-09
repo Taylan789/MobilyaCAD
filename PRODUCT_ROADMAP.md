@@ -6385,3 +6385,12 @@ Physical CNC/machine/workshop acceptance remains an operator/manufacturer valida
 5. **INT-002/PERF-001 (uzman sahibi):** Adapter round-trip ve viewport p95/memory ölçümlerini kendi dosya alanında raporla.
 
 Bu domain dilimi frontend görünümünü değiştirmez. CNC/makine standardı ve fiziksel atölye kabulü otomatik testlerle kanıtlanamaz; insan doğrulaması gerektirir.
+
+
+## 9 Aralık 2026 — Son doğrulama ve sıradaki dilim
+
+- DOM-360 (`33768a42`) exact-SHA CI [#48236339299](https://github.com/Taylan789/MobilyaCAD/actions/runs/48236339299), QA [#48236339343](https://github.com/Taylan789/MobilyaCAD/actions/runs/48236339343) ve Pages [#48236339400](https://github.com/Taylan789/MobilyaCAD/actions/runs/48236339400) başarıyla tamamlandı; test sitesi https://taylan789.github.io/MobilyaCAD/ üzerinde bu SHA dağıtıldı.
+- Üretim doğruluğu önceliği: rulo planı girişi artık accessor/sparse nested ID girdilerini getter çalıştırmadan reddeder; geçerli mm/m ve JSON v1 davranışı korunmuştur.
+- Sıradaki domain işi DOM-361: kenar bandı rulo maliyet CSV'si sonrasındaki teklif revizyonu/proje dosyası sınırlarında descriptor-safe array/property denetimi. DOM-335 legacy fixture corpus olmadan bütçe varsayımı yapılmayacak.
+- UI/UX işi ayrı PR [#426](https://github.com/Taylan789/MobilyaCAD/pull/426) kapsamındadır; bu domain ajanı frontend/** dosyalarına dokunmaz. PR'ın son exact-SHA QA run'ı başarısız olduğundan merge/deploy kanıtı yok.
+- 10/10 kalite ölçümleri: DOM-360 için otomatik regresyon + exact-SHA CI/QA/Pages kanıtı var; viewport p95/memory ölçülmedi, fiziksel CNC/atölye kabulü insan doğrulaması bekliyor.

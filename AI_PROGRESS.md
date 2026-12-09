@@ -4584,3 +4584,16 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Otomatik doğrulama:** Bu commit için Actions henüz çalışmadı; CI/QA/Pages sonucu görülmeden başarılı sayılmayacak. Önceki branch HEAD'inde exact-SHA CI/QA/Pages check-run bulunmuyordu. AI Developer [#48229860294](https://github.com/Taylan789/MobilyaCAD/actions/runs/48229860294) başarısız; OpenCode sürüm çözümleme adımı GitHub release lookup exit 1 ile bitti, model çalıştırılmadı. Kör rerun yapılmadı.
 - **Bilinen kısıtlar:** Testler bu ortamda çalıştırılmadı; yeni regresyonun kanıtı exact-SHA QA bekliyor. Test sitesi bu SHA için henüz deploy edilmedi. Fiziksel rulo standardı/atölye kabulü insan doğrulaması gerektirir.
 - **Sonraki görev:** DOM-361 — rulo fiyatlandırma proje dosyası ve teklif revizyonu sınırlarında kalan array/property okumalarını audit et; DOM-335 için legacy fixture korpus önkoşulunu ayrıca çöz.
+
+
+## 9 Aralık 2026 10:25 TRT — DOM-360 doğrulandı ve test sitesine dağıtıldı
+
+- **Branch HEAD:** `33768a42b16e20994d2ca69de7f8066791c7961d` (`dev/github-work`). DOM-360 uygulaması bu SHA üzerinde doğrulandı.
+- **Teslimat:** Kenar bandı rulo planı artık tüketim gruplarını ve nested Part/mobilya ID dizilerini güvenli own-data descriptor kopyalarıyla doğruluyor. Accessor getter çalıştırılmaz; sparse/ek özellikli/geçersiz girdiler atomik `blocked`/null plan sonucu üretir. Geçerli yoğun girdilerin mm/m dönüşümü, 0,1 mm hassasiyeti, açık rulo/fire girdileri ve JSON v1 sözleşmesi korunur.
+- **Değişen ürün dosyaları:** `domain/production/projectEdgeBandingRollPlan.ts`, `domain/production/projectEdgeBandingRollPlan.test.mjs`; bu kayıtla birlikte `AI_COORDINATION.md`, `PRODUCT_ROADMAP.md`, `AI_PROGRESS.md` doğrulama durumu güncelleniyor.
+- **Exact-SHA CI:** [#48236339299](https://github.com/Taylan789/MobilyaCAD/actions/runs/48236339299) SUCCESS.
+- **Exact-SHA QA:** [#48236339343](https://github.com/Taylan789/MobilyaCAD/actions/runs/48236339343) SUCCESS; unit/shared-domain testleri, strict domain TypeScript, lint, production build ve production dependency audit adımları tamamlandı.
+- **Exact-SHA Pages:** [#48236339400](https://github.com/Taylan789/MobilyaCAD/actions/runs/48236339400) SUCCESS; build, exact-SHA CI/QA kapısı ve deploy job'ları başarılı. Test sitesi: https://taylan789.github.io/MobilyaCAD/.
+- **Paralel işler:** UI PR [#426](https://github.com/Taylan789/MobilyaCAD/pull/426) ayrı branch'te; son görülen QA run'ı başarısız ve PR hâlâ draft/open, bu nedenle merge/deploy edilmedi. Frontend dosyalarına dokunulmadı. AI Developer son run [#48229860294](https://github.com/Taylan789/MobilyaCAD/actions/runs/48229860294) başarısız; önceki logda OpenCode sürüm çözümleme hatası kaydı var, bu turda tekrar çalıştırılmadı. Integration/performance uzman işi bu run listesinde kanıtlanmadı.
+- **Bilinen kısıtlar:** Tam üretim/atölye ve fiziksel rulo kabulü insan doğrulaması gerektirir. Viewport p95/memory ölçümü hâlâ yok; full-install audit bulguları bu dilimde yeniden ölçülmedi.
+- **Sonraki görev:** DOM-361 — kenar bandı rulo maliyet CSV'sinden sonra kalan teklif revizyonu/proje dosyası sınırlarında accessor/sparse array ve descriptor güvenliğini incele; regresyon ekle. DOM-335 legacy corpus önkoşulu ayrı bloklu kalır.
