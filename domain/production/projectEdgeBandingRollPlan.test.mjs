@@ -128,7 +128,8 @@ test("roll specification arrays and rows reject accessors, inherited fields, spa
   });
   const proxyResult = calculateProjectEdgeBandingRollPlan(input, proxy);
   assert.equal(proxyResult.status, "blocked");
-  assert.match(proxyResult.diagnostics.join(" "), /ownKeys trap failed/);
+  assert.match(proxyResult.diagnostics.join(" "), /Kenar bandı rulo tanımları güvenli biçimde incelenemedi/);
+  assert.equal(proxyResult.diagnostics.join(" ").includes("ownKeys trap failed"), false);
 });
 
 

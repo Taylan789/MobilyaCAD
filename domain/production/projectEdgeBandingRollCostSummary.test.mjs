@@ -246,7 +246,8 @@ test("roll price arrays and rows reject accessors, inherited fields, sparse arra
   });
   const proxyResult = calculateProjectEdgeBandingRollCostSummary(plan, proxy);
   assert.equal(proxyResult.status, "blocked");
-  assert.match(proxyResult.diagnostics.join(" "), /descriptor trap failed/);
+  assert.match(proxyResult.diagnostics.join(" "), /güvenli biçimde incelenemedi/);
+  assert.equal(proxyResult.diagnostics.join(" ").includes("descriptor trap failed"), false);
 });
 
 test("DOM-361: rulo planı zarfı, satır alanları ve kaynak kimlikleri accessor/sparse girdileri getter çalıştırmadan reddeder", () => {

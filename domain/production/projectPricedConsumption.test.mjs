@@ -603,3 +603,74 @@ test("direct fiyat tablosu accessor, sparse array ve Proxy girdilerini kısmi to
   assert.equal(oversizedSummary.costSummary, null);
   assert.match(oversizedSummary.diagnostics[0], /100000/);
 });
+
+test("DOM-376: üretim raporu zarfı, sonuç kaydı ve fiyatlama seçeneklerindeki accessor/class/Proxy girdileri getter çalıştırmadan bloklanır", () => {
+  const report = createReport();
+  const prices = [price("material", "mdf-18", "m2", 125000)];
+  let getterCalls = 0;
+  const defineGetter = (target, key, value) => Object.defineProperty(target, key, {
+    enumerable: true,
+    configurable: true,
+    get() { getterCalls += 1; return value; }
+  });
+
+  const accessorResult = { ...report };
+  defineGetter(accessorResult, "result", report.result);
+  const blockedResult = calculateProjectPricedConsumptionSummary(accessorResult, prices);
+  assert.equal(blockedResult.status, "blocked");
+  assert.equal(blockedResult.costSummary, null);
+  assert.equal(getterCalls, 0);
+
+  const accessorStatus = { ...report };
+  defineGetter(accessorStatus, "status", report.status);
+  const blockedStatus = calculateProjectPricedConsumptionSummary(accessorStatus, prices);
+  assert.equal(blockedStatus.status, "blocked");
+  assert.equal(blockedStatus.costSummary, null);
+  assert.equal(getterCalls, 0);
+
+  const accessorParts = { ...report, result: { ...report.result } };
+  defineGetter(accessorParts.result, "parts", report.result.parts);
+  const blockedParts = calculateProjectPricedConsumptionSummary(accessorParts, prices);
+  assert.equal(blockedParts.status, "blocked");
+  assert.equal(blockedParts.costSummary, null);
+  assert.equal(getterCalls, 0);
+
+  const accessorOptions = {};
+  defineGetter(accessorOptions, "edgeBandingPricingMode", "length");
+  const blockedOptions = calculateProjectPricedConsumptionSummary(report, prices, accessorOptions);
+  assert.equal(blockedOptions.status, "blocked");
+  assert.equal(blockedOptions.costSummary, null);
+  assert.equal(getterCalls, 0);
+
+  class ReportEnvelope {
+    constructor(source) { Object.assign(this, source); }
+  }
+  const classBlocked = calculateProjectPricedConsumptionSummary(new ReportEnvelope(report), prices);
+  assert.equal(classBlocked.status, "blocked");
+  assert.equal(classBlocked.costSummary, null);
+  assert.equal(getterCalls, 0);
+
+  const proxyReport = new Proxy({}, {
+    getOwnPropertyDescriptor() { throw new Error("secret-proxy-token"); },
+    getPrototypeOf() { throw new Error("secret-proxy-token"); },
+    ownKeys() { throw new Error("secret-proxy-token"); },
+    get() { throw new Error("secret-proxy-token"); }
+  });
+  let proxySummary;
+  assert.doesNotThrow(() => {
+    proxySummary = calculateProjectPricedConsumptionSummary(proxyReport, prices);
+  });
+  assert.equal(proxySummary.status, "blocked");
+  assert.equal(proxySummary.costSummary, null);
+  assert.equal(proxySummary.diagnostics.join(" ").includes("secret-proxy-token"), false);
+
+  const valid = calculateProjectPricedConsumptionSummary(
+    { ...report, result: { ...report.result } },
+    prices
+  );
+  assert.equal(valid.status, "ready");
+  assert.equal(
+    valid.costSummary.grandTotalMinor,
+    calculateProjectPricedConsumptionSummary(report, prices).costSummary.grandTotalMinor
+  );
+});

@@ -16,6 +16,7 @@ import {
 } from "./projectCostSummary.ts";
 import { calculateProjectMaterialYieldSummary } from "./projectMaterialYield.ts";
 import { copyDenseDataRecordList } from "./descriptorSafeInput.ts";
+import { createSafeValidationError, safeThrownMessage } from "./safeThrownMessage.ts";
 
 export interface ProjectConsumptionPriceInput {
   resourceType: "material" | "hardware" | "edge-banding";
@@ -94,7 +95,47 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function diagnosticMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+  return safeThrownMessage(error, "Fiyatlı tüketim özeti güvenli biçimde tamamlanamadı.");
+}
+
+function inspectPricedInput<T>(read: () => T, label: string): T {
+  try {
+    return read();
+  } catch {
+    throw createSafeValidationError(label + " güvenli biçimde incelenemedi.");
+  }
+}
+
+function copyPlainRecordFields(
+  value: unknown,
+  fields: readonly string[],
+  label: string
+): Record<string, unknown> {
+  if (!isRecord(value)) {
+    throw createSafeValidationError(label + " geçerli bir nesne olmalıdır.");
+  }
+  const prototype = inspectPricedInput(() => Object.getPrototypeOf(value), label);
+  if (prototype !== Object.prototype && prototype !== null) {
+    throw createSafeValidationError(label + " yalnızca düz nesne olmalıdır.");
+  }
+  const copy = Object.create(null) as Record<string, unknown>;
+  for (const key of fields) {
+    const descriptor = inspectPricedInput(
+      () => Object.getOwnPropertyDescriptor(value, key),
+      label + "." + key
+    );
+    if (!descriptor) continue;
+    if (!descriptor.enumerable || !("value" in descriptor)) {
+      throw createSafeValidationError(label + "." + key + " own enumerable data property olmalıdır.");
+    }
+    Object.defineProperty(copy, key, {
+      value: descriptor.value,
+      enumerable: true,
+      configurable: true,
+      writable: true
+    });
+  }
+  return copy;
 }
 
 function requireText(value: unknown, label: string, maxLength: number): string {
@@ -104,18 +145,18 @@ function requireText(value: unknown, label: string, maxLength: number): string {
     value.trim() !== value ||
     value.length > maxLength
   ) {
-    throw new Error(label + " boş olmayan, kenar boşluğu içermeyen ve en fazla " + maxLength + " karakterlik metin olmalıdır.");
+    throw createSafeValidationError(label + " boş olmayan, kenar boşluğu içermeyen ve en fazla " + maxLength + " karakterlik metin olmalıdır.");
   }
   return value;
 }
 
 function requireMaterialThicknessMm(value: unknown, label: string): number {
   if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
-    throw new Error(label + " sıfırdan büyük ve sonlu bir mm değeri olmalıdır.");
+    throw createSafeValidationError(label + " sıfırdan büyük ve sonlu bir mm değeri olmalıdır.");
   }
   const normalized = Math.round(value * 10) / 10;
   if (Math.abs(normalized - value) > 1e-9) {
-    throw new Error(label + " en fazla 0.1 mm hassasiyetinde olmalıdır.");
+    throw createSafeValidationError(label + " en fazla 0.1 mm hassasiyetinde olmalıdır.");
   }
   return normalized;
 }
@@ -131,7 +172,7 @@ function priceKey(
 
 function validatePriceTable(value: unknown): Map<string, ProjectConsumptionPriceInput> {
   if (!Array.isArray(value)) {
-    throw new Error("Proje fiyat tablosu bir liste olmalıdır.");
+    throw createSafeValidationError("Proje fiyat tablosu bir liste olmalıdır.");
   }
 
   const rows = copyDenseDataRecordList(value, "Proje fiyat tablosu", allowedPriceKeys, 100_000);
@@ -139,18 +180,18 @@ function validatePriceTable(value: unknown): Map<string, ProjectConsumptionPrice
   for (const [index, rawPrice] of rows.entries()) {
     const label = "Fiyat tablosunun " + (index + 1) + ". satırı";
     if (!isRecord(rawPrice)) {
-      throw new Error(label + " geçerli bir nesne olmalıdır.");
+      throw createSafeValidationError(label + " geçerli bir nesne olmalıdır.");
     }
     for (const key of Object.keys(rawPrice)) {
       if (!allowedPriceKeys.has(key)) {
-        throw new Error(label + " desteklenmeyen alan içeriyor: " + key + ".");
+        throw createSafeValidationError(label + " desteklenmeyen alan içeriyor: " + key + ".");
       }
     }
 
     if (rawPrice.resourceType !== "material" &&
         rawPrice.resourceType !== "hardware" &&
         rawPrice.resourceType !== "edge-banding") {
-      throw new Error(label + " kaynak türü material, hardware veya edge-banding olmalıdır.");
+      throw createSafeValidationError(label + " kaynak türü material, hardware veya edge-banding olmalıdır.");
     }
     const resourceType = rawPrice.resourceType;
     const resourceId = requireText(rawPrice.resourceId, label + " kaynak kimliği", 128);
@@ -159,18 +200,18 @@ function validatePriceTable(value: unknown): Map<string, ProjectConsumptionPrice
       ? undefined
       : requireMaterialThicknessMm(rawPrice.thicknessMm, label + " malzeme kalınlığı");
     if (thicknessMm !== undefined && resourceType !== "material") {
-      throw new Error(label + " thicknessMm yalnızca material fiyatlarında kullanılabilir.");
+      throw createSafeValidationError(label + " thicknessMm yalnızca material fiyatlarında kullanılabilir.");
     }
     if (
       typeof rawPrice.unitPriceMinor !== "number" ||
       !Number.isSafeInteger(rawPrice.unitPriceMinor) ||
       rawPrice.unitPriceMinor < 0
     ) {
-      throw new Error(label + " birim fiyatı negatif olmayan güvenli bir tam sayı olmalıdır.");
+      throw createSafeValidationError(label + " birim fiyatı negatif olmayan güvenli bir tam sayı olmalıdır.");
     }
     const currencyCode = requireText(rawPrice.currencyCode, label + " para birimi kodu", 3);
     if (!currencyPattern.test(currencyCode)) {
-      throw new Error(label + " para birimi kodu üç büyük harf olmalıdır.");
+      throw createSafeValidationError(label + " para birimi kodu üç büyük harf olmalıdır.");
     }
     const sourceReference = rawPrice.sourceReference === undefined
       ? undefined
@@ -178,7 +219,7 @@ function validatePriceTable(value: unknown): Map<string, ProjectConsumptionPrice
 
     const key = priceKey(resourceType, resourceId, unit, thicknessMm);
     if (prices.has(key)) {
-      throw new Error(
+      throw createSafeValidationError(
         "Yinelenen fiyat anahtarı: " + resourceType + "/" + resourceId + "/" + unit +
         (thicknessMm === undefined ? "" : "/" + thicknessMm + " mm") + "."
       );
@@ -353,27 +394,42 @@ interface ResolvedPricedConsumptionOptions {
 }
 
 function resolvePricingOptions(value: unknown): ResolvedPricedConsumptionOptions {
-  if (!isRecord(value)) throw new Error("Fiyatlı tüketim seçenekleri geçerli bir nesne olmalıdır.");
-  for (const key of Object.keys(value)) {
-    if (key !== "edgeBandingPricingMode" && key !== "panelMaterialPricingMode" && key !== "materialYieldInputs") {
-      throw new Error("Fiyatlı tüketim seçenekleri desteklenmeyen alan içeriyor: " + key + ".");
+  const label = "Fiyatlı tüketim seçenekleri";
+  if (!isRecord(value)) throw createSafeValidationError(label + " geçerli bir nesne olmalıdır.");
+  const prototype = inspectPricedInput(() => Object.getPrototypeOf(value), label);
+  if (prototype !== Object.prototype && prototype !== null) {
+    throw createSafeValidationError(label + " yalnızca düz nesne olmalıdır.");
+  }
+  const allowedOptionKeys = new Set(["edgeBandingPricingMode", "panelMaterialPricingMode", "materialYieldInputs"]);
+  const copy = Object.create(null) as Record<string, unknown>;
+  for (const key of inspectPricedInput(() => Reflect.ownKeys(value), label)) {
+    if (typeof key !== "string") throw createSafeValidationError(label + " sembol anahtarı içeremez.");
+    if (!allowedOptionKeys.has(key)) {
+      throw createSafeValidationError(label + " desteklenmeyen alan içeriyor: " + key + ".");
     }
+    const descriptor = inspectPricedInput(() => Object.getOwnPropertyDescriptor(value, key), label);
+    if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
+      throw createSafeValidationError(
+        key === "materialYieldInputs"
+          ? "Malzeme verim girdileri own enumerable data property olmalıdır."
+          : label + " own enumerable data property içermelidir."
+      );
+    }
+    Object.defineProperty(copy, key, {
+      value: descriptor.value, enumerable: true, configurable: true, writable: true
+    });
   }
-  const yieldDescriptor = Object.getOwnPropertyDescriptor(value, "materialYieldInputs");
-  if (yieldDescriptor && (!yieldDescriptor.enumerable || !("value" in yieldDescriptor))) {
-    throw new Error("Malzeme verim girdileri own enumerable data property olmalıdır.");
-  }
-  const materialYieldInputs = yieldDescriptor?.value;
-  const edgeBandingPricingMode = value.edgeBandingPricingMode ?? "length";
+  const materialYieldInputs = copy.materialYieldInputs;
+  const edgeBandingPricingMode = copy.edgeBandingPricingMode ?? "length";
   if (edgeBandingPricingMode !== "length" && edgeBandingPricingMode !== "roll") {
-    throw new Error("Kenar bandı fiyatlama modu length veya roll olmalıdır.");
+    throw createSafeValidationError("Kenar bandı fiyatlama modu length veya roll olmalıdır.");
   }
-  const panelMaterialPricingMode = value.panelMaterialPricingMode ?? "included";
+  const panelMaterialPricingMode = copy.panelMaterialPricingMode ?? "included";
   if (panelMaterialPricingMode !== "included" && panelMaterialPricingMode !== "excluded") {
-    throw new Error("Panel malzeme fiyatlama modu included veya excluded olmalıdır.");
+    throw createSafeValidationError("Panel malzeme fiyatlama modu included veya excluded olmalıdır.");
   }
   if (panelMaterialPricingMode === "excluded" && materialYieldInputs !== undefined) {
-    throw new Error("Malzeme verim fiyatlaması yalnızca net-consumption panel maliyet temelinde kullanılabilir.");
+    throw createSafeValidationError("Malzeme verim fiyatlaması yalnızca net-consumption panel maliyet temelinde kullanılabilir.");
   }
   return { edgeBandingPricingMode, panelMaterialPricingMode,
     ...(materialYieldInputs === undefined ? {} : { materialYieldInputs }) };
@@ -395,23 +451,35 @@ export function calculateProjectPricedConsumptionSummary(
     return blockedSummary([diagnosticMessage(error)]);
   }
 
-  if (!isRecord(productionReport) || productionReport.schemaVersion !== 1) {
-    return blockedSummary(["Proje üretim raporu geçerli bir v1 raporu olmalıdır."]);
+  let reportEnvelope: Record<string, unknown>;
+  let rawResult: Record<string, unknown>;
+  try {
+    reportEnvelope = copyPlainRecordFields(
+      productionReport,
+      ["schemaVersion", "status", "firstError", "result"],
+      "Proje üretim raporu"
+    );
+    if (reportEnvelope.schemaVersion !== 1) {
+      return blockedSummary(["Proje üretim raporu geçerli bir v1 raporu olmalıdır."]);
+    }
+    if (reportEnvelope.status === "blocked") {
+      const message = typeof reportEnvelope.firstError === "string" && reportEnvelope.firstError !== ""
+        ? reportEnvelope.firstError
+        : "Proje üretim raporu blocked durumunda; kısmi tüketim fiyatlandırılamaz.";
+      return blockedSummary([message]);
+    }
+    if (reportEnvelope.status !== "ready" && reportEnvelope.status !== "empty") {
+      return blockedSummary(["Proje üretim raporu ready, empty veya blocked durumunda olmalıdır."]);
+    }
+    rawResult = copyPlainRecordFields(
+      reportEnvelope.result,
+      ["schemaVersion", "furniture", "parts", "hardwareItems"],
+      "Proje üretim sonucu"
+    );
+  } catch (error) {
+    return blockedSummary([diagnosticMessage(error)]);
   }
-
-  if (productionReport.status === "blocked") {
-    const message = typeof productionReport.firstError === "string" && productionReport.firstError !== ""
-      ? productionReport.firstError
-      : "Proje üretim raporu blocked durumunda; kısmi tüketim fiyatlandırılamaz.";
-    return blockedSummary([message]);
-  }
-  if (productionReport.status !== "ready" && productionReport.status !== "empty") {
-    return blockedSummary(["Proje üretim raporu ready, empty veya blocked durumunda olmalıdır."]);
-  }
-
-  const rawResult = productionReport.result;
   if (
-    !isRecord(rawResult) ||
     rawResult.schemaVersion !== 1 ||
     !Array.isArray(rawResult.furniture) ||
     !Array.isArray(rawResult.parts)
@@ -462,7 +530,7 @@ export function calculateProjectPricedConsumptionSummary(
     }
   }
 
-  if (productionReport.status === "empty") {
+  if (reportEnvelope.status === "empty") {
     if (materialSummaries.length !== 0 || hardwareSummaries.length !== 0 || edgeBandingSummaries.length !== 0) {
       return blockedSummary(["Empty üretim raporu tüketim satırı içeremez."]);
     }

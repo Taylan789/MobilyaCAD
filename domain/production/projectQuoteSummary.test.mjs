@@ -786,3 +786,47 @@ test("combined roll quote rejects nested specification and price accessors witho
   assert.deepEqual(blockedPriceQuote.lineSources, []);
   assert.equal(priceGetterCalls, 0);
 });
+
+test("DOM-376: quote roll branch reads the production result only through own-data descriptors", () => {
+  const report = createReport();
+  const part = report.result.parts[0];
+  part.edgeBanding = { top: true, bottom: false, left: false, right: false };
+  part.edgeBandingMaterialId = "pvc-a";
+  part.edgeBandingUnit = "mm";
+  const rollOptions = {
+    edgeBandingPricingMode: "roll",
+    edgeBandingRollSpecs: [{ edgeBandingId: "pvc-a", rollLengthMm: 100000, sourceReference: "roll-spec:v1" }],
+    edgeBandingRollPriceTable: [{ edgeBandingId: "pvc-a", unit: "rulo", unitPriceMinor: 15000, currencyCode: "TRY", sourceReference: "roll-prices:v1" }]
+  };
+  let getterCalls = 0;
+  const accessorReport = { ...report };
+  Object.defineProperty(accessorReport, "result", {
+    enumerable: true,
+    configurable: true,
+    get() { getterCalls += 1; return report.result; }
+  });
+  const blocked = calculateProjectQuoteSummary(accessorReport, consumptionPrices, [], [], [], rollOptions);
+  assert.equal(blocked.status, "blocked");
+  assert.equal(blocked.costSummary, null);
+  assert.deepEqual(blocked.lineSources, []);
+  assert.equal(getterCalls, 0);
+  assert.match(blocked.diagnostics.join(" "), /Rulo planı için doğrulanmış proje üretim sonucu bulunmalıdır/);
+
+  const proxyReport = new Proxy({}, {
+    getOwnPropertyDescriptor() { throw new Error("secret-proxy-token"); },
+    getPrototypeOf() { throw new Error("secret-proxy-token"); },
+    ownKeys() { throw new Error("secret-proxy-token"); },
+    get() { throw new Error("secret-proxy-token"); }
+  });
+  let proxyQuote;
+  assert.doesNotThrow(() => {
+    proxyQuote = calculateProjectQuoteSummary(proxyReport, consumptionPrices, [], [], [], rollOptions);
+  });
+  assert.equal(proxyQuote.status, "blocked");
+  assert.equal(proxyQuote.costSummary, null);
+  assert.equal(proxyQuote.diagnostics.join(" ").includes("secret-proxy-token"), false);
+
+  const valid = calculateProjectQuoteSummary(report, consumptionPrices, [], [], [], rollOptions);
+  assert.equal(valid.status, "ready");
+  assert.equal(valid.costSummary.lines.filter((line) => line.unit === "rulo").length, 1);
+});

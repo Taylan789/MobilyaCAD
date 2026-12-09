@@ -22,6 +22,7 @@ import {
   calculateProjectEdgeBandingRollCostSummary,
   type ProjectEdgeBandingRollCostSummary
 } from "./projectEdgeBandingRollCostSummary.ts";
+import { createSafeValidationError, safeThrownMessage } from "./safeThrownMessage.ts";
 
 export interface ProjectQuoteLineSource {
   costLineId: string;
@@ -84,26 +85,26 @@ const quoteOptionKeys = new Set([
 
 function inspectQuoteOption<T>(read: () => T, label: string): T {
   try { return read(); }
-  catch { throw new Error(label + " güvenli biçimde incelenemedi."); }
+  catch { throw createSafeValidationError(label + " güvenli biçimde incelenemedi."); }
 }
 
 function copyQuoteOptions(value: unknown): Record<string, unknown> {
   const label = "Teklif fiyatlama seçenekleri";
   if (typeof value !== "object" || value === null ||
       inspectQuoteOption(() => Array.isArray(value), label)) {
-    throw new Error(label + " geçerli bir nesne olmalıdır.");
+    throw createSafeValidationError(label + " geçerli bir nesne olmalıdır.");
   }
   const prototype = inspectQuoteOption(() => Object.getPrototypeOf(value), label);
-  if (prototype !== Object.prototype && prototype !== null) throw new Error(label + " düz JSON nesnesi olmalıdır.");
+  if (prototype !== Object.prototype && prototype !== null) throw createSafeValidationError(label + " düz JSON nesnesi olmalıdır.");
 
   const copy = Object.create(null) as Record<string, unknown>;
   const keys = inspectQuoteOption(() => Reflect.ownKeys(value), label);
   for (const key of keys) {
-    if (typeof key !== "string") throw new Error(label + " sembol anahtarı içeremez.");
-    if (!quoteOptionKeys.has(key)) throw new Error(label + " desteklenmeyen alan içeriyor: " + key + ".");
+    if (typeof key !== "string") throw createSafeValidationError(label + " sembol anahtarı içeremez.");
+    if (!quoteOptionKeys.has(key)) throw createSafeValidationError(label + " desteklenmeyen alan içeriyor: " + key + ".");
     const descriptor = inspectQuoteOption(() => Object.getOwnPropertyDescriptor(value, key), label);
     if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
-      throw new Error(label + " own enumerable data property içermelidir.");
+      throw createSafeValidationError(label + " own enumerable data property içermelidir.");
     }
     Object.defineProperty(copy, key, {
       value: descriptor.value, enumerable: true, configurable: true, writable: true
@@ -117,28 +118,28 @@ function resolveQuoteOptions(value: unknown): ResolvedQuoteOptions {
   const options = copyQuoteOptions(value);
   const mode = options.edgeBandingPricingMode === undefined || options.edgeBandingPricingMode === null
     ? "length" : options.edgeBandingPricingMode;
-  if (mode !== "length" && mode !== "roll") throw new Error("Kenar bandı fiyatlama modu length veya roll olmalıdır.");
+  if (mode !== "length" && mode !== "roll") throw createSafeValidationError("Kenar bandı fiyatlama modu length veya roll olmalıdır.");
   const panelMaterialPricingMode = options.panelMaterialPricingMode === undefined || options.panelMaterialPricingMode === null
     ? "included" : options.panelMaterialPricingMode;
   if (panelMaterialPricingMode !== "included" && panelMaterialPricingMode !== "excluded") {
-    throw new Error("Panel malzeme fiyatlama modu included veya excluded olmalıdır.");
+    throw createSafeValidationError("Panel malzeme fiyatlama modu included veya excluded olmalıdır.");
   }
   const materialYieldInputs = options.materialYieldInputs;
   if (panelMaterialPricingMode === "excluded" && materialYieldInputs !== undefined) {
-    throw new Error("Malzeme verim fiyatlaması yalnızca net-consumption panel maliyet temelinde kullanılabilir.");
+    throw createSafeValidationError("Malzeme verim fiyatlaması yalnızca net-consumption panel maliyet temelinde kullanılabilir.");
   }
   const yieldOption = materialYieldInputs === undefined ? {} : { materialYieldInputs };
   if (mode === "length") {
     if (Object.prototype.hasOwnProperty.call(options, "edgeBandingRollSpecs") ||
         Object.prototype.hasOwnProperty.call(options, "edgeBandingRollPriceTable")) {
-      throw new Error("Rulo girdileri yalnızca roll fiyatlama modunda kullanılabilir.");
+      throw createSafeValidationError("Rulo girdileri yalnızca roll fiyatlama modunda kullanılabilir.");
     }
     return { edgeBandingPricingMode: "length", panelMaterialPricingMode, ...yieldOption };
   }
   const rollSpecs = options.edgeBandingRollSpecs;
   const rollPriceTable = options.edgeBandingRollPriceTable;
   if (!inspectQuoteOption(() => Array.isArray(rollSpecs) && Array.isArray(rollPriceTable), "Rulo girdileri")) {
-    throw new Error("Roll modu açık rulo ölçüleri ve rulo fiyat tablosu listelerini gerektirir.");
+    throw createSafeValidationError("Roll modu açık rulo ölçüleri ve rulo fiyat tablosu listelerini gerektirir.");
   }
   return { edgeBandingPricingMode: "roll", edgeBandingRollSpecs: rollSpecs,
     edgeBandingRollPriceTable: rollPriceTable, panelMaterialPricingMode, ...yieldOption };
@@ -161,11 +162,53 @@ function hasCompleteHardwareSourceCoverage(consumption: ProjectPricedConsumption
 
 
 function diagnosticMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+  return safeThrownMessage(error, "Teklif özeti güvenli biçimde tamamlanamadı.");
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+function copyProductionResultForRollPlan(value: unknown): Record<string, unknown> {
+  const label = "Proje üretim raporu";
+  const missingResult = "Rulo planı için doğrulanmış proje üretim sonucu bulunmalıdır.";
+  if (typeof value !== "object" || value === null ||
+      inspectQuoteOption(() => Array.isArray(value), label)) {
+    throw createSafeValidationError(missingResult);
+  }
+  const prototype = inspectQuoteOption(() => Object.getPrototypeOf(value), label);
+  if (prototype !== Object.prototype && prototype !== null) {
+    throw createSafeValidationError(missingResult);
+  }
+  const resultDescriptor = inspectQuoteOption(
+    () => Object.getOwnPropertyDescriptor(value, "result"),
+    label + ".result"
+  );
+  if (!resultDescriptor || !resultDescriptor.enumerable || !("value" in resultDescriptor)) {
+    throw createSafeValidationError(missingResult);
+  }
+
+  const resultLabel = "Proje üretim sonucu";
+  const rawResult = resultDescriptor.value;
+  if (typeof rawResult !== "object" || rawResult === null ||
+      inspectQuoteOption(() => Array.isArray(rawResult), resultLabel)) {
+    throw createSafeValidationError(missingResult);
+  }
+  const resultPrototype = inspectQuoteOption(() => Object.getPrototypeOf(rawResult), resultLabel);
+  if (resultPrototype !== Object.prototype && resultPrototype !== null) {
+    throw createSafeValidationError(missingResult);
+  }
+  const copy = Object.create(null) as Record<string, unknown>;
+  for (const key of ["schemaVersion", "furniture", "parts", "hardwareItems"]) {
+    const descriptor = inspectQuoteOption(
+      () => Object.getOwnPropertyDescriptor(rawResult, key),
+      resultLabel + "." + key
+    );
+    if (!descriptor) continue;
+    if (!descriptor.enumerable || !("value" in descriptor)) {
+      throw createSafeValidationError(resultLabel + "." + key + " own enumerable data property olmalıdır.");
+    }
+    Object.defineProperty(copy, key, {
+      value: descriptor.value, enumerable: true, configurable: true, writable: true
+    });
+  }
+  return copy;
 }
 
 function quoteLineId(prefix: "consumption" | "work" | "adjustment", index: number): string {
@@ -190,10 +233,10 @@ function calculateQuoteAdjustmentCostSummary(value: unknown): ProjectCostSummary
   const summary = calculateProjectCostSummary(value);
   for (const line of summary.lines) {
     if (line.category !== "waste" && line.category !== "profit") {
-      throw new Error("Teklif ek maliyetleri yalnızca waste veya profit kategorisinde olabilir.");
+      throw createSafeValidationError("Teklif ek maliyetleri yalnızca waste veya profit kategorisinde olabilir.");
     }
     if (typeof line.sourceReference !== "string") {
-      throw new Error("Her fire/kâr maliyet satırı için açık kaynak referansı zorunludur.");
+      throw createSafeValidationError("Her fire/kâr maliyet satırı için açık kaynak referansı zorunludur.");
     }
   }
   return summary;
@@ -228,8 +271,8 @@ export function calculateProjectQuoteSummary(
   if (resolvedOptions.edgeBandingPricingMode === "roll") {
     let rollPlan: unknown = { status:"blocked", plans:null, missingRollSpecs:[], diagnostics:["Rulo planı üretim tüketiminden oluşturulamadı."] };
     try {
-      if (!isRecord(productionReport) || !isRecord(productionReport.result)) throw new Error("Rulo planı için doğrulanmış proje üretim sonucu bulunmalıdır.");
-      const groups = calculateProjectEdgeBandingConsumptionSummary(productionReport.result as unknown as CabinetProjectProductionResult);
+      const result = copyProductionResultForRollPlan(productionReport);
+      const groups = calculateProjectEdgeBandingConsumptionSummary(result as unknown as CabinetProjectProductionResult);
       rollPlan = calculateProjectEdgeBandingRollPlan(groups, resolvedOptions.edgeBandingRollSpecs);
     } catch (error) { rollPlan = { status:"blocked", plans:null, missingRollSpecs:[], diagnostics:[diagnosticMessage(error)] }; }
     rollCostSummary = calculateProjectEdgeBandingRollCostSummary(rollPlan, resolvedOptions.edgeBandingRollPriceTable);

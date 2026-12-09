@@ -714,8 +714,13 @@ test("DOM-310 hardware BOM proxy reflection failures are contained", () => {
     }
   });
 
-  assert.throws(
-    () => calculateProjectHardwareConsumptionSummary(production),
-    /BOM reflection trap/
-  );
+  let thrown;
+  try {
+    calculateProjectHardwareConsumptionSummary(production);
+  } catch (error) {
+    thrown = error;
+  }
+  assert.ok(thrown instanceof Error);
+  assert.match(thrown.message, /Proje donanım kalemleri güvenli biçimde incelenemedi/);
+  assert.equal(thrown.message.includes("BOM reflection trap"), false);
 });
