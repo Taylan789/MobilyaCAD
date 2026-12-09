@@ -1,4 +1,5 @@
-import { createSafeValidationError } from "./safeThrownMessage.ts";
+import { copyDenseDataRecordList } from "./descriptorSafeInput.ts";
+import { createSafeValidationError, safeThrownMessage } from "./safeThrownMessage.ts";
 import {
   calculateCabinetConstruction,
   validateCabinetConstructionRequest
@@ -25,6 +26,18 @@ const ROOT_KEYS = [
 const MATERIAL_ID_PATTERN = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 const SHELF_ID_PATTERN = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 const DIVIDER_ID_PATTERN = /^[a-z0-9][a-z0-9._-]{0,63}$/;
+const MAX_TV_UNIT_VERTICAL_DIVIDERS = 100;
+const MAX_TV_UNIT_SHELVES = 500;
+const ROOT_KEY_SET = new Set<string>(ROOT_KEYS);
+const EDGE_KEY_SET = new Set<string>(EDGE_KEYS);
+const SHELF_KEYS = new Set([
+  "id", "leftOffsetMm", "rightOffsetMm", "heightFromInnerBottomMm",
+  "frontOffsetMm", "depthMm", "thicknessMm", "materialId", "edgeBanding", "grainDirection"
+]);
+const DIVIDER_KEYS = new Set([
+  "id", "leftOffsetMm", "bottomOffsetMm", "heightMm", "frontOffsetMm",
+  "depthMm", "thicknessMm", "materialId", "edgeBanding", "grainDirection"
+]);
 
 export type TvUnitGrainDirection = "width" | "length" | "none";
 
@@ -125,6 +138,62 @@ function requireRecord(value: unknown, label: string): Record<string, unknown> {
   return value;
 }
 
+function copyPlainDataRecord(
+  value: unknown,
+  label: string,
+  allowedKeys: ReadonlySet<string>
+): Record<string, unknown> {
+  try {
+    if (!isRecord(value)) {
+      throw createSafeValidationError(label + " geçerli bir nesne olmalıdır.");
+    }
+    const prototype = Object.getPrototypeOf(value);
+    if (prototype !== Object.prototype && prototype !== null) {
+      throw createSafeValidationError(label + " düz JSON nesnesi olmalıdır.");
+    }
+    const copy = Object.create(null) as Record<string, unknown>;
+    for (const key of Reflect.ownKeys(value)) {
+      if (typeof key !== "string") {
+        throw createSafeValidationError(label + " alanları yalnızca metin anahtarı içermelidir.");
+      }
+      if (!allowedKeys.has(key)) {
+        throw createSafeValidationError(label + " için desteklenmeyen alan: " + key + ".");
+      }
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
+        throw createSafeValidationError(label + " alanları own enumerable data property olmalıdır.");
+      }
+      Object.defineProperty(copy, key, {
+        value: descriptor.value,
+        enumerable: true,
+        configurable: true,
+        writable: true
+      });
+    }
+    return copy;
+  } catch (error) {
+    if (error instanceof Error && safeThrownMessage(error, "") !== "") throw error;
+    throw createSafeValidationError(label + " güvenli biçimde incelenemedi.");
+  }
+}
+
+function copyTvUnitRecordList(
+  value: unknown,
+  label: string,
+  allowedKeys: ReadonlySet<string>,
+  maximum: number
+): Record<string, unknown>[] {
+  try {
+    return copyDenseDataRecordList(value, label, allowedKeys, maximum);
+  } catch (error) {
+    if (error instanceof Error && safeThrownMessage(error, "") !== "") throw error;
+    if (error instanceof Error && error.message.startsWith(label)) {
+      throw createSafeValidationError(error.message);
+    }
+    throw createSafeValidationError(label + " güvenli biçimde incelenemedi.");
+  }
+}
+
 function requireIdentifier(value: unknown, label: string): string {
   if (typeof value !== "string" || value.trim() === "" || value.trim() !== value) {
     throw createSafeValidationError(label + " boş olmayan ve kenar boşluğu içermeyen bir metin olmalıdır.");
@@ -156,12 +225,7 @@ function toTenthsMm(value: number, label: string): number {
 }
 
 function validateEdgeBanding(value: unknown, label: string): EdgeBandingEdges {
-  const source = requireRecord(value, label + " kenar bantlama ayarları");
-  for (const key of Object.keys(source)) {
-    if (!(EDGE_KEYS as readonly string[]).includes(key)) {
-      throw createSafeValidationError(label + " için desteklenmeyen kenar: " + key + ".");
-    }
-  }
+  const source = copyPlainDataRecord(value, label + " kenar bantlama ayarları", EDGE_KEY_SET);
   const result = {} as EdgeBandingEdges;
   for (const edge of EDGE_KEYS) {
     if (typeof source[edge] !== "boolean") {
@@ -293,12 +357,7 @@ function validateVerticalDivider(value: unknown, index: number): TvUnitVerticalD
 }
 
 function resolveTvUnitInput(value: unknown): ResolvedTvUnitInput {
-  const root = requireRecord(value, "TV ünitesi konstrüksiyon isteği");
-  for (const key of Object.keys(root)) {
-    if (!(ROOT_KEYS as readonly string[]).includes(key)) {
-      throw createSafeValidationError("TV ünitesi isteğinde desteklenmeyen alan: " + key + ".");
-    }
-  }
+  const root = copyPlainDataRecord(value, "TV ünitesi isteği", ROOT_KEY_SET);
   if (root.schemaVersion !== 1) {
     throw createSafeValidationError("Desteklenmeyen TV ünitesi konstrüksiyon şema sürümü.");
   }
@@ -309,12 +368,12 @@ function resolveTvUnitInput(value: unknown): ResolvedTvUnitInput {
     throw createSafeValidationError("TV ünitesi v1 yalnızca floor-standing gövdeyi destekler; duvar montajı için doğrulanmış bağlantı standardı gerekir.");
   }
 
-  const rawDividers = root.verticalDividers === undefined ? [] : root.verticalDividers;
-  if (!Array.isArray(rawDividers)) {
+  const rawDividerInput = root.verticalDividers === undefined ? [] : root.verticalDividers;
+  if (!Array.isArray(rawDividerInput)) {
     throw createSafeValidationError("TV ünitesi dikey bölücüleri bir liste olmalıdır.");
   }
-  const rawShelves = root.shelves === undefined ? [] : root.shelves;
-  if (!Array.isArray(rawShelves)) {
+  const rawShelfInput = root.shelves === undefined ? [] : root.shelves;
+  if (!Array.isArray(rawShelfInput)) {
     throw createSafeValidationError("TV ünitesi rafları bir liste olmalıdır.");
   }
 
@@ -328,6 +387,12 @@ function resolveTvUnitInput(value: unknown): ResolvedTvUnitInput {
       : { panelMaterialOverrides: root.panelMaterialOverrides })
   });
 
+  const rawDividers = copyTvUnitRecordList(
+    rawDividerInput,
+    "TV ünitesi dikey bölücüleri",
+    DIVIDER_KEYS,
+    MAX_TV_UNIT_VERTICAL_DIVIDERS
+  );
   const seenDividerIds = new Set<string>();
   const verticalDividers = rawDividers.map((entry, index) => {
     const divider = validateVerticalDivider(entry, index);
@@ -338,6 +403,12 @@ function resolveTvUnitInput(value: unknown): ResolvedTvUnitInput {
     return divider;
   });
 
+  const rawShelves = copyTvUnitRecordList(
+    rawShelfInput,
+    "TV ünitesi rafları",
+    SHELF_KEYS,
+    MAX_TV_UNIT_SHELVES
+  );
   const seenShelfIds = new Set<string>();
   const shelves = rawShelves.map((entry, index) => {
     const shelf = validateShelf(entry, index);

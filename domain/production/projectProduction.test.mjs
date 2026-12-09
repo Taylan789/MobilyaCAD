@@ -2395,9 +2395,10 @@ test("DOM-240C TV-unit construction preserves registered diagnostics and rejects
 
   const { thrown, traps } = createOpaqueThrownValueForProjectProductionTests();
   const hostile = createTvUnitRequest("tv-dom240c-opaque");
+  let hostileGetterRuns = 0;
   Object.defineProperty(hostile, "verticalDividers", {
     enumerable: true,
-    get() { throw thrown; }
+    get() { hostileGetterRuns += 1; throw thrown; }
   });
 
   const hostileReport = calculateCabinetProjectProductionWithDiagnostics({
@@ -2408,9 +2409,10 @@ test("DOM-240C TV-unit construction preserves registered diagnostics and rejects
   assert.equal(hostileReport.status, "blocked");
   assert.equal(hostileReport.canExport, false);
   assert.equal(hostileReport.result, null);
+  assert.equal(hostileGetterRuns, 0);
   assert.equal(
     hostileReport.blockedFurniture[0].message,
-    "TV ünitesi konstrüksiyonu güvenli biçimde doğrulanamadı."
+    "TV ünitesi isteği alanları own enumerable data property olmalıdır."
   );
   assert.deepEqual(traps, {
     getPrototypeOf: 0,

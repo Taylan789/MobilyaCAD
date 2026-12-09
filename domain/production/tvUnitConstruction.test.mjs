@@ -393,3 +393,208 @@ test("açık dikey bölücü listesi boş olan eski TV ünitesi isteği aynı ra
   const result = calculateTvUnitConstruction(request);
   assert.deepEqual(result.parts.map((part) => part.quantity), [1, 1, 1, 1, 2]);
 });
+
+test("DOM-368 TV ünitesi zarf, dikey bölücü/raf listesi ve kayıt alanlarındaki sparse/accessor girdileri getter çalıştırmadan reddeder", () => {
+  const request = createRequest();
+  request.profile.shelfCount = 0;
+  request.materials = shelfMaterials;
+
+  const sparseDividers = [];
+  sparseDividers.length = 2;
+  sparseDividers[1] = createDivider();
+  assert.throws(
+    () => calculateTvUnitConstruction({ ...request, verticalDividers: sparseDividers }),
+    /TV ünitesi dikey bölücüleri dizileri yoğun ve ek özelliksiz olmalıdır/
+  );
+
+  let dividerGetterRuns = 0;
+  const accessorDividers = [];
+  Object.defineProperty(accessorDividers, "0", {
+    enumerable: true,
+    get() {
+      dividerGetterRuns += 1;
+      return createDivider();
+    }
+  });
+  accessorDividers.length = 1;
+  assert.throws(
+    () => calculateTvUnitConstruction({ ...request, verticalDividers: accessorDividers }),
+    /TV ünitesi dikey bölücüleri dizileri own enumerable data property içermelidir/
+  );
+  assert.equal(dividerGetterRuns, 0);
+
+  const sparseShelves = [];
+  sparseShelves.length = 2;
+  sparseShelves[1] = createShelf();
+  assert.throws(
+    () => calculateTvUnitConstruction({ ...request, shelves: sparseShelves }),
+    /TV ünitesi rafları dizileri yoğun ve ek özelliksiz olmalıdır/
+  );
+
+  let shelfGetterRuns = 0;
+  const accessorShelves = [];
+  Object.defineProperty(accessorShelves, "0", {
+    enumerable: true,
+    get() {
+      shelfGetterRuns += 1;
+      return createShelf();
+    }
+  });
+  accessorShelves.length = 1;
+  assert.throws(
+    () => calculateTvUnitConstruction({ ...request, shelves: accessorShelves }),
+    /TV ünitesi rafları dizileri own enumerable data property içermelidir/
+  );
+  assert.equal(shelfGetterRuns, 0);
+
+  const extendedShelves = [createShelf()];
+  extendedShelves.extra = 1;
+  assert.throws(
+    () => calculateTvUnitConstruction({ ...request, shelves: extendedShelves }),
+    /TV ünitesi rafları dizileri yoğun ve ek özelliksiz olmalıdır/
+  );
+
+  class ShelfArray extends Array {}
+  assert.throws(
+    () => calculateTvUnitConstruction({ ...request, shelves: new ShelfArray(createShelf()) }),
+    /TV ünitesi rafları standart dizi olmalıdır/
+  );
+
+  class ShelfRecord {
+    constructor() {
+      Object.assign(this, createShelf());
+    }
+  }
+  assert.throws(
+    () => calculateTvUnitConstruction({ ...request, shelves: [new ShelfRecord()] }),
+    /TV ünitesi rafları satırları düz JSON nesnesi olmalıdır/
+  );
+
+  assert.throws(
+    () => calculateTvUnitConstruction({
+      ...request,
+      shelves: Array.from({ length: 501 }, () => createShelf())
+    }),
+    /TV ünitesi rafları liste olmalı ve 500 satırı aşmamalıdır/
+  );
+  assert.throws(
+    () => calculateTvUnitConstruction({
+      ...request,
+      verticalDividers: Array.from({ length: 101 }, () => createDivider())
+    }),
+    /TV ünitesi dikey bölücüleri liste olmalı ve 100 satırı aşmamalıdır/
+  );
+
+  let shelfFieldGetterRuns = 0;
+  const accessorShelf = createShelf();
+  Object.defineProperty(accessorShelf, "id", {
+    enumerable: true,
+    get() {
+      shelfFieldGetterRuns += 1;
+      return "middle";
+    }
+  });
+  assert.throws(
+    () => calculateTvUnitConstruction({ ...request, shelves: [accessorShelf] }),
+    /TV ünitesi rafları satırları own enumerable data property içermelidir/
+  );
+  assert.equal(shelfFieldGetterRuns, 0);
+
+  let dividerFieldGetterRuns = 0;
+  const accessorDivider = createDivider();
+  Object.defineProperty(accessorDivider, "materialId", {
+    enumerable: true,
+    get() {
+      dividerFieldGetterRuns += 1;
+      return "mdf-18";
+    }
+  });
+  assert.throws(
+    () => calculateTvUnitConstruction({ ...request, verticalDividers: [accessorDivider] }),
+    /TV ünitesi dikey bölücüleri satırları own enumerable data property içermelidir/
+  );
+  assert.equal(dividerFieldGetterRuns, 0);
+
+  let bandingGetterRuns = 0;
+  const accessorBanding = { bottom: false, left: true, right: false };
+  Object.defineProperty(accessorBanding, "top", {
+    enumerable: true,
+    get() {
+      bandingGetterRuns += 1;
+      return true;
+    }
+  });
+  assert.throws(
+    () => calculateTvUnitConstruction({
+      ...request,
+      shelves: [createShelf({ edgeBanding: accessorBanding })]
+    }),
+    /kenar bantlama ayarları alanları own enumerable data property olmalıdır/
+  );
+  assert.equal(bandingGetterRuns, 0);
+
+  let rootGetterRuns = 0;
+  const accessorRequest = { ...request };
+  Object.defineProperty(accessorRequest, "shelves", {
+    enumerable: true,
+    get() {
+      rootGetterRuns += 1;
+      return [createShelf()];
+    }
+  });
+  assert.throws(
+    () => calculateTvUnitConstruction(accessorRequest),
+    /TV ünitesi isteği alanları own enumerable data property olmalıdır/
+  );
+  assert.equal(rootGetterRuns, 0);
+
+  const throwingProxy = new Proxy({ ...request }, {
+    ownKeys() {
+      throw new Error("secret-proxy-token");
+    }
+  });
+  assert.throws(
+    () => calculateTvUnitConstruction(throwingProxy),
+    (error) => {
+      assert.match(error.message, /TV ünitesi isteği güvenli biçimde incelenemedi/);
+      assert.equal(error.message.includes("secret-proxy-token"), false);
+      return true;
+    }
+  );
+
+  // Dense valid TV unit still resolves mm geometry, quantities and Part identity unchanged.
+  const divider = createDivider({ leftOffsetMm: 500.04 });
+  const leftShelf = createShelf({
+    id: "left",
+    leftOffsetMm: 0,
+    rightOffsetMm: 500,
+    frontOffsetMm: 0,
+    depthMm: 432
+  });
+  const rightShelf = createShelf({
+    id: "right",
+    leftOffsetMm: 518,
+    rightOffsetMm: 1764,
+    frontOffsetMm: 0,
+    depthMm: 432
+  });
+  const denseRequest = { ...request, verticalDividers: [divider], shelves: [leftShelf, rightShelf] };
+  const denseSnapshot = JSON.stringify(denseRequest);
+  const result = calculateTvUnitConstruction(denseRequest);
+  assert.equal(JSON.stringify(denseRequest), denseSnapshot);
+  assert.deepEqual(result.innerDimensionsMm, { width: 1764, height: 384, depth: 432 });
+  assert.deepEqual(result.parts.map((part) => part.id), [
+    "tv-1-left-side", "tv-1-right-side", "tv-1-top", "tv-1-bottom",
+    "tv-1-vertical-divider-center", "tv-1-shelf-left", "tv-1-shelf-right"
+  ]);
+  const resolvedDivider = result.parts.find((part) => part.id === "tv-1-vertical-divider-center");
+  assert.deepEqual(
+    [resolvedDivider.width, resolvedDivider.length, resolvedDivider.thickness, resolvedDivider.quantity, resolvedDivider.leftOffsetMm],
+    [432, 384, 18, 1, 500]
+  );
+  const resolvedLeftShelf = result.parts.find((part) => part.id === "tv-1-shelf-left");
+  assert.deepEqual(
+    [resolvedLeftShelf.width, resolvedLeftShelf.length, resolvedLeftShelf.thickness, resolvedLeftShelf.quantity],
+    [432, 500, 8, 1]
+  );
+});
