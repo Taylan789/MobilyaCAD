@@ -20,6 +20,7 @@ import { calculatePerspectiveFitDistance } from "./cameraFraming";
 import "./ViewportCameraControls.css";
 import "./ViewportCameraWorkbench.css";
 import "./ViewportCameraAxisInstrument.css";
+import "./ViewportCommandStrip.css";
 import "./ViewportSelectionReadout.css";
 
 interface Scene3DProps {
