@@ -187,3 +187,49 @@ test("consumption group and nested ID arrays reject accessors and sparse entries
   assert.equal(sparseResult.plans, null);
   assert.equal(getterCalls, 0);
 });
+
+test("DOM-389 opaque Proxy reflection failures never leak trap messages in edge-banding roll plan", () => {
+  const secret = "secret-proxy-token-dom389";
+  const specs = [{ edgeBandingId: "pvc-18", rollLengthMm: 1000 }];
+
+  const throwingPartIds = new Proxy(["part-a"], {
+    getPrototypeOf() { throw new Error(secret); }
+  });
+  const partIdsResult = calculateProjectEdgeBandingRollPlan([{
+    ...groups()[0], partIds: throwingPartIds
+  }], specs);
+  assert.equal(partIdsResult.status, "blocked");
+  assert.equal(partIdsResult.plans, null);
+  assert.deepEqual(partIdsResult.diagnostics, ["Kenar bandı rulo planı güvenli biçimde hesaplanamadı."]);
+  assert.equal(JSON.stringify(partIdsResult).includes(secret), false);
+
+  const throwingFurnitureIds = new Proxy(["cab-a"], {
+    ownKeys() { throw new Error(secret); }
+  });
+  const furnitureIdsResult = calculateProjectEdgeBandingRollPlan([{
+    ...groups()[0], furnitureIds: throwingFurnitureIds
+  }], specs);
+  assert.equal(furnitureIdsResult.status, "blocked");
+  assert.equal(furnitureIdsResult.plans, null);
+  assert.deepEqual(furnitureIdsResult.diagnostics, ["Kenar bandı rulo planı güvenli biçimde hesaplanamadı."]);
+  assert.equal(JSON.stringify(furnitureIdsResult).includes(secret), false);
+
+  const throwingSpecs = new Proxy(specs, {
+    getPrototypeOf() { throw new Error(secret); }
+  });
+  const specsResult = calculateProjectEdgeBandingRollPlan(groups(), throwingSpecs);
+  assert.equal(specsResult.status, "blocked");
+  assert.equal(specsResult.plans, null);
+  assert.deepEqual(specsResult.diagnostics, ["Kenar bandı rulo tanımları güvenli biçimde incelenemedi."]);
+  assert.equal(JSON.stringify(specsResult).includes(secret), false);
+
+  const denseInput = groups();
+  const denseResult = calculateProjectEdgeBandingRollPlan(denseInput, [
+    { edgeBandingId: "pvc-18", rollLengthMm: 1000, wasteAllowanceMm: 100, sourceReference: "Atölye rulo ölçüsü" }
+  ]);
+  assert.equal(denseResult.status, "ready", denseResult.diagnostics.join("; "));
+  assert.deepEqual(denseResult.plans.map((plan) => [plan.edgeBandingId, plan.consumedLengthMm, plan.wasteAllowanceMm, plan.requiredLengthMm, plan.rollLengthMm, plan.rollCount, plan.purchasedLengthMm, plan.leftoverLengthMm]), [["pvc-18", 2100, 100, 2200, 1000, 3, 3000, 800]]);
+  assert.deepEqual(denseResult.plans[0].partIds, ["part-a", "part-b", "part-c"]);
+  assert.deepEqual(denseResult.plans[0].furnitureIds, ["cab-a", "cab-b"]);
+  assert.deepEqual(denseInput, groups());
+});
