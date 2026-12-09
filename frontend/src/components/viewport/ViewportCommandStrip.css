@@ -1,0 +1,84 @@
+/* UI-VIEWPORT-COMMAND-STRIP-001 — compact, grouped camera commands that preserve the live viewport controls. */
+.cad-viewport-camera-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+  max-width: min(100% - 20px, 680px);
+  padding: 4px;
+  border: 1px solid rgba(123, 157, 178, .34);
+  border-radius: 5px;
+  background: rgba(13, 23, 30, .94);
+  box-shadow: 0 5px 18px rgba(0, 0, 0, .2), inset 0 1px rgba(235, 245, 250, .035);
+  backdrop-filter: blur(10px);
+}
+.cad-viewport-camera-tools__label {
+  padding: 0 7px;
+  color: #8fa8b7;
+  font-size: 8px;
+  font-weight: 750;
+  letter-spacing: .13em;
+}
+.cad-viewport-camera-tools button {
+  min-width: 38px;
+  min-height: 30px;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 7px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  color: #aebfca;
+  background: transparent;
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+}
+.cad-viewport-camera-tools button:hover:not(:disabled) {
+  color: #e7f0f5;
+  background: rgba(106, 145, 168, .13);
+  border-color: rgba(135, 171, 192, .3);
+}
+.cad-viewport-camera-tools button.is-active {
+  color: #e9f3f8;
+  background: rgba(102, 147, 174, .2);
+  border-color: rgba(145, 184, 207, .55);
+  box-shadow: inset 0 1px rgba(232, 245, 252, .07);
+}
+.cad-viewport-camera-tools button:focus-visible {
+  outline: 2px solid #a9cce0;
+  outline-offset: 2px;
+}
+.cad-viewport-camera-tools button:disabled {
+  opacity: .42;
+}
+.cad-viewport-camera-tools button svg {
+  width: 13px;
+  height: 13px;
+}
+.cad-viewport-camera-tools__divider {
+  width: 1px;
+  height: 19px;
+  margin: 0 3px;
+  background: rgba(132, 163, 181, .3);
+}
+@container cad-viewport (min-width: 901px) {
+  .cad-viewport-camera-tools { max-width: min(100% - 24px, 680px); }
+}
+@container cad-viewport (max-width: 900px) {
+  .cad-viewport-camera-tools { gap: 2px; padding: 3px; }
+  .cad-viewport-camera-tools button { min-width: 34px; min-height: 28px; padding-inline: 5px; }
+}
+@container cad-viewport (max-width: 560px) {
+  .cad-viewport-camera-tools { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-inline: contain; }
+  .cad-viewport-camera-tools button { flex: 0 0 auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cad-viewport-camera-tools,
+  .cad-viewport-camera-tools button { transition: none !important; animation: none !important; }
+}
+@media (forced-colors: active) {
+  .cad-viewport-camera-tools { border-color: CanvasText; background: Canvas; box-shadow: none; backdrop-filter: none; }
+  .cad-viewport-camera-tools__label,
+  .cad-viewport-camera-tools button { color: ButtonText; }
+  .cad-viewport-camera-tools button.is-active { border-color: Highlight; background: Highlight; color: HighlightText; }
+  .cad-viewport-camera-tools__divider { background: CanvasText; }
+}
