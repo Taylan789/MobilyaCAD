@@ -6058,3 +6058,58 @@ button:focus-visible, input:focus-visible, select:focus-visible {
     border-color: CanvasText !important;
   }
 }
+
+/* UI-SCENE-EMPTY-FINISH-001 — technical treatment for the real empty scene state */
+@media (min-width: 901px) {
+  .studio-tree-empty {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    background-color: #1a2933;
+    background-image:
+      linear-gradient(rgba(117, 153, 174, .045) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(117, 153, 174, .045) 1px, transparent 1px);
+    background-size: 18px 18px;
+    border-style: solid;
+    border-color: #3b5361;
+    box-shadow: inset 0 1px rgba(214, 230, 239, .035);
+  }
+
+  .studio-tree-empty > svg {
+    filter: drop-shadow(0 2px 5px rgba(0, 0, 0, .22));
+  }
+
+  .studio-tree-empty > strong {
+    letter-spacing: .015em;
+  }
+
+  .studio-tree-empty > span {
+    max-width: 28ch;
+    text-wrap: pretty;
+  }
+
+  .studio-tree-empty > button {
+    align-self: stretch;
+    min-height: 34px;
+    margin-top: 5px;
+    border-color: #66879a;
+    box-shadow: inset 0 1px rgba(232, 243, 249, .08);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-tree-empty,
+  .studio-tree-empty > button {
+    scroll-behavior: auto;
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .studio-tree-empty {
+    background: Canvas !important;
+    background-image: none !important;
+    border: 1px dashed CanvasText !important;
+  }
+}
