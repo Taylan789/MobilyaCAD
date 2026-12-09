@@ -6311,3 +6311,10 @@ Physical CNC/machine/workshop acceptance remains an operator/manufacturer valida
 - **Uyumluluk:** Geçerli dense girdilerin mm ölçüleri, 0.1 mm normalizasyonu, açıklık çakışma/temas reddi, net alan/hacim/çevre ve kenar bantlama toplamları değişmedi.
 - **Kabul/test:** DOM-347 regresyonu sparse/accessor açıklık listelerinde + sıfır getter çalışması ve dense geçerli geometri eşitliği; yerel shared-domain 1072/1072 ve strict shared-domain TypeScript başarılı. Exact-SHA CI/QA/Pages bekleniyor.
 - **Sonraki adım:** DOM-348 komşu üretim sınır denetimi; DOM-335 legacy korpus olmadan kap uydurmadan bloklu kalır.
+
+## DOM-348 — proje donanım BOM listelerinde sparse/accessor reddi
+
+- **Teslimat:** Proje üretim agregatörü, kullanıcı `hardwareItems` ve iç içe `sourcePartIds` listelerini own data descriptor ile dense listeye çevirmeden okumuyor; sparse veya accessor öğe `invalid-hardware` koduyla atomik bloklanıyor ve getter çalıştırılmıyor. Önceden sparse `sourcePartIds` ready rapor içinde delikli liste üretiyor, accessor öğeler getter çalıştırarak ready rapor veriyordu.
+- **Uyumluluk:** Geçerli dense girdilerin donanım kimliği, adet/quantity, birim, kaynak referansı, sıralı-benzersiz kaynak Part bağlantıları ve export-blocker davranışı değişmedi.
+- **Kabul/test:** DOM-348 regresyonu sparse/accessor donanım ve kaynak Part ID listelerinde + sıfır getter çalışması; yerel shared-domain 1073/1073, strict shared-domain TypeScript, lint ve production build başarılı. Exact-SHA CI/QA/Pages bekleniyor.
+- **Sonraki adım:** DOM-349 komşu üretim sınır denetimi; DOM-335 legacy korpus olmadan kap uydurmadan bloklu kalır.

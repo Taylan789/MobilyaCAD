@@ -1660,6 +1660,61 @@ test("geçersiz donanım BOM satırları projeyi bloklar ve kısmi sonuç dönd�
   }
 });
 
+test("DOM-348 sparse/accessor donanım ve kaynak Part ID listeleri getter çalıştırmadan bloklanır", () => {
+  const furnitureId = "cab-dom348-hardware";
+  const furnitureRequests = [createRequest(furnitureId)];
+  const validPartId = calculateCabinetProjectProduction({ schemaVersion: 1, furniture: furnitureRequests })
+    .parts[0].id;
+  const base = {
+    id: "bom-dom348", furnitureId, hardwareId: "test-hardware",
+    name: "Örnek donanım", quantity: 2, unit: "adet"
+  };
+  const sparseSourcePartIds = new Array(2);
+  sparseSourcePartIds[1] = validPartId;
+  let sourceGetterCalls = 0;
+  const accessorSourcePartIds = new Array(1);
+  Object.defineProperty(accessorSourcePartIds, "0", {
+    enumerable: true,
+    get() {
+      sourceGetterCalls += 1;
+      return validPartId;
+    }
+  });
+  const sparseHardwareItems = new Array(2);
+  sparseHardwareItems[1] = { ...base, id: "bom-dom348-sparse" };
+  let hardwareGetterCalls = 0;
+  const accessorHardwareItems = new Array(1);
+  Object.defineProperty(accessorHardwareItems, "0", {
+    enumerable: true,
+    get() {
+      hardwareGetterCalls += 1;
+      return base;
+    }
+  });
+  for (const hardwareItems of [
+    [{ ...base, sourcePartIds: sparseSourcePartIds }],
+    [{ ...base, sourcePartIds: accessorSourcePartIds }],
+    sparseHardwareItems,
+    accessorHardwareItems
+  ]) {
+    const report = calculateCabinetProjectProductionWithDiagnostics({
+      schemaVersion: 1, furniture: furnitureRequests, hardwareItems
+    });
+    assert.equal(report.status, "blocked");
+    assert.equal(report.canExport, false);
+    assert.equal(report.result, null);
+    assert.ok(report.blockedFurniture.some((item) => item.code === "invalid-hardware"));
+  }
+  assert.equal(sourceGetterCalls, 0);
+  assert.equal(hardwareGetterCalls, 0);
+  const validReport = calculateCabinetProjectProductionWithDiagnostics({
+    schemaVersion: 1, furniture: furnitureRequests,
+    hardwareItems: [{ ...base, sourcePartIds: [validPartId] }]
+  });
+  assert.equal(validReport.status, "ready");
+  assert.deepEqual(validReport.result.hardwareItems, [{ ...base, sourcePartIds: [validPartId] }]);
+});
+
 test("yinelenen donanım satırı kimlikleri ve hesaplanmamış mobilyaya bağlanan satırlar reddedilir", () => {
   const duplicate = {
     id: "bom-row-duplicate", furnitureId: "cab-hardware-duplicate",

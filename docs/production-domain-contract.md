@@ -2986,3 +2986,12 @@ Kaynak: domain/production/panelCutoutGeometry.ts (`calculatePanelCutoutGeometry`
 - Açıklık kimliği/konum/boyut normalizasyonu, çakışma-temas reddi, net alan/hacim/çevre ve kenar bantlama toplamları dense kopya üzerinden hesaplanır.
 - Dense-list doğrulama hatası paylaşılan `createSafeValidationError` factory ile üretilir.
 - Geçerli dense girdilerin mm ölçüleri, 0.1 mm normalizasyonu ve geometri uzlaşısı değişmez. Bu koruma doğrudan domain API çağrılarındaki bozuk in-memory nesneleri hedefler; CNC/makine standardı veya fiziksel atölye onayı sağlamaz.
+
+## DOM-348 — proje üretim agregatöründe donanım listelerinde dense-array doğrulaması
+
+Kaynak: domain/production/projectProduction.ts (`calculateCabinetProjectProductionWithDiagnostics`, `readProjectHardwareItem`).
+
+- Kullanıcı `hardwareItems` listesi spread öncesi, iç içe `sourcePartIds` listesi `.map` öncesi her indeks için own data descriptor ister. Sparse (delikli) veya getter/accessor taşıyan listeler `invalid-hardware` tanısıyla atomik bloklanır; getter çalıştırılmaz, kısmi Parts/hardwareItems döndürülmez ve `result` null olur.
+- Donanım kimliği/mobilya/hardwareId/ad/birim/quantity doğrulaması, 1-10.000 sıralı-benzersiz `sourcePartIds` kuralı ve mobilya-kapsamı uzlaşısı dense kopya üzerinden uygulanır.
+- Dense-list doğrulama hatası paylaşılan `createSafeValidationError` factory ile üretilir.
+- Geçerli dense girdilerin adet, birim ve kaynak bağlantıları değişmez. Bu koruma doğrudan domain API çağrılarındaki bozuk in-memory nesneleri hedefler; CNC/makine standardı veya fiziksel atölye onayı sağlamaz.

@@ -172,6 +172,19 @@ function requireRecord(value: unknown, label: string): Record<string, unknown> {
   return value;
 }
 
+function denseDataArray(value: unknown, label: string): unknown[] {
+  if (!Array.isArray(value)) throw createSafeValidationError(label + " bir liste olmalıdır.");
+  const items: unknown[] = [];
+  for (let index = 0; index < value.length; index += 1) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+    if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, "value")) {
+      throw createSafeValidationError(label + " boş veya erişimci içeren öğe taşıyamaz.");
+    }
+    items.push(descriptor.value);
+  }
+  return items;
+}
+
 function readFurnitureId(value: unknown, index: number): string {
   if (!isRecord(value) || !isRecord(value.furniture)) {
     throw createSafeValidationError(`Projenin ${index + 1}. mobilya konstrüksiyon isteği geçersiz.`);
@@ -228,13 +241,15 @@ function readProjectHardwareItem(value: unknown, index: number): ProjectHardware
   const sourceReference = entry.sourceReference === undefined
     ? undefined
     : readText(entry.sourceReference, id + " kaynak referansı");
-  const sourcePartIds = entry.sourcePartIds === undefined
+  const rawSourcePartIds = entry.sourcePartIds;
+  const sourcePartIds = rawSourcePartIds === undefined
     ? undefined
     : (() => {
-      if (!Array.isArray(entry.sourcePartIds) || entry.sourcePartIds.length === 0 || entry.sourcePartIds.length > 10000) {
+      const densePartIds = denseDataArray(rawSourcePartIds, id + " donanım kaynak Part ID listesi");
+      if (densePartIds.length === 0 || densePartIds.length > 10000) {
         throw createSafeValidationError(id + " donanım kaynak Part ID listesi 1-10.000 arası öğe içermelidir.");
       }
-      const partIds = entry.sourcePartIds.map((partId, partIndex) =>
+      const partIds = densePartIds.map((partId, partIndex) =>
         readText(partId, id + " kaynak Part ID " + (partIndex + 1))
       );
       if (partIds.some((partId, partIndex) => partIndex > 0 && partIds[partIndex - 1] >= partId)) {
@@ -755,9 +770,18 @@ function calculateCabinetProjectProductionWithDiagnosticsInternal(
   }
 
   const partById = new Map<string, ProjectProductionPart>(parts.map((part) => [part.id, part] as const));
+  let userHardwareRequests: unknown[] = [];
+  if (value.hardwareItems !== undefined) {
+    try {
+      userHardwareRequests = denseDataArray(value.hardwareItems, "Proje donanım kalemleri");
+    } catch (error) {
+      addBlocked(null, null, "invalid-hardware",
+        safeThrownMessage(error, "Donanım kalemleri güvenli biçimde doğrulanamadı."));
+    }
+  }
   const hardwareRequests = [
     ...constructionHardwareRequests,
-    ...((value.hardwareItems ?? []) as readonly unknown[])
+    ...userHardwareRequests
   ];
   for (const [index, request] of hardwareRequests.entries()) {
     let item: ProjectHardwareItem;
