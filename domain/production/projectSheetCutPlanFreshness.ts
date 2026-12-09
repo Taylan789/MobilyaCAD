@@ -86,13 +86,43 @@ function closed(value: RecordValue, allowed: readonly string[], label: string): 
 
 function denseDataArray(value: unknown, label: string): unknown[] {
   if (!Array.isArray(value)) throw createSafeValidationError(label + " bir liste olmalıdır.");
+  const lengthDescriptor = Object.getOwnPropertyDescriptor(value, "length");
+  if (
+    !lengthDescriptor ||
+    !("value" in lengthDescriptor) ||
+    !Number.isSafeInteger(lengthDescriptor.value) ||
+    lengthDescriptor.value < 0
+  ) {
+    throw createSafeValidationError(label + " geçerli bir own data length alanı taşımalıdır.");
+  }
+  const length = lengthDescriptor.value as number;
+  if (length > 100000) {
+    throw createSafeValidationError(label + " liste olmalı ve 100000 satırı aşmamalıdır.");
+  }
   const items: unknown[] = [];
-  for (let index = 0; index < value.length; index += 1) {
+  for (let index = 0; index < length; index += 1) {
     const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
-    if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, "value")) {
+    if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, "value") || !descriptor.enumerable) {
       throw createSafeValidationError(label + " boş veya erişimci içeren öğe taşıyamaz.");
     }
     items.push(descriptor.value);
+  }
+  if (Object.getPrototypeOf(value) !== Array.prototype) {
+    throw createSafeValidationError(label + " yalnızca standart dizi olmalıdır.");
+  }
+  const keys = Reflect.ownKeys(value);
+  if (keys.length !== length + 1) {
+    throw createSafeValidationError(label + " yoğun ve ek özelliksiz olmalıdır.");
+  }
+  for (const key of keys) {
+    if (key === "length") continue;
+    if (
+      typeof key !== "string" ||
+      !/^(0|[1-9]\d*)$/.test(key) ||
+      Number(key) >= length
+    ) {
+      throw createSafeValidationError(label + " yalnızca sıralı dizi indeksleri içerebilir.");
+    }
   }
   return items;
 }
@@ -181,7 +211,10 @@ export function validateProjectSheetCutPlanFreshness(
     const selectedIds = new Set(sourcePartIds);
     const grainOverrides: RecordValue = request.grainDirectionsByPartId === undefined
       ? {}
-      : record(request.grainDirectionsByPartId, "Parça damar yönü eşlemesi");
+      : safeRecord(request.grainDirectionsByPartId, "Parça damar yönü eşlemesi");
+    if (Object.keys(grainOverrides).length > 100000) {
+      throw createSafeValidationError("Parça damar yönü eşlemesi 100000 girdiyi aşmamalıdır.");
+    }
     for (const [partId, direction] of Object.entries(grainOverrides)) {
       if (!selectedIds.has(partId)) {
         throw createSafeValidationError("Damar yönü eşlemesi kayıtlı kesim planında bulunmayan Part ID içeriyor: " + partId + ".");
@@ -217,7 +250,9 @@ export function validateProjectSheetCutPlanFreshness(
     if (productionResult.schemaVersion !== 1 || !Array.isArray(productionResult.parts)) {
       throw createSafeValidationError("Güncel proje üretim sonucu geçerli bir v1 Part listesi taşımalıdır.");
     }
-    const currentParts = denseDataArray(productionResult.parts, "Güncel proje üretim Part listesi");
+    const currentParts = denseDataArray(productionResult.parts, "Güncel proje üretim Part listesi").map(
+      (rawPart, index) => safeRecord(rawPart, "Güncel üretim Part kaydının " + (index + 1) + ". öğesi")
+    );
 
     if (parsedPlan.result.projectPartSnapshot !== undefined) {
       if (!Array.isArray(request.currentSelectedPartIds)) {
@@ -287,7 +322,7 @@ export function validateProjectSheetCutPlanFreshness(
     const currentPartsById = new Map<string, RecordValue>();
     const currentPartOrder: string[] = [];
     for (let index = 0; index < currentParts.length; index += 1) {
-      const part = record(currentParts[index], "Güncel üretim Part kaydının " + (index + 1) + ". öğesi");
+      const part = currentParts[index];
       const id = identifier(part.id, "Güncel üretim Part kimliği");
       if (currentPartsById.has(id)) {
         throw createSafeValidationError("Güncel üretim snapshot'ında yinelenen Part ID var: " + id + ".");
@@ -326,8 +361,12 @@ export function validateProjectSheetCutPlanFreshness(
     }
 
     const staleDiagnostics: string[] = [];
+    const copiedProductionReport = {
+      ...productionReport,
+      result: { ...productionResult, parts: currentParts }
+    };
     for (const group of parsedPlan.result.groups) {
-      const groupOverrides: Record<string, SheetGrainDirection> = {};
+      const groupOverrides: Record<string, SheetGrainDirection> = Object.create(null) as Record<string, SheetGrainDirection>;
       for (const id of group.sourcePartIds) {
         if (Object.prototype.hasOwnProperty.call(grainOverrides, id)) {
           groupOverrides[id] = grainOverrides[id] as SheetGrainDirection;
@@ -336,7 +375,7 @@ export function validateProjectSheetCutPlanFreshness(
 
       const currentBatch = createProjectSheetNestingInput({
         schemaVersion: 1,
-        productionReport: request.productionReport as CabinetProjectProductionReport,
+        productionReport: copiedProductionReport as unknown as CabinetProjectProductionReport,
         sheet: group.cutPlan.stockSheet,
         kerfMm: group.cutPlan.kerfMm,
         partIds: group.sourcePartIds,

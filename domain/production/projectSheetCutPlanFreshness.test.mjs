@@ -947,3 +947,146 @@ test("DOM-344 güncel üretim Part ve seçili Part ID listeleri sparse/accessor 
   assert.deepEqual(sparseSelectionResult.sourcePartIds, ["part-1"]);
   assert.match(sparseSelectionResult.diagnostics.join(" "), /Güncel seçili Part ID listesi boş veya erişimci içeren öğe taşıyamaz/);
 });
+
+
+test("DOM-371 grain eşlemesi, güncel Part kayıt alanları ve yoğun liste zarfı accessor/sınıf/proxy/getter çalıştırmadan blocked olur", () => {
+  const legacyPart = part({ grainDirection: undefined });
+  const legacyJson = savedPlan([legacyPart], { "part-1": "length" });
+  const v1Json = savedPlan([part()]);
+  const v2Json = savedPlanV2([part()], undefined, ["part-1"]);
+
+  const denseFresh = validateProjectSheetCutPlanFreshness({
+    schemaVersion: 1,
+    savedPlanJson: legacyJson,
+    productionReport: productionReport([legacyPart]),
+    grainDirectionsByPartId: { "part-1": "length" }
+  });
+  assert.equal(denseFresh.status, "fresh");
+  assert.deepEqual(denseFresh.sourcePartIds, ["part-1"]);
+
+  let grainGetterCalls = 0;
+  const accessorGrain = {};
+  Object.defineProperty(accessorGrain, "part-1", {
+    enumerable: true,
+    get() { grainGetterCalls += 1; return "length"; }
+  });
+  const accessorGrainResult = validateProjectSheetCutPlanFreshness({
+    schemaVersion: 1,
+    savedPlanJson: legacyJson,
+    productionReport: productionReport([legacyPart]),
+    grainDirectionsByPartId: accessorGrain
+  });
+  assertNotFresh(accessorGrainResult, "blocked");
+  assert.deepEqual(accessorGrainResult.sourcePartIds, ["part-1"]);
+  assert.match(accessorGrainResult.diagnostics.join(" "), /Parça damar yönü eşlemesi\.part-1 enumerable own data property/);
+  assert.equal(grainGetterCalls, 0);
+
+  class GrainMap { constructor() { this["part-1"] = "length"; } }
+  const classGrainResult = validateProjectSheetCutPlanFreshness({
+    schemaVersion: 1,
+    savedPlanJson: legacyJson,
+    productionReport: productionReport([legacyPart]),
+    grainDirectionsByPartId: new GrainMap()
+  });
+  assertNotFresh(classGrainResult, "blocked");
+  assert.match(classGrainResult.diagnostics.join(" "), /Parça damar yönü eşlemesi yalnızca düz nesne olmalıdır/);
+
+  const symbolGrain = { "part-1": "length" };
+  symbolGrain[Symbol("dom371")] = "length";
+  const symbolGrainResult = validateProjectSheetCutPlanFreshness({
+    schemaVersion: 1,
+    savedPlanJson: legacyJson,
+    productionReport: productionReport([legacyPart]),
+    grainDirectionsByPartId: symbolGrain
+  });
+  assertNotFresh(symbolGrainResult, "blocked");
+  assert.match(symbolGrainResult.diagnostics.join(" "), /Parça damar yönü eşlemesi sembol anahtarı içeremez/);
+
+  let grainTrapCalls = 0;
+  const secret = "DOM-371 grain proxy secret";
+  const grainProxy = new Proxy({ "part-1": "length" }, {
+    ownKeys() { grainTrapCalls += 1; throw new Error(secret); }
+  });
+  const proxyGrainResult = validateProjectSheetCutPlanFreshness({
+    schemaVersion: 1,
+    savedPlanJson: legacyJson,
+    productionReport: productionReport([legacyPart]),
+    grainDirectionsByPartId: grainProxy
+  });
+  assertNotFresh(proxyGrainResult, "blocked");
+  assert.deepEqual(proxyGrainResult.diagnostics, ["Kesim planı güncellik doğrulaması güvenli biçimde tamamlanamadı."]);
+  assert.equal(proxyGrainResult.diagnostics.join(" ").includes(secret), false);
+  assert.equal(grainTrapCalls, 1);
+
+  let partFieldGetterCalls = 0;
+  const accessorGrainPart = part();
+  delete accessorGrainPart.grainDirection;
+  Object.defineProperty(accessorGrainPart, "grainDirection", {
+    enumerable: true,
+    get() { partFieldGetterCalls += 1; return "length"; }
+  });
+  const accessorPartResult = validateProjectSheetCutPlanFreshness({
+    schemaVersion: 1,
+    savedPlanJson: v1Json,
+    productionReport: productionReport([accessorGrainPart])
+  });
+  assertNotFresh(accessorPartResult, "blocked");
+  assert.deepEqual(accessorPartResult.sourcePartIds, ["part-1"]);
+  assert.match(accessorPartResult.diagnostics.join(" "), /Güncel üretim Part kaydının 1\. öğesi\.grainDirection enumerable own data property/);
+  assert.equal(partFieldGetterCalls, 0);
+
+  const accessorIdPart = part();
+  delete accessorIdPart.id;
+  Object.defineProperty(accessorIdPart, "id", {
+    enumerable: true,
+    get() { partFieldGetterCalls += 1; return "part-1"; }
+  });
+  const accessorIdResult = validateProjectSheetCutPlanFreshness({
+    schemaVersion: 1,
+    savedPlanJson: v1Json,
+    productionReport: productionReport([accessorIdPart])
+  });
+  assertNotFresh(accessorIdResult, "blocked");
+  assert.match(accessorIdResult.diagnostics.join(" "), /Güncel üretim Part kaydının 1\. öğesi\.id enumerable own data property/);
+  assert.equal(partFieldGetterCalls, 0);
+
+  class PartRecord { constructor() { Object.assign(this, part()); } }
+  const classPartResult = validateProjectSheetCutPlanFreshness({
+    schemaVersion: 1,
+    savedPlanJson: v1Json,
+    productionReport: productionReport([new PartRecord()])
+  });
+  assertNotFresh(classPartResult, "blocked");
+  assert.match(classPartResult.diagnostics.join(" "), /Güncel üretim Part kaydının 1\. öğesi yalnızca düz nesne olmalıdır/);
+
+  const extendedParts = [part()];
+  extendedParts.extra = "x";
+  const extendedPartsResult = validateProjectSheetCutPlanFreshness({
+    schemaVersion: 1,
+    savedPlanJson: v1Json,
+    productionReport: productionReport(extendedParts)
+  });
+  assertNotFresh(extendedPartsResult, "blocked");
+  assert.match(extendedPartsResult.diagnostics.join(" "), /Güncel proje üretim Part listesi yoğun ve ek özelliksiz olmalıdır/);
+
+  class PartList extends Array {}
+  const subclassParts = new PartList(part());
+  const subclassPartsResult = validateProjectSheetCutPlanFreshness({
+    schemaVersion: 1,
+    savedPlanJson: v1Json,
+    productionReport: productionReport(subclassParts)
+  });
+  assertNotFresh(subclassPartsResult, "blocked");
+  assert.match(subclassPartsResult.diagnostics.join(" "), /Güncel proje üretim Part listesi yalnızca standart dizi olmalıdır/);
+
+  const extendedSelectedIds = ["part-1"];
+  extendedSelectedIds.extra = "x";
+  const extendedSelectionResult = validateProjectSheetCutPlanFreshness({
+    schemaVersion: 1,
+    savedPlanJson: v2Json,
+    productionReport: productionReport([part()]),
+    currentSelectedPartIds: extendedSelectedIds
+  });
+  assertNotFresh(extendedSelectionResult, "blocked");
+  assert.match(extendedSelectionResult.diagnostics.join(" "), /Güncel seçili Part ID listesi yoğun ve ek özelliksiz olmalıdır/);
+});
