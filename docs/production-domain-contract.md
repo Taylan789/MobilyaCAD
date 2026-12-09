@@ -2967,3 +2967,13 @@ Kaynak: domain/production/sheetCutPlan.ts (`createSheetCutPlan` / `validateSheet
 - Red, parça/levha/placement normalizasyonu ve geometri/kerf uzlaşısından önce gerçekleşir; accessor öğeler artık getter çalıştırmadan reddedilir.
 - Dense-list doğrulama hatası paylaşılan `createSafeValidationError` factory ile üretilir.
 - Geçerli dense girdilerin mm ölçüleri, adet/quantity uzlaşısı, malzeme/kalınlık kimlikleri ve JSON v1 wire formatı değişmez. Bu koruma doğrudan domain API çağrılarındaki bozuk in-memory nesneleri hedefler; CNC/makine standardı veya fiziksel atölye onayı sağlamaz.
+
+
+## DOM-344 — proje kesim planı güncelliğinde dense-array doğrulaması
+
+Kaynak: domain/production/projectSheetCutPlanFreshness.ts (`validateProjectSheetCutPlanFreshness`).
+
+- Güncel üretim raporu `result.parts` listesi ve v2/v3 `currentSelectedPartIds` listesi, doğrulama öncesinde her indeks için own data descriptor ister. Sparse (delikli) veya getter/accessor taşıyan listeler ilgili liste etiketiyle (`Güncel proje üretim Part listesi ...` / `Güncel seçili Part ID listesi ... boş veya erişimci içeren öğe taşıyamaz`) atomik blocked (result=null, json=null) sonuç verir; getter çalıştırılmaz ve kısmi/fresh plan döndürülmez.
+- Snapshot karşılaştırması, Part ID indeksleme ve seçim uzlaşısı dense kopya üzerinden yapılır; bloklu sonuçta kayıtlı plandan gelen `sourcePartIds` korunur.
+- Dense-list doğrulama hatası paylaşılan `createSafeValidationError` factory ile üretilir.
+- Geçerli dense girdilerin mm ölçüleri, adet/quantity uzlaşısı, malzeme/kalınlık/damar kimlikleri, fresh/stale ayrımı ve JSON v1/v2/v3 biçimleri değişmez. Bu koruma doğrudan domain API çağrılarındaki bozuk in-memory nesneleri hedefler; CNC/makine standardı veya fiziksel atölye onayı sağlamaz.

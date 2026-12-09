@@ -883,3 +883,67 @@ test("DOM-231 freshness request and production-report envelopes reject Proxy tra
   assert.equal(reportAccessorExport.json, null);
   assert.equal(reportGetterCalls, 0);
 });
+
+test("DOM-344 güncel üretim Part ve seçili Part ID listeleri sparse/accessor öğe taşıyamaz, getter çalıştırılmaz", () => {
+  const v1Json = savedPlan([part()]);
+  const v2Json = savedPlanV2([part()], undefined, ["part-1"]);
+
+  let partGetterCalls = 0;
+  const accessorParts = [];
+  Object.defineProperty(accessorParts, "0", {
+    enumerable: true,
+    configurable: true,
+    get() { partGetterCalls += 1; return part(); }
+  });
+  const accessorPartsResult = validateProjectSheetCutPlanFreshness({
+    schemaVersion: 1,
+    savedPlanJson: v1Json,
+    productionReport: productionReport(accessorParts)
+  });
+  assertNotFresh(accessorPartsResult, "blocked");
+  assert.deepEqual(accessorPartsResult.sourcePartIds, ["part-1"]);
+  assert.match(accessorPartsResult.diagnostics.join(" "), /Güncel proje üretim Part listesi boş veya erişimci içeren öğe taşıyamaz/);
+  assert.equal(partGetterCalls, 0);
+
+  const sparseParts = [];
+  sparseParts.length = 1;
+  const sparsePartsResult = validateProjectSheetCutPlanFreshness({
+    schemaVersion: 1,
+    savedPlanJson: v1Json,
+    productionReport: productionReport(sparseParts)
+  });
+  assertNotFresh(sparsePartsResult, "blocked");
+  assert.deepEqual(sparsePartsResult.sourcePartIds, ["part-1"]);
+  assert.match(sparsePartsResult.diagnostics.join(" "), /Güncel proje üretim Part listesi boş veya erişimci içeren öğe taşıyamaz/);
+
+  let selectionGetterCalls = 0;
+  const accessorSelectedIds = [];
+  Object.defineProperty(accessorSelectedIds, "0", {
+    enumerable: true,
+    configurable: true,
+    get() { selectionGetterCalls += 1; return "part-1"; }
+  });
+  const accessorSelectionResult = validateProjectSheetCutPlanFreshness({
+    schemaVersion: 1,
+    savedPlanJson: v2Json,
+    productionReport: productionReport([part()]),
+    currentSelectedPartIds: accessorSelectedIds
+  });
+  assertNotFresh(accessorSelectionResult, "blocked");
+  assert.deepEqual(accessorSelectionResult.sourcePartIds, ["part-1"]);
+  assert.match(accessorSelectionResult.diagnostics.join(" "), /Güncel seçili Part ID listesi boş veya erişimci içeren öğe taşıyamaz/);
+  assert.equal(selectionGetterCalls, 0);
+
+  const sparseSelectedIds = [];
+  sparseSelectedIds.length = 2;
+  sparseSelectedIds[1] = "part-1";
+  const sparseSelectionResult = validateProjectSheetCutPlanFreshness({
+    schemaVersion: 1,
+    savedPlanJson: v2Json,
+    productionReport: productionReport([part()]),
+    currentSelectedPartIds: sparseSelectedIds
+  });
+  assertNotFresh(sparseSelectionResult, "blocked");
+  assert.deepEqual(sparseSelectionResult.sourcePartIds, ["part-1"]);
+  assert.match(sparseSelectionResult.diagnostics.join(" "), /Güncel seçili Part ID listesi boş veya erişimci içeren öğe taşıyamaz/);
+});

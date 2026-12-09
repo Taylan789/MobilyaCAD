@@ -84,6 +84,19 @@ function closed(value: RecordValue, allowed: readonly string[], label: string): 
   }
 }
 
+function denseDataArray(value: unknown, label: string): unknown[] {
+  if (!Array.isArray(value)) throw createSafeValidationError(label + " bir liste olmalıdır.");
+  const items: unknown[] = [];
+  for (let index = 0; index < value.length; index += 1) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+    if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, "value")) {
+      throw createSafeValidationError(label + " boş veya erişimci içeren öğe taşıyamaz.");
+    }
+    items.push(descriptor.value);
+  }
+  return items;
+}
+
 function identifier(value: unknown, label: string): string {
   if (typeof value !== "string" || value.trim() === "" || value.trim() !== value) {
     throw createSafeValidationError(label + " boş olmayan ve kenar boşluğu içermeyen bir metin olmalıdır.");
@@ -204,6 +217,7 @@ export function validateProjectSheetCutPlanFreshness(
     if (productionResult.schemaVersion !== 1 || !Array.isArray(productionResult.parts)) {
       throw createSafeValidationError("Güncel proje üretim sonucu geçerli bir v1 Part listesi taşımalıdır.");
     }
+    const currentParts = denseDataArray(productionResult.parts, "Güncel proje üretim Part listesi");
 
     if (parsedPlan.result.projectPartSnapshot !== undefined) {
       if (!Array.isArray(request.currentSelectedPartIds)) {
@@ -213,7 +227,11 @@ export function validateProjectSheetCutPlanFreshness(
           sourcePartIds
         );
       }
-      const currentSelectedPartIds = request.currentSelectedPartIds.map((rawId, index) =>
+      const rawCurrentSelectedPartIds = denseDataArray(
+        request.currentSelectedPartIds,
+        "Güncel seçili Part ID listesi"
+      );
+      const currentSelectedPartIds = rawCurrentSelectedPartIds.map((rawId, index) =>
         identifier(rawId, "Güncel seçili Part ID " + (index + 1))
       );
       if (new Set(currentSelectedPartIds).size !== currentSelectedPartIds.length) {
@@ -229,13 +247,13 @@ export function validateProjectSheetCutPlanFreshness(
           sourcePartIds
         );
       }
-      const currentProjectSnapshot = createProjectPartSnapshot(productionResult.parts);
+      const currentProjectSnapshot = createProjectPartSnapshot(currentParts);
       const comparison = compareProjectPartSnapshots(parsedPlan.result.projectPartSnapshot, currentProjectSnapshot);
       if (comparison.changed) return notFresh("stale", comparison.diagnostics, sourcePartIds);
     }
 
     if (productionReport.status === "empty") {
-      if (productionResult.parts.length !== 0) {
+      if (currentParts.length !== 0) {
         throw createSafeValidationError("Empty proje üretim raporu boş olmayan Part listesi taşıyamaz.");
       }
       if (parsedPlan.status === "empty") {
@@ -255,7 +273,7 @@ export function validateProjectSheetCutPlanFreshness(
       );
     }
 
-    if (productionResult.parts.length === 0) {
+    if (currentParts.length === 0) {
       throw createSafeValidationError("Ready proje üretim raporu boş Part listesi taşıyamaz.");
     }
     if (parsedPlan.status === "empty") {
@@ -268,8 +286,8 @@ export function validateProjectSheetCutPlanFreshness(
 
     const currentPartsById = new Map<string, RecordValue>();
     const currentPartOrder: string[] = [];
-    for (let index = 0; index < productionResult.parts.length; index += 1) {
-      const part = record(productionResult.parts[index], "Güncel üretim Part kaydının " + (index + 1) + ". öğesi");
+    for (let index = 0; index < currentParts.length; index += 1) {
+      const part = record(currentParts[index], "Güncel üretim Part kaydının " + (index + 1) + ". öğesi");
       const id = identifier(part.id, "Güncel üretim Part kimliği");
       if (currentPartsById.has(id)) {
         throw createSafeValidationError("Güncel üretim snapshot'ında yinelenen Part ID var: " + id + ".");
