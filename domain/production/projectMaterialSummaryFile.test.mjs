@@ -261,3 +261,112 @@ test("DOM-356 material summary JSON serializer rejects sparse/accessor summary a
   assert.equal(parsed.materials[0].panelAreaM2, 0.46);
   assert.equal(parsed.materials[0].volumeM3, 0.00828);
 });
+
+test("DOM-373 material summary JSON serializer rejects accessor record fields, class-instance and non-dense lists without executing getters or leaking opaque messages", () => {
+  const valid = createSummary()[0];
+  let getterRuns = 0;
+  const accessorField = (target, key, value) => {
+    const copy = { ...target };
+    Object.defineProperty(copy, key, {
+      enumerable: true,
+      get() {
+        getterRuns += 1;
+        return value;
+      }
+    });
+    return [copy];
+  };
+
+  for (const input of [
+    accessorField(valid, "material", "MDF Lam"),
+    accessorField(valid, "furnitureIds", ["cab-1"]),
+    accessorField(valid, "partIds", ["part-a", "part-b"]),
+    accessorField(valid, "thicknessMm", 18)
+  ]) {
+    const result = serializeProjectMaterialConsumptionSummaryFile(input);
+    assert.equal(result.status, "blocked");
+    assert.equal(result.json, null);
+  }
+
+  const nestedAccessor = { ...valid, edgeBanding: { ...valid.edgeBanding } };
+  Object.defineProperty(nestedAccessor.edgeBanding, "totalLengthMm", {
+    enumerable: true,
+    get() {
+      getterRuns += 1;
+      return 2100;
+    }
+  });
+  assert.equal(serializeProjectMaterialConsumptionSummaryFile([nestedAccessor]).status, "blocked");
+  assert.equal(getterRuns, 0);
+
+  const extendedSummaries = [valid];
+  extendedSummaries.extra = "junk";
+  const subclassSummaries = new (class extends Array {})();
+  subclassSummaries.push(valid);
+  const extendedPartIds = { ...valid, partIds: [...valid.partIds] };
+  extendedPartIds.partIds.extra = "junk";
+  const nonEnumerablePartIds = [...valid.partIds];
+  Object.defineProperty(nonEnumerablePartIds, "1", { enumerable: false, value: "part-b" });
+  class SummaryRecord {
+    constructor() {
+      Object.assign(this, valid);
+    }
+  }
+  const symbolKeyed = { ...valid };
+  symbolKeyed[Symbol("dom373")] = 1;
+
+  for (const input of [
+    extendedSummaries,
+    subclassSummaries,
+    [extendedPartIds],
+    [{ ...valid, partIds: nonEnumerablePartIds }],
+    [new SummaryRecord()],
+    [symbolKeyed]
+  ]) {
+    const result = serializeProjectMaterialConsumptionSummaryFile(input);
+    assert.equal(result.status, "blocked");
+    assert.equal(result.json, null);
+  }
+  assert.equal(getterRuns, 0);
+
+  const proxyEntry = new Proxy(valid, {
+    getOwnPropertyDescriptor() {
+      throw new Error("SECRET-PROXY-LEAK");
+    },
+    ownKeys() {
+      throw new Error("SECRET-PROXY-LEAK");
+    }
+  });
+  const proxyArray = new Proxy([valid], {
+    getOwnPropertyDescriptor() {
+      throw new Error("SECRET-ARRAY-LEAK");
+    }
+  });
+  for (const input of [[proxyEntry], proxyArray]) {
+    const result = serializeProjectMaterialConsumptionSummaryFile(input);
+    assert.equal(result.status, "blocked");
+    assert.equal(result.json, null);
+    assert.doesNotMatch(result.diagnostics.join("; "), /SECRET/);
+  }
+
+  // Dense valid input still round-trips with mm/m2/m3 units, quantities and Part provenance unchanged.
+  const before = JSON.stringify(valid);
+  const serialized = serializeProjectMaterialConsumptionSummaryFile([valid]);
+  assert.equal(serialized.status, "ready");
+  assert.equal(JSON.stringify(valid), before);
+  const parsed = parseProjectMaterialConsumptionSummaryFile(serialized.json);
+  assert.equal(parsed.status, "ready");
+  assert.deepEqual(parsed.materials[0].partIds, ["part-a", "part-b"]);
+  assert.equal(parsed.materials[0].totalQuantity, 3);
+  assert.equal(parsed.materials[0].thicknessMm, 18);
+  assert.equal(parsed.materials[0].panelAreaM2, 0.46);
+  assert.equal(parsed.materials[0].volumeM3, 0.00828);
+  assert.equal(parsed.materials[0].edgeBanding.totalLengthMm, 2100);
+  assert.equal(parsed.materials[0].edgeBanding.edgeCount, 5);
+  assert.equal("furnitureIds" in parsed.materials[0], false);
+
+  // The strip-to-serialize convenience does not leak into the strict JSON parser.
+  const tampered = JSON.parse(serialized.json);
+  tampered.materials[0].furnitureIds = ["cab-1"];
+  assert.equal(parseProjectMaterialConsumptionSummaryFile(JSON.stringify(tampered)).status, "blocked");
+});

@@ -1,5 +1,6 @@
 import type { ProjectMaterialConsumptionSummary } from "./projectMaterialSummary.ts";
 import { preflightJsonDuplicateObjectKeys } from "./jsonDuplicateKeyPreflight.ts";
+import { createSafeValidationError, safeThrownMessage } from "./safeThrownMessage.ts";
 
 export const PROJECT_MATERIAL_CONSUMPTION_SUMMARY_FILE_TYPE = "mobilyacad-material-consumption-summary" as const;
 export const PROJECT_MATERIAL_CONSUMPTION_SUMMARY_FILE_UNITS = Object.freeze({
@@ -46,42 +47,97 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function denseDataArray(value: unknown, label: string): unknown[] {
-  if (!Array.isArray(value)) throw new Error(label + " liste olmalıdır.");
+function safeRecord(value: unknown, label: string): Record<string, unknown> {
+  if (!isRecord(value)) throw createSafeValidationError(label + " nesne olmalıdır.");
+  const prototype = Object.getPrototypeOf(value);
+  if (prototype !== Object.prototype && prototype !== null) {
+    throw createSafeValidationError(label + " yalnızca düz nesne olmalıdır.");
+  }
+  const target = Object.create(null) as Record<string, unknown>;
+  for (const key of Reflect.ownKeys(value)) {
+    if (typeof key !== "string") {
+      throw createSafeValidationError(label + " sembol anahtarı içeremez.");
+    }
+    const descriptor = Object.getOwnPropertyDescriptor(value, key);
+    if (descriptor === undefined || !("value" in descriptor) || !descriptor.enumerable) {
+      throw createSafeValidationError(label + "." + key + " enumerable own data property olmalıdır; getter/setter kabul edilmez.");
+    }
+    Object.defineProperty(target, key, {
+      value: descriptor.value,
+      enumerable: true,
+      configurable: true,
+      writable: true
+    });
+  }
+  return target;
+}
+
+function denseDataArray(value: unknown, label: string, maximum: number): unknown[] {
+  if (!Array.isArray(value)) throw createSafeValidationError(label + " bir liste olmalıdır.");
+  const lengthDescriptor = Object.getOwnPropertyDescriptor(value, "length");
+  if (
+    !lengthDescriptor ||
+    !("value" in lengthDescriptor) ||
+    !Number.isSafeInteger(lengthDescriptor.value) ||
+    lengthDescriptor.value < 0
+  ) {
+    throw createSafeValidationError(label + " geçerli bir own data length alanı taşımalıdır.");
+  }
+  const length = lengthDescriptor.value as number;
+  if (length > maximum) {
+    throw createSafeValidationError(label + " liste olmalı ve " + maximum + " satırı aşmamalıdır.");
+  }
   const items: unknown[] = [];
-  for (let index = 0; index < value.length; index += 1) {
+  for (let index = 0; index < length; index += 1) {
     const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
-    if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, "value")) {
-      throw new Error(label + " boş veya erişimci içeren öğe taşıyamaz.");
+    if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, "value") || !descriptor.enumerable) {
+      throw createSafeValidationError(label + " boş veya erişimci içeren öğe taşıyamaz.");
     }
     items.push(descriptor.value);
+  }
+  if (Object.getPrototypeOf(value) !== Array.prototype) {
+    throw createSafeValidationError(label + " yalnızca standart dizi olmalıdır.");
+  }
+  const keys = Reflect.ownKeys(value);
+  if (keys.length !== length + 1) {
+    throw createSafeValidationError(label + " yoğun ve ek özelliksiz olmalıdır.");
+  }
+  for (const key of keys) {
+    if (key === "length") continue;
+    if (
+      typeof key !== "string" ||
+      !/^(0|[1-9]\d*)$/.test(key) ||
+      Number(key) >= length
+    ) {
+      throw createSafeValidationError(label + " yalnızca sıralı dizi indeksleri içerebilir.");
+    }
   }
   return items;
 }
 
 function requireExactKeys(value: Record<string, unknown>, allowed: Set<string>, label: string): void {
   for (const key of Object.keys(value)) {
-    if (!allowed.has(key)) throw new Error(label + " desteklenmeyen alan içeriyor: " + key + ".");
+    if (!allowed.has(key)) throw createSafeValidationError(label + " desteklenmeyen alan içeriyor: " + key + ".");
   }
 }
 
 function requireText(value: unknown, label: string, maxLength: number): string {
   if (typeof value !== "string" || value.trim() === "" || value.trim() !== value || value.length > maxLength) {
-    throw new Error(label + " boş olmayan, kenar boşluğu içermeyen ve en fazla " + maxLength + " karakterlik metin olmalıdır.");
+    throw createSafeValidationError(label + " boş olmayan, kenar boşluğu içermeyen ve en fazla " + maxLength + " karakterlik metin olmalıdır.");
   }
   return value;
 }
 
 function requireFinite(value: unknown, label: string, minimum: number): number {
   if (typeof value !== "number" || !Number.isFinite(value) || value < minimum) {
-    throw new Error(label + " sonlu ve en az " + minimum + " olmalıdır.");
+    throw createSafeValidationError(label + " sonlu ve en az " + minimum + " olmalıdır.");
   }
   return value;
 }
 
 function requireSafeInteger(value: unknown, label: string, minimum: number): number {
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value < minimum) {
-    throw new Error(label + " en az " + minimum + " olan güvenli bir tam sayı olmalıdır.");
+    throw createSafeValidationError(label + " en az " + minimum + " olan güvenli bir tam sayı olmalıdır.");
   }
   return value;
 }
@@ -109,61 +165,61 @@ function validateMaterialSummary(
   seenPartIds: Set<string>
 ): ProjectMaterialConsumptionSummary {
   const label = "Malzeme özetinin " + (index + 1) + ". grubu";
-  if (!isRecord(value)) throw new Error(label + " geçerli bir nesne olmalıdır.");
-  requireExactKeys(value, summaryKeys, label);
+  const record = safeRecord(value, label);
+  requireExactKeys(record, summaryKeys, label);
 
-  const material = requireText(value.material, label + " malzeme adı", 256);
-  const materialId = value.materialId;
+  const material = requireText(record.material, label + " malzeme adı", 256);
+  const materialId = record.materialId;
   if (materialId !== undefined && (typeof materialId !== "string" || !materialId.trim() || materialId.trim() !== materialId || !materialIdPattern.test(materialId))) {
-    throw new Error(label + " malzeme katalog kimliği geçersiz.");
+    throw createSafeValidationError(label + " malzeme katalog kimliği geçersiz.");
   }
-  const thicknessMm = requireFinite(value.thicknessMm, label + " kalınlığı (mm)", 0);
-  if (thicknessMm === 0) throw new Error(label + " kalınlığı sıfırdan büyük olmalıdır.");
+  const thicknessMm = requireFinite(record.thicknessMm, label + " kalınlığı (mm)", 0);
+  if (thicknessMm === 0) throw createSafeValidationError(label + " kalınlığı sıfırdan büyük olmalıdır.");
 
-  if (!Array.isArray(value.partIds) || value.partIds.length === 0 || value.partIds.length > maxPartIds) {
-    throw new Error(label + " Part kimlikleri boş olmayan ve sınır içinde bir liste olmalıdır.");
+  const densePartIds = denseDataArray(record.partIds, label + " Part kimlikleri", maxPartIds);
+  if (densePartIds.length === 0) {
+    throw createSafeValidationError(label + " Part kimlikleri boş olmayan ve sınır içinde bir liste olmalıdır.");
   }
-  const densePartIds = denseDataArray(value.partIds, label + " Part kimlikleri");
   const partIds: string[] = [];
   const localPartIds = new Set<string>();
   for (const [partIndex, rawId] of densePartIds.entries()) {
     const partId = requireText(rawId, label + " Part kimliği " + (partIndex + 1), 128);
-    if (localPartIds.has(partId)) throw new Error(label + " yinelenen Part kimliği içeriyor: " + partId + ".");
-    if (seenPartIds.has(partId)) throw new Error("Birden fazla malzeme grubunda aynı Part kimliği bulunuyor: " + partId + ".");
+    if (localPartIds.has(partId)) throw createSafeValidationError(label + " yinelenen Part kimliği içeriyor: " + partId + ".");
+    if (seenPartIds.has(partId)) throw createSafeValidationError("Birden fazla malzeme grubunda aynı Part kimliği bulunuyor: " + partId + ".");
     if (partIds.length > 0 && compareText(partIds[partIds.length - 1], partId) > 0) {
-      throw new Error(label + " Part kimlikleri sıralı olmalıdır.");
+      throw createSafeValidationError(label + " Part kimlikleri sıralı olmalıdır.");
     }
     localPartIds.add(partId);
     seenPartIds.add(partId);
-    if (seenPartIds.size > maxPartIds) throw new Error("Malzeme özetindeki toplam Part kimliği " + maxPartIds + " sınırını aşıyor.");
+    if (seenPartIds.size > maxPartIds) throw createSafeValidationError("Malzeme özetindeki toplam Part kimliği " + maxPartIds + " sınırını aşıyor.");
     partIds.push(partId);
   }
 
-  const partLineCount = requireSafeInteger(value.partLineCount, label + " Part satır sayısı", 1);
-  if (partLineCount !== partIds.length) throw new Error(label + " Part satır sayısı kimlik listesiyle uyuşmalıdır.");
-  const totalQuantity = requireSafeInteger(value.totalQuantity, label + " toplam adet", partLineCount);
-  const panelAreaM2 = requireFinite(value.panelAreaM2, label + " net alan (m2)", 0);
-  if (panelAreaM2 === 0) throw new Error(label + " net alanı sıfırdan büyük olmalıdır.");
-  const volumeM3 = requireFinite(value.volumeM3, label + " net hacim (m3)", 0);
+  const partLineCount = requireSafeInteger(record.partLineCount, label + " Part satır sayısı", 1);
+  if (partLineCount !== partIds.length) throw createSafeValidationError(label + " Part satır sayısı kimlik listesiyle uyuşmalıdır.");
+  const totalQuantity = requireSafeInteger(record.totalQuantity, label + " toplam adet", partLineCount);
+  const panelAreaM2 = requireFinite(record.panelAreaM2, label + " net alan (m2)", 0);
+  if (panelAreaM2 === 0) throw createSafeValidationError(label + " net alanı sıfırdan büyük olmalıdır.");
+  const volumeM3 = requireFinite(record.volumeM3, label + " net hacim (m3)", 0);
 
   const expectedVolumeM3 = panelAreaM2 * thicknessMm / 1000;
   const volumeToleranceM3 = (thicknessMm / 1000) * 0.0000005 + 0.0000000005 + 1e-12;
   if (!Number.isFinite(expectedVolumeM3) || Math.abs(volumeM3 - expectedVolumeM3) > volumeToleranceM3) {
-    throw new Error(label + " net hacmi alan ve kalınlıkla uyuşmuyor.");
+    throw createSafeValidationError(label + " net hacmi alan ve kalınlıkla uyuşmuyor.");
   }
 
-  if (!isRecord(value.edgeBanding)) throw new Error(label + " kenar bantlama özeti geçerli bir nesne olmalıdır.");
-  requireExactKeys(value.edgeBanding, edgeBandingKeys, label + " kenar bantlama özeti");
-  const widthEdgesLengthMm = requireFinite(value.edgeBanding.widthEdgesLengthMm, label + " genişlik yönü bant uzunluğu (mm)", 0);
-  const lengthEdgesLengthMm = requireFinite(value.edgeBanding.lengthEdgesLengthMm, label + " uzunluk yönü bant uzunluğu (mm)", 0);
-  const totalLengthMm = requireFinite(value.edgeBanding.totalLengthMm, label + " toplam bant uzunluğu (mm)", 0);
-  const edgeCount = requireSafeInteger(value.edgeBanding.edgeCount, label + " bantlı kenar adedi", 0);
+  const edgeBanding = safeRecord(record.edgeBanding, label + " kenar bantlama özeti");
+  requireExactKeys(edgeBanding, edgeBandingKeys, label + " kenar bantlama özeti");
+  const widthEdgesLengthMm = requireFinite(edgeBanding.widthEdgesLengthMm, label + " genişlik yönü bant uzunluğu (mm)", 0);
+  const lengthEdgesLengthMm = requireFinite(edgeBanding.lengthEdgesLengthMm, label + " uzunluk yönü bant uzunluğu (mm)", 0);
+  const totalLengthMm = requireFinite(edgeBanding.totalLengthMm, label + " toplam bant uzunluğu (mm)", 0);
+  const edgeCount = requireSafeInteger(edgeBanding.edgeCount, label + " bantlı kenar adedi", 0);
   const expectedBandLengthMm = roundToTenth(widthEdgesLengthMm + lengthEdgesLengthMm);
   if (!Number.isFinite(expectedBandLengthMm) || Math.abs(totalLengthMm - expectedBandLengthMm) > 0.1 + 1e-9) {
-    throw new Error(label + " toplam bant uzunluğu yönsel alt toplamlarla uyuşmuyor.");
+    throw createSafeValidationError(label + " toplam bant uzunluğu yönsel alt toplamlarla uyuşmuyor.");
   }
   if ((edgeCount === 0) !== (totalLengthMm === 0)) {
-    throw new Error(label + " bantlı kenar adedi ve toplam uzunluğu uyuşmuyor.");
+    throw createSafeValidationError(label + " bantlı kenar adedi ve toplam uzunluğu uyuşmuyor.");
   }
 
   return {
@@ -180,21 +236,18 @@ function validateMaterialSummary(
 }
 
 function validateMaterialSummaries(value: unknown): ProjectMaterialConsumptionSummary[] {
-  if (!Array.isArray(value) || value.length > maxMaterialGroups) {
-    throw new Error("Malzeme özetleri liste olmalı ve " + maxMaterialGroups + " grup sınırını aşmamalıdır.");
-  }
   const seenPartIds = new Set<string>();
   const groupIdentities = new Set<string>();
-  const summaries = denseDataArray(value, "Malzeme özeti")
+  const summaries = denseDataArray(value, "Malzeme özeti", maxMaterialGroups)
     .map((entry, index) => validateMaterialSummary(entry, index, seenPartIds));
-  if (seenPartIds.size > maxPartIds) throw new Error("Malzeme özetindeki toplam Part kimliği " + maxPartIds + " sınırını aşıyor.");
+  if (seenPartIds.size > maxPartIds) throw createSafeValidationError("Malzeme özetindeki toplam Part kimliği " + maxPartIds + " sınırını aşıyor.");
   for (let index = 0; index < summaries.length; index += 1) {
     const current = summaries[index];
     const identity = JSON.stringify([current.materialId ?? null, current.material, current.thicknessMm]);
-    if (groupIdentities.has(identity)) throw new Error("Yinelenen malzeme/kalınlık grubu bulunuyor.");
+    if (groupIdentities.has(identity)) throw createSafeValidationError("Yinelenen malzeme/kalınlık grubu bulunuyor.");
     groupIdentities.add(identity);
     if (index > 0 && compareMaterialGroups(summaries[index - 1], current) > 0) {
-      throw new Error("Malzeme özet grupları sabit sıralı olmalıdır.");
+      throw createSafeValidationError("Malzeme özet grupları sabit sıralı olmalıdır.");
     }
   }
   return summaries;
@@ -218,11 +271,10 @@ function blockedParse(message: string): ProjectMaterialConsumptionSummaryFilePar
 
 function stripFurnitureIds(value: unknown): unknown {
   if (!Array.isArray(value)) return value;
-  // Oversized lists are rejected by validateMaterialSummaries before any element is read.
-  if (value.length > maxMaterialGroups) return value;
-  return denseDataArray(value, "Malzeme özeti").map((entry) => {
+  // Oversized or non-dense lists are rejected by denseDataArray before any element is read.
+  return denseDataArray(value, "Malzeme özeti", maxMaterialGroups).map((entry) => {
     if (!isRecord(entry)) return entry;
-    const summary = { ...entry };
+    const summary = safeRecord(entry, "Malzeme özeti");
     delete summary.furnitureIds;
     return summary;
   });
@@ -241,10 +293,10 @@ export function serializeProjectMaterialConsumptionSummaryFile(
       materials
     };
     const json = JSON.stringify(file);
-    if (json.length > maxJsonLength) throw new Error("Malzeme tüketim JSON dosyası 5 MB sınırını aşıyor.");
+    if (json.length > maxJsonLength) throw createSafeValidationError("Malzeme tüketim JSON dosyası 5 MB sınırını aşıyor.");
     return Object.freeze({ status: "ready" as const, json, diagnostics: Object.freeze([]) });
   } catch (error) {
-    return blockedSerialization(error instanceof Error ? error.message : String(error));
+    return blockedSerialization(safeThrownMessage(error, "Malzeme tüketimi doğrulanamadı."));
   }
 }
 
@@ -266,23 +318,23 @@ export function parseProjectMaterialConsumptionSummaryFile(
   }
   if (!isRecord(parsed)) return blockedParse("Malzeme tüketim dosya zarfı geçerli bir nesne olmalıdır.");
   try {
-    requireExactKeys(parsed, envelopeKeys, "Malzeme tüketim dosyası");
-    if (parsed.fileType !== PROJECT_MATERIAL_CONSUMPTION_SUMMARY_FILE_TYPE) {
-      throw new Error("Dosya türü MobilyaCAD malzeme tüketim özeti değildir.");
+    const envelope = safeRecord(parsed, "Malzeme tüketim dosyası");
+    requireExactKeys(envelope, envelopeKeys, "Malzeme tüketim dosyası");
+    if (envelope.fileType !== PROJECT_MATERIAL_CONSUMPTION_SUMMARY_FILE_TYPE) {
+      throw createSafeValidationError("Dosya türü MobilyaCAD malzeme tüketim özeti değildir.");
     }
-    if (parsed.schemaVersion !== 1) throw new Error("Desteklenmeyen malzeme tüketim JSON sürümü.");
-    if (!isRecord(parsed.units)) throw new Error("Malzeme tüketim JSON birim zarfı geçerli değildir.");
-    requireExactKeys(parsed.units, unitKeys, "Malzeme tüketim JSON birimleri");
-    const units = parsed.units;
+    if (envelope.schemaVersion !== 1) throw createSafeValidationError("Desteklenmeyen malzeme tüketim JSON sürümü.");
+    const units = safeRecord(envelope.units, "Malzeme tüketim JSON birim zarfı");
+    requireExactKeys(units, unitKeys, "Malzeme tüketim JSON birimleri");
     if (
       units.thicknessMm !== "mm" ||
       units.panelAreaM2 !== "m2" ||
       units.volumeM3 !== "m3" ||
       units.edgeBandingLengthMm !== "mm"
     ) {
-      throw new Error("Malzeme tüketim JSON birimleri desteklenen v1 sözleşmesiyle uyuşmuyor.");
+      throw createSafeValidationError("Malzeme tüketim JSON birimleri desteklenen v1 sözleşmesiyle uyuşmuyor.");
     }
-    const materials = validateMaterialSummaries(parsed.materials);
+    const materials = validateMaterialSummaries(envelope.materials);
     const file = deepFreeze({
       fileType: PROJECT_MATERIAL_CONSUMPTION_SUMMARY_FILE_TYPE,
       schemaVersion: 1 as const,
@@ -291,6 +343,6 @@ export function parseProjectMaterialConsumptionSummaryFile(
     });
     return Object.freeze({ status: "ready" as const, file, materials, diagnostics: Object.freeze([]) });
   } catch (error) {
-    return blockedParse(error instanceof Error ? error.message : String(error));
+    return blockedParse(safeThrownMessage(error, "Malzeme tüketim dosyası doğrulanamadı."));
   }
 }
