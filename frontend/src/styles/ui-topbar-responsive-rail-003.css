@@ -1,0 +1,71 @@
+/* UI-TOPBAR-RESPONSIVE-RAIL-003
+   Keep the primary document and save actions reachable on compact desktop widths. */
+@media (min-width: 1201px) and (max-width: 1360px) {
+  .cad-topbar {
+    gap: 12px;
+    padding-inline: 12px;
+  }
+
+  .cad-brand {
+    min-width: 174px;
+    gap: 8px;
+  }
+
+  .cad-brand-mark {
+    width: 32px;
+    height: 32px;
+  }
+
+  .cad-brand-copy strong {
+    font-size: 15px;
+  }
+
+  .cad-brand-copy small {
+    font-size: 8px;
+    letter-spacing: 1.1px;
+  }
+
+  .cad-top-actions {
+    gap: 5px;
+  }
+
+  .cad-tool-toggle button {
+    gap: 5px;
+    padding-inline: 8px;
+  }
+
+  .cad-top-right {
+    gap: 10px;
+    margin-left: 6px;
+  }
+
+  .cad-mode-indicator {
+    font-size: 10px;
+  }
+}
+
+@media (min-width: 1201px) and (max-width: 1280px) {
+  .cad-document-name {
+    gap: 6px;
+    font-size: 12px;
+  }
+
+  .cad-document-status {
+    padding-inline: 5px;
+  }
+
+  .cad-top-actions > button {
+    padding-inline: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cad-topbar *,
+  .cad-topbar *::before,
+  .cad-topbar *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
