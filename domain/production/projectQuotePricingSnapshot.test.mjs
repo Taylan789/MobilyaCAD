@@ -1395,3 +1395,74 @@ test("missing explicit yield keeps an opt-in quote incomplete and stock-sheet pu
   assert.equal(blocked.snapshot, null);
   assert.match(blocked.diagnostics.join(" "), /yalnızca net-consumption/);
 });
+
+test("DOM-393: iptal edilmiş ve fırlatan Proxy snapshot girdileri ham mesaj sızdırmadan atomik bloklanır", () => {
+  const secret = "DOM393_GIZLI_PROXY_MESAJI";
+  const throwingProxy = (target, trap) => new Proxy(target, {
+    [trap]() {
+      throw new Error(secret);
+    }
+  });
+  const assertBlockedWithoutLeak = (result) => {
+    assert.equal(result.status, "blocked");
+    assert.equal(result.snapshot, null);
+    assert.equal(result.quoteSummary, null);
+    assert.equal(result.diagnostics.length, 1);
+    assert.equal(result.diagnostics.join("\n").includes(secret), false);
+    assert.equal(result.diagnostics.join("\n").includes("IsArray"), false);
+    assert.equal(result.diagnostics.join("\n").includes("revoked"), false);
+  };
+
+  const throwingEnvelope = throwingProxy(createInput(), "getPrototypeOf");
+  const envelopeResult = createProjectQuotePricingSnapshot(throwingEnvelope);
+  assertBlockedWithoutLeak(envelopeResult);
+  assert.equal(envelopeResult.diagnostics[0], "Teklif fiyat snapshot girdisi güvenli biçimde incelenemedi.");
+
+  assertBlockedWithoutLeak(createProjectQuotePricingSnapshot(createInput({
+    materialCostBasis: throwingProxy({ basis: "net-consumption" }, "ownKeys")
+  })));
+
+  assertBlockedWithoutLeak(createProjectQuotePricingSnapshot(createInput({
+    consumptionPriceTable: throwingProxy([], "getPrototypeOf")
+  })));
+
+  const revokedPrices = Proxy.revocable([], {});
+  revokedPrices.revoke();
+  assertBlockedWithoutLeak(createProjectQuotePricingSnapshot(createInput({
+    consumptionPriceTable: revokedPrices.proxy
+  })));
+
+  const revokedEnvelope = Proxy.revocable(createInput(), {});
+  revokedEnvelope.revoke();
+  const revokedResult = createProjectQuotePricingSnapshot(revokedEnvelope.proxy);
+  assertBlockedWithoutLeak(revokedResult);
+  assert.equal(revokedResult.diagnostics[0], "Teklif fiyat snapshot girdisi geçerli bir nesne olmalıdır.");
+
+  const denseInput = createInput();
+  const denseSnapshot = JSON.parse(JSON.stringify({
+    consumptionPriceTable: denseInput.consumptionPriceTable,
+    workItems: denseInput.workItems,
+    tariffTable: denseInput.tariffTable,
+    consumptionPriceList: denseInput.consumptionPriceList,
+    laborOperationTariffList: denseInput.laborOperationTariffList
+  }));
+  const ready = createProjectQuotePricingSnapshot(denseInput);
+  assert.equal(ready.status, "ready", ready.diagnostics.join("; "));
+  assert.equal(ready.snapshot?.schemaVersion, 1);
+  assert.equal(ready.snapshot?.quotedOn, "2026-11-30");
+  assert.deepEqual(ready.snapshot?.consumptionPriceList, consumptionPriceList);
+  assert.deepEqual(ready.snapshot?.laborOperationTariffList, laborOperationTariffList);
+  assert.equal(ready.snapshot?.quoteSummary.lineSources.length, 2);
+  assert.equal(
+    ready.snapshot?.quoteSummary.costSummary?.grandTotalMinor,
+    ready.quoteSummary?.costSummary?.grandTotalMinor
+  );
+  assert.deepEqual(ready.diagnostics, []);
+  assert.deepEqual({
+    consumptionPriceTable: denseInput.consumptionPriceTable,
+    workItems: denseInput.workItems,
+    tariffTable: denseInput.tariffTable,
+    consumptionPriceList: denseInput.consumptionPriceList,
+    laborOperationTariffList: denseInput.laborOperationTariffList
+  }, denseSnapshot);
+});
