@@ -100,6 +100,19 @@ function requireRecord(value: unknown, label: string): Record<string, unknown> {
   return value;
 }
 
+function denseDataArray(value: unknown, label: string, listMessage: string): unknown[] {
+  if (!Array.isArray(value)) throw createSafeValidationError(listMessage);
+  const items: unknown[] = [];
+  for (let index = 0; index < value.length; index += 1) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+    if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, "value")) {
+      throw createSafeValidationError(label + " boş veya erişimci içeren öğe taşıyamaz.");
+    }
+    items.push(descriptor.value);
+  }
+  return items;
+}
+
 function requireIdentifier(value: unknown, label: string): string {
   if (typeof value !== "string" || value.trim() === "" || value.trim() !== value) {
     throw createSafeValidationError(label + " boş olmayan ve kenar boşluğu içermeyen bir metin olmalıdır.");
@@ -216,9 +229,16 @@ function resolveWardrobeInput(value: unknown): ResolvedWardrobeInput {
   if (root.schemaVersion !== 1) throw createSafeValidationError("Desteklenmeyen gardırop konstrüksiyon şema sürümü.");
   if (root.family !== "wardrobe") throw createSafeValidationError("Gardırop konstrüksiyon ailesi açıkça wardrobe olmalıdır.");
   if (!Array.isArray(root.materials)) throw createSafeValidationError("Panel malzeme kataloğu bir liste olmalıdır.");
-  if (!Array.isArray(root.verticalDividers)) throw createSafeValidationError("Gardırop dikey bölücüleri açıkça bir liste olmalıdır.");
-  const rawShelves = root.shelves === undefined ? [] : root.shelves;
-  if (!Array.isArray(rawShelves)) throw createSafeValidationError("Gardırop rafları bir liste olmalıdır.");
+  const rawDividers = denseDataArray(
+    root.verticalDividers,
+    "Gardırop dikey bölücüleri",
+    "Gardırop dikey bölücüleri açıkça bir liste olmalıdır."
+  );
+  const rawShelves = denseDataArray(
+    root.shelves === undefined ? [] : root.shelves,
+    "Gardırop rafları",
+    "Gardırop rafları bir liste olmalıdır."
+  );
 
   const rawProfile = requireRecord(root.profile, "Gardırop konstrüksiyon profili");
   for (const key of Object.keys(rawProfile)) {
@@ -236,7 +256,7 @@ function resolveWardrobeInput(value: unknown): ResolvedWardrobeInput {
   });
 
   const seenDividerIds = new Set<string>();
-  const dividers = root.verticalDividers.map((entry, index) => {
+  const dividers = rawDividers.map((entry, index) => {
     const divider = validateDivider(entry, index);
     if (seenDividerIds.has(divider.id)) {
       throw createSafeValidationError("Gardırop içinde yinelenen dikey bölücü kimliği: " + divider.id + ".");

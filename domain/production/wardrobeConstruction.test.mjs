@@ -275,3 +275,63 @@ test("gardırop bölücüsü kenar, damar ve alan sözleşmesini doğrular", () 
     ...createWardrobeRequest(), verticalDividers: undefined
   }), /açıkça bir liste olmalıdır/);
 });
+
+test("DOM-352 gardırop dikey bölücü ve raf listelerindeki sparse/accessor öğeleri getter çalıştırmadan reddeder", () => {
+  const sparseDividers = [];
+  sparseDividers.length = 2;
+  sparseDividers[1] = createDivider();
+  assert.throws(
+    () => validateWardrobeConstructionRequest(createWardrobeRequest({ verticalDividers: sparseDividers })),
+    /Gardırop dikey bölücüleri boş veya erişimci içeren öğe taşıyamaz/
+  );
+
+  let dividerGetterRuns = 0;
+  const accessorDividers = [];
+  Object.defineProperty(accessorDividers, "0", {
+    enumerable: true,
+    get() {
+      dividerGetterRuns += 1;
+      return createDivider();
+    }
+  });
+  accessorDividers.length = 1;
+  assert.throws(
+    () => validateWardrobeConstructionRequest(createWardrobeRequest({ verticalDividers: accessorDividers })),
+    /Gardırop dikey bölücüleri boş veya erişimci içeren öğe taşıyamaz/
+  );
+  assert.equal(dividerGetterRuns, 0);
+
+  const sparseShelves = [];
+  sparseShelves.length = 2;
+  sparseShelves[1] = createShelf();
+  assert.throws(
+    () => calculateWardrobeConstruction(createWardrobeRequest({ verticalDividers: [], shelves: sparseShelves })),
+    /Gardırop rafları boş veya erişimci içeren öğe taşıyamaz/
+  );
+
+  let shelfGetterRuns = 0;
+  const accessorShelves = [];
+  Object.defineProperty(accessorShelves, "0", {
+    enumerable: true,
+    get() {
+      shelfGetterRuns += 1;
+      return createShelf();
+    }
+  });
+  accessorShelves.length = 1;
+  assert.throws(
+    () => calculateWardrobeConstruction(createWardrobeRequest({ verticalDividers: [], shelves: accessorShelves })),
+    /Gardırop rafları boş veya erişimci içeren öğe taşıyamaz/
+  );
+  assert.equal(shelfGetterRuns, 0);
+
+  // Dense valid wardrobe still resolves mm geometry and quantities unchanged.
+  const result = calculateWardrobeConstruction(createWardrobeRequest());
+  assert.deepEqual(result.innerDimensionsMm, { width: 1764, height: 2164, depth: 582 });
+  assert.deepEqual(result.parts.map((part) => part.id), [
+    "wardrobe-1-left-side", "wardrobe-1-right-side", "wardrobe-1-top",
+    "wardrobe-1-bottom", "wardrobe-1-vertical-divider-center"
+  ]);
+  const divider = result.parts.find((part) => part.id === "wardrobe-1-vertical-divider-center");
+  assert.deepEqual([divider.width, divider.length, divider.thickness, divider.quantity], [582, 2164, 18, 1]);
+});
