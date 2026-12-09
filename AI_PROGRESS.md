@@ -4574,3 +4574,13 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Doğrulama:** Yerel `node --experimental-strip-types --test domain/production/*.test.mjs` 1081/1081 passed (baz 1080 + yeni regresyon); hedef test dosyası `projectEdgeBandingRollCostCsv.test.mjs` 16/16 passed; strict shared-domain TypeScript (değişen modül, QA listesiyle aynı bayraklar) başarılı. Frontend/** değiştirilmediğinden frontend build/lint yerelde çalıştırılmadı; exact-SHA CI/QA/Pages bu commit sonrası bekleniyor, başarılı olduğu iddia edilmiyor.
 - **Sahiplik:** frontend/**, adapter/benchmark, workflow/secrets, başka ajan branch/PR'ları ve main değiştirilmedi.
 - **Sonraki görev:** DOM-360 — kalan komşu üretim sınırlarında aynı denetimi sürdür (üretim rapor/export yollarında kalan doğrudan `.map`/indeks okumaları); DOM-335 legacy korpus beklediği için bloklu.
+
+
+## 9 Aralık 2026 08:26 TRT — DOM-360 uygulandı; exact-SHA doğrulaması bekleniyor
+
+- **Base HEAD:** `0a12fb10431b7edf846ebe45d53f29e1b8d78854` (`dev/github-work`). **Teslimat:** `calculateProjectEdgeBandingRollPlan` artık tüketim gruplarını `copyDenseDataRecordList` ile, nested `partIds` / `furnitureIds` listelerini own-data descriptor kontrolleriyle kopyalıyor. JSON v1 serializer ve rulo agregasyonu yalnızca bu güvenli kopyayı tüketiyor.
+- **Regresyon:** Group alan accessor'ı, nested ID accessor'ı ve sparse ID listesi blocked/null sonuç verir; getter çağrı sayısı sıfırdır. Mevcut mm/m dönüşümü, 0,1 mm normalizasyonu, açık rulo uzunluğu/ek payı ve provenance korunur.
+- **Değişen dosyalar:** `domain/production/projectEdgeBandingRollPlan.ts`, `domain/production/projectEdgeBandingRollPlan.test.mjs`, `AI_COORDINATION.md`, `PRODUCT_ROADMAP.md`, `AI_PROGRESS.md`. Frontend/**, adapter/benchmark uzman dosyaları, workflow/secrets, diğer ajan branch/PR'ları ve main değiştirilmedi.
+- **Otomatik doğrulama:** Bu commit için Actions henüz çalışmadı; CI/QA/Pages sonucu görülmeden başarılı sayılmayacak. Önceki branch HEAD'inde exact-SHA CI/QA/Pages check-run bulunmuyordu. AI Developer [#48229860294](https://github.com/Taylan789/MobilyaCAD/actions/runs/48229860294) başarısız; OpenCode sürüm çözümleme adımı GitHub release lookup exit 1 ile bitti, model çalıştırılmadı. Kör rerun yapılmadı.
+- **Bilinen kısıtlar:** Testler bu ortamda çalıştırılmadı; yeni regresyonun kanıtı exact-SHA QA bekliyor. Test sitesi bu SHA için henüz deploy edilmedi. Fiziksel rulo standardı/atölye kabulü insan doğrulaması gerektirir.
+- **Sonraki görev:** DOM-361 — rulo fiyatlandırma proje dosyası ve teklif revizyonu sınırlarında kalan array/property okumalarını audit et; DOM-335 için legacy fixture korpus önkoşulunu ayrıca çöz.

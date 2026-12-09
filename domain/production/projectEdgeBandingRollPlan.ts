@@ -35,9 +35,43 @@ const allowedSpecKeys = new Set(["edgeBandingId", "rollLengthMm", "wasteAllowanc
 const identifierPattern = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 const maxMm = 10_000_000;
 const maxSpecs = 1_000;
+const consumptionGroupKeys = new Set(["edgeBandingId", "unit", "edge", "partLineCount", "totalQuantity", "totalLengthMm", "edgeCount", "partIds", "furnitureIds"]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+
+function copyDenseStringList(value: unknown, label: string): string[] {
+  if (!Array.isArray(value)) throw new Error(label + " standart liste olmalıdır.");
+  if (Object.getPrototypeOf(value) !== Array.prototype) throw new Error(label + " standart dizi olmalıdır.");
+  const lengthDescriptor = Object.getOwnPropertyDescriptor(value, "length");
+  const length = lengthDescriptor && "value" in lengthDescriptor ? lengthDescriptor.value : undefined;
+  if (typeof length !== "number" || !Number.isSafeInteger(length) || length < 1 || length > 10_000) {
+    throw new Error(label + " 1–10.000 öğe içermelidir.");
+  }
+  const keys = Reflect.ownKeys(value);
+  if (keys.length !== length + 1 || keys.some(key => key !== "length" && (typeof key !== "string" || !/^(0|[1-9]\d*)$/.test(key) || Number(key) >= length))) {
+    throw new Error(label + " yoğun ve ek özelliksiz olmalıdır.");
+  }
+  const copied: string[] = [];
+  for (let index = 0; index < length; index += 1) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+    if (!descriptor || !descriptor.enumerable || !("value" in descriptor) || typeof descriptor.value !== "string") {
+      throw new Error(label + " own-data metin öğeleri içermelidir.");
+    }
+    copied.push(descriptor.value);
+  }
+  return copied;
+}
+
+function copyDenseConsumptionGroups(value: unknown): ProjectEdgeBandingConsumptionSummary[] {
+  const rows = copyDenseDataRecordList(value, "Kenar bandı tüketim grupları", consumptionGroupKeys, 1_000);
+  return rows.map((row, index) => ({
+    ...row,
+    partIds: copyDenseStringList(row.partIds, "Kenar bandı grubu " + (index + 1) + " Part kimlikleri"),
+    furnitureIds: copyDenseStringList(row.furnitureIds, "Kenar bandı grubu " + (index + 1) + " mobilya kimlikleri")
+  })) as unknown as ProjectEdgeBandingConsumptionSummary[];
 }
 
 function requireIdentifier(value: unknown, label: string): string {
@@ -80,7 +114,8 @@ export function calculateProjectEdgeBandingRollPlan(
   rollSpecs: unknown
 ): ProjectEdgeBandingRollPlanResult {
   try {
-    const validatedSummary = serializeProjectEdgeBandingConsumptionFile(consumption as readonly ProjectEdgeBandingConsumptionSummary[]);
+    const groups = copyDenseConsumptionGroups(consumption);
+    const validatedSummary = serializeProjectEdgeBandingConsumptionFile(groups);
     if (validatedSummary.status !== "ready") {
       return blocked(validatedSummary.diagnostics.join("; ") || "Kenar bantlama tüketim özeti doğrulanamadı.");
     }
@@ -90,7 +125,6 @@ export function calculateProjectEdgeBandingRollPlan(
       allowedSpecKeys,
       maxSpecs
     );
-    const groups = consumption as ProjectEdgeBandingConsumptionSummary[];
     if (groups.length === 0) {
       if (validatedSpecs.length !== 0) return blocked("Boş tüketim için kullanılmayan rulo tanımı verildi.");
       return { status: "empty", plans: [], missingRollSpecs: [], diagnostics: [] };

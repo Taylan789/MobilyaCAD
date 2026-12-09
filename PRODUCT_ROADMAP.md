@@ -6374,3 +6374,14 @@ Physical CNC/machine/workshop acceptance remains an operator/manufacturer valida
 - **Uyumluluk:** Geçerli dense girdilerin mm rulo/satın alma uzunlukları, rulo adetleri, para birimi ve satır toplamları, Part/furnitureIds provenance sıra kontrolleri ve CSV v1 round-trip davranışı değişmedi.
 - **Kabul/test:** DOM-359 regresyonu sparse/accessor kaynak, maliyet satırı ve Part kimliği listelerinde + sıfır getter çalışması ve dense geçerli round-trip eşitliği; yerel shared-domain 1081/1081 ve strict shared-domain TypeScript başarılı. Exact-SHA CI/QA/Pages bekleniyor.
 - **Sonraki adım:** DOM-360 komşu üretim sınır denetimi; DOM-335 legacy korpus olmadan kap uydurmadan bloklu kalır.
+
+
+## Sıradaki küçük domain dilimleri — 9 Aralık 2026
+
+1. **DOM-360 (uygulandı, Actions doğrulaması bekliyor):** Kenar bandı rulo planı girdisindeki tüketim gruplarını ve nested Part/mobilya kimlik dizilerini own-data descriptor üzerinden kopyala; accessor/sparse girdilerde atomik blocked sonuç üret.
+2. **DOM-361:** Rulo fiyatlandırma proje dosyası / teklif revizyonu sınırlarında kalan doğrudan array/property okumalarını denetle; yalnızca açık katalog ve fiyat girdilerini kullan.
+3. **DOM-362:** Proje kesim planı kaynak metadata ve identifier bütçesi için DOM-335 legacy korpus önkoşulunu çöz; kanıtlanmadan tüm zarf byte sınırı koyma.
+4. **INT-003 (UI sahibi):** JSON v2 quote-history envelope save/open entegrasyonunu ayrı PR'da tamamla; domain API değişiklikleri geriye uyumlu kalmalı.
+5. **INT-002/PERF-001 (uzman sahibi):** Adapter round-trip ve viewport p95/memory ölçümlerini kendi dosya alanında raporla.
+
+Bu domain dilimi frontend görünümünü değiştirmez. CNC/makine standardı ve fiziksel atölye kabulü otomatik testlerle kanıtlanamaz; insan doğrulaması gerektirir.

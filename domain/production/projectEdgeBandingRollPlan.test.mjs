@@ -150,3 +150,39 @@ test("empty consumption checks normalized roll specs without reading a Proxy arr
   assert.equal(result.status, "blocked");
   assert.equal(lengthReads, 0);
 });
+
+
+test("consumption group and nested ID arrays reject accessors and sparse entries without running getters", () => {
+  let getterCalls = 0;
+  const accessorGroup = groups()[0];
+  Object.defineProperty(accessorGroup, "totalLengthMm", {
+    enumerable: true, configurable: true,
+    get() { getterCalls += 1; return 900; }
+  });
+  const groupResult = calculateProjectEdgeBandingRollPlan([accessorGroup], [
+    { edgeBandingId: "pvc-18", rollLengthMm: 1000 }
+  ]);
+  assert.equal(groupResult.status, "blocked");
+  assert.equal(groupResult.plans, null);
+  assert.equal(getterCalls, 0);
+
+  const nestedAccessorIds = ["part-a"];
+  Object.defineProperty(nestedAccessorIds, "0", {
+    enumerable: true, configurable: true,
+    get() { getterCalls += 1; return "part-a"; }
+  });
+  const nestedResult = calculateProjectEdgeBandingRollPlan([{
+    ...groups()[0], partIds: nestedAccessorIds
+  }], [{ edgeBandingId: "pvc-18", rollLengthMm: 1000 }]);
+  assert.equal(nestedResult.status, "blocked");
+  assert.equal(nestedResult.plans, null);
+  assert.equal(getterCalls, 0);
+
+  const sparseIds = new Array(1);
+  const sparseResult = calculateProjectEdgeBandingRollPlan([{
+    ...groups()[0], partIds: sparseIds
+  }], [{ edgeBandingId: "pvc-18", rollLengthMm: 1000 }]);
+  assert.equal(sparseResult.status, "blocked");
+  assert.equal(sparseResult.plans, null);
+  assert.equal(getterCalls, 0);
+});
