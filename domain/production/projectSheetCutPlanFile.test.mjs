@@ -444,12 +444,15 @@ test("DOM-235 serializer never inspects opaque thrown Proxy values", () => {
     ownKeys() { throw opaqueThrown; }
   });
 
+  // DOM-370: hostile envelopes now stop at the descriptor-safe copy boundary and
+  // surface its registered label diagnostic; the opaque thrown value is still
+  // never reflected (trapCalls assertion below remains zero).
   const serialized = serializeProjectSheetCutPlanJson(reportProxy);
 
   assert.equal(serialized.status, "blocked");
   assert.equal(serialized.json, null);
   assert.deepEqual(serialized.diagnostics, [
-    "Proje kesim planı JSON serileştirmesi güvenli biçimde tamamlanamadı."
+    "Proje kesim planı raporu güvenli biçimde incelenemedi."
   ]);
   assert.deepEqual(trapCalls, {
     getPrototypeOf: 0,
@@ -537,4 +540,177 @@ test("DOM-334 çoklu grup toplam fiziksel placement sayısı 100.000 sınırın�
   assert.equal(parsed.status, "blocked");
   assert.equal(parsed.result, null);
   assert.match(parsed.diagnostics.join(" "), /toplam fiziksel yerleşim sayısı 100\.000 sınırını aşamaz/);
+});
+
+test("DOM-370 sparse ve accessor proje kesim planı zarfı/kayıt alanlarını getter çalıştırmadan atomik reddeder", () => {
+  const counter = { runs: 0 };
+  const accessorField = (base, field) => {
+    const value = base[field];
+    Object.defineProperty(base, field, {
+      enumerable: true,
+      configurable: true,
+      get() {
+        counter.runs += 1;
+        return value;
+      }
+    });
+    return base;
+  };
+  const fresh = () => {
+    const plan = makeCutPlan({ id: "part-a" });
+    return { schemaVersion: 1, sourcePartIds: ["part-a"], groups: [group(plan)] };
+  };
+
+  // Dense valid input still exports and round-trips unchanged.
+  assert.equal(serializeProjectSheetCutPlanJson(report(fresh())).status, "ready");
+
+  const accessorCases = [
+    (value) => accessorField(value, "status"),
+    (value) => accessorField(value.result, "schemaVersion"),
+    (value) => accessorField(value.result.groups[0], "materialId"),
+    (value) => accessorField(value.result.groups[0], "cutPlan"),
+    (value) => accessorField(value.result.groups[0].cutPlan.stockSheet, "widthMm"),
+    (value) => accessorField(value.result.groups[0].cutPlan.sourceParts[0], "quantity"),
+    (value) => accessorField(value.result.groups[0].cutPlan.sheets[0].placements[0], "xMm"),
+    (value) => accessorField(value.result.groups[0].cutPlan.sheets[0], "pieceCount")
+  ];
+  for (const tamper of accessorCases) {
+    counter.runs = 0;
+    const value = report(fresh());
+    tamper(value);
+    const serialized = serializeProjectSheetCutPlanJson(value);
+    assert.equal(serialized.status, "blocked");
+    assert.equal(serialized.json, null);
+    assert.equal(counter.runs, 0);
+  }
+
+  // Snapshot entry fields.
+  {
+    counter.runs = 0;
+    const value = report(fresh());
+    value.result.projectPartSnapshot = {
+      schemaVersion: 1,
+      parts: [{ id: "part-a", snapshot: JSON.stringify({ id: "part-a", widthMm: 200 }) }]
+    };
+    assert.equal(serializeProjectSheetCutPlanJson(structuredClone(value)).status, "ready");
+    accessorField(value.result.projectPartSnapshot.parts[0], "snapshot");
+    const serialized = serializeProjectSheetCutPlanJson(value);
+    assert.equal(serialized.status, "blocked");
+    assert.equal(serialized.json, null);
+    assert.equal(counter.runs, 0);
+  }
+
+  // Stock-sheet source fields (v3 provenance).
+  {
+    counter.runs = 0;
+    const value = report(fresh());
+    value.result.projectPartSnapshot = {
+      schemaVersion: 1,
+      parts: [{ id: "part-a", snapshot: JSON.stringify({ id: "part-a" }) }]
+    };
+    value.result.groups[0].stockSheetSource = { sourceId: "stock-1", revision: "r1" };
+    assert.equal(serializeProjectSheetCutPlanJson(structuredClone(value)).status, "ready");
+    accessorField(value.result.groups[0].stockSheetSource, "sourceId");
+    const serialized = serializeProjectSheetCutPlanJson(value);
+    assert.equal(serialized.status, "blocked");
+    assert.equal(serialized.json, null);
+    assert.equal(counter.runs, 0);
+  }
+
+  // Extended source ID list and subclass array.
+  {
+    const value = report(fresh());
+    value.result.sourcePartIds.extra = "not-allowed";
+    assertBlocked(value, /boş veya erişimci/);
+  }
+  {
+    class IdList extends Array {}
+    const value = report(fresh());
+    const ids = new IdList();
+    ids.push("part-a");
+    value.result.sourcePartIds = ids;
+    assertBlocked(value, /standart yoğun dizi/);
+  }
+
+  // Class-instance result/group records and a symbol-keyed group.
+  {
+    class ResultRecord {}
+    const tampered = new ResultRecord();
+    Object.assign(tampered, fresh());
+    assertBlocked(report(tampered), /düz JSON nesnesi/);
+  }
+  {
+    const value = report(fresh());
+    class GroupRecord {}
+    const tamperedGroup = new GroupRecord();
+    Object.assign(tamperedGroup, value.result.groups[0]);
+    value.result.groups[0] = tamperedGroup;
+    assertBlocked(value, /düz JSON nesnesi/);
+  }
+  {
+    const value = report(fresh());
+    value.result.groups[0][Symbol("hidden")] = "x";
+    assertBlocked(value, /yalnızca metin anahtarı/);
+  }
+  {
+    const value = report(fresh());
+    const groupRecord = value.result.groups[0];
+    const groupId = groupRecord.groupId;
+    Object.defineProperty(groupRecord, "groupId", { value: groupId, enumerable: false, configurable: true });
+    assertBlocked(value, /own enumerable data property/);
+  }
+
+  // Sparse/accessor diagnostics on a blocked report never execute getters.
+  {
+    const diagnostics = new Array(2);
+    diagnostics[1] = "Operatör girdisi eksik.";
+    const serialized = serializeProjectSheetCutPlanJson({
+      schemaVersion: 1, status: "blocked", result: null, diagnostics
+    });
+    assert.equal(serialized.status, "blocked");
+    assert.equal(serialized.json, null);
+    assert.match(serialized.diagnostics.join(" "), /boş veya erişimci/);
+  }
+  {
+    counter.runs = 0;
+    const diagnostics = [];
+    diagnostics.length = 1;
+    Object.defineProperty(diagnostics, "0", {
+      enumerable: true,
+      get() {
+        counter.runs += 1;
+        return "Operatör girdisi eksik.";
+      }
+    });
+    const serialized = serializeProjectSheetCutPlanJson({
+      schemaVersion: 1, status: "blocked", result: null, diagnostics
+    });
+    assert.equal(serialized.status, "blocked");
+    assert.equal(serialized.json, null);
+    assert.equal(counter.runs, 0);
+  }
+
+  // Throwing Proxy envelope: opaque message never leaks into diagnostics.
+  {
+    const secret = "DOM-370 opaque secret must not leak";
+    const proxy = new Proxy({}, {
+      ownKeys() { throw new Error(secret); },
+      getOwnPropertyDescriptor() { throw new Error(secret); }
+    });
+    const serialized = serializeProjectSheetCutPlanJson(proxy);
+    assert.equal(serialized.status, "blocked");
+    assert.equal(serialized.json, null);
+    assert.ok(!serialized.diagnostics.join(" ").includes(secret));
+  }
+
+  // Source input is not mutated by a blocked accessor attempt.
+  {
+    counter.runs = 0;
+    const value = report(fresh());
+    const groupsReference = value.result.groups;
+    accessorField(value.result.groups[0], "thicknessMm");
+    assert.equal(serializeProjectSheetCutPlanJson(value).status, "blocked");
+    assert.equal(value.result.groups, groupsReference);
+    assert.equal(counter.runs, 0);
+  }
 });

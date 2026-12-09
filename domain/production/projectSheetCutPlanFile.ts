@@ -47,17 +47,74 @@ export type ProjectSheetCutPlanJsonReport =
 
 type RecordValue = Record<string, unknown>;
 
-function record(value: unknown, label: string): RecordValue {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    throw createSafeValidationError(label + " geçerli bir nesne olmalıdır.");
-  }
-  return value as RecordValue;
-}
+const RESULT_KEYS = new Set(["schemaVersion", "sourcePartIds", "groups", "projectPartSnapshot"]);
+const GROUP_KEYS = new Set(["groupId", "materialId", "thicknessMm", "sourcePartIds", "cutPlan", "stockSheetSource"]);
+const STOCK_SOURCE_KEYS = new Set(["sourceId", "revision"]);
+const ENVELOPE_KEYS = new Set(["format", "formatVersion", "result"]);
+const REPORT_KEYS = new Set(["schemaVersion", "status", "result", "diagnostics"]);
+const SNAPSHOT_KEYS = new Set(["schemaVersion", "parts"]);
+const SNAPSHOT_ENTRY_KEYS = new Set(["id", "snapshot"]);
+const CUT_PLAN_KEYS = new Set([
+  "schemaVersion", "strategy", "stockSheet", "kerfMm", "edgeTrimMm",
+  "sourceParts", "sheets", "totalPieceCount"
+]);
+const STOCK_SHEET_KEYS = new Set(["materialId", "widthMm", "lengthMm", "thicknessMm", "grainDirection"]);
+const EDGE_TRIM_KEYS = new Set(["left", "right", "top", "bottom"]);
+const SOURCE_PART_KEYS = new Set([
+  "id", "materialId", "widthMm", "lengthMm", "thicknessMm", "quantity", "grainDirection", "geometry"
+]);
+const PLAN_SHEET_KEYS = new Set(["index", "pieceCount", "placements"]);
+const PLACEMENT_KEYS = new Set([
+  "sourcePartId", "pieceNumber", "sheetIndex", "xMm", "yMm", "widthMm", "lengthMm", "rotationDeg"
+]);
 
-function closed(value: RecordValue, allowed: readonly string[], label: string): void {
-  const extra = Object.keys(value).find((key) => !allowed.includes(key));
-  if (extra !== undefined) {
-    throw createSafeValidationError(label + " için desteklenmeyen alan: " + extra + ".");
+/**
+ * Copies a plain record through own enumerable data descriptors only.
+ * Accessors, inherited/custom prototypes, symbol keys and Proxy reflection
+ * failures are rejected before any field value is read; opaque thrown values
+ * are never inspected beyond the registered safe-message WeakMap lookup.
+ */
+function copyPlainDataRecord(
+  value: unknown,
+  label: string,
+  allowedKeys: ReadonlySet<string>
+): RecordValue {
+  try {
+    if (typeof value !== "object" || value === null || Array.isArray(value)) {
+      throw createSafeValidationError(label + " geçerli bir nesne olmalıdır.");
+    }
+    const prototype = Object.getPrototypeOf(value);
+    if (prototype !== Object.prototype && prototype !== null) {
+      throw createSafeValidationError(label + " düz JSON nesnesi olmalıdır.");
+    }
+    const copy = Object.create(null) as RecordValue;
+    for (const key of Reflect.ownKeys(value)) {
+      if (typeof key !== "string") {
+        throw createSafeValidationError(label + " alanları yalnızca metin anahtarı içermelidir.");
+      }
+      if (!allowedKeys.has(key)) {
+        throw createSafeValidationError(label + " için desteklenmeyen alan: " + key + ".");
+      }
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
+        throw createSafeValidationError(label + " alanları own enumerable data property olmalıdır.");
+      }
+      Object.defineProperty(copy, key, {
+        value: descriptor.value,
+        enumerable: true,
+        configurable: true,
+        writable: true
+      });
+    }
+    return copy;
+  } catch (error) {
+    if (
+      (typeof error === "object" && error !== null) &&
+      safeThrownMessage(error, "") !== ""
+    ) {
+      throw error;
+    }
+    throw createSafeValidationError(label + " güvenli biçimde incelenemedi.");
   }
 }
 
@@ -69,16 +126,93 @@ function identifier(value: unknown, label: string): string {
 }
 
 function denseDataArray(value: unknown, label: string): unknown[] {
-  if (!Array.isArray(value)) throw createSafeValidationError(label + " bir liste olmalıdır.");
-  const items: unknown[] = [];
-  for (let index = 0; index < value.length; index += 1) {
-    const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
-    if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, "value")) {
+  try {
+    if (!Array.isArray(value)) throw createSafeValidationError(label + " bir liste olmalıdır.");
+    if (Object.getPrototypeOf(value) !== Array.prototype) {
+      throw createSafeValidationError(label + " standart yoğun dizi olmalıdır.");
+    }
+    const lengthDescriptor = Object.getOwnPropertyDescriptor(value, "length");
+    const length = lengthDescriptor && "value" in lengthDescriptor ? lengthDescriptor.value : undefined;
+    if (typeof length !== "number" || !Number.isSafeInteger(length) || length < 0) {
       throw createSafeValidationError(label + " boş veya erişimci içeren öğe taşıyamaz.");
     }
-    items.push(descriptor.value);
+    const arrayKeys = Reflect.ownKeys(value);
+    if (arrayKeys.length !== length + 1) {
+      throw createSafeValidationError(label + " boş veya erişimci içeren öğe ya da ek alan taşıyamaz.");
+    }
+    for (const key of arrayKeys) {
+      if (key === "length") continue;
+      if (
+        typeof key !== "string" ||
+        !/^(0|[1-9]\d*)$/.test(key) ||
+        Number(key) >= length
+      ) {
+        throw createSafeValidationError(label + " boş veya erişimci içeren öğe ya da ek alan taşıyamaz.");
+      }
+    }
+    const items: unknown[] = [];
+    for (let index = 0; index < length; index += 1) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+      if (!descriptor || !descriptor.enumerable || !Object.prototype.hasOwnProperty.call(descriptor, "value")) {
+        throw createSafeValidationError(label + " boş veya erişimci içeren öğe taşıyamaz.");
+      }
+      items.push(descriptor.value);
+    }
+    return items;
+  } catch (error) {
+    if (
+      (typeof error === "object" && error !== null) &&
+      safeThrownMessage(error, "") !== ""
+    ) {
+      throw error;
+    }
+    throw createSafeValidationError(label + " güvenli biçimde incelenemedi.");
   }
-  return items;
+}
+
+function copyCutPlan(value: unknown, label: string): RecordValue {
+  const plan = copyPlainDataRecord(value, label, CUT_PLAN_KEYS);
+  plan.stockSheet = copyPlainDataRecord(plan.stockSheet, label + " levha tanımı", STOCK_SHEET_KEYS);
+  if (plan.edgeTrimMm !== undefined) {
+    plan.edgeTrimMm = copyPlainDataRecord(plan.edgeTrimMm, "Kesim planı kenar trim payı", EDGE_TRIM_KEYS);
+  }
+  plan.sourceParts = denseDataArray(plan.sourceParts, "Kesim planı kaynak parçaları").map(
+    (rawPart, offset) => copyPlainDataRecord(
+      rawPart,
+      "Kesim planı kaynak parçasının " + (offset + 1) + ". kaydı",
+      SOURCE_PART_KEYS
+    )
+  );
+  plan.sheets = denseDataArray(plan.sheets, "Kesim planı levha kayıtları").map((rawSheet, offset) => {
+    const sheet = copyPlainDataRecord(
+      rawSheet,
+      "Kesim planı levhasının " + (offset + 1) + ". kaydı",
+      PLAN_SHEET_KEYS
+    );
+    sheet.placements = denseDataArray(sheet.placements, "Kesim planı placement kayıtları").map(
+      (rawPlacement, placementOffset) => copyPlainDataRecord(
+        rawPlacement,
+        "Kesim planı placement kaydının " + (placementOffset + 1) + ". öğesi",
+        PLACEMENT_KEYS
+      )
+    );
+    return sheet;
+  });
+  return plan;
+}
+
+function copyProjectPartSnapshot(value: unknown): RecordValue {
+  const snapshot = copyPlainDataRecord(value, "Proje Part snapshot", SNAPSHOT_KEYS);
+  if (snapshot.parts !== undefined) {
+    snapshot.parts = denseDataArray(snapshot.parts, "Proje Part snapshot kayıtları").map(
+      (rawEntry, offset) => copyPlainDataRecord(
+        rawEntry,
+        "Proje Part snapshot kaydının " + (offset + 1) + ". öğesi",
+        SNAPSHOT_ENTRY_KEYS
+      )
+    );
+  }
+  return snapshot;
 }
 
 function blocked(message: string): ProjectSheetCutPlanFileReport {
@@ -98,8 +232,7 @@ const serializationFallback = "Proje kesim planı JSON serileştirmesi güvenli 
  */
 function validateProjectSheetCutPlanFileResult(value: unknown): ProjectSheetCutPlanFileReport {
   try {
-    const result = record(value, "Proje kesim planı JSON sonucu");
-    closed(result, ["schemaVersion", "sourcePartIds", "groups", "projectPartSnapshot"], "Proje kesim planı JSON sonucu");
+    const result = copyPlainDataRecord(value, "Proje kesim planı JSON sonucu", RESULT_KEYS);
     if (result.schemaVersion !== 1) {
       throw createSafeValidationError("Desteklenmeyen proje kesim planı sonuç şema sürümü.");
     }
@@ -121,11 +254,10 @@ function validateProjectSheetCutPlanFileResult(value: unknown): ProjectSheetCutP
     let totalPhysicalPlacements = 0;
 
     for (let index = 0; index < rawGroups.length; index += 1) {
-      const rawGroup = record(rawGroups[index], "Kesim planı grubunun " + (index + 1) + ". kaydı");
-      closed(
-        rawGroup,
-        ["groupId", "materialId", "thicknessMm", "sourcePartIds", "cutPlan", "stockSheetSource"],
-        "Kesim planı JSON grubu"
+      const rawGroup = copyPlainDataRecord(
+        rawGroups[index],
+        "Kesim planı grubunun " + (index + 1) + ". kaydı",
+        GROUP_KEYS
       );
 
       const groupId = identifier(rawGroup.groupId, "Kesim planı grup kimliği");
@@ -140,14 +272,13 @@ function validateProjectSheetCutPlanFileResult(value: unknown): ProjectSheetCutP
       const stockSheetSource = rawGroup.stockSheetSource === undefined
         ? undefined
         : (() => {
-            const source = record(rawGroup.stockSheetSource, groupId + " levha kaynağı bilgisi");
-            closed(source, ["sourceId", "revision"], "Levha kaynağı bilgisi");
+            const source = copyPlainDataRecord(rawGroup.stockSheetSource, groupId + " levha kaynağı bilgisi", STOCK_SOURCE_KEYS);
             return {
               sourceId: identifier(source.sourceId, groupId + " levha kaynağı kimliği"),
               revision: identifier(source.revision, groupId + " levha kaynağı revizyonu")
             };
           })();
-      const rawPlan = record(rawGroup.cutPlan, groupId + " kesim planı");
+      const rawPlan = copyCutPlan(rawGroup.cutPlan, groupId + " kesim planı");
 
       const parsedPlan: SheetCutPlanReport = parseSheetCutPlanJson(JSON.stringify({
         format: "MobilyaCADSheetCutPlan",
@@ -182,7 +313,7 @@ function validateProjectSheetCutPlanFileResult(value: unknown): ProjectSheetCutP
 
     const projectPartSnapshot = result.projectPartSnapshot === undefined
       ? undefined
-      : validateProjectPartSnapshot(result.projectPartSnapshot);
+      : validateProjectPartSnapshot(copyProjectPartSnapshot(result.projectPartSnapshot));
     if (projectPartSnapshot) {
       const snapshotIds = new Set(projectPartSnapshot.parts.map((part) => part.id));
       const missingPartIds = sourcePartIds.filter((id) => !snapshotIds.has(id));
@@ -262,8 +393,7 @@ export function parseProjectSheetCutPlanJson(value: unknown): ProjectSheetCutPla
     if (preflightJsonDuplicateObjectKeys(value, PROJECT_SHEET_CUT_PLAN_JSON_SCAN_MAX_DEPTH) === "duplicate") {
       throw createSafeValidationError("Proje kesim planı JSON yinelenen nesne anahtarı içeriyor.");
     }
-    const envelope = record(JSON.parse(value) as unknown, "Proje kesim planı JSON zarfı");
-    closed(envelope, ["format", "formatVersion", "result"], "Proje kesim planı JSON zarfı");
+    const envelope = copyPlainDataRecord(JSON.parse(value) as unknown, "Proje kesim planı JSON zarfı", ENVELOPE_KEYS);
     if (
       envelope.format !== "MobilyaCADProjectSheetCutPlan" ||
       (envelope.formatVersion !== 1 && envelope.formatVersion !== 2 && envelope.formatVersion !== 3)
@@ -300,19 +430,19 @@ export function parseProjectSheetCutPlanJson(value: unknown): ProjectSheetCutPla
 /** Serializes only a complete ready/empty project after nested geometry and round-trip validation. */
 export function serializeProjectSheetCutPlanJson(value: unknown): ProjectSheetCutPlanJsonReport {
   try {
-    const report = record(value, "Proje kesim planı raporu");
-    closed(report, ["schemaVersion", "status", "result", "diagnostics"], "Proje kesim planı raporu");
+    const report = copyPlainDataRecord(value, "Proje kesim planı raporu", REPORT_KEYS);
     if (report.schemaVersion !== 1) {
       throw createSafeValidationError("Desteklenmeyen proje kesim planı rapor şema sürümü.");
     }
     if (report.status === "blocked") {
-      if (report.result !== null || !Array.isArray(report.diagnostics)) {
+      if (report.result !== null) {
         throw createSafeValidationError("Blocked proje kesim planı raporu null sonuç ve tanı listesi taşımalıdır.");
       }
-      const diagnostics = report.diagnostics.filter(
+      const rawDiagnostics = denseDataArray(report.diagnostics, "Proje kesim planı raporu tanıları");
+      const diagnostics = rawDiagnostics.filter(
         (item): item is string => typeof item === "string" && item.trim() !== ""
       );
-      if (diagnostics.length !== report.diagnostics.length || diagnostics.length === 0) {
+      if (diagnostics.length !== rawDiagnostics.length || diagnostics.length === 0) {
         throw createSafeValidationError("Blocked proje kesim planı raporu boş olmayan metin tanıları taşımalıdır.");
       }
       return { schemaVersion: 1, status: "blocked", json: null, diagnostics };
@@ -320,7 +450,8 @@ export function serializeProjectSheetCutPlanJson(value: unknown): ProjectSheetCu
     if (report.status !== "ready" && report.status !== "empty") {
       throw createSafeValidationError("Proje kesim planı raporu ready, empty veya blocked durumunda olmalıdır.");
     }
-    if (!Array.isArray(report.diagnostics) || report.diagnostics.length !== 0) {
+    const readyDiagnostics = denseDataArray(report.diagnostics, "Proje kesim planı raporu tanıları");
+    if (readyDiagnostics.length !== 0) {
       throw createSafeValidationError("Ready/empty proje kesim planı raporu tanı içermemelidir.");
     }
 
