@@ -216,3 +216,34 @@ test("opaque thrown Proxy values are not inspected by project nesting diagnostic
   assert.deepEqual(result.diagnostics, ["Proje levha yerleşim girdisi güvenli biçimde doğrulanamadı."]);
   assert.deepEqual(trapCalls, { getPrototypeOf: 0, get: 0, ownKeys: 0, getOwnPropertyDescriptor: 0 });
 });
+
+test("DOM-340 proje levha nesting girdisi sparse ve accessor üretim parçası/seçim listelerini getter çalıştırmadan atomik reddeder", () => {
+  const sparseParts = [];
+  sparseParts.length = 2;
+  sparseParts[1] = part({ id: "part-2" });
+  assertBlocked(request(report(sparseParts)), /boş veya erişimci/);
+
+  let getterRuns = 0;
+  const accessorParts = [];
+  Object.defineProperty(accessorParts, "0", {
+    enumerable: true,
+    get() { getterRuns += 1; return part(); }
+  });
+  accessorParts.length = 1;
+  assertBlocked(request(report(accessorParts)), /boş veya erişimci/);
+  assert.equal(getterRuns, 0);
+
+  const sparsePartIds = [];
+  sparsePartIds.length = 2;
+  sparsePartIds[1] = "part-1";
+  assertBlocked(request(report([part()]), { partIds: sparsePartIds }), /boş veya erişimci/);
+
+  const accessorPartIds = [];
+  Object.defineProperty(accessorPartIds, "0", {
+    enumerable: true,
+    get() { getterRuns += 1; return "part-1"; }
+  });
+  accessorPartIds.length = 1;
+  assertBlocked(request(report([part()]), { partIds: accessorPartIds }), /boş veya erişimci/);
+  assert.equal(getterRuns, 0);
+});

@@ -56,6 +56,19 @@ function requireIdentifier(value: unknown, label: string): string {
   return value;
 }
 
+function denseDataArray(value: unknown, label: string): unknown[] {
+  if (!Array.isArray(value)) throw createSafeValidationError(label + " bir liste olmalıdır.");
+  const items: unknown[] = [];
+  for (let index = 0; index < value.length; index += 1) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+    if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, "value")) {
+      throw createSafeValidationError(label + " boş veya erişimci içeren öğe taşıyamaz.");
+    }
+    items.push(descriptor.value);
+  }
+  return items;
+}
+
 function rejectUnknownKeys(
   value: RecordValue,
   allowed: readonly string[],
@@ -136,11 +149,12 @@ export function createProjectSheetNestingInput(
     if (productionResult.schemaVersion !== 1 || !Array.isArray(productionResult.parts)) {
       throw createSafeValidationError("Proje üretim sonucu geçerli bir v1 Part listesi içermelidir.");
     }
-    if (productionResult.parts.length === 0) {
+    const rawParts = denseDataArray(productionResult.parts, "Proje üretim parçası listesi");
+    if (rawParts.length === 0) {
       throw createSafeValidationError("Levha yerleşimi için projede üretim parçası bulunmuyor.");
     }
 
-    const sourceParts = productionResult.parts.map((rawPart, index) => {
+    const sourceParts = rawParts.map((rawPart, index) => {
       const part = requireRecord(
         rawPart,
         "Proje üretim listesinin " + (index + 1) + ". parçası"
@@ -164,8 +178,9 @@ export function createProjectSheetNestingInput(
         throw createSafeValidationError("Levha batch parça seçimi boş olmayan bir kimlik listesi olmalıdır.");
       }
 
+      const rawPartIds = denseDataArray(request.partIds, "Levha batch parça seçimi");
       const selectedSet = new Set<string>();
-      selectedPartIds = request.partIds.map((rawId, index) => {
+      selectedPartIds = rawPartIds.map((rawId, index) => {
         const id = requireIdentifier(rawId, "Seçilen " + (index + 1) + ". parça kimliği");
         if (selectedSet.has(id)) {
           throw createSafeValidationError("Levha batch seçiminde yinelenen parça kimliği: " + id + ".");

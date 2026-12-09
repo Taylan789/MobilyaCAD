@@ -6273,3 +6273,11 @@ Physical CNC/machine/workshop acceptance remains an operator/manufacturer valida
 - **Uyumluluk:** Geçerli dense girdilerin mm ölçüleri, adet uzlaşısı, malzeme/kalınlık grup kimlikleri ve JSON v1 biçimi değişmedi.
 - **Kabul/test:** DOM-339 regresyonu üç listede sparse/accessor + sıfır getter çalışması; yerel shared-domain 1067/1067 ve strict shared-domain TypeScript başarılı. Exact-SHA CI/QA/Pages bekleniyor.
 - **Sonraki adım:** DOM-340 komşu üretim sınır denetimi; DOM-335 legacy korpus olmadan kap uydurmadan bloklu kalır.
+
+
+## DOM-340 — proje levha nesting girdisinde sparse/accessor kaynak listeleri
+
+- **Teslimat:** `createProjectSheetNestingInput`, üretim `result.parts` ve açık `partIds` dizilerini own data descriptor ile dense listeye çevirmeden doğrulamıyor; sparse veya accessor öğe atomik blocked/null sonuç veriyor ve getter çalıştırılmıyor. Önceden accessor öğeler ready sonuçla getter çalıştırabiliyor, sparse seçim sessizce kabul edilebiliyordu.
+- **Uyumluluk:** Geçerli dense girdilerin mm ölçüleri, adet uzlaşısı, malzeme/kalınlık kimlikleri ve JSON v1 biçimi değişmedi.
+- **Kabul/test:** DOM-340 regresyonu iki listede sparse/accessor + sıfır getter çalışması; yerel shared-domain 1068/1068 ve strict shared-domain TypeScript başarılı. Exact-SHA CI/QA/Pages bekleniyor.
+- **Sonraki adım:** DOM-341 komşu üretim sınır denetimi; DOM-335 legacy korpus olmadan kap uydurmadan bloklu kalır.

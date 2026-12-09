@@ -4448,3 +4448,12 @@ The first exact-SHA QA run identified one stale expectation in the nested-v1 com
 - **Doğrulama:** Yerel `node --experimental-strip-types --test domain/production/*.test.mjs` 1067/1067 passed; hedef test dosyası 21/21 passed; strict shared-domain TypeScript (QA listesi) başarılı. Frontend/** değiştirilmediğinden frontend build/lint yerelde çalıştırılmadı; exact-SHA CI/QA/Pages bu commit sonrası bekleniyor, başarılı olduğu iddia edilmiyor.
 - **Sahiplik:** frontend/**, adapter/benchmark, workflow/secrets, başka ajan branch/PR'ları ve main değiştirilmedi.
 - **Sonraki görev:** DOM-340 — kalan komşu üretim sınırlarında aynı denetimi sürdür (ör. `createProjectSheetNestingInput` üretim parçası/seçim listeleri); DOM-335 legacy korpus beklediği için bloklu.
+
+## DOM-340 — proje levha nesting girdisinde dense-array doğrulaması
+
+- **Base HEAD:** `32b416fc9576aab60ba8b24960a9751d8dfa7367` on `dev/github-work` (dispatch branch at identical SHA).
+- **Bulgu:** `createProjectSheetNestingInput`, üretim sonucu `parts` listesini ve açık `partIds` seçimini `.map` ile işliyordu. Accessor öğeler getter çalıştırarak ready sonuç veriyordu; sparse seçim sessizce kabul ediliyor, sparse parts listesi opak genel tanıya düşüyordu.
+- **Teslimat:** Üretim parçası ve parça seçim listeleri DOM-336/337/338/339 desenindeki own-data descriptor kopyasından doğrulanıyor; sparse/accessor öğeler `boş veya erişimci içeren öğe taşıyamaz` tanısıyla atomik blocked/null sonuç veriyor, getter çalıştırılmıyor. Doğrulama hataları `createSafeValidationError` ile üretiliyor.
+- **Doğrulama:** Yerel `node --experimental-strip-types --test domain/production/*.test.mjs` 1068/1068 passed; hedef test dosyası 12/12 passed; strict shared-domain TypeScript (değişen modül ve bağımlıları, `--strict`) başarılı. Frontend/** değiştirilmediğinden frontend build/lint yerelde çalıştırılmadı; exact-SHA CI/QA/Pages bu commit sonrası bekleniyor, başarılı olduğu iddia edilmiyor.
+- **Sahiplik:** frontend/**, adapter/benchmark, workflow/secrets, başka ajan branch/PR'ları ve main değiştirilmedi.
+- **Sonraki görev:** DOM-341 — kalan komşu üretim sınırlarında aynı denetimi sürdür; DOM-335 legacy korpus beklediği için bloklu.
