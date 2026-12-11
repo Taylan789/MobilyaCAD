@@ -44,26 +44,32 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 
 function copyDenseStringList(value: unknown, label: string): string[] {
-  if (!Array.isArray(value)) throw createSafeValidationError(label + " standart liste olmalıdır.");
-  if (Object.getPrototypeOf(value) !== Array.prototype) throw createSafeValidationError(label + " standart dizi olmalıdır.");
-  const lengthDescriptor = Object.getOwnPropertyDescriptor(value, "length");
-  const length = lengthDescriptor && "value" in lengthDescriptor ? lengthDescriptor.value : undefined;
-  if (typeof length !== "number" || !Number.isSafeInteger(length) || length < 1 || length > 10_000) {
-    throw createSafeValidationError(label + " 1–10.000 öğe içermelidir.");
-  }
-  const keys = Reflect.ownKeys(value);
-  if (keys.length !== length + 1 || keys.some(key => key !== "length" && (typeof key !== "string" || !/^(0|[1-9]\d*)$/.test(key) || Number(key) >= length))) {
-    throw createSafeValidationError(label + " yoğun ve ek özelliksiz olmalıdır.");
-  }
-  const copied: string[] = [];
-  for (let index = 0; index < length; index += 1) {
-    const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
-    if (!descriptor || !descriptor.enumerable || !("value" in descriptor) || typeof descriptor.value !== "string") {
-      throw createSafeValidationError(label + " own-data metin öğeleri içermelidir.");
+  try {
+    if (!Array.isArray(value)) throw createSafeValidationError(label + " standart liste olmalıdır.");
+    if (Object.getPrototypeOf(value) !== Array.prototype) throw createSafeValidationError(label + " standart dizi olmalıdır.");
+    const lengthDescriptor = Object.getOwnPropertyDescriptor(value, "length");
+    const length = lengthDescriptor && "value" in lengthDescriptor ? lengthDescriptor.value : undefined;
+    if (typeof length !== "number" || !Number.isSafeInteger(length) || length < 1 || length > 10_000) {
+      throw createSafeValidationError(label + " 1–10.000 öğe içermelidir.");
     }
-    copied.push(descriptor.value);
+    const keys = Reflect.ownKeys(value);
+    if (keys.length !== length + 1 || keys.some(key => key !== "length" && (typeof key !== "string" || !/^(0|[1-9]\d*)$/.test(key) || Number(key) >= length))) {
+      throw createSafeValidationError(label + " yoğun ve ek özelliksiz olmalıdır.");
+    }
+    const copied: string[] = [];
+    for (let index = 0; index < length; index += 1) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+      if (!descriptor || !descriptor.enumerable || !("value" in descriptor) || typeof descriptor.value !== "string") {
+        throw createSafeValidationError(label + " own-data metin öğeleri içermelidir.");
+      }
+      copied.push(descriptor.value);
+    }
+    return copied;
+  } catch (error) {
+    const message = safeThrownMessage(error, "");
+    if (message !== "") throw createSafeValidationError(message);
+    throw createSafeValidationError(label + " güvenli biçimde incelenemedi.");
   }
-  return copied;
 }
 
 function copyDenseConsumptionGroups(value: unknown): ProjectEdgeBandingConsumptionSummary[] {

@@ -191,12 +191,14 @@ test("consumption group and nested ID arrays reject accessors and sparse entries
 test("DOM-398: iptal edilmiş ve fırlatan Proxy iç kimlik listeleri ham mesaj sızdırmadan atomik bloklanır", () => {
   const secret = "DOM398_GIZLI_PROXY_MESAJI";
   const spec = [{ edgeBandingId: "pvc-18", rollLengthMm: 1000 }];
-  const assertBlockedWithoutLeak = (result) => {
+  const assertBlockedWithoutLeak = (result, expectedDiagnostic) => {
     assert.equal(result.status, "blocked");
     assert.equal(result.plans, null);
     assert.deepEqual(result.missingRollSpecs, []);
     assert.equal(result.diagnostics.length, 1);
-    assert.equal(result.diagnostics[0], "Kenar bandı rulo planı güvenli biçimde incelenemedi.");
+    // DOM-429: opaque inner ID-list classifications now surface their
+    // registered label diagnostic instead of the whole-plan generic.
+    assert.equal(result.diagnostics[0], expectedDiagnostic);
     assert.equal(result.diagnostics.join("\n").includes(secret), false);
     assert.equal(result.diagnostics.join("\n").includes("IsArray"), false);
     assert.equal(result.diagnostics.join("\n").includes("revoked"), false);
@@ -204,21 +206,25 @@ test("DOM-398: iptal edilmiş ve fırlatan Proxy iç kimlik listeleri ham mesaj 
 
   const revokedPartIds = Proxy.revocable(["part-a"], {});
   revokedPartIds.revoke();
-  assertBlockedWithoutLeak(calculateProjectEdgeBandingRollPlan([{ ...groups()[0], partIds: revokedPartIds.proxy }], spec));
+  assertBlockedWithoutLeak(calculateProjectEdgeBandingRollPlan([{ ...groups()[0], partIds: revokedPartIds.proxy }], spec),
+    "Kenar bandı grubu 1 Part kimlikleri güvenli biçimde incelenemedi.");
 
   const revokedFurnitureIds = Proxy.revocable(["cab-a"], {});
   revokedFurnitureIds.revoke();
-  assertBlockedWithoutLeak(calculateProjectEdgeBandingRollPlan([{ ...groups()[0], furnitureIds: revokedFurnitureIds.proxy }], spec));
+  assertBlockedWithoutLeak(calculateProjectEdgeBandingRollPlan([{ ...groups()[0], furnitureIds: revokedFurnitureIds.proxy }], spec),
+    "Kenar bandı grubu 1 mobilya kimlikleri güvenli biçimde incelenemedi.");
 
   const throwingPartIds = new Proxy(["part-a"], {
     getPrototypeOf() { throw new Error(secret); }
   });
-  assertBlockedWithoutLeak(calculateProjectEdgeBandingRollPlan([{ ...groups()[0], partIds: throwingPartIds }], spec));
+  assertBlockedWithoutLeak(calculateProjectEdgeBandingRollPlan([{ ...groups()[0], partIds: throwingPartIds }], spec),
+    "Kenar bandı grubu 1 Part kimlikleri güvenli biçimde incelenemedi.");
 
   const throwingFurnitureIds = new Proxy(["cab-a"], {
     ownKeys() { throw new Error(secret); }
   });
-  assertBlockedWithoutLeak(calculateProjectEdgeBandingRollPlan([{ ...groups()[0], furnitureIds: throwingFurnitureIds }], spec));
+  assertBlockedWithoutLeak(calculateProjectEdgeBandingRollPlan([{ ...groups()[0], furnitureIds: throwingFurnitureIds }], spec),
+    "Kenar bandı grubu 1 mobilya kimlikleri güvenli biçimde incelenemedi.");
 
   const denseGroups = groups();
   const denseSpecs = [{ edgeBandingId: "pvc-18", rollLengthMm: 1000, wasteAllowanceMm: 100, sourceReference: "Atölye rulo ölçüsü" }];
@@ -236,4 +242,64 @@ test("DOM-398: iptal edilmiş ve fırlatan Proxy iç kimlik listeleri ham mesaj 
   assert.deepEqual(ready.plans[0].furnitureIds, ["cab-a", "cab-b"]);
   assert.equal(ready.plans[0].sourceReference, "Atölye rulo ölçüsü");
   assert.deepEqual({ denseGroups, denseSpecs }, denseSnapshot);
+});
+
+test("DOM-429 roll-plan ID-list classifications never leak opaque reflection failures", () => {
+  const secret = "dom429-opaque-secret";
+  const spec = [{ edgeBandingId: "pvc-18", rollLengthMm: 1000 }];
+  const revoked = (target) => {
+    const revocable = Proxy.revocable(target, {});
+    revocable.revoke();
+    return revocable.proxy;
+  };
+  const throwing = (target) => new Proxy(target, {
+    getPrototypeOf() { throw new Error(secret); },
+    ownKeys() { throw new Error(secret); },
+    getOwnPropertyDescriptor() { throw new Error(secret); }
+  });
+  const assertBlocked = (result, diagnostics) => {
+    assert.equal(result.status, "blocked");
+    assert.equal(result.plans, null);
+    assert.deepEqual(result.missingRollSpecs, []);
+    assert.deepEqual(result.diagnostics, diagnostics);
+    const serialized = JSON.stringify(result.diagnostics);
+    assert.equal(serialized.includes(secret), false);
+    assert.equal(serialized.includes("IsArray"), false);
+    assert.equal(serialized.includes("revoked"), false);
+  };
+
+  // Opaque Part ID lists surface their label diagnostic (DOM-426/427/428 pattern).
+  assert.doesNotThrow(() => {
+    assertBlocked(
+      calculateProjectEdgeBandingRollPlan([{ ...groups()[0], partIds: revoked(["part-a"]) }], spec),
+      ["Kenar bandı grubu 1 Part kimlikleri güvenli biçimde incelenemedi."]);
+  });
+  assertBlocked(calculateProjectEdgeBandingRollPlan([{ ...groups()[0], partIds: throwing(["part-a"]) }], spec),
+    ["Kenar bandı grubu 1 Part kimlikleri güvenli biçimde incelenemedi."]);
+  assertBlocked(calculateProjectEdgeBandingRollPlan([{ ...groups()[0], partIds: "x" }], spec),
+    ["Kenar bandı grubu 1 Part kimlikleri standart liste olmalıdır."]);
+
+  // Opaque furniture ID lists surface their own label diagnostic.
+  assert.doesNotThrow(() => {
+    assertBlocked(
+      calculateProjectEdgeBandingRollPlan([{ ...groups()[0], furnitureIds: revoked(["cab-a"]) }], spec),
+      ["Kenar bandı grubu 1 mobilya kimlikleri güvenli biçimde incelenemedi."]);
+  });
+  assertBlocked(calculateProjectEdgeBandingRollPlan([{ ...groups()[0], furnitureIds: throwing(["cab-a"]) }], spec),
+    ["Kenar bandı grubu 1 mobilya kimlikleri güvenli biçimde incelenemedi."]);
+  assertBlocked(calculateProjectEdgeBandingRollPlan([{ ...groups()[0], furnitureIds: "x" }], spec),
+    ["Kenar bandı grubu 1 mobilya kimlikleri standart liste olmalıdır."]);
+
+  // Dense valid input stays ready and the sources are not mutated.
+  const denseGroups = groups();
+  const denseSpecs = [{ edgeBandingId: "pvc-18", rollLengthMm: 1000, wasteAllowanceMm: 100 }];
+  const before = JSON.stringify({ denseGroups, denseSpecs });
+  const ready = calculateProjectEdgeBandingRollPlan(denseGroups, denseSpecs);
+  assert.equal(ready.status, "ready");
+  assert.equal(ready.plans[0].consumedLengthMm, 2100);
+  assert.equal(ready.plans[0].requiredLengthMm, 2200);
+  assert.equal(ready.plans[0].rollCount, 3);
+  assert.deepEqual(ready.plans[0].partIds, ["part-a", "part-b", "part-c"]);
+  assert.deepEqual(ready.plans[0].furnitureIds, ["cab-a", "cab-b"]);
+  assert.equal(JSON.stringify({ denseGroups, denseSpecs }), before);
 });
