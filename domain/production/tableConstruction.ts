@@ -1,4 +1,4 @@
-import { createSafeValidationError } from "./safeThrownMessage.ts";
+import { createSafeValidationError, safeThrownMessage } from "./safeThrownMessage.ts";
 import type { BodyPanelMaterialCatalogEntry } from "./bodyPanelMaterials.ts";
 import type { EdgeBandingEdges } from "./cabinetConstruction.ts";
 
@@ -353,6 +353,16 @@ function validateMaterialIdsByGroup(
 
 /** Validates a versioned table cut-part request without inferring joinery or placement. */
 export function validateTableConstructionRequest(value: unknown): TableConstructionRequest {
+  try {
+    return validateTableConstructionRequestInternal(value);
+  } catch (error) {
+    const message = safeThrownMessage(error, "");
+    if (message !== "") throw createSafeValidationError(message);
+    throw createSafeValidationError("Masa konstrüksiyon isteği güvenli biçimde incelenemedi.");
+  }
+}
+
+function validateTableConstructionRequestInternal(value: unknown): TableConstructionRequest {
   const root = requireRecord(value, "Masa konstrüksiyon isteği");
   requireOnlyKeys(
     root,
@@ -454,7 +464,17 @@ function resolvePartMaterial(
  * overhang, joinery, hardware, drilling or CNC coordinates are inferred.
  */
 export function calculateTableConstruction(value: unknown): TableConstructionResult {
-  const request = validateTableConstructionRequest(value);
+  try {
+    return calculateTableConstructionInternal(value);
+  } catch (error) {
+    const message = safeThrownMessage(error, "");
+    if (message !== "") throw createSafeValidationError(message);
+    throw createSafeValidationError("Masa konstrüksiyonu güvenli biçimde incelenemedi.");
+  }
+}
+
+function calculateTableConstructionInternal(value: unknown): TableConstructionResult {
+  const request = validateTableConstructionRequestInternal(value);
   const { furniture, profile } = request;
   const legHeightMm = roundMm(
     furniture.heightMm - profile.topThicknessMm,

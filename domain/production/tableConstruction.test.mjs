@@ -395,3 +395,80 @@ test("DOM-351 masa panel kataloğu ve kalınlık listelerindeki sparse/accessor 
     ]
   );
 });
+
+test("DOM-407: opak Proxy yansımaları ham hata iletisini sızdırmadan güvenli tanıya eşlenir", () => {
+  const secret = "SECRET_TRAP_MESSAGE_407";
+  const revoked = (target) => {
+    const revocable = Proxy.revocable(target, {});
+    revocable.revoke();
+    return revocable.proxy;
+  };
+  const throwingOwnKeys = new Proxy({}, {
+    ownKeys() { throw new Error(secret); },
+    getOwnPropertyDescriptor() { throw new Error(secret); },
+    get() { throw new Error(secret); }
+  });
+  const generic = "Masa konstrüksiyon isteği güvenli biçimde incelenemedi.";
+  const calculateGeneric = "Masa konstrüksiyonu güvenli biçimde incelenemedi.";
+  const assertSafeThrow = (run, expected = generic) => {
+    assert.throws(run, (error) => {
+      assert.equal(error.message, expected);
+      assert.equal(error.message.includes(secret), false);
+      assert.equal(error.message.includes("IsArray"), false);
+      assert.equal(error.message.includes("revoked"), false);
+      return true;
+    });
+  };
+
+  assertSafeThrow(() => validateTableConstructionRequest(revoked({})));
+  assertSafeThrow(() => calculateTableConstruction(revoked({})), calculateGeneric);
+  assertSafeThrow(() => validateTableConstructionRequest(throwingOwnKeys));
+  assertSafeThrow(() => calculateTableConstruction(throwingOwnKeys), calculateGeneric);
+  assertSafeThrow(() => validateTableConstructionRequest(createRequest({ materials: revoked([]) })));
+  assertSafeThrow(() => calculateTableConstruction(createRequest({ materials: revoked([]) })), calculateGeneric);
+  assertSafeThrow(() => validateTableConstructionRequest(createRequest({ materials: [revoked({})] })));
+  assertSafeThrow(() => validateTableConstructionRequest(createRequest({
+    materials: [{ ...materials[0], thicknessesMm: revoked([]) }]
+  })));
+  const revokedFurniture = createRequest();
+  revokedFurniture.furniture = revoked({});
+  assertSafeThrow(() => validateTableConstructionRequest(revokedFurniture));
+  assertSafeThrow(() => calculateTableConstruction(revokedFurniture), calculateGeneric);
+  const revokedProfile = createRequest();
+  revokedProfile.profile = revoked({});
+  assertSafeThrow(() => validateTableConstructionRequest(revokedProfile));
+  assertSafeThrow(() => calculateTableConstruction(revokedProfile), calculateGeneric);
+  const revokedAprons = createRequest();
+  revokedAprons.profile.aprons = revoked({});
+  assertSafeThrow(() => validateTableConstructionRequest(revokedAprons));
+  const revokedEdgeBanding = createRequest();
+  revokedEdgeBanding.profile.edgeBandingByGroup = revoked({});
+  assertSafeThrow(() => validateTableConstructionRequest(revokedEdgeBanding));
+  assertSafeThrow(() => calculateTableConstruction(revokedEdgeBanding), calculateGeneric);
+  const revokedGrain = createRequest();
+  revokedGrain.profile.grainDirectionByGroup = revoked({});
+  assertSafeThrow(() => validateTableConstructionRequest(revokedGrain));
+  const revokedMaterialIds = createRequest();
+  revokedMaterialIds.profile.materialIdByGroup = revoked({});
+  assertSafeThrow(() => validateTableConstructionRequest(revokedMaterialIds));
+  assertSafeThrow(() => calculateTableConstruction(revokedMaterialIds), calculateGeneric);
+
+  assert.throws(
+    () => validateTableConstructionRequest({ ...createRequest(), schemaVersion: 2 }),
+    /Desteklenmeyen masa konstrüksiyon şema sürümü\./
+  );
+  assert.throws(
+    () => calculateTableConstruction(createRequest({ furniture: { widthMm: 0 } })),
+    /Masa tablası genişliği sıfırdan büyük ve sonlu bir mm değeri olmalıdır\./
+  );
+
+  const request = createRequest();
+  const before = JSON.stringify(request);
+  const result = calculateTableConstruction(request);
+  assert.equal(JSON.stringify(request), before);
+  assert.deepEqual(result.overallDimensionsMm, { width: 1200, length: 700, height: 750 });
+  assert.deepEqual(result.parts.map((part) => part.quantity), [1, 4, 2, 2]);
+  assert.deepEqual(result.parts.map((part) => part.thickness), [18, 60, 18, 18]);
+  assert.equal(result.parts[0].materialId, "mdf-18");
+  assert.equal(result.parts[1].materialId, "wood-60");
+});
