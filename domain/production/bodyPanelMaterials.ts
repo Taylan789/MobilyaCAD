@@ -48,15 +48,15 @@ const maxBodyPanelMaterialCatalogEntries = 10_000;
 const maxBodyPanelThicknessEntries = 10_000;
 const maxBodyPanelPartEntries = 10_000;
 
-const partKeyToGroup: Readonly<Record<string, BodyPanelGroup>> = {
-  "left-side": "leftSide",
-  "right-side": "rightSide",
-  top: "top",
-  bottom: "bottom",
-  shelf: "shelf",
-  back: "back",
-  door: "door"
-};
+const partKeyToGroup: ReadonlyMap<string, BodyPanelGroup> = new Map([
+  ["left-side", "leftSide"],
+  ["right-side", "rightSide"],
+  ["top", "top"],
+  ["bottom", "bottom"],
+  ["shelf", "shelf"],
+  ["back", "back"],
+  ["door", "door"]
+]);
 
 function isBodyPanelGroup(value: string): value is BodyPanelGroup {
   return (BODY_PANEL_GROUPS as readonly string[]).includes(value);
@@ -85,7 +85,7 @@ export function getBodyPanelGroupFromPartId(
   }
 
   const partKey = partId.slice(furnitureId.length + 1);
-  return partKeyToGroup[partKey] ?? null;
+  return partKeyToGroup.get(partKey) ?? null;
 }
 
 /** Missing data is valid for legacy project files; malformed supplied data is not. */

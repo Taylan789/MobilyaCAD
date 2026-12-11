@@ -551,3 +551,44 @@ test("DOM-421: accessor/sparse/extended/class/symbol body-panel part entries are
   );
   assert.equal(resolvedCabinetParts[0].width, 560);
 });
+
+test("DOM-424: inherited Object.prototype suffixes are unknown parts, not body-panel groups", () => {
+  // The suffix lookup must be own-key/Map based: a plain-record index let
+  // "__proto__"/"constructor"/"toString" leak inherited Object.prototype
+  // members as a forged non-null group, so an unknown trailing part threw
+  // "invalid body panel group" instead of passing through unchanged.
+  for (const suffix of [
+    "__proto__",
+    "constructor",
+    "prototype",
+    "toString",
+    "toLocaleString",
+    "hasOwnProperty",
+    "isPrototypeOf",
+    "propertyIsEnumerable",
+    "valueOf"
+  ]) {
+    assert.equal(getBodyPanelGroupFromPartId("cab-1", `cab-1-${suffix}`), null, suffix);
+  }
+  assert.equal(getBodyPanelGroupFromPartId("cab-1", "cab-1-left-side"), "leftSide");
+  assert.equal(getBodyPanelGroupFromPartId("cab-1", "cab-1-door"), "door");
+
+  const cabinetParts = [
+    { id: "cab-1-top", furnitureId: "cab-1", thickness: 18, material: "Eski malzeme adı", materialId: "mdf-18", quantity: 2, width: 560 },
+    { id: "cab-1-toString", furnitureId: "cab-1", thickness: 18, material: "Serbest metin", quantity: 1 },
+    { id: "cab-1-constructor", furnitureId: "cab-1", thickness: 18, material: "Serbest metin", quantity: 3 },
+    { id: "cab-1-__proto__", furnitureId: "cab-1", thickness: 18, material: "Serbest metin", quantity: 1 }
+  ];
+  const before = JSON.stringify(cabinetParts);
+  const resolved = resolveCabinetBodyPanelParts("cab-1", cabinetParts, { top: "ply-18" }, materials);
+  assert.equal(JSON.stringify(cabinetParts), before);
+  assert.deepEqual(
+    resolved.map(({ material, materialId, thickness, quantity }) => [material, materialId, thickness, quantity]),
+    [
+      ["Kontrplak 18", "ply-18", 18, 2],
+      ["Serbest metin", undefined, 18, 1],
+      ["Serbest metin", undefined, 18, 3],
+      ["Serbest metin", undefined, 18, 1]
+    ]
+  );
+});
