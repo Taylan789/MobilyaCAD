@@ -1,5 +1,6 @@
 import { copyDenseDataRecordList } from "./descriptorSafeInput.ts";
 import { createSafeValidationError, safeThrownMessage } from "./safeThrownMessage.ts";
+import { BODY_PANEL_GROUPS } from "./bodyPanelMaterials.ts";
 import {
   calculateCabinetConstruction,
   validateCabinetConstructionRequest
@@ -30,6 +31,16 @@ const MAX_TV_UNIT_VERTICAL_DIVIDERS = 100;
 const MAX_TV_UNIT_SHELVES = 500;
 const ROOT_KEY_SET = new Set<string>(ROOT_KEYS);
 const EDGE_KEY_SET = new Set<string>(EDGE_KEYS);
+const PROFILE_KEY_SET = new Set<string>([
+  "panelThicknessMm",
+  "panelThicknessMmByGroup",
+  "carcassStyle",
+  "backPanel",
+  "shelfCount",
+  "doors",
+  "edgeBandingByGroup"
+]);
+const GROUP_KEY_SET = new Set<string>(BODY_PANEL_GROUPS);
 const SHELF_KEYS = new Set([
   "id", "leftOffsetMm", "rightOffsetMm", "heightFromInnerBottomMm",
   "frontOffsetMm", "depthMm", "thicknessMm", "materialId", "edgeBanding", "grainDirection"
@@ -141,7 +152,8 @@ function requireRecord(value: unknown, label: string): Record<string, unknown> {
 function copyPlainDataRecord(
   value: unknown,
   label: string,
-  allowedKeys: ReadonlySet<string>
+  allowedKeys: ReadonlySet<string> | undefined,
+  unknownKeyMessage?: (key: string) => string
 ): Record<string, unknown> {
   try {
     if (!isRecord(value)) {
@@ -156,8 +168,10 @@ function copyPlainDataRecord(
       if (typeof key !== "string") {
         throw createSafeValidationError(label + " alanları yalnızca metin anahtarı içermelidir.");
       }
-      if (!allowedKeys.has(key)) {
-        throw createSafeValidationError(label + " için desteklenmeyen alan: " + key + ".");
+      if (allowedKeys !== undefined && !allowedKeys.has(key)) {
+        throw createSafeValidationError(
+          unknownKeyMessage === undefined ? label + " için desteklenmeyen alan: " + key + "." : unknownKeyMessage(key)
+        );
       }
       const descriptor = Object.getOwnPropertyDescriptor(value, key);
       if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
@@ -377,10 +391,47 @@ function resolveTvUnitInput(value: unknown): ResolvedTvUnitInput {
     throw createSafeValidationError("TV ünitesi rafları bir liste olmalıdır.");
   }
 
+  const profile = copyPlainDataRecord(
+    root.profile,
+    "TV ünitesi konstrüksiyon profili",
+    PROFILE_KEY_SET,
+    (key) => "TV ünitesi profilinde desteklenmeyen alan: " + key + "."
+  );
+  const furniture = copyPlainDataRecord(root.furniture, "Mobilya ölçüleri", undefined);
+  const backPanel = copyPlainDataRecord(profile.backPanel, "Arkalık konstrüksiyonu", undefined);
+  const doors = copyPlainDataRecord(profile.doors, "Kapak konstrüksiyonu", undefined);
+
+  const rawEdgesOuter = copyPlainDataRecord(
+    profile.edgeBandingByGroup,
+    "Parça grubu kenar bantlama ayarları",
+    GROUP_KEY_SET,
+    (key) => "Desteklenmeyen kenar bantlama grubu: " + key + "."
+  );
+  const edgeBandingCopies: Record<string, Record<string, unknown>> = {};
+  for (const group of BODY_PANEL_GROUPS) {
+    edgeBandingCopies[group] = copyPlainDataRecord(rawEdgesOuter[group], group + " kenar bantlama", undefined);
+  }
+  const rawPanelThicknesses = profile.panelThicknessMmByGroup === undefined
+    ? undefined
+    : copyPlainDataRecord(
+        profile.panelThicknessMmByGroup,
+        "Panel grubu kalınlık ayarları",
+        GROUP_KEY_SET,
+        (key) => "Desteklenmeyen panel kalınlık grubu: " + key + "."
+      );
+
   const cabinetRequest = validateCabinetConstructionRequest({
     schemaVersion: 1,
-    furniture: root.furniture,
-    profile: root.profile,
+    furniture,
+    profile: {
+      panelThicknessMm: profile.panelThicknessMm,
+      ...(rawPanelThicknesses === undefined ? {} : { panelThicknessMmByGroup: rawPanelThicknesses }),
+      carcassStyle: profile.carcassStyle,
+      backPanel,
+      shelfCount: profile.shelfCount,
+      doors,
+      edgeBandingByGroup: edgeBandingCopies
+    },
     materials: root.materials,
     ...(root.panelMaterialOverrides === undefined
       ? {}

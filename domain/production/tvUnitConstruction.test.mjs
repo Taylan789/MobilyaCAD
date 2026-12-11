@@ -626,8 +626,9 @@ test("DOM-408: opaque Proxy reflections in TV unit sub-inputs map to safe diagno
     }
   );
 
-  // Nested sub-inputs that escape the cabinet leaf without safe mapping must
-  // fall back to the TV-unit generic at the public entry.
+  // Nested sub-inputs descriptor-copied at the TV-unit boundary (DOM-420)
+  // map to their registered label diagnostics; sub-inputs still delegated
+  // raw to the cabinet leaf fall back to the TV-unit generic at the entry.
   const genericCases = [
     () => { const r = createRequest(); r.furniture = revoked({}); return calculateTvUnitConstruction(r); },
     () => { const r = createRequest(); r.profile = revoked({}); return calculateTvUnitConstruction(r); },
@@ -655,10 +656,21 @@ test("DOM-408: opaque Proxy reflections in TV unit sub-inputs map to safe diagno
       return calculateTvUnitConstruction(r);
     }
   ];
+  const delegatedDiagnostics = [
+    "Mobilya ölçüleri güvenli biçimde incelenemedi.",
+    "TV ünitesi konstrüksiyon profili güvenli biçimde incelenemedi.",
+    generic,
+    generic,
+    generic,
+    "Parça grubu kenar bantlama ayarları güvenli biçimde incelenemedi.",
+    "Arkalık konstrüksiyonu güvenli biçimde incelenemedi.",
+    "Kapak konstrüksiyonu güvenli biçimde incelenemedi.",
+    generic
+  ];
   const listGeneric = "TV ünitesi dikey bölücüleri güvenli biçimde incelenemedi.";
-  for (const run of genericCases.slice(0, 9)) {
+  for (const [index, run] of genericCases.slice(0, 9).entries()) {
     assert.throws(run, (error) => {
-      assert.equal(error.message, generic);
+      assert.equal(error.message, delegatedDiagnostics[index]);
       assert.equal(error.message.includes(secret), false);
       assert.equal(error.message.includes("IsArray"), false);
       assert.equal(error.message.includes("revoked"), false);
@@ -702,5 +714,119 @@ test("DOM-408: opaque Proxy reflections in TV unit sub-inputs map to safe diagno
   const result = calculateTvUnitConstruction(request);
   assert.equal(JSON.stringify(request), before);
   assert.deepEqual(result.innerDimensionsMm, { width: 1764, height: 384, depth: 432 });
+  assert.deepEqual(result.parts.map((part) => part.quantity), [1, 1, 1, 1, 2]);
+});
+
+test("DOM-420 TV ünitesinde dolaba devredilen mobilya/profil/arkalık/kapak/kayıt alanları tanımlayıcıyla kopyalanır; accessor/sınıf örnekleri getter çalıştırmadan reddedilir", () => {
+  const accessorCase = (mutate, tag, expected) => {
+    let getterRuns = 0;
+    const request = createRequest();
+    const target = mutate(request);
+    Object.defineProperty(target.record, target.key, {
+      enumerable: true,
+      get() {
+        getterRuns += 1;
+        return target.value;
+      }
+    });
+    assert.throws(() => calculateTvUnitConstruction(request), expected);
+    assert.equal(getterRuns, 0, tag);
+  };
+
+  accessorCase(
+    (request) => ({ record: request.furniture, key: "widthMm", value: 1800 }),
+    "furniture.widthMm",
+    /Mobilya ölçüleri alanları own enumerable data property olmalıdır/
+  );
+  accessorCase(
+    (request) => ({ record: request.profile, key: "shelfCount", value: 2 }),
+    "profile.shelfCount",
+    /TV ünitesi konstrüksiyon profili alanları own enumerable data property olmalıdır/
+  );
+  accessorCase(
+    (request) => ({ record: request.profile.backPanel, key: "enabled", value: false }),
+    "backPanel.enabled",
+    /Arkalık konstrüksiyonu alanları own enumerable data property olmalıdır/
+  );
+  accessorCase(
+    (request) => ({ record: request.profile.doors, key: "count", value: 0 }),
+    "doors.count",
+    /Kapak konstrüksiyonu alanları own enumerable data property olmalıdır/
+  );
+  accessorCase(
+    (request) => ({ record: request.profile.edgeBandingByGroup.shelf, key: "top", value: false }),
+    "groupEdge.top",
+    /shelf kenar bantlama alanları own enumerable data property olmalıdır/
+  );
+  accessorCase(
+    (request) => {
+      request.profile.panelThicknessMmByGroup = {};
+      return { record: request.profile.panelThicknessMmByGroup, key: "shelf", value: 18 };
+    },
+    "panelThicknessMmByGroup.shelf",
+    /Panel grubu kalınlık ayarları alanları own enumerable data property olmalıdır/
+  );
+
+  class FurnitureRecord {
+    constructor() {
+      Object.assign(this, createRequest().furniture);
+    }
+  }
+  const classRequest = createRequest();
+  classRequest.furniture = new FurnitureRecord();
+  assert.throws(
+    () => calculateTvUnitConstruction(classRequest),
+    /Mobilya ölçüleri düz JSON nesnesi olmalıdır/
+  );
+
+  const symbolProfile = createRequest();
+  symbolProfile.profile[Symbol("extra")] = 1;
+  assert.throws(
+    () => calculateTvUnitConstruction(symbolProfile),
+    /TV ünitesi konstrüksiyon profili alanları yalnızca metin anahtarı içermelidir/
+  );
+
+  const unknownProfileKey = createRequest();
+  unknownProfileKey.profile.unexpected = 1;
+  assert.throws(
+    () => calculateTvUnitConstruction(unknownProfileKey),
+    /TV ünitesi profilinde desteklenmeyen alan: unexpected\./
+  );
+
+  const unknownGroup = createRequest();
+  unknownGroup.profile.edgeBandingByGroup = {
+    ...unknownGroup.profile.edgeBandingByGroup,
+    drawer: { ...noBanding }
+  };
+  assert.throws(
+    () => calculateTvUnitConstruction(unknownGroup),
+    /Desteklenmeyen kenar bantlama grubu: drawer\./
+  );
+
+  const throwingProxy = new Proxy(createRequest().furniture, {
+    ownKeys() {
+      throw new Error("secret-proxy-token-420");
+    }
+  });
+  const proxyRequest = createRequest();
+  proxyRequest.furniture = throwingProxy;
+  assert.throws(
+    () => calculateTvUnitConstruction(proxyRequest),
+    (error) => {
+      assert.equal(error.message, "Mobilya ölçüleri güvenli biçimde incelenemedi.");
+      assert.equal(error.message.includes("secret-proxy-token-420"), false);
+      return true;
+    }
+  );
+
+  // Dense valid TV unit still resolves mm geometry, quantities and Part identity unchanged.
+  const denseRequest = createRequest();
+  const denseSnapshot = JSON.stringify(denseRequest);
+  const result = calculateTvUnitConstruction(denseRequest);
+  assert.equal(JSON.stringify(denseRequest), denseSnapshot);
+  assert.deepEqual(result.innerDimensionsMm, { width: 1764, height: 384, depth: 432 });
+  assert.deepEqual(result.parts.map((part) => part.id), [
+    "tv-1-left-side", "tv-1-right-side", "tv-1-top", "tv-1-bottom", "tv-1-shelf"
+  ]);
   assert.deepEqual(result.parts.map((part) => part.quantity), [1, 1, 1, 1, 2]);
 });
