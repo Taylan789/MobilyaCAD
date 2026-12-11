@@ -526,7 +526,9 @@ function validateSummary(
 
 
 const materialConsumptionEvidenceFields = [
-  "material", "materialId", "thicknessMm", "partIds", "partLineCount", "totalQuantity", "panelAreaM2"
+  "material", "materialId", "thicknessMm", "partIds", "partLineCount", "totalQuantity", "panelAreaM2",
+  // Fields emitted by calculateProjectMaterialConsumptionSummary that reconciliation does not consume.
+  "furnitureIds", "volumeM3", "edgeBanding"
 ] as const;
 
 function copySelectedRecordFields(
@@ -541,6 +543,24 @@ function copySelectedRecordFields(
   const prototype = inspect(() => Object.getPrototypeOf(value), label);
   if (prototype !== Object.prototype && prototype !== null) {
     throw createSafeValidationError(label + " düz JSON nesnesi olmalıdır.");
+  }
+  const allowedKeys = new Set(fields);
+  const ownKeys = inspect(() => Reflect.ownKeys(value), label);
+  for (const key of ownKeys) {
+    if (typeof key !== "string") {
+      throw createSafeValidationError(label + " sembol anahtarı içeremez.");
+    }
+    if (!allowedKeys.has(key)) {
+      throw createSafeValidationError(label + " desteklenmeyen alan içeriyor: " + key + ".");
+    }
+    const descriptor = inspect(
+      () => Object.getOwnPropertyDescriptor(value, key), label + "." + key
+    );
+    if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
+      throw createSafeValidationError(
+        label + "." + key + " own enumerable data property olmalıdır."
+      );
+    }
   }
   const copied = Object.create(null) as Record<string, unknown>;
   for (const key of fields) {

@@ -479,3 +479,80 @@ test("DOM-315 reconciliation rejects accessors and sparse evidence without invok
   assert.equal(getterCalls, 0);
   assert.equal(proxyGetCalls, 0);
 });
+
+test("DOM-422: consumption-evidence entries reject extra, symbol-keyed and non-enumerable fields without executing getters", () => {
+  const production = createProductionResult([createPart("panel-a")]);
+  const summary = calculateProjectMaterialYieldSummary(
+    production,
+    [{ materialId: "mdf-18", thicknessMm: 18, yieldPercent: 80 }]
+  );
+  const consumption = calculateProjectMaterialConsumptionSummary(production);
+  const before = JSON.stringify(consumption);
+
+  // Dense valid evidence still matches, including the emitted
+  // furnitureIds/volumeM3/edgeBanding fields reconciliation does not consume.
+  const matched = reconcileProjectMaterialYieldSummaryWithConsumption(summary, consumption);
+  assert.equal(matched.status, "matched");
+  assert.equal(matched.matchedGroupCount, 1);
+  assert.equal(matched.summary.lines[0].netAreaM2, summary.lines[0].netAreaM2);
+  assert.equal(matched.summary.lines[0].thicknessMm, 18);
+  assert.equal(JSON.stringify(consumption), before);
+  const serializedV2 = serializeProjectMaterialYieldFileV2(summary, consumption);
+  assert.equal(serializedV2.status, "ready");
+
+  // Extra string, symbol-keyed and non-enumerable extra fields are rejected
+  // atomically by both reconcile and the v2 serializer (previously accepted).
+  const extraField = { ...consumption[0], unsupported: "x" };
+  const symbolKeyed = { ...consumption[0], [Symbol("extra")]: 1 };
+  const hiddenExtra = { ...consumption[0] };
+  Object.defineProperty(hiddenExtra, "hidden", { enumerable: false, value: 1 });
+  for (const evidence of [[extraField], [symbolKeyed], [hiddenExtra]]) {
+    const result = reconcileProjectMaterialYieldSummaryWithConsumption(summary, evidence);
+    assert.equal(result.status, "blocked");
+    assert.equal(result.summary, null);
+    assert.equal(result.matchedGroupCount, 0);
+    assert.equal(result.diagnostics.length, 1);
+    const serialized = serializeProjectMaterialYieldFileV2(summary, evidence);
+    assert.equal(serialized.status, "blocked");
+    assert.equal(serialized.json, null);
+    assert.equal(serialized.diagnostics.length, 1);
+  }
+  assert.match(
+    reconcileProjectMaterialYieldSummaryWithConsumption(summary, [extraField]).diagnostics[0],
+    /desteklenmeyen alan içeriyor: unsupported\./
+  );
+  assert.match(
+    reconcileProjectMaterialYieldSummaryWithConsumption(summary, [symbolKeyed]).diagnostics[0],
+    /sembol anahtarı içeremez\./
+  );
+
+  // Accessor and non-enumerable allowed fields are rejected with zero getter runs.
+  let getterCalls = 0;
+  const accessorAllowed = { ...consumption[0] };
+  Object.defineProperty(accessorAllowed, "furnitureIds", {
+    enumerable: true,
+    configurable: true,
+    get() {
+      getterCalls += 1;
+      return consumption[0].furnitureIds;
+    }
+  });
+  const hiddenAllowed = { ...consumption[0] };
+  Object.defineProperty(hiddenAllowed, "volumeM3", { enumerable: false, value: consumption[0].volumeM3 });
+  assert.equal(
+    reconcileProjectMaterialYieldSummaryWithConsumption(summary, [accessorAllowed]).status,
+    "blocked"
+  );
+  assert.equal(
+    reconcileProjectMaterialYieldSummaryWithConsumption(summary, [hiddenAllowed]).status,
+    "blocked"
+  );
+  assert.equal(getterCalls, 0);
+
+  // Null-prototype evidence entries exposing only emitted fields still match.
+  const nullProtoEvidence = [Object.assign(Object.create(null), clone(consumption[0]))];
+  assert.equal(
+    reconcileProjectMaterialYieldSummaryWithConsumption(summary, nullProtoEvidence).status,
+    "matched"
+  );
+});
