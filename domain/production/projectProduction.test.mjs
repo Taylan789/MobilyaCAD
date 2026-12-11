@@ -2244,7 +2244,7 @@ test("DOM-239 cabinet construction preserves registered diagnostics and rejects 
   assert.equal(hostileReport.status, "blocked");
   assert.equal(hostileReport.canExport, false);
   assert.equal(hostileReport.result, null);
-  assert.equal(hostileReport.blockedFurniture[0].message, "Dolap konstrüksiyonu güvenli biçimde doğrulanamadı.");
+  assert.equal(hostileReport.blockedFurniture[0].message, "Dolap konstrüksiyon isteği güvenli biçimde incelenemedi.");
   assert.deepEqual(traps, { getPrototypeOf: 0, get: 0, ownKeys: 0, getOwnPropertyDescriptor: 0 });
 });
 

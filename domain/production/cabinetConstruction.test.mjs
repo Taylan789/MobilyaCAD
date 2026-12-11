@@ -385,3 +385,77 @@ test("DOM-363 dolap malzeme kataloğu, kalınlık listeleri ve override girdiler
   assert.equal(result.parts.find((part) => part.id === "cab-1-door")?.width, 397);
   assert.equal(result.parts.find((part) => part.id === "cab-1-back")?.thickness, 8);
 });
+
+test("DOM-402: opak Proxy yansımaları ham hata iletisini sızdırmadan güvenli tanıya eşlenir", () => {
+  const secret = "SECRET_TRAP_MESSAGE_402";
+  const revoked = (target) => {
+    const revocable = Proxy.revocable(target, {});
+    revocable.revoke();
+    return revocable.proxy;
+  };
+  const throwingPrototype = new Proxy({}, {
+    getPrototypeOf() { throw new Error(secret); },
+    get() { throw new Error(secret); }
+  });
+  const throwingOwnKeys = new Proxy({}, {
+    ownKeys() { throw new Error(secret); }
+  });
+  const assertSafeThrow = (run, genericMessage) => {
+    assert.throws(run, (error) => {
+      assert.equal(error.message, genericMessage);
+      assert.equal(error.message.includes(secret), false);
+      assert.equal(error.message.includes("IsArray"), false);
+      assert.equal(error.message.includes("revoked"), false);
+      return true;
+    });
+  };
+
+  assertSafeThrow(
+    () => validateCabinetConstructionRequest(revoked({})),
+    "Dolap konstrüksiyon isteği güvenli biçimde incelenemedi."
+  );
+  assertSafeThrow(
+    () => calculateCabinetConstruction(revoked({})),
+    "Dolap konstrüksiyon isteği güvenli biçimde incelenemedi."
+  );
+  assertSafeThrow(
+    () => validateCabinetConstructionRequest(throwingPrototype),
+    "Dolap konstrüksiyon isteği güvenli biçimde incelenemedi."
+  );
+  assertSafeThrow(
+    () => calculateCabinetConstruction(throwingPrototype),
+    "Dolap konstrüksiyon isteği güvenli biçimde incelenemedi."
+  );
+  assertSafeThrow(
+    () => validateCabinetConstructionRequest(createRequest({ materials: throwingOwnKeys })),
+    "Panel malzeme kataloğu bir liste olmalıdır."
+  );
+  assertSafeThrow(
+    () => calculateCabinetConstruction(createRequest({ materials: revoked([]) })),
+    "Dolap konstrüksiyon isteği güvenli biçimde incelenemedi."
+  );
+  assertSafeThrow(
+    () => validateCabinetConstructionRequest(createRequest({ materials: revoked([]) })),
+    "Dolap konstrüksiyon isteği güvenli biçimde incelenemedi."
+  );
+  const revokedFurniture = createRequest();
+  revokedFurniture.furniture = revoked({});
+  assertSafeThrow(
+    () => validateCabinetConstructionRequest(revokedFurniture),
+    "Dolap konstrüksiyon isteği güvenli biçimde incelenemedi."
+  );
+
+  assert.throws(
+    () => validateCabinetConstructionRequest({ ...createRequest(), schemaVersion: 2 }),
+    /Desteklenmeyen dolap konstrüksiyon şema sürümü\./
+  );
+
+  const request = createRequest();
+  const before = JSON.stringify(request);
+  const result = calculateCabinetConstruction(request);
+  assert.equal(JSON.stringify(request), before);
+  assert.deepEqual(result.innerDimensionsMm, { width: 764, height: 720, depth: 542 });
+  assert.equal(result.parts.find((part) => part.id === "cab-1-shelf")?.quantity, 2);
+  assert.equal(result.parts.find((part) => part.id === "cab-1-door")?.width, 397);
+  assert.equal(result.parts.find((part) => part.id === "cab-1-back")?.thickness, 8);
+});

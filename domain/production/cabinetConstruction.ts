@@ -192,11 +192,9 @@ function copyCabinetMaterialCatalog(value: unknown): BodyPanelMaterialCatalogEnt
       MAX_MATERIAL_CATALOG_ENTRIES
     );
   } catch (error) {
-    if (
-      error instanceof Error &&
-      error.message.startsWith("Panel malzeme kataloğu")
-    ) {
-      throw createSafeValidationError(error.message);
+    const message = safeThrownMessage(error, "");
+    if (message.startsWith("Panel malzeme kataloğu")) {
+      throw createSafeValidationError(message);
     }
     throw createSafeValidationError("Panel malzeme kataloğu güvenli biçimde incelenemedi.");
   }
@@ -325,6 +323,18 @@ function validatePanelThicknessMmByGroup(
 export function validateCabinetConstructionRequest(
   value: unknown
 ): CabinetConstructionRequest {
+  try {
+    return validateCabinetConstructionRequestInternal(value);
+  } catch (error) {
+    const message = safeThrownMessage(error, "");
+    if (message !== "") throw createSafeValidationError(message);
+    throw createSafeValidationError("Dolap konstrüksiyon isteği güvenli biçimde incelenemedi.");
+  }
+}
+
+function validateCabinetConstructionRequestInternal(
+  value: unknown
+): CabinetConstructionRequest {
   const root = requireRecord(value, "Dolap konstrüksiyon isteği");
   if (root.schemaVersion !== 1) {
     throw createSafeValidationError("Desteklenmeyen dolap konstrüksiyon şema sürümü.");
@@ -436,6 +446,18 @@ function createPart(
  * calculation only; it does not claim drilling, hardware, nesting or CNC data.
  */
 export function calculateCabinetConstruction(
+  value: unknown
+): CabinetConstructionResult {
+  try {
+    return calculateCabinetConstructionInternal(value);
+  } catch (error) {
+    const message = safeThrownMessage(error, "");
+    if (message !== "") throw createSafeValidationError(message);
+    throw createSafeValidationError("Dolap konstrüksiyonu güvenli biçimde incelenemedi.");
+  }
+}
+
+function calculateCabinetConstructionInternal(
   value: unknown
 ): CabinetConstructionResult {
   const request = validateCabinetConstructionRequest(value);
