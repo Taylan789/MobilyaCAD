@@ -145,24 +145,30 @@ function copyDenseStringList(value: unknown, label: string, maximum: number, inv
 }
 
 function copyRollPlanEnvelope(value: Record<string, unknown>): Record<string, unknown> {
-  const prototype = Object.getPrototypeOf(value);
-  if (prototype !== Object.prototype && prototype !== null) {
-    throw createSafeValidationError("Rulo planı düz JSON nesnesi olmalıdır.");
-  }
-  const copy = Object.create(null) as Record<string, unknown>;
-  for (const key of Reflect.ownKeys(value)) {
-    if (typeof key !== "string" || !allowedEnvelopeKeys.has(key)) {
-      throw createSafeValidationError("Rulo planı desteklenmeyen alan içeriyor: " + String(key) + ".");
+  try {
+    const prototype = Object.getPrototypeOf(value);
+    if (prototype !== Object.prototype && prototype !== null) {
+      throw createSafeValidationError("Rulo planı düz JSON nesnesi olmalıdır.");
     }
-    const descriptor = Object.getOwnPropertyDescriptor(value, key);
-    if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
-      throw createSafeValidationError("Rulo planı alanları own enumerable data property olmalıdır.");
+    const copy = Object.create(null) as Record<string, unknown>;
+    for (const key of Reflect.ownKeys(value)) {
+      if (typeof key !== "string" || !allowedEnvelopeKeys.has(key)) {
+        throw createSafeValidationError("Rulo planı desteklenmeyen alan içeriyor: " + String(key) + ".");
+      }
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
+        throw createSafeValidationError("Rulo planı alanları own enumerable data property olmalıdır.");
+      }
+      Object.defineProperty(copy, key, {
+        value: descriptor.value, enumerable: true, configurable: true, writable: true
+      });
     }
-    Object.defineProperty(copy, key, {
-      value: descriptor.value, enumerable: true, configurable: true, writable: true
-    });
+    return copy;
+  } catch (error) {
+    const message = safeThrownMessage(error, "");
+    if (message !== "") throw createSafeValidationError(message);
+    throw createSafeValidationError("Rulo planı güvenli biçimde incelenemedi.");
   }
-  return copy;
 }
 
 function validateSourceIds(value: unknown, label: string): string[] {
@@ -202,8 +208,16 @@ function validateRollPlan(value: unknown): {
   missingRollSpecs: string[];
   diagnostics: string[];
 } {
-  if (!isRecord(value)) throw createSafeValidationError("Rulo planı geçerli bir nesne olmalıdır.");
-  const envelope = copyRollPlanEnvelope(value);
+  let envelopeRecord: Record<string, unknown>;
+  try {
+    if (!isRecord(value)) throw createSafeValidationError("Rulo planı geçerli bir nesne olmalıdır.");
+    envelopeRecord = value;
+  } catch (error) {
+    const message = safeThrownMessage(error, "");
+    if (message !== "") throw createSafeValidationError(message);
+    throw createSafeValidationError("Rulo planı güvenli biçimde incelenemedi.");
+  }
+  const envelope = copyRollPlanEnvelope(envelopeRecord);
   if (envelope.status !== "empty" && envelope.status !== "ready" && envelope.status !== "incomplete" && envelope.status !== "blocked") {
     throw createSafeValidationError("Rulo planı durumu desteklenmiyor.");
   }

@@ -327,7 +327,9 @@ test("DOM-392: iptal edilmiş ve fırlatan Proxy rulo planı girdileri ham mesaj
   revokedPlan.revoke();
   const revokedResult = calculateProjectEdgeBandingRollCostSummary(revokedPlan.proxy, prices);
   assertBlockedWithoutLeak(revokedResult);
-  assert.equal(revokedResult.diagnostics[0], "Kenar bandı rulo maliyet özeti güvenli biçimde incelenemedi.");
+  // DOM-439: the envelope record classification is now guarded, so a revoked
+  // roll-plan envelope surfaces its label diagnostic instead of the whole-summary generic.
+  assert.equal(revokedResult.diagnostics[0], "Rulo planı güvenli biçimde incelenemedi.");
 
   const throwingEnvelope = new Proxy(readyRollPlan(), {
     getPrototypeOf() {
@@ -427,5 +429,64 @@ test("DOM-430 roll-cost string-list classifications never leak opaque reflection
   assert.deepEqual(ready.lineSources.map((source) => source.edgeBandingId), ["pvc-a", "pvc-b"]);
   assert.deepEqual(ready.lineSources[0].partIds, ["part-a"]);
   assert.deepEqual(ready.lineSources[0].furnitureIds, ["cab-a"]);
+  assert.equal(JSON.stringify({ densePlan, densePrices }), before);
+});
+
+test("DOM-439 roll-cost envelope record classification never leaks opaque reflection failures", () => {
+  const secret = "dom439-opaque-secret";
+  const prices = [price(), price({ edgeBandingId: "pvc-b", unitPriceMinor: 12000 })];
+  const revoked = (target) => {
+    const revocable = Proxy.revocable(target, {});
+    revocable.revoke();
+    return revocable.proxy;
+  };
+  const throwing = (target) => new Proxy(target, {
+    getPrototypeOf() { throw new Error(secret); },
+    ownKeys() { throw new Error(secret); },
+    getOwnPropertyDescriptor() { throw new Error(secret); }
+  });
+  const assertBlocked = (result, diagnostics) => {
+    assert.equal(result.status, "blocked");
+    assert.equal(result.costSummary, null);
+    assert.deepEqual(result.lineSources, []);
+    assert.deepEqual(result.diagnostics, diagnostics);
+    const serialized = JSON.stringify(result.diagnostics);
+    assert.equal(serialized.includes(secret), false);
+    assert.equal(serialized.includes("IsArray"), false);
+    assert.equal(serialized.includes("revoked"), false);
+  };
+
+  // Opaque envelope record/copy classifications surface their label diagnostic (DOM-426..438 pattern).
+  assertBlocked(calculateProjectEdgeBandingRollCostSummary(revoked(readyRollPlan()), prices),
+    ["Rulo planı güvenli biçimde incelenemedi."]);
+  assertBlocked(calculateProjectEdgeBandingRollCostSummary(throwing(readyRollPlan()), prices),
+    ["Rulo planı güvenli biçimde incelenemedi."]);
+
+  // Dense non-record/non-plain inputs keep their specific diagnostics.
+  assertBlocked(calculateProjectEdgeBandingRollCostSummary("x", prices),
+    ["Rulo planı geçerli bir nesne olmalıdır."]);
+  assertBlocked(calculateProjectEdgeBandingRollCostSummary([], prices),
+    ["Rulo planı geçerli bir nesne olmalıdır."]);
+  assertBlocked(calculateProjectEdgeBandingRollCostSummary(Object.assign(Object.create({}), readyRollPlan()), prices),
+    ["Rulo planı düz JSON nesnesi olmalıdır."]);
+
+  // Dense valid input stays ready and the sources are not mutated.
+  const densePlan = readyRollPlan();
+  const densePrices = [price(), price({ edgeBandingId: "pvc-b", unitPriceMinor: 12000 })];
+  const before = JSON.stringify({ densePlan, densePrices });
+  const ready = calculateProjectEdgeBandingRollCostSummary(densePlan, densePrices);
+  assert.equal(ready.status, "ready");
+  assert.equal(ready.costSummary?.grandTotalMinor, 62000);
+  assert.deepEqual(ready.lineSources.map((source) => [
+    source.edgeBandingId,
+    source.rollCount,
+    source.rollLengthMm,
+    source.purchasedLengthMm,
+    source.partIds,
+    source.furnitureIds
+  ]), [
+    ["pvc-a", 2, 500, 1000, ["part-a"], ["cab-a"]],
+    ["pvc-b", 1, 1000, 1000, ["part-b"], ["cab-b"]]
+  ]);
   assert.equal(JSON.stringify({ densePlan, densePrices }), before);
 });
