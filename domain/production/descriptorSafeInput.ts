@@ -11,14 +11,22 @@ export function copyDenseDataRecordList(
   allowedKeys: ReadonlySet<string>,
   maximum: number
 ): Record<string, unknown>[] {
+  let diagnosticLabel = "Liste";
   try {
+    if (typeof label === "string" && label.trim() !== "") diagnosticLabel = label;
+    else if (typeof label !== "string") {
+      throw createSafeValidationError("Liste etiketi güvenli biçimde incelenemedi.");
+    }
+    if (typeof maximum !== "number" || !Number.isSafeInteger(maximum) || maximum < 0) {
+      throw createSafeValidationError(diagnosticLabel + " güvenli biçimde incelenemedi.");
+    }
     if (!Array.isArray(value)) {
-      throw createSafeValidationError(label + " liste olmalı ve " + maximum + " satırı aşmamalıdır.");
+      throw createSafeValidationError(diagnosticLabel + " liste olmalı ve " + maximum + " satırı aşmamalıdır.");
     }
 
     const arrayPrototype = Object.getPrototypeOf(value);
     if (arrayPrototype !== Array.prototype) {
-      throw createSafeValidationError(label + " standart dizi olmalıdır.");
+      throw createSafeValidationError(diagnosticLabel + " standart dizi olmalıdır.");
     }
 
     const lengthDescriptor = Object.getOwnPropertyDescriptor(value, "length");
@@ -29,12 +37,12 @@ export function copyDenseDataRecordList(
       length < 0 ||
       length > maximum
     ) {
-      throw createSafeValidationError(label + " liste olmalı ve " + maximum + " satırı aşmamalıdır.");
+      throw createSafeValidationError(diagnosticLabel + " liste olmalı ve " + maximum + " satırı aşmamalıdır.");
     }
 
     const arrayKeys = Reflect.ownKeys(value);
     if (arrayKeys.length !== length + 1) {
-      throw createSafeValidationError(label + " dizileri yoğun ve ek özelliksiz olmalıdır.");
+      throw createSafeValidationError(diagnosticLabel + " dizileri yoğun ve ek özelliksiz olmalıdır.");
     }
     for (const key of arrayKeys) {
       if (key === "length") continue;
@@ -43,7 +51,7 @@ export function copyDenseDataRecordList(
         !/^(0|[1-9]\d*)$/.test(key) ||
         Number(key) >= length
       ) {
-        throw createSafeValidationError(label + " dizileri yalnızca sıralı indeks içermelidir.");
+        throw createSafeValidationError(diagnosticLabel + " dizileri yalnızca sıralı indeks içermelidir.");
       }
     }
 
@@ -51,31 +59,31 @@ export function copyDenseDataRecordList(
     for (let index = 0; index < length; index += 1) {
       const rowDescriptor = Object.getOwnPropertyDescriptor(value, String(index));
       if (!rowDescriptor || !rowDescriptor.enumerable || !("value" in rowDescriptor)) {
-        throw createSafeValidationError(label + " dizileri own enumerable data property içermelidir.");
+        throw createSafeValidationError(diagnosticLabel + " dizileri own enumerable data property içermelidir.");
       }
 
       const row = rowDescriptor.value;
       if (typeof row !== "object" || row === null || Array.isArray(row)) {
-        throw createSafeValidationError(label + " satırları düz JSON nesnesi olmalıdır.");
+        throw createSafeValidationError(diagnosticLabel + " satırları düz JSON nesnesi olmalıdır.");
       }
 
       const rowPrototype = Object.getPrototypeOf(row);
       if (rowPrototype !== Object.prototype && rowPrototype !== null) {
-        throw createSafeValidationError(label + " satırları düz JSON nesnesi olmalıdır.");
+        throw createSafeValidationError(diagnosticLabel + " satırları düz JSON nesnesi olmalıdır.");
       }
 
       const rowCopy = Object.create(null) as Record<string, unknown>;
       for (const key of Reflect.ownKeys(row)) {
         if (typeof key !== "string") {
-          throw createSafeValidationError(label + " satırları sembol anahtarı içeremez.");
+          throw createSafeValidationError(diagnosticLabel + " satırları sembol anahtarı içeremez.");
         }
         if (!allowedKeys.has(key)) {
-          throw createSafeValidationError(label + " satırı desteklenmeyen alan içeriyor: " + key + ".");
+          throw createSafeValidationError(diagnosticLabel + " satırı desteklenmeyen alan içeriyor: " + key + ".");
         }
 
         const descriptor = Object.getOwnPropertyDescriptor(row, key);
         if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
-          throw createSafeValidationError(label + " satırları own enumerable data property içermelidir.");
+          throw createSafeValidationError(diagnosticLabel + " satırları own enumerable data property içermelidir.");
         }
         Object.defineProperty(rowCopy, key, {
           value: descriptor.value,
@@ -91,6 +99,6 @@ export function copyDenseDataRecordList(
   } catch (error) {
     const message = safeThrownMessage(error, "");
     if (message !== "") throw createSafeValidationError(message);
-    throw createSafeValidationError(label + " güvenli biçimde incelenemedi.");
+    throw createSafeValidationError(diagnosticLabel + " güvenli biçimde incelenemedi.");
   }
 }
