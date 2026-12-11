@@ -212,10 +212,12 @@ test("DOM-391: iptal edilmiş ve fırlatan Proxy işçilik/tarife girdileri ham 
 
   const revokedTariffs = Proxy.revocable([tariff()], {});
   revokedTariffs.revoke();
+  // DOM-428: revoked tariff-list classification now surfaces its registered
+  // label diagnostic instead of collapsing to the whole-summary generic.
   assertBlockedWithoutLeak(calculateProjectLaborOperationPricingSummary([usage()], revokedTariffs.proxy));
   assert.equal(
     calculateProjectLaborOperationPricingSummary([usage()], revokedTariffs.proxy).diagnostics[0],
-    "İşçilik/operasyon fiyatlandırması güvenli biçimde incelenemedi."
+    "İşçilik/operasyon tarife tablosu güvenli biçimde incelenemedi."
   );
 
   const revokedUsages = Proxy.revocable([usage()], {});
@@ -248,4 +250,63 @@ test("DOM-391: iptal edilmiş ve fırlatan Proxy işçilik/tarife girdileri ham 
   assert.equal(ready.lines[0].tariffId, "labor-hourly");
   assert.equal(ready.costSummary.grandTotalMinor, 3600);
   assert.deepEqual({ denseUsages, denseTariffs }, denseSnapshot);
+});
+
+test("DOM-428 labor-operation list classifications never leak opaque reflection failures", () => {
+  const secret = "dom428-opaque-secret";
+  const revoked = (target = []) => {
+    const revocable = Proxy.revocable(target, {});
+    revocable.revoke();
+    return revocable.proxy;
+  };
+  const throwing = (target = []) => new Proxy(target, {
+    getPrototypeOf() { throw new Error(secret); },
+    ownKeys() { throw new Error(secret); },
+    getOwnPropertyDescriptor() { throw new Error(secret); }
+  });
+  const assertBlocked = (summary, diagnostics) => {
+    assert.equal(summary.status, "blocked");
+    assert.equal(summary.costSummary, null);
+    assert.deepEqual(summary.lines, []);
+    assert.deepEqual(summary.diagnostics, diagnostics);
+    const serialized = JSON.stringify(summary.diagnostics);
+    assert.equal(serialized.includes(secret), false);
+    assert.equal(serialized.includes("IsArray"), false);
+    assert.equal(serialized.includes("revoked"), false);
+  };
+
+  // Revoked tariff table: label diagnostic, not the whole-summary generic.
+  assert.doesNotThrow(() => {
+    assertBlocked(
+      calculateProjectLaborOperationPricingSummary([usage()], revoked([tariff()])),
+      ["İşçilik/operasyon tarife tablosu güvenli biçimde incelenemedi."]);
+  });
+  assertBlocked(calculateProjectLaborOperationPricingSummary([usage()], throwing([tariff()])),
+    ["İşçilik/operasyon tarife tablosu güvenli biçimde incelenemedi."]);
+  assertBlocked(calculateProjectLaborOperationPricingSummary([usage()], "x"),
+    ["İşçilik/operasyon tarife tablosu bir liste olmalıdır."]);
+
+  // Revoked usage list (tariffs validated first, so pass dense tariffs).
+  assert.doesNotThrow(() => {
+    assertBlocked(
+      calculateProjectLaborOperationPricingSummary(revoked([usage()]), [tariff()]),
+      ["İşçilik/operasyon kullanım satırları güvenli biçimde incelenemedi."]);
+  });
+  assertBlocked(calculateProjectLaborOperationPricingSummary(throwing([usage()]), [tariff()]),
+    ["İşçilik/operasyon kullanım satırları güvenli biçimde incelenemedi."]);
+  assertBlocked(calculateProjectLaborOperationPricingSummary("x", [tariff()]),
+    ["İşçilik/operasyon kullanım satırları bir liste olmalıdır."]);
+
+  // Dense valid input stays ready and the sources are not mutated.
+  const denseUsages = [usage()];
+  const denseTariffs = [tariff()];
+  const before = JSON.stringify({ denseUsages, denseTariffs });
+  const valid = calculateProjectLaborOperationPricingSummary(denseUsages, denseTariffs);
+  assert.equal(valid.status, "ready");
+  assert.equal(valid.currencyCode, "TRY");
+  assert.equal(valid.requiredLineCount, 1);
+  assert.equal(valid.pricedLineCount, 1);
+  assert.equal(valid.lines[0].lineTotalMinor, 3600);
+  assert.equal(valid.costSummary.grandTotalMinor, 3600);
+  assert.equal(JSON.stringify({ denseUsages, denseTariffs }), before);
 });

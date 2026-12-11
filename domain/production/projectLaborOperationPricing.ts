@@ -99,8 +99,16 @@ function requireDuration(value: unknown, label: string): number {
   return value;
 }
 
+function inspectLaborInput<T>(read: () => T, label: string): T {
+  try {
+    return read();
+  } catch {
+    throw createSafeValidationError(label + " güvenli biçimde incelenemedi.");
+  }
+}
+
 function validateUsages(value: unknown): ValidatedUsage[] {
-  if (!Array.isArray(value)) throw createSafeValidationError("İşçilik/operasyon kullanım satırları bir liste olmalıdır.");
+  if (!inspectLaborInput(() => Array.isArray(value), "İşçilik/operasyon kullanım satırları")) throw createSafeValidationError("İşçilik/operasyon kullanım satırları bir liste olmalıdır.");
   const rows = copyDenseDataRecordList(value, "İşçilik/operasyon kullanım satırları", usageKeys, 100_000);
   const seen = new Set<string>();
   return rows.map((raw, index) => {
@@ -123,7 +131,7 @@ function validateUsages(value: unknown): ValidatedUsage[] {
 }
 
 function validateTariffs(value: unknown): Map<string, ValidatedTariff> {
-  if (!Array.isArray(value)) throw createSafeValidationError("İşçilik/operasyon tarife tablosu bir liste olmalıdır.");
+  if (!inspectLaborInput(() => Array.isArray(value), "İşçilik/operasyon tarife tablosu")) throw createSafeValidationError("İşçilik/operasyon tarife tablosu bir liste olmalıdır.");
   const rows = copyDenseDataRecordList(value, "İşçilik/operasyon tarife tablosu", tariffKeys, 100_000);
   const tariffs = new Map<string, ValidatedTariff>();
   for (const [index, raw] of rows.entries()) {
