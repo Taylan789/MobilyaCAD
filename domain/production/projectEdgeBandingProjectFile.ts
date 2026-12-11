@@ -131,32 +131,64 @@ function validateAssignments(
   value: unknown,
   version: 1 | 2
 ): { assignments: readonly ProjectEdgeBandingFileAssignment[] | null; diagnostics: readonly string[] } {
-  if (!Array.isArray(value)) {
-    return { assignments: null, diagnostics: Object.freeze(["Kenar bandı atamaları bir liste olmalıdır."]) };
-  }
-  const lengthDescriptor = Object.getOwnPropertyDescriptor(value, "length");
-  const length = lengthDescriptor && "value" in lengthDescriptor ? lengthDescriptor.value : undefined;
-  if (typeof length !== "number" || !Number.isSafeInteger(length) || length < 0) {
-    return { assignments: null, diagnostics: Object.freeze(["Kenar bandı atama listesi geçerli bir dizi olmalıdır."]) };
-  }
-  if (length > MAX_ASSIGNMENTS) {
-    return { assignments: null, diagnostics: Object.freeze(["Kenar bandı atama listesi 10000 kayıt sınırını aşamaz."]) };
-  }
-  const arrayKeys = Object.keys(value);
-  const arrayNames = Object.getOwnPropertyNames(value);
-  if (arrayKeys.length !== length || arrayNames.length !== length + 1 || Object.getOwnPropertySymbols(value).length !== 0) {
-    return { assignments: null, diagnostics: Object.freeze(["Kenar bandı atama listesi yoğun ve yalnızca JSON veri alanları içermelidir."]) };
+  // DOM-443: guard the list classification/reflection pre-checks so revoked or
+  // otherwise opaque assignment lists surface the list-label diagnostic instead
+  // of collapsing to the whole-entry generic (DOM-442 precedent).
+  let length = 0;
+  try {
+    if (!Array.isArray(value)) {
+      return { assignments: null, diagnostics: Object.freeze(["Kenar bandı atamaları bir liste olmalıdır."]) };
+    }
+    const lengthDescriptor = Object.getOwnPropertyDescriptor(value, "length");
+    const descriptorLength = lengthDescriptor && "value" in lengthDescriptor ? lengthDescriptor.value : undefined;
+    if (typeof descriptorLength !== "number" || !Number.isSafeInteger(descriptorLength) || descriptorLength < 0) {
+      return { assignments: null, diagnostics: Object.freeze(["Kenar bandı atama listesi geçerli bir dizi olmalıdır."]) };
+    }
+    length = descriptorLength;
+    if (length > MAX_ASSIGNMENTS) {
+      return { assignments: null, diagnostics: Object.freeze(["Kenar bandı atama listesi 10000 kayıt sınırını aşamaz."]) };
+    }
+    const arrayKeys = Object.keys(value);
+    const arrayNames = Object.getOwnPropertyNames(value);
+    if (arrayKeys.length !== length || arrayNames.length !== length + 1 || Object.getOwnPropertySymbols(value).length !== 0) {
+      return { assignments: null, diagnostics: Object.freeze(["Kenar bandı atama listesi yoğun ve yalnızca JSON veri alanları içermelidir."]) };
+    }
+  } catch (error) {
+    const message = safeThrownMessage(error, "");
+    return {
+      assignments: null,
+      diagnostics: Object.freeze([message !== "" ? message : "Kenar bandı atama listesi güvenli biçimde incelenemedi."])
+    };
   }
 
   const seen = new Set<string>();
   const assignments: ProjectEdgeBandingFileAssignment[] = [];
   for (let index = 0; index < length; index += 1) {
-    const itemDescriptor = Object.getOwnPropertyDescriptor(value, String(index));
+    let itemDescriptor: PropertyDescriptor | undefined;
+    try {
+      itemDescriptor = Object.getOwnPropertyDescriptor(value, String(index));
+    } catch (error) {
+      const message = safeThrownMessage(error, "");
+      return {
+        assignments: null,
+        diagnostics: Object.freeze([message !== ""
+          ? message
+          : "Kenar bandı atamasının " + (index + 1) + ". kaydı güvenli biçimde incelenemedi."])
+      };
+    }
     if (!itemDescriptor || !itemDescriptor.enumerable || !("value" in itemDescriptor)) {
       return { assignments: null, diagnostics: Object.freeze(["Kenar bandı atamasının " + (index + 1) + ". kaydı veri alanı olmalıdır."]) };
     }
     const entry = itemDescriptor.value;
-    if (!isRecord(entry)) {
+    // DOM-443: a revoked/opaque entry must surface its entry-label diagnostic,
+    // not the whole-entry generic from the caller's catch.
+    let entryIsRecord = false;
+    try {
+      entryIsRecord = isRecord(entry);
+    } catch {
+      return { assignments: null, diagnostics: Object.freeze(["Kenar bandı atamasının " + (index + 1) + ". kaydı güvenli biçimde incelenemedi."]) };
+    }
+    if (!entryIsRecord) {
       return { assignments: null, diagnostics: Object.freeze(["Kenar bandı atamasının " + (index + 1) + ". kaydı geçerli bir nesne olmalıdır."]) };
     }
     const entryKeys = assertPlainJsonRecord(entry, "Kenar bandı ataması");

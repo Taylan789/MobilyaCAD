@@ -343,3 +343,60 @@ test("DOM-386 opaque Proxy reflection failures never leak messages at read or up
   assert.equal(validUpdate.status, "ready", validUpdate.diagnostics.join(" | "));
   assert.deepEqual(validUpdate.assignments, validProject.edgeBandingAssignments);
 });
+
+test("DOM-443 assignments list/entry classification surfaces label diagnostics for revoked and throwing inputs", () => {
+  const validAssignments = [
+    { partId: "part-top", edgeBandingId: "pvc-top", unit: "mm" },
+    { partId: "part-top", edge: "left", edgeBandingId: "pvc-left", unit: "m" }
+  ];
+  const validUpdate = updateProjectEdgeBandingAssignmentsInProjectFile(createV2Project(), structuredClone(validAssignments));
+  assert.equal(validUpdate.status, "ready", validUpdate.diagnostics.join(" | "));
+  assert.deepEqual(validUpdate.assignments, validAssignments);
+
+  // DOM-443: validateAssignments classified the list and each entry with raw
+  // Array.isArray outside any inspect guard, so a revoked/throwing list or
+  // entry collapsed to the whole-entry generic instead of its label
+  // diagnostic (DOM-442 precedent for the same raw-classification shape).
+  const project = createV2Project();
+  const projectSnapshot = structuredClone(project);
+
+  const revokedList = Proxy.revocable([], {});
+  revokedList.revoke();
+  const revokedUpdate = updateProjectEdgeBandingAssignmentsInProjectFile(project, revokedList.proxy);
+  assertBlocked(revokedUpdate);
+  assert.deepEqual(revokedUpdate.diagnostics, ["Kenar bandı atama listesi güvenli biçimde incelenemedi."]);
+
+  const revokedRead = readProjectEdgeBandingAssignmentsFromProjectFile(
+    createV2Project({ edgeBandingAssignments: revokedList.proxy })
+  );
+  assert.equal(revokedRead.status, "blocked");
+  assert.equal(revokedRead.assignments, null);
+  assert.deepEqual(revokedRead.diagnostics, ["Kenar bandı atama listesi güvenli biçimde incelenemedi."]);
+
+  const secret = "SECRET-EDGE-ASSIGNMENTS-LIST-PROXY-MESSAGE";
+  const throwingList = new Proxy([], {
+    ownKeys() { throw new Error(secret); },
+    getOwnPropertyDescriptor() { throw new Error(secret); }
+  });
+  const throwingUpdate = updateProjectEdgeBandingAssignmentsInProjectFile(project, throwingList);
+  assertBlocked(throwingUpdate);
+  assert.deepEqual(throwingUpdate.diagnostics, ["Kenar bandı atama listesi güvenli biçimde incelenemedi."]);
+  assert.equal(JSON.stringify(throwingUpdate).includes(secret), false);
+
+  const revokedEntry = Proxy.revocable({}, {});
+  revokedEntry.revoke();
+  const entryUpdate = updateProjectEdgeBandingAssignmentsInProjectFile(project, [revokedEntry.proxy]);
+  assertBlocked(entryUpdate);
+  assert.deepEqual(entryUpdate.diagnostics, ["Kenar bandı atamasının 1. kaydı güvenli biçimde incelenemedi."]);
+  for (const result of [revokedUpdate, revokedRead, entryUpdate]) {
+    const text = result.diagnostics.join(" ");
+    assert.ok(!text.includes("IsArray") && !text.includes("revoked"), "opak yansıma hatası sızdırmamalıdır");
+  }
+
+  // Dense non-list inputs keep their specific diagnostic.
+  const stringUpdate = updateProjectEdgeBandingAssignmentsInProjectFile(project, "nope");
+  assertBlocked(stringUpdate);
+  assert.deepEqual(stringUpdate.diagnostics, ["Kenar bandı atamaları bir liste olmalıdır."]);
+
+  assert.deepEqual(project, projectSnapshot, "kaynak proje zarfı değişmemelidir");
+});
