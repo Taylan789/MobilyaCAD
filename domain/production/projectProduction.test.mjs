@@ -2484,7 +2484,9 @@ test("DOM-240D custom-panel construction preserves registered diagnostics and re
   assert.equal(hostileReport.result, null);
   assert.equal(
     hostileReport.blockedFurniture[0].message,
-    "Özel panel konstrüksiyonu güvenli biçimde incelenemedi."
+    // DOM-414: the accessor profile field is rejected at the descriptor copy
+    // boundary with its registered diagnostic; the getter never runs.
+    "Özel panel konstrüksiyon isteği alanları own enumerable data property olmalıdır."
   );
   assert.deepEqual(traps, {
     getPrototypeOf: 0,

@@ -222,7 +222,6 @@ test("DOM-406: opak Proxy yansımaları ham hata iletisini sızdırmadan güvenl
     get() { throw new Error(secret); }
   });
   const generic = "Özel panel konstrüksiyon isteği güvenli biçimde incelenemedi.";
-  const calculateGeneric = "Özel panel konstrüksiyonu güvenli biçimde incelenemedi.";
   const assertSafeThrow = (run, expected = generic) => {
     assert.throws(run, (error) => {
       assert.equal(error.message, expected);
@@ -234,28 +233,36 @@ test("DOM-406: opak Proxy yansımaları ham hata iletisini sızdırmadan güvenl
   };
 
   assertSafeThrow(() => validatePanelConstructionRequest(revoked({})));
-  assertSafeThrow(() => calculatePanelConstruction(revoked({})), calculateGeneric);
+  // DOM-414: the root copy boundary registers the validate generic diagnostic,
+  // which the calculate wrapper now preserves (DOM-368/DOM-369 precedent).
+  assertSafeThrow(() => calculatePanelConstruction(revoked({})));
   assertSafeThrow(() => validatePanelConstructionRequest(throwingPrototype));
-  assertSafeThrow(() => calculatePanelConstruction(throwingPrototype), calculateGeneric);
-  assertSafeThrow(() => validatePanelConstructionRequest(createRequest({ materials: revoked([]) })));
-  assertSafeThrow(() => calculatePanelConstruction(createRequest({ materials: revoked([]) })), calculateGeneric);
-  assertSafeThrow(() => validatePanelConstructionRequest(createRequest({ materials: [revoked({})] })));
+  assertSafeThrow(() => calculatePanelConstruction(throwingPrototype));
+  const materialsGeneric = "Özel panel malzeme kataloğu güvenli biçimde incelenemedi.";
+  assertSafeThrow(() => validatePanelConstructionRequest(createRequest({ materials: revoked([]) })), materialsGeneric);
+  assertSafeThrow(() => calculatePanelConstruction(createRequest({ materials: revoked([]) })), materialsGeneric);
+  assertSafeThrow(() => validatePanelConstructionRequest(createRequest({ materials: [revoked({})] })),
+    "Özel panel malzeme kataloğunun 1. kaydı güvenli biçimde incelenemedi.");
   assertSafeThrow(() => validatePanelConstructionRequest(createRequest({
     materials: [{ ...materials[0], thicknessesMm: revoked([]) }]
-  })));
+  })), "mdf-18 panel kalınlıkları güvenli biçimde incelenemedi.");
   const revokedFurniture = createRequest();
   revokedFurniture.furniture = revoked({});
-  assertSafeThrow(() => validatePanelConstructionRequest(revokedFurniture));
-  assertSafeThrow(() => calculatePanelConstruction(revokedFurniture), calculateGeneric);
+  const furnitureGeneric = "Özel panel ölçüleri güvenli biçimde incelenemedi.";
+  assertSafeThrow(() => validatePanelConstructionRequest(revokedFurniture), furnitureGeneric);
+  assertSafeThrow(() => calculatePanelConstruction(revokedFurniture), furnitureGeneric);
   const revokedProfile = createRequest();
   revokedProfile.profile = revoked({});
-  assertSafeThrow(() => validatePanelConstructionRequest(revokedProfile));
+  const profileGeneric = "Özel panel profili güvenli biçimde incelenemedi.";
+  assertSafeThrow(() => validatePanelConstructionRequest(revokedProfile), profileGeneric);
+  assertSafeThrow(() => calculatePanelConstruction(revokedProfile), profileGeneric);
+  const edgeBandingGeneric = "Özel panel kenar bantlama ayarları güvenli biçimde incelenemedi.";
   assertSafeThrow(() => validatePanelConstructionRequest(createRequest({
     profile: { edgeBanding: revoked({}) }
-  })));
+  })), edgeBandingGeneric);
   assertSafeThrow(() => calculatePanelConstruction(createRequest({
     profile: { edgeBanding: revoked({}) }
-  })), calculateGeneric);
+  })), edgeBandingGeneric);
 
   assert.throws(
     () => validatePanelConstructionRequest({ ...createRequest(), schemaVersion: 2 }),
@@ -274,4 +281,118 @@ test("DOM-406: opak Proxy yansımaları ham hata iletisini sızdırmadan güvenl
   assert.deepEqual(result.parts.map((part) => part.quantity), [2]);
   assert.deepEqual(result.parts.map((part) => part.thickness), [18]);
   assert.equal(result.parts[0].materialId, "mdf-18");
+});
+
+test("DOM-414: özel panel envelope/kayıt alanlarındaki accessor, sınıf örneği, sembol ve uzatılmış liste girdileri getter çalıştırmadan reddedilir; dense mm/adet korunur", () => {
+  const secret = "DOM414_GIZLI_PROXY_MESAJI";
+  let getterRuns = 0;
+  const accessor = (value) => ({
+    enumerable: true,
+    get() { getterRuns += 1; return value; }
+  });
+  const throwsWith = (run, pattern) => {
+    assert.throws(run, (error) => {
+      assert.match(error.message, pattern);
+      assert.equal(error.message.includes(secret), false);
+      assert.equal(error.message.includes("revoked"), false);
+      return true;
+    });
+  };
+
+  // Envelope accessor field.
+  const accessorEnvelope = createRequest();
+  Object.defineProperty(accessorEnvelope, "schemaVersion", accessor(1));
+  throwsWith(() => calculatePanelConstruction(accessorEnvelope), /own enumerable data property/);
+
+  // Furniture accessor fields (mm geometry + quantity).
+  for (const field of ["widthMm", "quantity", "materialId"]) {
+    const request = createRequest();
+    Object.defineProperty(request.furniture, field, accessor(request.furniture[field]));
+    throwsWith(() => calculatePanelConstruction(request), /own enumerable data property/);
+  }
+
+  // Profile / edge-banding accessor fields.
+  const accessorProfile = createRequest();
+  Object.defineProperty(accessorProfile.profile, "grainDirection", accessor("length"));
+  throwsWith(() => calculatePanelConstruction(accessorProfile), /own enumerable data property/);
+  const accessorEdges = createRequest();
+  Object.defineProperty(accessorEdges.profile.edgeBanding, "top", accessor(true));
+  throwsWith(() => calculatePanelConstruction(accessorEdges), /own enumerable data property/);
+
+  // Catalogue entry accessor field.
+  const accessorEntry = { ...materials[0] };
+  Object.defineProperty(accessorEntry, "thicknessesMm", accessor([18]));
+  throwsWith(() => calculatePanelConstruction(createRequest({ materials: [accessorEntry] })),
+    /own enumerable data property/);
+
+  // Non-enumerable field.
+  const hidden = createRequest();
+  Object.defineProperty(hidden.furniture, "quantity", { enumerable: false, value: 2 });
+  throwsWith(() => calculatePanelConstruction(hidden), /own enumerable data property/);
+
+  // Class-instance / null-prototype-mismatch records.
+  const classFurniture = createRequest();
+  classFurniture.furniture = Object.assign(Object.create({}), classFurniture.furniture);
+  throwsWith(() => calculatePanelConstruction(classFurniture), /düz JSON nesnesi/);
+  const classProfile = createRequest();
+  classProfile.profile = Object.assign(Object.create({}), classProfile.profile);
+  throwsWith(() => calculatePanelConstruction(classProfile), /düz JSON nesnesi/);
+  throwsWith(() => calculatePanelConstruction(createRequest({
+    materials: [Object.assign(Object.create({}), materials[0])]
+  })), /düz JSON nesnesi/);
+
+  // Symbol-keyed record.
+  const symbolKeyed = createRequest();
+  symbolKeyed.furniture[Symbol("extra")] = true;
+  throwsWith(() => calculatePanelConstruction(symbolKeyed), /yalnızca metin anahtarı/);
+
+  // Extended / subclass materials and thicknesses lists.
+  class MaterialArray extends Array {}
+  const subclassMaterials = new MaterialArray(...materials);
+  throwsWith(() => calculatePanelConstruction(createRequest({ materials: subclassMaterials })),
+    /standart dizi/);
+  const extendedMaterials = [...materials];
+  extendedMaterials.extra = true;
+  throwsWith(() => calculatePanelConstruction(createRequest({ materials: extendedMaterials })),
+    /yoğun ve ek özelliksiz/);
+  const extendedThicknesses = [18];
+  extendedThicknesses.extra = true;
+  throwsWith(() => calculatePanelConstruction(createRequest({
+    materials: [{ ...materials[0], thicknessesMm: extendedThicknesses }]
+  })), /yoğun ve ek özelliksiz/);
+
+  // Oversize catalogue / thickness lists hit the shared 10,000 bound.
+  const oversizeMaterials = Array.from({ length: 10_001 }, (_, i) => ({
+    ...materials[0], id: "mdf-" + i
+  }));
+  throwsWith(() => calculatePanelConstruction(createRequest({ materials: oversizeMaterials })),
+    /en fazla 10000 kayıt/);
+  const oversizeThicknesses = Array.from({ length: 10_001 }, (_, i) => i + 1);
+  throwsWith(() => calculatePanelConstruction(createRequest({
+    materials: [{ ...materials[0], thicknessesMm: oversizeThicknesses }]
+  })), /en fazla 10000 kayıt/);
+
+  // Throwing Proxy nested in a valid envelope leaks only the generic diagnostic.
+  const throwing = new Proxy({}, {
+    get() { throw new Error(secret); },
+    ownKeys() { throw new Error(secret); },
+    getOwnPropertyDescriptor() { throw new Error(secret); }
+  });
+  const throwingFurniture = createRequest();
+  throwingFurniture.furniture = throwing;
+  throwsWith(() => calculatePanelConstruction(throwingFurniture), /güvenli biçimde incelenemedi/);
+
+  assert.equal(getterRuns, 0);
+
+  // Dense valid request: mm geometry, 0.1 mm normalization, quantity and
+  // catalogue identity unchanged; source request not mutated.
+  const request = createRequest({ furniture: { widthMm: 900.26, thicknessMm: 18.04 } });
+  const before = JSON.stringify(request);
+  const result = calculatePanelConstruction(request);
+  assert.equal(JSON.stringify(request), before);
+  assert.deepEqual(result.overallDimensionsMm, { width: 900.3, length: 250, thickness: 18 });
+  assert.equal(result.parts[0].quantity, 2);
+  assert.equal(result.parts[0].materialId, "mdf-18");
+  assert.equal(result.parts[0].material, "MDF Lam 18");
+  assert.deepEqual(result.parts[0].edgeBanding, edgeBanding);
 });
