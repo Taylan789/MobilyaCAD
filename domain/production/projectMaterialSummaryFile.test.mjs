@@ -370,3 +370,70 @@ test("DOM-373 material summary JSON serializer rejects accessor record fields, c
   tampered.materials[0].furnitureIds = ["cab-1"];
   assert.equal(parseProjectMaterialConsumptionSummaryFile(JSON.stringify(tampered)).status, "blocked");
 });
+
+test("DOM-431 material summary file record/list classifications never leak opaque reflection failures", () => {
+  const secret = "dom431-opaque-secret";
+  const valid = createSummary()[0];
+  const revoked = (target) => {
+    const revocable = Proxy.revocable(target, {});
+    revocable.revoke();
+    return revocable.proxy;
+  };
+  const throwing = (target) => new Proxy(target, {
+    getPrototypeOf() { throw new Error(secret); },
+    ownKeys() { throw new Error(secret); },
+    getOwnPropertyDescriptor() { throw new Error(secret); }
+  });
+  const assertBlocked = (result, diagnostics) => {
+    assert.equal(result.status, "blocked");
+    assert.equal(result.json, null);
+    assert.deepEqual(result.diagnostics, diagnostics);
+    const serialized = JSON.stringify(result.diagnostics);
+    assert.equal(serialized.includes(secret), false);
+    assert.equal(serialized.includes("IsArray"), false);
+    assert.equal(serialized.includes("revoked"), false);
+  };
+
+  // Opaque top-level and group-record classifications surface their label diagnostic (DOM-426..430 pattern).
+  for (const input of [
+    revoked([valid]),
+    throwing([valid]),
+    [revoked(valid)],
+    [throwing(valid)]
+  ]) {
+    assert.doesNotThrow(() => {
+      assertBlocked(serializeProjectMaterialConsumptionSummaryFile(input),
+        ["Malzeme özeti güvenli biçimde incelenemedi."]);
+    });
+  }
+
+  // Opaque partIds and edge-banding classifications surface their group label diagnostics.
+  assertBlocked(serializeProjectMaterialConsumptionSummaryFile([{ ...valid, partIds: revoked(["part-a", "part-b"]) }]),
+    ["Malzeme özetinin 1. grubu Part kimlikleri güvenli biçimde incelenemedi."]);
+  assertBlocked(serializeProjectMaterialConsumptionSummaryFile([{ ...valid, partIds: throwing(["part-a", "part-b"]) }]),
+    ["Malzeme özetinin 1. grubu Part kimlikleri güvenli biçimde incelenemedi."]);
+  assertBlocked(serializeProjectMaterialConsumptionSummaryFile([{ ...valid, edgeBanding: revoked(valid.edgeBanding) }]),
+    ["Malzeme özetinin 1. grubu kenar bantlama özeti güvenli biçimde incelenemedi."]);
+  assertBlocked(serializeProjectMaterialConsumptionSummaryFile([{ ...valid, edgeBanding: throwing(valid.edgeBanding) }]),
+    ["Malzeme özetinin 1. grubu kenar bantlama özeti güvenli biçimde incelenemedi."]);
+
+  // Dense non-list input keeps its specific diagnostic.
+  assertBlocked(serializeProjectMaterialConsumptionSummaryFile("x"),
+    ["Malzeme özeti bir liste olmalıdır."]);
+
+  // Dense valid input still round-trips with sources unmutated (mm/m2/m3 units, quantities and Part provenance).
+  const denseMaterials = createSummary();
+  const before = JSON.stringify(denseMaterials);
+  const serialized = serializeProjectMaterialConsumptionSummaryFile(denseMaterials);
+  assert.equal(serialized.status, "ready");
+  assert.equal(JSON.stringify(denseMaterials), before);
+  const parsed = parseProjectMaterialConsumptionSummaryFile(serialized.json);
+  assert.equal(parsed.status, "ready");
+  assert.deepEqual(parsed.materials[0].partIds, ["part-a", "part-b"]);
+  assert.equal(parsed.materials[0].totalQuantity, 3);
+  assert.equal(parsed.materials[0].thicknessMm, 18);
+  assert.equal(parsed.materials[0].panelAreaM2, 0.46);
+  assert.equal(parsed.materials[0].volumeM3, 0.00828);
+  assert.equal(parsed.materials[0].edgeBanding.totalLengthMm, 2100);
+  assert.equal(parsed.materials[0].edgeBanding.edgeCount, 5);
+});
