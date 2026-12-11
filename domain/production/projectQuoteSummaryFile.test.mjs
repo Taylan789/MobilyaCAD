@@ -314,8 +314,10 @@ test("quote JSON serialization never inspects an opaque thrown Proxy value", () 
   const result = serialize(input);
   assert.equal(result.status, "blocked");
   assert.equal(result.json, null);
+  // DOM-432: safeRecord now guards the classification, so the top-level record
+  // surfaces its label diagnostic instead of the whole-file generic.
   assert.deepEqual(result.diagnostics, [
-    "Teklif JSON dışa aktarımı güvenli biçimde tamamlanamadı."
+    "Teklif özeti güvenli biçimde incelenemedi."
   ]);
   assert.equal(opaqueTrapCalls, 0);
 });
@@ -467,4 +469,76 @@ test("DOM-375 quote JSON serializer rejects accessor fields, class-instance and 
   assert.equal(parsed.summary.lineSources[1].purchasedLengthMm, 200000);
   assert.equal(parsed.summary.costSummary.lines[0].quantity, 2.5);
   assert.deepEqual(source, before);
+});
+
+test("DOM-432 quote summary file record/list classifications never leak opaque reflection failures", () => {
+  const secret = "dom432-opaque-secret";
+  const revoked = (target) => {
+    const revocable = Proxy.revocable(target, {});
+    revocable.revoke();
+    return revocable.proxy;
+  };
+  const throwing = (target) => new Proxy(target, {
+    getPrototypeOf() { throw new Error(secret); },
+    ownKeys() { throw new Error(secret); },
+    getOwnPropertyDescriptor() { throw new Error(secret); }
+  });
+  const assertBlocked = (result, diagnostics) => {
+    assert.equal(result.status, "blocked");
+    assert.equal(result.json, null);
+    assert.deepEqual(result.diagnostics, diagnostics);
+    const serialized = JSON.stringify(result.diagnostics);
+    assert.equal(serialized.includes(secret), false);
+    assert.equal(serialized.includes("IsArray"), false);
+    assert.equal(serialized.includes("revoked"), false);
+  };
+
+  // Opaque top-level record classifications surface their label diagnostic (DOM-426..431 pattern).
+  for (const input of [revoked(readySummary()), throwing(readySummary())]) {
+    assert.doesNotThrow(() => {
+      assertBlocked(serialize(input), ["Teklif özeti güvenli biçimde incelenemedi."]);
+    });
+  }
+
+  // Opaque list classifications surface their field label diagnostics.
+  for (const input of [revoked([]), throwing([])]) {
+    assertBlocked(serialize({ ...readySummary(), missingPrices: input }),
+      ["Eksik malzeme fiyatı listesi güvenli biçimde incelenemedi."]);
+    assertBlocked(serialize({ ...readySummary(), lineSources: input }),
+      ["Teklif kaynak eşlemesi güvenli biçimde incelenemedi."]);
+  }
+
+  // Opaque nested record classifications surface their label diagnostics.
+  const ready = readySummary();
+  assertBlocked(serialize({ ...ready, costSummary: revoked(ready.costSummary) }),
+    ["Teklif maliyet özeti güvenli biçimde incelenemedi."]);
+  assertBlocked(serialize({ ...ready, costSummary: throwing(ready.costSummary) }),
+    ["Teklif maliyet özeti güvenli biçimde incelenemedi."]);
+  assertBlocked(serialize({
+    ...ready,
+    costSummary: { ...ready.costSummary, lines: revoked(ready.costSummary.lines) }
+  }), ["Teklif satır listesi güvenli biçimde incelenemedi."]);
+  assertBlocked(serialize({
+    ...ready,
+    lineSources: [{ ...ready.lineSources[0], sourcePartIds: revoked(["part-a", "part-b"]) }, ...ready.lineSources.slice(1)]
+  }), ["Teklif kaynak eşlemesinin 1. satırı Part kimlikleri güvenli biçimde incelenemedi."]);
+
+  // Dense non-list input keeps its specific diagnostic.
+  assertBlocked(serialize({ ...readySummary(), missingPrices: "x" }),
+    ["Eksik malzeme fiyatı listesi bir liste olmalıdır."]);
+
+  // Dense valid input still round-trips with sources unmutated (mm/minor units, quantities and Part/hardware provenance).
+  const denseSource = withHardwareLine(readySummary());
+  const before = clone(denseSource);
+  const exported = serialize(denseSource);
+  assert.equal(exported.status, "ready", exported.diagnostics[0]);
+  assert.deepEqual(denseSource, before);
+  const parsed = parse(exported.json);
+  assert.equal(parsed.status, "ready", parsed.diagnostics[0]);
+  assert.deepEqual(parsed.summary, denseSource);
+  assert.equal(parsed.summary.lineSources[1].rollLengthMm, 100000);
+  assert.equal(parsed.summary.lineSources[1].purchasedLengthMm, 200000);
+  assert.equal(parsed.summary.costSummary.lines[0].quantity, 2.5);
+  assert.equal(parsed.summary.costSummary.grandTotalMinor, 32850);
+  assert.deepEqual(parsed.summary.lineSources[3].hardwareFurnitureIds, ["cabinet-a", "cabinet-b"]);
 });
