@@ -3098,3 +3098,160 @@ test("DOM-377 production envelope, identity, hardware, assignment and cutout rea
   assert.equal(assignedTop?.edgeBandingByEdge?.top?.unit, "mm");
   assert.equal(JSON.stringify(validRequest), before);
 });
+
+test("DOM-426 project aggregator record/list classifications never leak opaque reflection failures", () => {
+  const secret = "dom426-opaque-secret";
+  const revoked = (target = {}) => {
+    const revocable = Proxy.revocable(target, {});
+    revocable.revoke();
+    return revocable.proxy;
+  };
+  const throwing = (target = {}) => new Proxy(target, {
+    getPrototypeOf() { throw new Error(secret); },
+    ownKeys() { throw new Error(secret); },
+    getOwnPropertyDescriptor() { throw new Error(secret); }
+  });
+  const assertNoLeak = (report) => {
+    const serialized = JSON.stringify(report);
+    assert.equal(serialized.includes(secret), false);
+    assert.equal(serialized.includes("IsArray"), false);
+    assert.equal(serialized.includes("revoked"), false);
+  };
+
+  // Root envelope: opaque classification maps to the registered label
+  // diagnostic instead of the whole-report generic; dense non-records keep
+  // the specific diagnostic.
+  const revokedRoot = calculateCabinetProjectProductionWithDiagnostics(revoked());
+  assert.equal(revokedRoot.status, "blocked");
+  assert.equal(revokedRoot.result, null);
+  assert.deepEqual(revokedRoot.projectErrors, ["Proje üretim isteği güvenli biçimde incelenemedi."]);
+  assertNoLeak(revokedRoot);
+
+  const throwingRoot = calculateCabinetProjectProductionWithDiagnostics(throwing());
+  assert.equal(throwingRoot.status, "blocked");
+  assert.equal(throwingRoot.result, null);
+  assert.deepEqual(throwingRoot.projectErrors, ["Proje üretim isteği güvenli biçimde incelenemedi."]);
+  assertNoLeak(throwingRoot);
+
+  for (const nonRecord of [null, [], "x", 1]) {
+    const report = calculateCabinetProjectProductionWithDiagnostics(nonRecord);
+    assert.equal(report.status, "blocked");
+    assert.deepEqual(report.projectErrors, ["Proje üretim isteği geçerli bir nesne olmalıdır."]);
+  }
+
+  // Edge-banding catalogue classification at the envelope boundary.
+  const revokedCatalog = calculateCabinetProjectProductionWithDiagnostics({
+    schemaVersion: 1,
+    furniture: [],
+    edgeBandingCatalog: revoked([])
+  });
+  assert.equal(revokedCatalog.status, "blocked");
+  assert.equal(revokedCatalog.result, null);
+  assert.deepEqual(revokedCatalog.projectErrors, ["Proje kenar bandı kataloğu güvenli biçimde incelenemedi."]);
+  assertNoLeak(revokedCatalog);
+
+  const throwingCatalog = calculateCabinetProjectProductionWithDiagnostics({
+    schemaVersion: 1,
+    furniture: [],
+    edgeBandingCatalog: throwing([])
+  });
+  assert.equal(throwingCatalog.status, "blocked");
+  assert.equal(throwingCatalog.result, null);
+  assert.equal(throwingCatalog.blockedFurniture.some((item) =>
+    item.code === "invalid-edge-banding" &&
+    item.message === "Proje kenar bandı kataloğu güvenli biçimde incelenemedi."
+  ), true);
+  assertNoLeak(throwingCatalog);
+
+  const objectCatalog = calculateCabinetProjectProductionWithDiagnostics({
+    schemaVersion: 1,
+    furniture: [],
+    edgeBandingCatalog: {}
+  });
+  assert.deepEqual(objectCatalog.projectErrors, ["Proje kenar bandı kataloğu bir liste olmalıdır."]);
+
+  // Catalogue entry classification (requireRecord).
+  const revokedEntry = calculateCabinetProjectProductionWithDiagnostics({
+    schemaVersion: 1,
+    furniture: [],
+    edgeBandingCatalog: [revoked()]
+  });
+  assert.equal(revokedEntry.status, "blocked");
+  assert.equal(revokedEntry.result, null);
+  assert.equal(revokedEntry.blockedFurniture.some((item) =>
+    item.code === "invalid-edge-banding" &&
+    item.message === "Proje kenar bandı kataloğunun 1. kaydı güvenli biçimde incelenemedi."
+  ), true);
+  assertNoLeak(revokedEntry);
+
+  const stringEntry = calculateCabinetProjectProductionWithDiagnostics({
+    schemaVersion: 1,
+    furniture: [],
+    edgeBandingCatalog: ["x"]
+  });
+  assert.equal(stringEntry.blockedFurniture.some((item) =>
+    item.code === "invalid-edge-banding" &&
+    item.message === "Proje kenar bandı kataloğunun 1. kaydı geçerli bir nesne olmalıdır."
+  ), true);
+
+  // Furniture identity classification.
+  const revokedFurniture = calculateCabinetProjectProductionWithDiagnostics({
+    schemaVersion: 1,
+    furniture: [{ furniture: revoked() }]
+  });
+  assert.equal(revokedFurniture.status, "blocked");
+  assert.equal(revokedFurniture.result, null);
+  assert.equal(revokedFurniture.blockedFurniture.some((item) =>
+    item.code === "invalid-request" &&
+    item.message === "Projenin 1. mobilya konstrüksiyon isteği güvenli biçimde incelenemedi."
+  ), true);
+  assertNoLeak(revokedFurniture);
+
+  const stringFurniture = calculateCabinetProjectProductionWithDiagnostics({
+    schemaVersion: 1,
+    furniture: [{ furniture: "x" }]
+  });
+  assert.equal(stringFurniture.blockedFurniture.some((item) =>
+    item.code === "invalid-request" &&
+    item.message === "Projenin 1. mobilya konstrüksiyon isteği geçersiz."
+  ), true);
+
+  // Drawer-group identity classification against a calculated furniture.
+  const revokedDrawerGroup = calculateCabinetProjectProductionWithDiagnostics({
+    schemaVersion: 1,
+    furniture: [createRequest("cab-dom426-drawer")],
+    drawerBoxes: [{ furniture: { id: "cab-dom426-drawer" }, drawerGroup: revoked() }]
+  });
+  assert.equal(revokedDrawerGroup.status, "blocked");
+  assert.equal(revokedDrawerGroup.result, null);
+  assert.equal(revokedDrawerGroup.blockedFurniture.some((item) =>
+    item.code === "invalid-drawer" &&
+    item.message === "Projenin 1. çekmece grubu isteği güvenli biçimde incelenemedi."
+  ), true);
+  assertNoLeak(revokedDrawerGroup);
+
+  const stringDrawerGroup = calculateCabinetProjectProductionWithDiagnostics({
+    schemaVersion: 1,
+    furniture: [createRequest("cab-dom426-drawer")],
+    drawerBoxes: [{ furniture: { id: "cab-dom426-drawer" }, drawerGroup: "x" }]
+  });
+  assert.equal(stringDrawerGroup.blockedFurniture.some((item) =>
+    item.code === "invalid-drawer" &&
+    item.message === "Projenin 1. çekmece grubu isteği geçersiz."
+  ), true);
+
+  // Dense valid input stays ready with mm geometry unchanged.
+  const validRequest = createRequest("cab-dom426-valid");
+  const before = JSON.stringify(validRequest);
+  const validReport = calculateCabinetProjectProductionWithDiagnostics({
+    schemaVersion: 1,
+    furniture: [validRequest]
+  });
+  assert.equal(validReport.status, "ready");
+  assert.deepEqual(validReport.result?.furniture[0]?.innerDimensionsMm, {
+    width: 764,
+    height: 720,
+    depth: 542
+  });
+  assert.equal(JSON.stringify(validRequest), before);
+});

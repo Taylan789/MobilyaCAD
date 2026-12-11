@@ -167,11 +167,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function requireRecord(value: unknown, label: string): Record<string, unknown> {
-  if (!isRecord(value)) throw createSafeValidationError(label + " geçerli bir nesne olmalıdır.");
-  return value;
-}
-
 /** DOM-377: reflection on untrusted production inputs never surfaces foreign thrown values. */
 function inspectProductionInput<T>(read: () => T, label: string): T {
   try {
@@ -181,6 +176,13 @@ function inspectProductionInput<T>(read: () => T, label: string): T {
     if (message !== "") throw createSafeValidationError(message);
     throw createSafeValidationError(label + " güvenli biçimde incelenemedi.");
   }
+}
+
+function requireRecord(value: unknown, label: string): Record<string, unknown> {
+  if (!inspectProductionInput(() => isRecord(value), label)) {
+    throw createSafeValidationError(label + " geçerli bir nesne olmalıdır.");
+  }
+  return value as Record<string, unknown>;
 }
 
 /** Copies only the listed own-data fields of a plain record before any value is read. */
@@ -307,7 +309,7 @@ function copyDenseProductionList(value: unknown, label: string, maximum: number)
 function readFurnitureId(value: unknown, index: number): string {
   const label = "Projenin " + (index + 1) + ". mobilya konstrüksiyon isteği";
   const requestCopy = copyPlainRecordFields(value, ["furniture"], label);
-  if (!isRecord(requestCopy.furniture)) {
+  if (!inspectProductionInput(() => isRecord(requestCopy.furniture), label)) {
     throw createSafeValidationError(label + " geçersiz.");
   }
   const furnitureCopy = copyPlainRecordFields(requestCopy.furniture, ["id"], label + ".furniture");
@@ -689,10 +691,10 @@ function calculateCabinetProjectProductionWithDiagnosticsInternal(
   };
 
   let envelope: Record<string, unknown> | null = null;
-  if (!isRecord(value)) {
-    addProjectError("Proje üretim isteği geçerli bir nesne olmalıdır.");
-  } else {
-    try {
+  try {
+    if (!inspectProductionInput(() => isRecord(value), "Proje üretim isteği")) {
+      addProjectError("Proje üretim isteği geçerli bir nesne olmalıdır.");
+    } else {
       envelope = copyPlainRecordFields(value, [
         "schemaVersion",
         "furniture",
@@ -702,9 +704,9 @@ function calculateCabinetProjectProductionWithDiagnosticsInternal(
         "edgeBandingCatalog",
         "edgeBandingAssignments"
       ], "Proje üretim isteği");
-    } catch (error) {
-      addProjectError(safeThrownMessage(error, "Proje üretim isteği güvenli biçimde incelenemedi."));
     }
+  } catch (error) {
+    addProjectError(safeThrownMessage(error, "Proje üretim isteği güvenli biçimde incelenemedi."));
   }
 
   let furnitureRequests: unknown[] = [];
@@ -764,8 +766,18 @@ function calculateCabinetProjectProductionWithDiagnosticsInternal(
       if (projectErrors.length === 0 && envelope.edgeBandingCatalog !== undefined) {
         edgeBandingCatalogProvided = true;
         rawEdgeBandingCatalog = envelope.edgeBandingCatalog;
-        if (!Array.isArray(rawEdgeBandingCatalog)) {
-          addProjectError("Proje kenar bandı kataloğu bir liste olmalıdır.");
+        try {
+          if (!inspectProductionInput(
+            () => Array.isArray(rawEdgeBandingCatalog),
+            "Proje kenar bandı kataloğu"
+          )) {
+            addProjectError("Proje kenar bandı kataloğu bir liste olmalıdır.");
+          }
+        } catch (error) {
+          addProjectError(safeThrownMessage(
+            error,
+            "Proje kenar bandı kataloğu güvenli biçimde incelenemedi."
+          ));
         }
       }
       if (projectErrors.length === 0 && envelope.edgeBandingAssignments !== undefined) {
@@ -1305,7 +1317,7 @@ export function calculateCabinetProjectProductionWithDiagnostics(
 function readDrawerGroupId(value: unknown, index: number): string {
   const label = "Projenin " + (index + 1) + ". çekmece grubu isteği";
   const requestCopy = copyPlainRecordFields(value, ["drawerGroup"], label);
-  if (!isRecord(requestCopy.drawerGroup)) {
+  if (!inspectProductionInput(() => isRecord(requestCopy.drawerGroup), label)) {
     throw createSafeValidationError(label + " geçersiz.");
   }
   const drawerGroupCopy = copyPlainRecordFields(
