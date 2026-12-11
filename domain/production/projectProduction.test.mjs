@@ -2606,9 +2606,11 @@ test("DOM-241B panel-cutout geometry preserves registered diagnostics and blocks
   assert.equal(hostileReport.status, "blocked");
   assert.equal(hostileReport.canExport, false);
   assert.equal(hostileReport.result, null);
+  // DOM-401: the leaf now rejects accessor fields with its own registered
+  // diagnostic (getter never runs), which the consumer preserves verbatim.
   assert.equal(
     hostileDiagnostic?.message,
-    "Panel kesit geometrisi güvenli biçimde doğrulanamadı."
+    "Panel kesit geometrisi boş veya erişimci içeren alan taşıyamaz."
   );
   assert.deepEqual(traps, {
     getPrototypeOf: 0,

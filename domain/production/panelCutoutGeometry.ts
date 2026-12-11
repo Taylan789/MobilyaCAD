@@ -1,4 +1,4 @@
-import { createSafeValidationError } from "./safeThrownMessage.ts";
+import { createSafeValidationError, safeThrownMessage } from "./safeThrownMessage.ts";
 
 export interface PanelCutoutEdgeBanding {
   top: boolean;
@@ -44,25 +44,88 @@ export interface PanelCutoutGeometryResult {
 const EDGE_KEYS = ["top", "bottom", "left", "right"] as const;
 
 function denseDataArray(value: unknown, label: string): unknown[] {
-  if (!Array.isArray(value)) throw createSafeValidationError(label + " bir liste olmalıdır.");
-  const items: unknown[] = [];
-  for (let index = 0; index < value.length; index += 1) {
-    const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
-    if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, "value")) {
+  try {
+    if (!Array.isArray(value)) throw createSafeValidationError(label + " bir liste olmalıdır.");
+    if (Object.getPrototypeOf(value) !== Array.prototype) {
+      throw createSafeValidationError(label + " bir liste olmalıdır.");
+    }
+    const lengthDescriptor = Object.getOwnPropertyDescriptor(value, "length");
+    const length =
+      lengthDescriptor && Object.prototype.hasOwnProperty.call(lengthDescriptor, "value")
+        ? lengthDescriptor.value
+        : undefined;
+    if (typeof length !== "number" || !Number.isSafeInteger(length) || length < 0) {
       throw createSafeValidationError(label + " boş veya erişimci içeren öğe taşıyamaz.");
     }
-    items.push(descriptor.value);
+    const arrayKeys = Reflect.ownKeys(value);
+    if (arrayKeys.length !== length + 1) {
+      throw createSafeValidationError(label + " boş veya erişimci içeren öğe taşıyamaz.");
+    }
+    for (const key of arrayKeys) {
+      if (key === "length") continue;
+      if (
+        typeof key !== "string" ||
+        !/^(0|[1-9]\d*)$/.test(key) ||
+        Number(key) >= length
+      ) {
+        throw createSafeValidationError(label + " boş veya erişimci içeren öğe taşıyamaz.");
+      }
+    }
+    const items: unknown[] = [];
+    for (let index = 0; index < length; index += 1) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+      if (
+        !descriptor ||
+        !descriptor.enumerable ||
+        !Object.prototype.hasOwnProperty.call(descriptor, "value")
+      ) {
+        throw createSafeValidationError(label + " boş veya erişimci içeren öğe taşıyamaz.");
+      }
+      items.push(descriptor.value);
+    }
+    return items;
+  } catch (error) {
+    const message = safeThrownMessage(error, "");
+    if (message !== "") throw createSafeValidationError(message);
+    throw createSafeValidationError(label + " güvenli biçimde incelenemedi.");
   }
-  return items;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function requireRecord(value: unknown, label: string): Record<string, unknown> {
-  if (!isRecord(value)) throw createSafeValidationError(label + " geçerli bir nesne olmalıdır.");
-  return value;
+function copyOwnDataRecord(value: unknown, label: string): Record<string, unknown> {
+  try {
+    if (typeof value !== "object" || value === null || Array.isArray(value)) {
+      throw createSafeValidationError(label + " geçerli bir nesne olmalıdır.");
+    }
+    const prototype = Object.getPrototypeOf(value);
+    if (prototype !== Object.prototype && prototype !== null) {
+      throw createSafeValidationError(label + " geçerli bir nesne olmalıdır.");
+    }
+    const copy = Object.create(null) as Record<string, unknown>;
+    for (const key of Reflect.ownKeys(value)) {
+      if (typeof key !== "string") {
+        throw createSafeValidationError(label + " güvenli biçimde incelenemedi.");
+      }
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (
+        !descriptor ||
+        !descriptor.enumerable ||
+        !Object.prototype.hasOwnProperty.call(descriptor, "value")
+      ) {
+        throw createSafeValidationError(label + " boş veya erişimci içeren alan taşıyamaz.");
+      }
+      Object.defineProperty(copy, key, {
+        value: descriptor.value,
+        enumerable: true,
+        configurable: true,
+        writable: true
+      });
+    }
+    return copy;
+  } catch (error) {
+    const message = safeThrownMessage(error, "");
+    if (message !== "") throw createSafeValidationError(message);
+    throw createSafeValidationError(label + " güvenli biçimde incelenemedi.");
+  }
 }
 
 function rejectUnknownKeys(
@@ -121,7 +184,7 @@ function roundTo(value: number, decimalPlaces: number, label: string): number {
 }
 
 function validateEdgeBanding(value: unknown, label: string): PanelCutoutEdgeBanding {
-  const source = requireRecord(value, label);
+  const source = copyOwnDataRecord(value, label);
   rejectUnknownKeys(source, EDGE_KEYS, label);
 
   const result = {} as PanelCutoutEdgeBanding;
@@ -311,7 +374,17 @@ function validateCutoutSeparation(cutouts: readonly PanelCutoutGeometryOpening[]
  * instruction. All dimensions are millimetres and are normalized to 0.1 mm.
  */
 export function calculatePanelCutoutGeometry(value: unknown): PanelCutoutGeometryResult {
-  const request = requireRecord(value, "Panel kesit geometrisi");
+  try {
+    return calculatePanelCutoutGeometryInternal(value);
+  } catch (error) {
+    const message = safeThrownMessage(error, "");
+    if (message !== "") throw createSafeValidationError(message);
+    throw createSafeValidationError("Panel kesit geometrisi güvenli biçimde incelenemedi.");
+  }
+}
+
+function calculatePanelCutoutGeometryInternal(value: unknown): PanelCutoutGeometryResult {
+  const request = copyOwnDataRecord(value, "Panel kesit geometrisi");
   rejectUnknownKeys(
     request,
     ["schemaVersion", "widthMm", "lengthMm", "thicknessMm", "outerEdgeBanding", "cutouts"],
@@ -331,7 +404,7 @@ export function calculatePanelCutoutGeometry(value: unknown): PanelCutoutGeometr
 
   const seenIds = new Set<string>();
   const cutouts: PanelCutoutGeometryOpening[] = rawCutouts.map((raw, index) => {
-    const opening = requireRecord(raw, "Panel açıklığının " + (index + 1) + ". kaydı");
+    const opening = copyOwnDataRecord(raw, "Panel açıklığının " + (index + 1) + ". kaydı");
     rejectUnknownKeys(
       opening,
       ["id", "xMm", "yMm", "widthMm", "lengthMm", "edgeBanding"],

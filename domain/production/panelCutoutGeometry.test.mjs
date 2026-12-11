@@ -289,3 +289,137 @@ test("DOM-347 sparse ve accessor açıklık listelerini getter çalıştırmadan
   assert.equal(result.cutoutAreaMm2, 120000);
   assert.equal(result.netFaceAreaMm2, 480000);
 });
+
+test("DOM-401 panel kesit geometrisi opak Proxy hatalarını kayıtlı tanılara çevirir ve getter çalıştırmaz", () => {
+  const secret = "DOM401SECRET";
+  const assertNoLeak = (message) => {
+    assert.equal(message.includes(secret), false);
+    assert.equal(message.includes("IsArray"), false);
+    assert.equal(message.includes("revoked"), false);
+  };
+  const capture = (fn, pattern) => {
+    let message = "";
+    assert.throws(fn, (error) => {
+      message = error.message;
+      assert.match(message, pattern);
+      return true;
+    });
+    assertNoLeak(message);
+    return message;
+  };
+  const revoked = () => {
+    const { proxy, revoke } = Proxy.revocable({}, {});
+    revoke();
+    return proxy;
+  };
+  let getterRuns = 0;
+  const accessorObj = (obj, key) => {
+    const copy = { ...obj };
+    Object.defineProperty(copy, key, {
+      enumerable: true,
+      configurable: true,
+      get() {
+        getterRuns += 1;
+        return obj[key];
+      }
+    });
+    return copy;
+  };
+
+  capture(
+    () => calculatePanelCutoutGeometry(revoked()),
+    /Panel kesit geometrisi güvenli biçimde incelenemedi/
+  );
+  capture(
+    () => calculatePanelCutoutGeometry(new Proxy({}, {
+      ownKeys() { throw new Error(secret); },
+      getOwnPropertyDescriptor() { return undefined; }
+    })),
+    /Panel kesit geometrisi güvenli biçimde incelenemedi/
+  );
+  capture(
+    () => calculatePanelCutoutGeometry(new Proxy({}, {
+      getPrototypeOf() { throw new Error(secret); }
+    })),
+    /Panel kesit geometrisi güvenli biçimde incelenemedi/
+  );
+
+  getterRuns = 0;
+  capture(
+    () => calculatePanelCutoutGeometry(accessorObj(createRequest(), "widthMm")),
+    /Panel kesit geometrisi boş veya erişimci içeren alan taşıyamaz/
+  );
+  assert.equal(getterRuns, 0);
+
+  getterRuns = 0;
+  capture(
+    () => calculatePanelCutoutGeometry(accessorObj(createRequest(), "cutouts")),
+    /Panel kesit geometrisi boş veya erişimci içeren alan taşıyamaz/
+  );
+  assert.equal(getterRuns, 0);
+
+  getterRuns = 0;
+  capture(
+    () => calculatePanelCutoutGeometry(createRequest({
+      cutouts: [accessorObj(createCutout(), "xMm")]
+    })),
+    /Panel açıklığının 1\. kaydı boş veya erişimci içeren alan taşıyamaz/
+  );
+  assert.equal(getterRuns, 0);
+
+  getterRuns = 0;
+  const accessorOuterBandingRequest = createRequest();
+  accessorOuterBandingRequest.outerEdgeBanding = accessorObj(accessorOuterBandingRequest.outerEdgeBanding, "top");
+  capture(
+    () => calculatePanelCutoutGeometry(accessorOuterBandingRequest),
+    /Panel dış kenar bantlama boş veya erişimci içeren alan taşıyamaz/
+  );
+  assert.equal(getterRuns, 0);
+
+  getterRuns = 0;
+  const accessorInnerBandingRequest = createRequest();
+  accessorInnerBandingRequest.cutouts = [createCutout()];
+  accessorInnerBandingRequest.cutouts[0].edgeBanding = accessorObj(
+    accessorInnerBandingRequest.cutouts[0].edgeBanding,
+    "left"
+  );
+  capture(
+    () => calculatePanelCutoutGeometry(accessorInnerBandingRequest),
+    /iç kenar bantlama boş veya erişimci içeren alan taşıyamaz/
+  );
+  assert.equal(getterRuns, 0);
+
+  capture(
+    () => calculatePanelCutoutGeometry(createRequest({ cutouts: revoked() })),
+    /Panel açıklıkları güvenli biçimde incelenemedi/
+  );
+  capture(
+    () => calculatePanelCutoutGeometry(createRequest({ cutouts: [revoked()] })),
+    /Panel açıklığının 1\. kaydı güvenli biçimde incelenemedi/
+  );
+
+  class PanelRequest {
+    constructor() {
+      Object.assign(this, createRequest());
+    }
+  }
+  capture(
+    () => calculatePanelCutoutGeometry(new PanelRequest()),
+    /Panel kesit geometrisi geçerli bir nesne olmalıdır/
+  );
+
+  const extended = [createCutout()];
+  extended.extra = 1;
+  capture(
+    () => calculatePanelCutoutGeometry(createRequest({ cutouts: extended })),
+    /Panel açıklıkları boş veya erişimci içeren öğe taşıyamaz/
+  );
+
+  const dense = createRequest({ cutouts: [createCutout()] });
+  const denseSnapshot = structuredClone(dense);
+  const result = calculatePanelCutoutGeometry(dense);
+  assert.equal(result.cutoutAreaMm2, 120000);
+  assert.equal(result.netFaceAreaMm2, 480000);
+  assert.equal(result.netVolumeMm3, 8640000);
+  assert.deepEqual(dense, denseSnapshot);
+});
