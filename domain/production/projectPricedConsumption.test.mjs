@@ -674,3 +674,90 @@ test("DOM-376: üretim raporu zarfı, sonuç kaydı ve fiyatlama seçeneklerinde
     calculateProjectPricedConsumptionSummary(report, prices).costSummary.grandTotalMinor
   );
 });
+
+test("DOM-427 priced-consumption record/list classifications never leak opaque reflection failures", () => {
+  const secret = "dom427-opaque-secret";
+  const revoked = (target = {}) => {
+    const revocable = Proxy.revocable(target, {});
+    revocable.revoke();
+    return revocable.proxy;
+  };
+  const throwing = (target = {}) => new Proxy(target, {
+    getPrototypeOf() { throw new Error(secret); },
+    ownKeys() { throw new Error(secret); },
+    getOwnPropertyDescriptor() { throw new Error(secret); }
+  });
+  const assertBlocked = (summary, diagnostics) => {
+    assert.equal(summary.status, "blocked");
+    assert.equal(summary.costSummary, null);
+    assert.deepEqual(summary.diagnostics, diagnostics);
+    const serialized = JSON.stringify(summary.diagnostics);
+    assert.equal(serialized.includes(secret), false);
+    assert.equal(serialized.includes("IsArray"), false);
+    assert.equal(serialized.includes("revoked"), false);
+  };
+
+  const report = createReport();
+  assert.equal(report.status, "ready");
+  const prices = [price("material", "mdf-18", "m2", 1250)];
+
+  // Revoked/throwing production report envelope: label diagnostic, not the
+  // whole-summary generic.
+  assert.doesNotThrow(() => {
+    assertBlocked(calculateProjectPricedConsumptionSummary(revoked(), prices),
+      ["Proje üretim raporu güvenli biçimde incelenemedi."]);
+  });
+  assertBlocked(calculateProjectPricedConsumptionSummary(throwing(), prices),
+    ["Proje üretim raporu güvenli biçimde incelenemedi."]);
+  assertBlocked(calculateProjectPricedConsumptionSummary(null, prices),
+    ["Proje üretim raporu geçerli bir nesne olmalıdır."]);
+
+  // Revoked price table.
+  assert.doesNotThrow(() => {
+    assertBlocked(calculateProjectPricedConsumptionSummary(report, revoked([])),
+      ["Proje fiyat tablosu güvenli biçimde incelenemedi."]);
+  });
+  assertBlocked(calculateProjectPricedConsumptionSummary(report, "x"),
+    ["Proje fiyat tablosu bir liste olmalıdır."]);
+
+  // Revoked options envelope.
+  assert.doesNotThrow(() => {
+    assertBlocked(calculateProjectPricedConsumptionSummary(report, prices, revoked()),
+      ["Fiyatlı tüketim seçenekleri güvenli biçimde incelenemedi."]);
+  });
+  assertBlocked(calculateProjectPricedConsumptionSummary(report, prices, "x"),
+    ["Fiyatlı tüketim seçenekleri geçerli bir nesne olmalıdır."]);
+
+  // Revoked result record and revoked furniture/parts lists: previously the
+  // list classification escaped with a raw IsArray TypeError.
+  assertBlocked(
+    calculateProjectPricedConsumptionSummary({ ...report, result: revoked() }, prices),
+    ["Proje üretim sonucu güvenli biçimde incelenemedi."]);
+  assert.doesNotThrow(() => {
+    assertBlocked(
+      calculateProjectPricedConsumptionSummary(
+        { ...report, result: { ...report.result, parts: revoked([]) } }, prices),
+      ["Proje üretim sonucu güvenli biçimde incelenemedi."]);
+  });
+  assertBlocked(
+    calculateProjectPricedConsumptionSummary(
+      { ...report, result: { ...report.result, furniture: revoked([]) } }, prices),
+    ["Proje üretim sonucu güvenli biçimde incelenemedi."]);
+  assertBlocked(
+    calculateProjectPricedConsumptionSummary(
+      { ...report, result: { ...report.result, parts: throwing([]) } }, prices),
+    ["Proje üretim parçaları güvenli biçimde incelenemedi."]);
+  assertBlocked(
+    calculateProjectPricedConsumptionSummary(
+      { ...report, result: { ...report.result, parts: "x" } }, prices),
+    ["Proje üretim raporu doğrulanmış bir v1 üretim sonucu içermelidir."]);
+
+  // Dense valid input stays ready and the source report is not mutated.
+  const before = JSON.stringify(report);
+  const valid = calculateProjectPricedConsumptionSummary(report, prices);
+  assert.equal(valid.status, "ready");
+  assert.equal(valid.currencyCode, "TRY");
+  assert.equal(valid.pricedLineCount, valid.requiredLineCount);
+  assert.equal(valid.requiredLineCount > 0, true);
+  assert.equal(JSON.stringify(report), before);
+});

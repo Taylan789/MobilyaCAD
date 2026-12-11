@@ -111,17 +111,18 @@ function copyPlainRecordFields(
   fields: readonly string[],
   label: string
 ): Record<string, unknown> {
-  if (!isRecord(value)) {
+  if (!inspectPricedInput(() => isRecord(value), label)) {
     throw createSafeValidationError(label + " geçerli bir nesne olmalıdır.");
   }
-  const prototype = inspectPricedInput(() => Object.getPrototypeOf(value), label);
+  const record = value as Record<string, unknown>;
+  const prototype = inspectPricedInput(() => Object.getPrototypeOf(record), label);
   if (prototype !== Object.prototype && prototype !== null) {
     throw createSafeValidationError(label + " yalnızca düz nesne olmalıdır.");
   }
   const copy = Object.create(null) as Record<string, unknown>;
   for (const key of fields) {
     const descriptor = inspectPricedInput(
-      () => Object.getOwnPropertyDescriptor(value, key),
+      () => Object.getOwnPropertyDescriptor(record, key),
       label + "." + key
     );
     if (!descriptor) continue;
@@ -171,7 +172,7 @@ function priceKey(
 }
 
 function validatePriceTable(value: unknown): Map<string, ProjectConsumptionPriceInput> {
-  if (!Array.isArray(value)) {
+  if (!inspectPricedInput(() => Array.isArray(value), "Proje fiyat tablosu")) {
     throw createSafeValidationError("Proje fiyat tablosu bir liste olmalıdır.");
   }
 
@@ -395,19 +396,20 @@ interface ResolvedPricedConsumptionOptions {
 
 function resolvePricingOptions(value: unknown): ResolvedPricedConsumptionOptions {
   const label = "Fiyatlı tüketim seçenekleri";
-  if (!isRecord(value)) throw createSafeValidationError(label + " geçerli bir nesne olmalıdır.");
-  const prototype = inspectPricedInput(() => Object.getPrototypeOf(value), label);
+  if (!inspectPricedInput(() => isRecord(value), label)) throw createSafeValidationError(label + " geçerli bir nesne olmalıdır.");
+  const optionsRecord = value as Record<string, unknown>;
+  const prototype = inspectPricedInput(() => Object.getPrototypeOf(optionsRecord), label);
   if (prototype !== Object.prototype && prototype !== null) {
     throw createSafeValidationError(label + " yalnızca düz nesne olmalıdır.");
   }
   const allowedOptionKeys = new Set(["edgeBandingPricingMode", "panelMaterialPricingMode", "materialYieldInputs"]);
   const copy = Object.create(null) as Record<string, unknown>;
-  for (const key of inspectPricedInput(() => Reflect.ownKeys(value), label)) {
+  for (const key of inspectPricedInput(() => Reflect.ownKeys(optionsRecord), label)) {
     if (typeof key !== "string") throw createSafeValidationError(label + " sembol anahtarı içeremez.");
     if (!allowedOptionKeys.has(key)) {
       throw createSafeValidationError(label + " desteklenmeyen alan içeriyor: " + key + ".");
     }
-    const descriptor = inspectPricedInput(() => Object.getOwnPropertyDescriptor(value, key), label);
+    const descriptor = inspectPricedInput(() => Object.getOwnPropertyDescriptor(optionsRecord, key), label);
     if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
       throw createSafeValidationError(
         key === "materialYieldInputs"
@@ -479,11 +481,18 @@ export function calculateProjectPricedConsumptionSummary(
   } catch (error) {
     return blockedSummary([diagnosticMessage(error)]);
   }
-  if (
-    rawResult.schemaVersion !== 1 ||
-    !Array.isArray(rawResult.furniture) ||
-    !Array.isArray(rawResult.parts)
-  ) {
+  if (rawResult.schemaVersion !== 1) {
+    return blockedSummary(["Proje üretim raporu doğrulanmış bir v1 üretim sonucu içermelidir."]);
+  }
+  let furnitureIsList: boolean;
+  let partsIsList: boolean;
+  try {
+    furnitureIsList = inspectPricedInput(() => Array.isArray(rawResult.furniture), "Proje üretim sonucu");
+    partsIsList = inspectPricedInput(() => Array.isArray(rawResult.parts), "Proje üretim sonucu");
+  } catch (error) {
+    return blockedSummary([diagnosticMessage(error)]);
+  }
+  if (!furnitureIsList || !partsIsList) {
     return blockedSummary(["Proje üretim raporu doğrulanmış bir v1 üretim sonucu içermelidir."]);
   }
 
