@@ -91,6 +91,73 @@ function requireRecord(value: unknown, invalidMessage: string, label: string): R
   }
 }
 
+/**
+ * Copies a plain record through own enumerable data descriptors only, before
+ * any field is read (DOM-441). Accessors, class instances, symbol keys and
+ * opaque Proxy reflection failures are rejected with registered safe
+ * messages; getters never execute.
+ */
+function copyDataRecord(value: unknown, invalidMessage: string, label: string): Record<string, unknown> {
+  try {
+    const record = requireRecord(value, invalidMessage, label);
+    const prototype = Object.getPrototypeOf(record);
+    if (prototype !== Object.prototype && prototype !== null) {
+      throw createSafeValidationError(label + " düz JSON nesnesi olmalıdır.");
+    }
+    const copy = Object.create(null) as Record<string, unknown>;
+    for (const key of Reflect.ownKeys(record)) {
+      if (typeof key !== "string") {
+        throw createSafeValidationError(label + " satırları sembol anahtarı içeremez.");
+      }
+      const descriptor = Object.getOwnPropertyDescriptor(record, key);
+      if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
+        throw createSafeValidationError(label + " satırları own enumerable data property içermelidir.");
+      }
+      Object.defineProperty(copy, key, {
+        value: descriptor.value,
+        enumerable: true,
+        configurable: true,
+        writable: true
+      });
+    }
+    return copy;
+  } catch (error) {
+    const message = safeThrownMessage(error, "");
+    if (message !== "") throw createSafeValidationError(message);
+    throw createSafeValidationError(label + " güvenli biçimde incelenemedi.");
+  }
+}
+
+/** Copies blocked/incomplete diagnostics through element descriptors without executing getters (DOM-441). */
+function copyBlockedDiagnostics(value: unknown): unknown[] {
+  try {
+    if (!Array.isArray(value)) throw createSafeValidationError("Rulo maliyet tanıları liste olmalıdır.");
+    const lengthDescriptor = Object.getOwnPropertyDescriptor(value, "length");
+    if (
+      !lengthDescriptor ||
+      !("value" in lengthDescriptor) ||
+      typeof lengthDescriptor.value !== "number" ||
+      !Number.isSafeInteger(lengthDescriptor.value) ||
+      lengthDescriptor.value < 0
+    ) {
+      throw createSafeValidationError("Rulo maliyet tanıları geçerli bir own data length alanı taşımalıdır.");
+    }
+    const items: unknown[] = [];
+    for (let index = 0; index < lengthDescriptor.value; index += 1) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+      if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
+        throw createSafeValidationError("Rulo maliyet tanıları boş veya erişimci içeren öğe taşıyamaz.");
+      }
+      items.push(descriptor.value);
+    }
+    return items;
+  } catch (error) {
+    const message = safeThrownMessage(error, "");
+    if (message !== "") throw createSafeValidationError(message);
+    throw createSafeValidationError("Rulo maliyet tanıları güvenli biçimde incelenemedi.");
+  }
+}
+
 function denseDataArray(value: unknown, label: string, maximum: number): unknown[] {
   try {
     if (!Array.isArray(value)) throw createSafeValidationError(label + " liste olmalıdır.");
@@ -227,8 +294,7 @@ function requireEmptyArray(value: unknown, label: string): void {
 
 function validateLineSource(value: unknown, index: number): NormalizedLineSource {
   const label = "Rulo maliyetinin " + (index + 1) + ". kaynak satırı";
-  requireRecord(value, label + " geçerli bir nesne olmalıdır.", label);
-  const record = value as Record<string, unknown>;
+  const record = copyDataRecord(value, label + " geçerli bir nesne olmalıdır.", label);
   requireExactKeys(record, lineSourceKeys, label);
   const edgeBandingId = requireIdentifier(record.edgeBandingId, label + " katalog kimliği");
   const rollCount = requireSafeInteger(record.rollCount, label + " rulo adedi", 1);
@@ -259,8 +325,8 @@ function validateLineSource(value: unknown, index: number): NormalizedLineSource
   };
 }
 
-function validateReadySummary(value: ProjectEdgeBandingRollCostSummary): NormalizedReadySummary {
-  requireExactKeys(value as unknown as Record<string, unknown>, summaryKeys, "Rulo maliyet özeti");
+function validateReadySummary(value: Record<string, unknown>): NormalizedReadySummary {
+  requireExactKeys(value, summaryKeys, "Rulo maliyet özeti");
   requireEmptyArray(value.missingRollSpecs, "Eksik rulo tanımları");
   requireEmptyArray(value.missingPrices, "Eksik rulo fiyatları");
   requireEmptyArray(value.diagnostics, "Rulo maliyet tanıları");
@@ -292,8 +358,7 @@ function validateReadySummary(value: ProjectEdgeBandingRollCostSummary): Normali
       throw createSafeValidationError("Rulo maliyet kaynakları katalog kimliğine göre sıralı ve benzersiz olmalıdır.");
     }
   }
-  requireRecord(value.costSummary, "Hazır rulo maliyet özeti maliyet satırları içermelidir.", "Rulo maliyet özeti maliyet satırları");
-  const rawCost = value.costSummary as unknown as Record<string, unknown>;
+  const rawCost = copyDataRecord(value.costSummary, "Hazır rulo maliyet özeti maliyet satırları içermelidir.", "Rulo maliyet özeti maliyet satırları");
   requireExactKeys(rawCost, costSummaryKeys, "Rulo maliyet özeti");
   let costLinesIsList = false;
   let costLinesLength: unknown;
@@ -310,7 +375,7 @@ function validateReadySummary(value: ProjectEdgeBandingRollCostSummary): Normali
     throw createSafeValidationError("Rulo maliyet satırları, adet veya para birimiyle uyuşmuyor.");
   }
   const denseCostLines = denseDataArray(rawCost.lines, "Rulo maliyet satırları", maxRows);
-  const categoryTotals = requireRecord(rawCost.categoryTotalsMinor, "Rulo maliyet kategori toplamları geçerli olmalıdır.", "Rulo maliyet kategori toplamları");
+  const categoryTotals = copyDataRecord(rawCost.categoryTotalsMinor, "Rulo maliyet kategori toplamları geçerli olmalıdır.", "Rulo maliyet kategori toplamları");
   requireExactKeys(categoryTotals, new Set<string>(PROJECT_COST_CATEGORIES), "Rulo maliyet kategori toplamları");
   const declaredTotals: Record<string, number> = {};
   for (const category of PROJECT_COST_CATEGORIES) {
@@ -323,7 +388,7 @@ function validateReadySummary(value: ProjectEdgeBandingRollCostSummary): Normali
     const lineSource = lineSources[index];
     const rawLine = denseCostLines[index];
     const label = "Rulo maliyetinin " + (index + 1) + ". satırı";
-    const rawLineRecord = requireRecord(rawLine, label + " geçerli bir nesne olmalıdır.", label);
+    const rawLineRecord = copyDataRecord(rawLine, label + " geçerli bir nesne olmalıdır.", label);
     requireExactKeys(rawLineRecord, costLineKeys, label);
     const id = requireIdentifier(rawLineRecord.id, label + " kimliği");
     const description = requireText(rawLineRecord.description, label + " açıklaması", 240);
@@ -373,8 +438,8 @@ function validateReadySummary(value: ProjectEdgeBandingRollCostSummary): Normali
   return { currencyCode, lines: inputs, lineSources, costSummary: calculated };
 }
 
-function validateEmptySummary(value: ProjectEdgeBandingRollCostSummary): void {
-  requireExactKeys(value as unknown as Record<string, unknown>, summaryKeys, "Boş rulo maliyet özeti");
+function validateEmptySummary(value: Record<string, unknown>): void {
+  requireExactKeys(value, summaryKeys, "Boş rulo maliyet özeti");
   requireEmptyArray(value.missingRollSpecs, "Eksik rulo tanımları");
   requireEmptyArray(value.missingPrices, "Eksik rulo fiyatları");
   requireEmptyArray(value.diagnostics, "Rulo maliyet tanıları");
@@ -382,8 +447,8 @@ function validateEmptySummary(value: ProjectEdgeBandingRollCostSummary): void {
   if (
     value.status !== "empty" || value.currencyCode !== null ||
     value.requiredLineCount !== 0 || value.pricedLineCount !== 0 ||
-    value.missingRollSpecs.length !== 0 || value.missingPrices.length !== 0 ||
-    value.diagnostics.length !== 0 || value.lineSources.length !== 0 || value.costSummary !== null
+    (value.missingRollSpecs as unknown[]).length !== 0 || (value.missingPrices as unknown[]).length !== 0 ||
+    (value.diagnostics as unknown[]).length !== 0 || (value.lineSources as unknown[]).length !== 0 || value.costSummary !== null
   ) {
     throw createSafeValidationError("Boş rulo maliyet özeti fiyat, kaynak, tanı veya satır içermemelidir.");
   }
@@ -433,17 +498,12 @@ export function serializeProjectEdgeBandingRollCostCsv(
   summaryInput: unknown
 ): ProjectEdgeBandingRollCostCsvSerializationResult {
   try {
-    requireRecord(summaryInput, "Rulo maliyet özeti geçerli bir nesne olmalıdır.", "Rulo maliyet özeti");
-    const summary = summaryInput as unknown as ProjectEdgeBandingRollCostSummary;
+    const summary = copyDataRecord(summaryInput, "Rulo maliyet özeti geçerli bir nesne olmalıdır.", "Rulo maliyet özeti");
     if (summary.status === "blocked" || summary.status === "incomplete") {
-      let blockedDiagnostics: readonly string[];
-      try {
-        blockedDiagnostics = summary.diagnostics.length ? summary.diagnostics : ["Eksik veya engellenmiş rulo maliyeti CSV olarak dışa aktarılamaz."];
-      } catch (error) {
-        const message = safeThrownMessage(error, "");
-        if (message !== "") throw createSafeValidationError(message);
-        throw createSafeValidationError("Rulo maliyet tanıları güvenli biçimde incelenemedi.");
-      }
+      const copiedDiagnostics = copyBlockedDiagnostics(summary.diagnostics);
+      const blockedDiagnostics = (copiedDiagnostics.length
+        ? copiedDiagnostics
+        : ["Eksik veya engellenmiş rulo maliyeti CSV olarak dışa aktarılamaz."]) as readonly string[];
       return blockedSerialization(blockedDiagnostics);
     }
     if (summary.status === "empty") {

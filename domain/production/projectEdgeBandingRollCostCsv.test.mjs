@@ -360,7 +360,6 @@ testFn("DOM-359 roll-cost CSV rejects sparse/accessor line-source, cost-line and
 
 testFn("DOM-390 opaque Proxy reflection failures never leak trap messages in roll-cost CSV serialize, dense mm totals stay ready", () => {
   const secret = "secret-proxy-token-dom390";
-  const serializeDiagnostic = ["Kenar bandı rulo maliyet özeti CSV olarak güvenli biçimde dışa aktarılamadı."];
 
   const statusTrap = new Proxy(readySummary(), {
     get(target, key) {
@@ -369,9 +368,11 @@ testFn("DOM-390 opaque Proxy reflection failures never leak trap messages in rol
     }
   });
   const statusResult = serialize(statusTrap);
-  assert.equal(statusResult.status, "blocked");
-  assert.equal(statusResult.csv, null);
-  assert.deepEqual(statusResult.diagnostics, serializeDiagnostic);
+  // DOM-441: the descriptor copy never executes the get trap, so a get-only
+  // trap on a data property no longer blocks serialization (DOM-426 precedent).
+  assert.equal(statusResult.status, "ready");
+  assert.deepEqual(statusResult.diagnostics, []);
+  assert.deepEqual(parse(statusResult.csv).summary, readySummary());
   assert.equal(JSON.stringify(statusResult).includes(secret), false);
 
   const ownKeysTrap = new Proxy(readySummary(), {
@@ -393,9 +394,9 @@ testFn("DOM-390 opaque Proxy reflection failures never leak trap messages in rol
     }
   }), nestedSource.lineSources[1]];
   const nestedResult = serialize(nestedSource);
-  assert.equal(nestedResult.status, "blocked");
-  assert.equal(nestedResult.csv, null);
-  assert.deepEqual(nestedResult.diagnostics, serializeDiagnostic);
+  // DOM-441: descriptor copy bypasses the line-source get trap entirely.
+  assert.equal(nestedResult.status, "ready");
+  assert.deepEqual(nestedResult.diagnostics, []);
   assert.equal(JSON.stringify(nestedResult).includes(secret), false);
 
   const nestedCost = readySummary();
@@ -406,9 +407,9 @@ testFn("DOM-390 opaque Proxy reflection failures never leak trap messages in rol
     }
   });
   const nestedCostResult = serialize(nestedCost);
-  assert.equal(nestedCostResult.status, "blocked");
-  assert.equal(nestedCostResult.csv, null);
-  assert.deepEqual(nestedCostResult.diagnostics, serializeDiagnostic);
+  // DOM-441: descriptor copy bypasses the cost-summary get trap entirely.
+  assert.equal(nestedCostResult.status, "ready");
+  assert.deepEqual(nestedCostResult.diagnostics, []);
   assert.equal(JSON.stringify(nestedCostResult).includes(secret), false);
 
   const source = readySummary();
@@ -533,6 +534,126 @@ testFn("DOM-440 roll-cost CSV record/list classifications never collapse revoked
   extendedLines.extra = 1;
   extendedCostLines.costSummary = { ...extendedCostLines.costSummary, lines: extendedLines };
   assertBlocked(serialize(extendedCostLines), ["Rulo maliyet satırları yoğun ve ek özelliksiz olmalıdır."]);
+
+  // Dense valid input stays ready and the source is not mutated.
+  const dense = readySummary();
+  const exported = serialize(dense);
+  assert.equal(exported.status, "ready");
+  assert.deepEqual(parse(exported.csv).summary, dense);
+  assert.equal(parse(exported.csv).summary.costSummary.grandTotalMinor, 62000);
+  assert.deepEqual(dense, readySummary());
+});
+
+testFn("DOM-441 roll-cost CSV record fields never execute getters and reject class instances, symbols and hidden fields", () => {
+  const secret = "dom441-opaque-secret";
+  const assertBlocked = (result, diagnostics) => {
+    assert.equal(result.status, "blocked");
+    assert.equal(result.csv, null);
+    assert.deepEqual(result.diagnostics, diagnostics);
+    const serialized = JSON.stringify(result.diagnostics);
+    assert.equal(serialized.includes(secret), false);
+    assert.equal(serialized.includes("IsArray"), false);
+    assert.equal(serialized.includes("revoked"), false);
+  };
+  class SummaryBox { constructor(value) { Object.assign(this, value); } }
+
+  // Accessor root fields block with zero getter executions.
+  let runs = 0;
+  const accessorRoot = readySummary();
+  Object.defineProperty(accessorRoot, "currencyCode", {
+    enumerable: true,
+    get() { runs += 1; return "TRY"; }
+  });
+  assertBlocked(serialize(accessorRoot), ["Rulo maliyet özeti satırları own enumerable data property içermelidir."]);
+  assert.equal(runs, 0);
+
+  let statusRuns = 0;
+  const accessorStatus = readySummary();
+  Object.defineProperty(accessorStatus, "status", {
+    enumerable: true,
+    get() { statusRuns += 1; return "ready"; }
+  });
+  assertBlocked(serialize(accessorStatus), ["Rulo maliyet özeti satırları own enumerable data property içermelidir."]);
+  assert.equal(statusRuns, 0);
+
+  // Class-instance root, symbol keys and hidden fields block before any field read.
+  assertBlocked(serialize(new SummaryBox(readySummary())), ["Rulo maliyet özeti düz JSON nesnesi olmalıdır."]);
+
+  const symbolRoot = readySummary();
+  symbolRoot[Symbol("dom441")] = 1;
+  assertBlocked(serialize(symbolRoot), ["Rulo maliyet özeti satırları sembol anahtarı içeremez."]);
+
+  const hiddenRoot = readySummary();
+  Object.defineProperty(hiddenRoot, "extra", { enumerable: false, value: 1 });
+  assertBlocked(serialize(hiddenRoot), ["Rulo maliyet özeti satırları own enumerable data property içermelidir."]);
+
+  // Accessor/class-instance line-source records block with their label diagnostics.
+  let lineRuns = 0;
+  const accessorLine = readySummary();
+  Object.defineProperty(accessorLine.lineSources[0], "edgeBandingId", {
+    enumerable: true,
+    get() { lineRuns += 1; return "pvc-a"; }
+  });
+  assertBlocked(serialize(accessorLine), ["Rulo maliyetinin 1. kaynak satırı satırları own enumerable data property içermelidir."]);
+  assert.equal(lineRuns, 0);
+
+  const classLine = readySummary();
+  classLine.lineSources[0] = new SummaryBox(classLine.lineSources[0]);
+  assertBlocked(serialize(classLine), ["Rulo maliyetinin 1. kaynak satırı düz JSON nesnesi olmalıdır."]);
+
+  // Accessor/class-instance cost-summary, category-total and cost-line records block likewise.
+  const classCost = readySummary();
+  classCost.costSummary = new SummaryBox(classCost.costSummary);
+  assertBlocked(serialize(classCost), ["Rulo maliyet özeti maliyet satırları düz JSON nesnesi olmalıdır."]);
+
+  const classTotals = readySummary();
+  classTotals.costSummary = {
+    ...classTotals.costSummary,
+    categoryTotalsMinor: new SummaryBox(classTotals.costSummary.categoryTotalsMinor)
+  };
+  assertBlocked(serialize(classTotals), ["Rulo maliyet kategori toplamları düz JSON nesnesi olmalıdır."]);
+
+  let costRuns = 0;
+  const accessorCostLine = readySummary();
+  Object.defineProperty(accessorCostLine.costSummary.lines[0], "unitPriceMinor", {
+    enumerable: true,
+    get() { costRuns += 1; return 25000; }
+  });
+  assertBlocked(serialize(accessorCostLine), ["Rulo maliyetinin 1. satırı satırları own enumerable data property içermelidir."]);
+  assert.equal(costRuns, 0);
+
+  const classCostLine = readySummary();
+  classCostLine.costSummary = {
+    ...classCostLine.costSummary,
+    lines: [new SummaryBox(classCostLine.costSummary.lines[0]), classCostLine.costSummary.lines[1]]
+  };
+  assertBlocked(serialize(classCostLine), ["Rulo maliyetinin 1. satırı düz JSON nesnesi olmalıdır."]);
+
+  // Accessor diagnostics elements in blocked summaries never execute getters.
+  let diagRuns = 0;
+  const accessorDiagnostics = readySummary({ status: "blocked" });
+  const diagnostics = ["Eksik fiyat"];
+  Object.defineProperty(diagnostics, "0", {
+    enumerable: true,
+    get() { diagRuns += 1; return "Eksik fiyat"; }
+  });
+  accessorDiagnostics.diagnostics = diagnostics;
+  assertBlocked(serialize(accessorDiagnostics), ["Rulo maliyet tanıları boş veya erişimci içeren öğe taşıyamaz."]);
+  assert.equal(diagRuns, 0);
+
+  // Null-prototype plain records remain accepted at every level.
+  const nullProto = (value) => Object.assign(Object.create(null), value);
+  const plainNullProto = readySummary();
+  plainNullProto.lineSources[0] = nullProto(plainNullProto.lineSources[0]);
+  plainNullProto.costSummary = nullProto({
+    ...plainNullProto.costSummary,
+    lines: plainNullProto.costSummary.lines.map((line, index) => index === 0 ? nullProto(line) : line),
+    categoryTotalsMinor: nullProto(plainNullProto.costSummary.categoryTotalsMinor)
+  });
+  const nullProtoRoot = nullProto(plainNullProto);
+  const nullProtoExported = serialize(nullProtoRoot);
+  assert.equal(nullProtoExported.status, "ready", nullProtoExported.diagnostics.join("; "));
+  assert.equal(parse(nullProtoExported.csv).summary.costSummary.grandTotalMinor, 62000);
 
   // Dense valid input stays ready and the source is not mutated.
   const dense = readySummary();
