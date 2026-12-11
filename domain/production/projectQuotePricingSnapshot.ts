@@ -153,16 +153,27 @@ function copyOwnEnumerableDataRecord(
   allowedKeys: ReadonlySet<string>,
   invalidMessage = label + " geçerli bir nesne olmalıdır."
 ): Record<string, unknown> {
-  if (!isRecord(value)) throw createSafeValidationError(invalidMessage);
+  // DOM-448: classify under an explicit guard so opaque reflection failures
+  // (revoked Proxies, whose raw Array.isArray throws) surface the registered
+  // label diagnostic instead of the dense non-record diagnostic, while dense
+  // non-record inputs keep invalidMessage (DOM-442..447 pattern).
+  let valueIsRecord: boolean;
+  try {
+    valueIsRecord = typeof value === "object" && value !== null && !Array.isArray(value);
+  } catch {
+    throw createSafeValidationError(label + " güvenli biçimde incelenemedi.");
+  }
+  if (!valueIsRecord) throw createSafeValidationError(invalidMessage);
+  const record = value as Record<string, unknown>;
 
   try {
-    const prototype = Object.getPrototypeOf(value);
+    const prototype = Object.getPrototypeOf(record);
     if (prototype !== Object.prototype && prototype !== null) {
       throw createSafeValidationError(label + " düz JSON nesnesi olmalıdır.");
     }
 
     const copy = Object.create(null) as Record<string, unknown>;
-    for (const key of Reflect.ownKeys(value)) {
+    for (const key of Reflect.ownKeys(record)) {
       if (typeof key !== "string") {
         throw createSafeValidationError(label + " sembol anahtarı içeremez.");
       }
@@ -170,7 +181,7 @@ function copyOwnEnumerableDataRecord(
         throw createSafeValidationError(label + " desteklenmeyen alan içeriyor: " + key + ".");
       }
 
-      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      const descriptor = Object.getOwnPropertyDescriptor(record, key);
       if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
         throw createSafeValidationError(label + " own enumerable data property içermelidir.");
       }
@@ -380,7 +391,16 @@ function copyBoundedJsonValue(
     }
   }
 
-  return copy(value, 1);
+  // DOM-448: opaque reflection failures (revoked/throwing-trap Proxies at any
+  // depth) surface this field's registered label diagnostic instead of
+  // collapsing to the whole-entry generic; registered copy diagnostics
+  // (accessor/sparse/class/cyclic inputs) pass through unchanged.
+  try {
+    return copy(value, 1);
+  } catch (error) {
+    if (safeThrownMessage(error, "") !== "") throw error;
+    throw createSafeValidationError(label + " güvenli biçimde incelenemedi.");
+  }
 }
 
 function assertBoundedQuoteInputBytes(value: unknown, label: string): void {

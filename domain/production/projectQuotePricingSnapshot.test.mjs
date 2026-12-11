@@ -1436,7 +1436,9 @@ test("DOM-393: iptal edilmiş ve fırlatan Proxy snapshot girdileri ham mesaj s�
   revokedEnvelope.revoke();
   const revokedResult = createProjectQuotePricingSnapshot(revokedEnvelope.proxy);
   assertBlockedWithoutLeak(revokedResult);
-  assert.equal(revokedResult.diagnostics[0], "Teklif fiyat snapshot girdisi geçerli bir nesne olmalıdır.");
+  // DOM-448: opaque classification failures now surface the copy-boundary label
+  // diagnostic instead of the dense non-record diagnostic (DOM-442..447 precedent).
+  assert.equal(revokedResult.diagnostics[0], "Teklif fiyat snapshot girdisi güvenli biçimde incelenemedi.");
 
   const denseInput = createInput();
   const denseSnapshot = JSON.parse(JSON.stringify({
@@ -1465,4 +1467,179 @@ test("DOM-393: iptal edilmiş ve fırlatan Proxy snapshot girdileri ham mesaj s�
     consumptionPriceList: denseInput.consumptionPriceList,
     laborOperationTariffList: denseInput.laborOperationTariffList
   }, denseSnapshot);
+});
+
+test("DOM-448 opaque snapshot classification/copy failures surface per-label diagnostics without leaking or running traps", () => {
+  const secret = "DOM448-SECRET-TRAP-MESSAGE";
+  const revokedOf = (target) => {
+    const revoked = Proxy.revocable(target, {});
+    revoked.revoke();
+    return revoked.proxy;
+  };
+  const throwingProxy = (value) => new Proxy(value, {
+    getPrototypeOf() { throw new Error(secret); },
+    ownKeys() { throw new Error(secret); },
+    getOwnPropertyDescriptor() { throw new Error(secret); },
+    get() { throw new Error(secret); }
+  });
+  const assertBlockedWith = (result, diagnostic) => {
+    assert.equal(result.status, "blocked");
+    assert.equal(result.snapshot, null);
+    assert.equal(result.quoteSummary, null);
+    assert.deepEqual(result.diagnostics, [diagnostic]);
+    const joined = result.diagnostics.join("\n");
+    assert.equal(joined.includes(secret), false);
+    assert.equal(joined.includes("IsArray"), false);
+    assert.equal(joined.includes("revoked"), false);
+  };
+
+  // copyOwnEnumerableDataRecord classification (root, nested basis, catalog
+  // versions): revoked inputs previously collapsed to the dense non-record
+  // diagnostic because the local isRecord swallowed the Array.isArray throw
+  // (local repro on base 9a9ec7e).
+  const rootLabel = "Teklif fiyat snapshot girdisi güvenli biçimde incelenemedi.";
+  for (const target of [{}, []]) {
+    assertBlockedWith(createProjectQuotePricingSnapshot(revokedOf(target)), rootLabel);
+  }
+  assertBlockedWith(createProjectQuotePricingSnapshot(throwingProxy(createInput())), rootLabel);
+
+  const basisLabel = "Teklif malzeme maliyet temeli güvenli biçimde incelenemedi.";
+  for (const target of [{}, []]) {
+    assertBlockedWith(
+      createProjectQuotePricingSnapshot(createInput({ materialCostBasis: revokedOf(target) })),
+      basisLabel
+    );
+  }
+  assertBlockedWith(
+    createProjectQuotePricingSnapshot(createInput({
+      materialCostBasis: throwingProxy({ basis: "net-consumption" })
+    })),
+    basisLabel
+  );
+
+  // Bounded quote-source copies: revoked/throwing inputs previously collapsed
+  // to the whole-entry generic instead of their registered source label.
+  assertBlockedWith(
+    createProjectQuotePricingSnapshot(createInput({ productionReport: revokedOf({}) })),
+    "Teklif üretim raporu güvenli biçimde incelenemedi."
+  );
+  assertBlockedWith(
+    createProjectQuotePricingSnapshot(createInput({ consumptionPriceTable: revokedOf([]) })),
+    "Teklif tüketim fiyat tablosu güvenli biçimde incelenemedi."
+  );
+  assertBlockedWith(
+    createProjectQuotePricingSnapshot(createInput({ consumptionPriceTable: throwingProxy([]) })),
+    "Teklif tüketim fiyat tablosu güvenli biçimde incelenemedi."
+  );
+  assertBlockedWith(
+    createProjectQuotePricingSnapshot(createInput({ workItems: revokedOf([]) })),
+    "Teklif işçilik/operasyon satırları güvenli biçimde incelenemedi."
+  );
+  assertBlockedWith(
+    createProjectQuotePricingSnapshot(createInput({ tariffTable: revokedOf([]) })),
+    "Teklif tarife tablosu güvenli biçimde incelenemedi."
+  );
+  assertBlockedWith(
+    createProjectQuotePricingSnapshot(createInput({
+      materialCostBasis: { basis: "net-consumption", materialYieldInputs: revokedOf([]) }
+    })),
+    "Teklif malzeme verim girdileri güvenli biçimde incelenemedi."
+  );
+  assertBlockedWith(
+    createProjectQuotePricingSnapshot(createInput({
+      materialCostBasis: { basis: "stock-sheet-purchase", stockSheetPurchaseReport: revokedOf({}) }
+    })),
+    "Levha satın alma raporu güvenli biçimde incelenemedi."
+  );
+
+  // Catalog-version copies run at snapshot acceptance, after a ready quote.
+  for (const target of [{}, []]) {
+    assertBlockedWith(
+      createProjectQuotePricingSnapshot(createInput({ consumptionPriceList: revokedOf(target) })),
+      "Fiyat listesi güvenli biçimde incelenemedi."
+    );
+  }
+  assertBlockedWith(
+    createProjectQuotePricingSnapshot(createInput({ laborOperationTariffList: revokedOf({}) })),
+    "Tarife listesi güvenli biçimde incelenemedi."
+  );
+
+  // Dense malformed inputs keep their specific diagnostics.
+  for (const dense of ["x", [], null]) {
+    assertBlockedWith(
+      createProjectQuotePricingSnapshot(dense),
+      "Teklif fiyat snapshot girdisi geçerli bir nesne olmalıdır."
+    );
+  }
+  assertBlockedWith(
+    createProjectQuotePricingSnapshot(createInput({ materialCostBasis: [] })),
+    "Teklif malzeme maliyet temeli geçerli bir nesne olmalıdır."
+  );
+  assertBlockedWith(
+    createProjectQuotePricingSnapshot(createInput({ consumptionPriceList: [] })),
+    "Fiyat listesi katalog sürümü nesnesi olmalıdır."
+  );
+  assertBlockedWith(
+    createProjectQuotePricingSnapshot(createInput({ laborOperationTariffList: "x" })),
+    "Tarife listesi katalog sürümü nesnesi olmalıdır."
+  );
+  assertBlockedWith(
+    createProjectQuotePricingSnapshot(createInput({ consumptionPriceTable: new Array(1) })),
+    "Teklif tüketim fiyat tablosu dizileri yoğun ve ek özelliksiz olmalıdır."
+  );
+
+  let getterRuns = 0;
+  const accessorInput = createInput();
+  Object.defineProperty(accessorInput, "quotedOn", {
+    enumerable: true,
+    get() { getterRuns += 1; return "2026-11-30"; }
+  });
+  assertBlockedWith(
+    createProjectQuotePricingSnapshot(accessorInput),
+    "Teklif fiyat snapshot girdisi own enumerable data property içermelidir."
+  );
+  assert.equal(getterRuns, 0);
+
+  let catalogGetterRuns = 0;
+  const accessorCatalog = { ...consumptionPriceList };
+  Object.defineProperty(accessorCatalog, "catalogId", {
+    enumerable: true,
+    get() { catalogGetterRuns += 1; return consumptionPriceList.catalogId; }
+  });
+  assertBlockedWith(
+    createProjectQuotePricingSnapshot(createInput({ consumptionPriceList: accessorCatalog })),
+    "Fiyat listesi own enumerable data property içermelidir."
+  );
+  assert.equal(catalogGetterRuns, 0);
+
+  // Get-trap-only Proxies serialize through the descriptor copies with zero
+  // get-trap executions, at both the root and catalog-version boundaries.
+  let getRuns = 0;
+  const getTrapInput = new Proxy(createInput(), {
+    get(target, key, receiver) {
+      getRuns += 1;
+      return Reflect.get(target, key, receiver);
+    }
+  });
+  const ready = createProjectQuotePricingSnapshot(getTrapInput);
+  assert.equal(ready.status, "ready", ready.diagnostics.join("; "));
+  assert.equal(getRuns, 0);
+
+  let catalogGetRuns = 0;
+  const getTrapCatalog = new Proxy({ ...consumptionPriceList }, {
+    get(target, key, receiver) {
+      catalogGetRuns += 1;
+      return Reflect.get(target, key, receiver);
+    }
+  });
+  const catalogReady = createProjectQuotePricingSnapshot(createInput({ consumptionPriceList: getTrapCatalog }));
+  assert.equal(catalogReady.status, "ready", catalogReady.diagnostics.join("; "));
+  assert.equal(catalogGetRuns, 0);
+
+  // Dense valid input remains ready and the source input is unmutated.
+  const denseInput = createInput();
+  const denseBefore = JSON.stringify(denseInput);
+  const denseResult = createProjectQuotePricingSnapshot(denseInput);
+  assert.equal(denseResult.status, "ready", denseResult.diagnostics.join("; "));
+  assert.equal(JSON.stringify(denseInput), denseBefore);
 });
