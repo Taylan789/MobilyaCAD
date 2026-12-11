@@ -361,7 +361,13 @@ export function createProjectSheetCutPlan(value: unknown): ProjectSheetCutPlanRe
     if (request.schemaVersion !== 1) {
       throw createSafeValidationError("Desteklenmeyen proje kesim planı şema sürümü.");
     }
-    if (!Array.isArray(request.layoutReports)) {
+    let layoutReportsIsList = false;
+    try {
+      layoutReportsIsList = Array.isArray(request.layoutReports);
+    } catch {
+      throw createSafeValidationError("Proje kesim planı layout raporları güvenli biçimde incelenemedi.");
+    }
+    if (!layoutReportsIsList) {
       throw createSafeValidationError("Proje kesim planı layout raporları bir liste olmalıdır.");
     }
 

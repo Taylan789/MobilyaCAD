@@ -615,3 +615,48 @@ test("DOM-381 proje kesim planı zarf/grup/batch/parça/levha/layout/snapshot ka
   assert.match(proxyResult.diagnostics.join(" "), /güvenli biçimde incelenemedi/);
   assert.ok(!proxyResult.diagnostics.join(" ").includes(secret), "opaque Proxy mesajı sızdırmamalıdır");
 });
+
+test("DOM-442 proje kesim planı layout raporları listesi sınıflandırması opak yansıma hatalarını etiket tanısına eşler", () => {
+  const batchReport = makeBatchReport();
+  assert.equal(batchReport.status, "ready");
+  const layouts = makeLayouts(batchReport);
+
+  const valid = createProjectSheetCutPlan({
+    schemaVersion: 1,
+    batchReport: structuredClone(batchReport),
+    layoutReports: structuredClone(layouts)
+  });
+  assert.equal(valid.status, "ready");
+  assert.deepEqual(valid.sourcePartIds, ["mdf-part", "plywood-part"]);
+
+  // DOM-442: the layoutReports list classification ran raw Array.isArray
+  // outside any inspect guard, so a revoked proxy collapsed to the
+  // whole-plan generic instead of its label diagnostic (DOM-434 precedent).
+  const revocable = Proxy.revocable([], {});
+  revocable.revoke();
+  const revokedResult = createProjectSheetCutPlan({
+    schemaVersion: 1,
+    batchReport: structuredClone(batchReport),
+    layoutReports: revocable.proxy
+  });
+  assert.equal(revokedResult.status, "blocked");
+  assert.equal(revokedResult.result, null);
+  assert.equal(revokedResult.json, null);
+  assert.deepEqual(revokedResult.diagnostics, [
+    "Proje kesim planı layout raporları güvenli biçimde incelenemedi."
+  ]);
+  const revokedText = revokedResult.diagnostics.join(" ");
+  assert.ok(!revokedText.includes("IsArray") && !revokedText.includes("revoked"),
+    "opak yansıma hatası sızdırmamalıdır");
+
+  // Dense non-list inputs keep their specific diagnostic.
+  const stringResult = createProjectSheetCutPlan({
+    schemaVersion: 1,
+    batchReport: structuredClone(batchReport),
+    layoutReports: "nope"
+  });
+  assert.equal(stringResult.status, "blocked");
+  assert.deepEqual(stringResult.diagnostics, [
+    "Proje kesim planı layout raporları bir liste olmalıdır."
+  ]);
+});
