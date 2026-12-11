@@ -2300,7 +2300,7 @@ test("DOM-240A bookshelf construction preserves registered diagnostics and rejec
   assert.equal(hostileReport.result, null);
   assert.equal(
     hostileReport.blockedFurniture[0].message,
-    "Kitaplık konstrüksiyonu güvenli biçimde doğrulanamadı."
+    "Kitaplık konstrüksiyon isteği güvenli biçimde incelenemedi."
   );
   assert.deepEqual(traps, {
     getPrototypeOf: 0,

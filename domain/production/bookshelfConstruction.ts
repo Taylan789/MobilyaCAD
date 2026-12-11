@@ -1,4 +1,4 @@
-import { createSafeValidationError } from "./safeThrownMessage.ts";
+import { createSafeValidationError, safeThrownMessage } from "./safeThrownMessage.ts";
 import {
   validateBodyPanelMaterialOverrides
 } from "./bodyPanelMaterials.ts";
@@ -383,6 +383,18 @@ function validateBookshelfShelf(value: unknown, index: number): BookshelfShelfSp
 export function validateBookshelfConstructionRequest(
   value: unknown
 ): BookshelfConstructionRequest {
+  try {
+    return validateBookshelfConstructionRequestInternal(value);
+  } catch (error) {
+    const message = safeThrownMessage(error, "");
+    if (message !== "") throw createSafeValidationError(message);
+    throw createSafeValidationError("Kitaplık konstrüksiyon isteği güvenli biçimde incelenemedi.");
+  }
+}
+
+function validateBookshelfConstructionRequestInternal(
+  value: unknown
+): BookshelfConstructionRequest {
   const root = requireRecord(value, "Kitaplık konstrüksiyon isteği");
   for (const key of Object.keys(root)) {
     if (!(ROOT_KEYS as readonly string[]).includes(key)) {
@@ -628,6 +640,18 @@ export function validateBookshelfConstructionRequest(
  * the non-existent door group is disabled internally and is never emitted.
  */
 export function calculateBookshelfConstruction(
+  value: unknown
+): BookshelfConstructionResult {
+  try {
+    return calculateBookshelfConstructionInternal(value);
+  } catch (error) {
+    const message = safeThrownMessage(error, "");
+    if (message !== "") throw createSafeValidationError(message);
+    throw createSafeValidationError("Kitaplık konstrüksiyonu güvenli biçimde incelenemedi.");
+  }
+}
+
+function calculateBookshelfConstructionInternal(
   value: unknown
 ): BookshelfConstructionResult {
   const request = validateBookshelfConstructionRequest(value);

@@ -624,3 +624,76 @@ test("DOM-353 kitaplık dikey bölücü, raf ve raf destek donanımı sparse/acc
     sourcePartIds: ["book-1-shelf-left"]
   }]);
 });
+
+test("DOM-403: opak Proxy yansımaları ham hata iletisini sızdırmadan güvenli tanıya eşlenir", () => {
+  const secret = "SECRET_TRAP_MESSAGE_403";
+  const revoked = (target) => {
+    const revocable = Proxy.revocable(target, {});
+    revocable.revoke();
+    return revocable.proxy;
+  };
+  const throwingPrototype = new Proxy({}, {
+    getPrototypeOf() { throw new Error(secret); },
+    get() { throw new Error(secret); }
+  });
+  const assertSafeThrow = (run, genericMessage) => {
+    assert.throws(run, (error) => {
+      assert.equal(error.message, genericMessage);
+      assert.equal(error.message.includes(secret), false);
+      assert.equal(error.message.includes("IsArray"), false);
+      assert.equal(error.message.includes("revoked"), false);
+      return true;
+    });
+  };
+
+  assertSafeThrow(
+    () => validateBookshelfConstructionRequest(revoked({})),
+    "Kitaplık konstrüksiyon isteği güvenli biçimde incelenemedi."
+  );
+  assertSafeThrow(
+    () => calculateBookshelfConstruction(revoked({})),
+    "Kitaplık konstrüksiyon isteği güvenli biçimde incelenemedi."
+  );
+  assertSafeThrow(
+    () => validateBookshelfConstructionRequest(throwingPrototype),
+    "Kitaplık konstrüksiyon isteği güvenli biçimde incelenemedi."
+  );
+  assertSafeThrow(
+    () => calculateBookshelfConstruction(throwingPrototype),
+    "Kitaplık konstrüksiyon isteği güvenli biçimde incelenemedi."
+  );
+  assertSafeThrow(
+    () => validateBookshelfConstructionRequest(createRequest({ materials: revoked([]) })),
+    "Kitaplık konstrüksiyon isteği güvenli biçimde incelenemedi."
+  );
+  const revokedFurniture = createRequest();
+  revokedFurniture.furniture = revoked({});
+  assertSafeThrow(
+    () => validateBookshelfConstructionRequest(revokedFurniture),
+    "Kitaplık konstrüksiyon isteği güvenli biçimde incelenemedi."
+  );
+  assertSafeThrow(
+    () => validateBookshelfConstructionRequest(createRequest({ shelves: revoked([]) })),
+    "Kitaplık konstrüksiyon isteği güvenli biçimde incelenemedi."
+  );
+  assertSafeThrow(
+    () => calculateBookshelfConstruction(createRequest({
+      profile: { shelfCount: 0 },
+      verticalDividers: [revoked({})]
+    })),
+    "Kitaplık konstrüksiyon isteği güvenli biçimde incelenemedi."
+  );
+
+  assert.throws(
+    () => validateBookshelfConstructionRequest({ ...createRequest(), schemaVersion: 2 }),
+    /Desteklenmeyen kitaplık konstrüksiyon şema sürümü\./
+  );
+
+  const request = createRequest();
+  const before = JSON.stringify(request);
+  const result = calculateBookshelfConstruction(request);
+  assert.equal(JSON.stringify(request), before);
+  assert.deepEqual(result.innerDimensionsMm, { width: 764, height: 2000, depth: 282 });
+  assert.equal(result.parts.find((part) => part.id === "book-1-left-side")?.quantity, 1);
+  assert.equal(result.parts.find((part) => part.id === "book-1-shelf")?.quantity, 3);
+});
