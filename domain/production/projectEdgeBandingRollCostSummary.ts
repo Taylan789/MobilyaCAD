@@ -116,26 +116,32 @@ function mmFromTenths(value: number): number {
 }
 
 function copyDenseStringList(value: unknown, label: string, maximum: number, invalidMessage: string): string[] {
-  if (!Array.isArray(value)) throw createSafeValidationError(invalidMessage);
-  if (Object.getPrototypeOf(value) !== Array.prototype) throw createSafeValidationError(label + " standart dizi olmalıdır.");
-  const lengthDescriptor = Object.getOwnPropertyDescriptor(value, "length");
-  const length = lengthDescriptor && "value" in lengthDescriptor ? lengthDescriptor.value : undefined;
-  if (typeof length !== "number" || !Number.isSafeInteger(length) || length < 0 || length > maximum) {
-    throw createSafeValidationError(invalidMessage);
-  }
-  const keys = Reflect.ownKeys(value);
-  if (keys.length !== length + 1 || keys.some(key => key !== "length" && (typeof key !== "string" || !/^(0|[1-9]\d*)$/.test(key) || Number(key) >= length))) {
-    throw createSafeValidationError(label + " yoğun ve ek özelliksiz olmalıdır.");
-  }
-  const copied: string[] = [];
-  for (let index = 0; index < length; index += 1) {
-    const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
-    if (!descriptor || !descriptor.enumerable || !("value" in descriptor) || typeof descriptor.value !== "string") {
-      throw createSafeValidationError(label + " own-data metin öğeleri içermelidir.");
+  try {
+    if (!Array.isArray(value)) throw createSafeValidationError(invalidMessage);
+    if (Object.getPrototypeOf(value) !== Array.prototype) throw createSafeValidationError(label + " standart dizi olmalıdır.");
+    const lengthDescriptor = Object.getOwnPropertyDescriptor(value, "length");
+    const length = lengthDescriptor && "value" in lengthDescriptor ? lengthDescriptor.value : undefined;
+    if (typeof length !== "number" || !Number.isSafeInteger(length) || length < 0 || length > maximum) {
+      throw createSafeValidationError(invalidMessage);
     }
-    copied.push(descriptor.value);
+    const keys = Reflect.ownKeys(value);
+    if (keys.length !== length + 1 || keys.some(key => key !== "length" && (typeof key !== "string" || !/^(0|[1-9]\d*)$/.test(key) || Number(key) >= length))) {
+      throw createSafeValidationError(label + " yoğun ve ek özelliksiz olmalıdır.");
+    }
+    const copied: string[] = [];
+    for (let index = 0; index < length; index += 1) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+      if (!descriptor || !descriptor.enumerable || !("value" in descriptor) || typeof descriptor.value !== "string") {
+        throw createSafeValidationError(label + " own-data metin öğeleri içermelidir.");
+      }
+      copied.push(descriptor.value);
+    }
+    return copied;
+  } catch (error) {
+    const message = safeThrownMessage(error, "");
+    if (message !== "") throw createSafeValidationError(message);
+    throw createSafeValidationError(label + " güvenli biçimde incelenemedi.");
   }
-  return copied;
 }
 
 function copyRollPlanEnvelope(value: Record<string, unknown>): Record<string, unknown> {

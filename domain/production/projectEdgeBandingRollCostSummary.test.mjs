@@ -367,3 +367,65 @@ test("DOM-392: iptal edilmiş ve fırlatan Proxy rulo planı girdileri ham mesaj
   assert.equal(ready.lineSources[0].priceSourceReference, "atolye-fiyat-listesi:v2");
   assert.deepEqual({ densePlan, densePrices }, denseSnapshot);
 });
+
+test("DOM-430 roll-cost string-list classifications never leak opaque reflection failures", () => {
+  const secret = "dom430-opaque-secret";
+  const prices = [price(), price({ edgeBandingId: "pvc-b", unitPriceMinor: 12000 })];
+  const revoked = (target) => {
+    const revocable = Proxy.revocable(target, {});
+    revocable.revoke();
+    return revocable.proxy;
+  };
+  const throwing = (target) => new Proxy(target, {
+    getPrototypeOf() { throw new Error(secret); },
+    ownKeys() { throw new Error(secret); },
+    getOwnPropertyDescriptor() { throw new Error(secret); }
+  });
+  const assertBlocked = (result, diagnostics) => {
+    assert.equal(result.status, "blocked");
+    assert.equal(result.costSummary, null);
+    assert.deepEqual(result.lineSources, []);
+    assert.deepEqual(result.diagnostics, diagnostics);
+    const serialized = JSON.stringify(result.diagnostics);
+    assert.equal(serialized.includes(secret), false);
+    assert.equal(serialized.includes("IsArray"), false);
+    assert.equal(serialized.includes("revoked"), false);
+  };
+
+  // Opaque inner ID lists surface their label diagnostic (DOM-426..429 pattern).
+  const revokedPartIds = readyRollPlan();
+  revokedPartIds.plans[0].partIds = revoked(["part-b"]);
+  assert.doesNotThrow(() => {
+    assertBlocked(calculateProjectEdgeBandingRollCostSummary(revokedPartIds, prices),
+      ["Rulo planının 1. satırı Part ID'leri güvenli biçimde incelenemedi."]);
+  });
+  const throwingFurnitureIds = readyRollPlan();
+  throwingFurnitureIds.plans[1].furnitureIds = throwing(["cab-a"]);
+  assertBlocked(calculateProjectEdgeBandingRollCostSummary(throwingFurnitureIds, prices),
+    ["Rulo planının 2. satırı mobilya ID'leri güvenli biçimde incelenemedi."]);
+  const denseStringPartIds = readyRollPlan();
+  denseStringPartIds.plans[0].partIds = "x";
+  assertBlocked(calculateProjectEdgeBandingRollCostSummary(denseStringPartIds, prices),
+    ["Rulo planının 1. satırı Part ID'leri en fazla 10000 kaynak kimliğinden oluşan bir liste olmalıdır."]);
+
+  // Opaque envelope text lists surface their own label diagnostics.
+  assertBlocked(calculateProjectEdgeBandingRollCostSummary({
+    status: "incomplete", plans: null, missingRollSpecs: revoked(["pvc-a"]), diagnostics: ["Rulo uzunluğu tanımlanmalı."]
+  }, []), ["Eksik rulo tanımları güvenli biçimde incelenemedi."]);
+  const throwingDiagnostics = readyRollPlan();
+  throwingDiagnostics.diagnostics = throwing([]);
+  assertBlocked(calculateProjectEdgeBandingRollCostSummary(throwingDiagnostics, prices),
+    ["Rulo planı tanıları güvenli biçimde incelenemedi."]);
+
+  // Dense valid input stays ready and the sources are not mutated.
+  const densePlan = readyRollPlan();
+  const densePrices = [price(), price({ edgeBandingId: "pvc-b", unitPriceMinor: 12000 })];
+  const before = JSON.stringify({ densePlan, densePrices });
+  const ready = calculateProjectEdgeBandingRollCostSummary(densePlan, densePrices);
+  assert.equal(ready.status, "ready");
+  assert.equal(ready.costSummary?.grandTotalMinor, 62000);
+  assert.deepEqual(ready.lineSources.map((source) => source.edgeBandingId), ["pvc-a", "pvc-b"]);
+  assert.deepEqual(ready.lineSources[0].partIds, ["part-a"]);
+  assert.deepEqual(ready.lineSources[0].furnitureIds, ["cab-a"]);
+  assert.equal(JSON.stringify({ densePlan, densePrices }), before);
+});
