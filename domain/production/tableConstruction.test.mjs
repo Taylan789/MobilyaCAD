@@ -409,7 +409,6 @@ test("DOM-407: opak Proxy yansımaları ham hata iletisini sızdırmadan güvenl
     get() { throw new Error(secret); }
   });
   const generic = "Masa konstrüksiyon isteği güvenli biçimde incelenemedi.";
-  const calculateGeneric = "Masa konstrüksiyonu güvenli biçimde incelenemedi.";
   const assertSafeThrow = (run, expected = generic) => {
     assert.throws(run, (error) => {
       assert.equal(error.message, expected);
@@ -421,37 +420,37 @@ test("DOM-407: opak Proxy yansımaları ham hata iletisini sızdırmadan güvenl
   };
 
   assertSafeThrow(() => validateTableConstructionRequest(revoked({})));
-  assertSafeThrow(() => calculateTableConstruction(revoked({})), calculateGeneric);
+  assertSafeThrow(() => calculateTableConstruction(revoked({})));
   assertSafeThrow(() => validateTableConstructionRequest(throwingOwnKeys));
-  assertSafeThrow(() => calculateTableConstruction(throwingOwnKeys), calculateGeneric);
-  assertSafeThrow(() => validateTableConstructionRequest(createRequest({ materials: revoked([]) })));
-  assertSafeThrow(() => calculateTableConstruction(createRequest({ materials: revoked([]) })), calculateGeneric);
-  assertSafeThrow(() => validateTableConstructionRequest(createRequest({ materials: [revoked({})] })));
+  assertSafeThrow(() => calculateTableConstruction(throwingOwnKeys));
+  assertSafeThrow(() => validateTableConstructionRequest(createRequest({ materials: revoked([]) })), "Masa panel malzeme kataloğu güvenli biçimde incelenemedi.");
+  assertSafeThrow(() => calculateTableConstruction(createRequest({ materials: revoked([]) })), "Masa panel malzeme kataloğu güvenli biçimde incelenemedi.");
+  assertSafeThrow(() => validateTableConstructionRequest(createRequest({ materials: [revoked({})] })), "Panel malzeme kataloğunun 1. kaydı güvenli biçimde incelenemedi.");
   assertSafeThrow(() => validateTableConstructionRequest(createRequest({
     materials: [{ ...materials[0], thicknessesMm: revoked([]) }]
-  })));
+  })), "mdf-18 panel kalınlıkları güvenli biçimde incelenemedi.");
   const revokedFurniture = createRequest();
   revokedFurniture.furniture = revoked({});
-  assertSafeThrow(() => validateTableConstructionRequest(revokedFurniture));
-  assertSafeThrow(() => calculateTableConstruction(revokedFurniture), calculateGeneric);
+  assertSafeThrow(() => validateTableConstructionRequest(revokedFurniture), "Masa ölçüleri güvenli biçimde incelenemedi.");
+  assertSafeThrow(() => calculateTableConstruction(revokedFurniture), "Masa ölçüleri güvenli biçimde incelenemedi.");
   const revokedProfile = createRequest();
   revokedProfile.profile = revoked({});
-  assertSafeThrow(() => validateTableConstructionRequest(revokedProfile));
-  assertSafeThrow(() => calculateTableConstruction(revokedProfile), calculateGeneric);
+  assertSafeThrow(() => validateTableConstructionRequest(revokedProfile), "Masa konstrüksiyon profili güvenli biçimde incelenemedi.");
+  assertSafeThrow(() => calculateTableConstruction(revokedProfile), "Masa konstrüksiyon profili güvenli biçimde incelenemedi.");
   const revokedAprons = createRequest();
   revokedAprons.profile.aprons = revoked({});
-  assertSafeThrow(() => validateTableConstructionRequest(revokedAprons));
+  assertSafeThrow(() => validateTableConstructionRequest(revokedAprons), "Masa kayıt konstrüksiyonu güvenli biçimde incelenemedi.");
   const revokedEdgeBanding = createRequest();
   revokedEdgeBanding.profile.edgeBandingByGroup = revoked({});
-  assertSafeThrow(() => validateTableConstructionRequest(revokedEdgeBanding));
-  assertSafeThrow(() => calculateTableConstruction(revokedEdgeBanding), calculateGeneric);
+  assertSafeThrow(() => validateTableConstructionRequest(revokedEdgeBanding), "Masa parça grubu kenar bantlama ayarları güvenli biçimde incelenemedi.");
+  assertSafeThrow(() => calculateTableConstruction(revokedEdgeBanding), "Masa parça grubu kenar bantlama ayarları güvenli biçimde incelenemedi.");
   const revokedGrain = createRequest();
   revokedGrain.profile.grainDirectionByGroup = revoked({});
-  assertSafeThrow(() => validateTableConstructionRequest(revokedGrain));
+  assertSafeThrow(() => validateTableConstructionRequest(revokedGrain), "Masa parça grubu damar yönleri güvenli biçimde incelenemedi.");
   const revokedMaterialIds = createRequest();
   revokedMaterialIds.profile.materialIdByGroup = revoked({});
-  assertSafeThrow(() => validateTableConstructionRequest(revokedMaterialIds));
-  assertSafeThrow(() => calculateTableConstruction(revokedMaterialIds), calculateGeneric);
+  assertSafeThrow(() => validateTableConstructionRequest(revokedMaterialIds), "Masa parça grubu malzeme atamaları güvenli biçimde incelenemedi.");
+  assertSafeThrow(() => calculateTableConstruction(revokedMaterialIds), "Masa parça grubu malzeme atamaları güvenli biçimde incelenemedi.");
 
   assert.throws(
     () => validateTableConstructionRequest({ ...createRequest(), schemaVersion: 2 }),
@@ -471,4 +470,133 @@ test("DOM-407: opak Proxy yansımaları ham hata iletisini sızdırmadan güvenl
   assert.deepEqual(result.parts.map((part) => part.thickness), [18, 60, 18, 18]);
   assert.equal(result.parts[0].materialId, "mdf-18");
   assert.equal(result.parts[1].materialId, "wood-60");
+});
+
+test("DOM-419: masa kayıtları tanımlayıcıyla kopyalanır; accessor/sınıf örnekleri/alt sınıf listeleri getter çalıştırmadan reddedilir", () => {
+  let getterRuns = 0;
+  const accessor = (target, key, value) => {
+    Object.defineProperty(target, key, {
+      enumerable: true,
+      get() {
+        getterRuns += 1;
+        return value;
+      }
+    });
+    return target;
+  };
+
+  const envelope = createRequest();
+  accessor(envelope, "schemaVersion", 1);
+  assert.throws(
+    () => validateTableConstructionRequest(envelope),
+    /Masa konstrüksiyon isteği alanları own enumerable data property olmalıdır\./
+  );
+
+  const furnitureRequest = createRequest();
+  accessor(furnitureRequest.furniture, "widthMm", 1200);
+  assert.throws(
+    () => validateTableConstructionRequest(furnitureRequest),
+    /Masa ölçüleri alanları own enumerable data property olmalıdır\./
+  );
+
+  const profileRequest = createRequest();
+  accessor(profileRequest.profile, "legCount", 4);
+  assert.throws(
+    () => validateTableConstructionRequest(profileRequest),
+    /Masa konstrüksiyon profili alanları own enumerable data property olmalıdır\./
+  );
+
+  const apronsRequest = createRequest();
+  accessor(apronsRequest.profile.aprons, "heightMm", 100);
+  assert.throws(
+    () => validateTableConstructionRequest(apronsRequest),
+    /Masa kayıt konstrüksiyonu alanları own enumerable data property olmalıdır\./
+  );
+
+  const edgeRequest = createRequest();
+  accessor(edgeRequest.profile.edgeBandingByGroup.top, "top", true);
+  assert.throws(
+    () => validateTableConstructionRequest(edgeRequest),
+    /top kenar bantlama ayarları alanları own enumerable data property olmalıdır\./
+  );
+
+  const grainRequest = createRequest();
+  accessor(grainRequest.profile.grainDirectionByGroup, "legs", "none");
+  assert.throws(
+    () => validateTableConstructionRequest(grainRequest),
+    /Masa parça grubu damar yönleri alanları own enumerable data property olmalıdır\./
+  );
+
+  const materialIdsRequest = createRequest();
+  accessor(materialIdsRequest.profile.materialIdByGroup, "legs", "wood-60");
+  assert.throws(
+    () => calculateTableConstruction(materialIdsRequest),
+    /Masa parça grubu malzeme atamaları alanları own enumerable data property olmalıdır\./
+  );
+
+  const materialRequest = createRequest({
+    materials: materials.map((material) => ({ ...material, thicknessesMm: [...material.thicknessesMm] }))
+  });
+  accessor(materialRequest.materials[0], "id", "mdf-18");
+  assert.throws(
+    () => validateTableConstructionRequest(materialRequest),
+    /Panel malzeme kataloğunun 1\. kaydı alanları own enumerable data property olmalıdır\./
+  );
+
+  class FurnitureRecord {
+    constructor() {
+      Object.assign(this, {
+        id: "table-1", widthMm: 1200, lengthMm: 700, heightMm: 750,
+        material: "Legacy MDF", materialId: "mdf-18"
+      });
+    }
+  }
+  const classRequest = createRequest();
+  classRequest.furniture = new FurnitureRecord();
+  assert.throws(
+    () => validateTableConstructionRequest(classRequest),
+    /Masa ölçüleri düz JSON nesnesi olmalıdır\./
+  );
+
+  class MaterialList extends Array {}
+  const extendedMaterials = new MaterialList();
+  extendedMaterials.push(...materials);
+  extendedMaterials.extra = 1;
+  assert.throws(
+    () => validateTableConstructionRequest(createRequest({ materials: extendedMaterials })),
+    /Masa panel malzeme kataloğu standart dizi olmalıdır\./
+  );
+
+  const symbolRequest = createRequest();
+  symbolRequest.profile.aprons[Symbol("hidden")] = 1;
+  assert.throws(
+    () => validateTableConstructionRequest(symbolRequest),
+    /Masa kayıt konstrüksiyonu alanları yalnızca metin anahtarı içermelidir\./
+  );
+
+  const manyMaterials = Array.from({ length: 10001 }, (_, index) => ({
+    ...materials[0],
+    id: "mdf-" + index
+  }));
+  assert.throws(
+    () => validateTableConstructionRequest(createRequest({ materials: manyMaterials })),
+    /Masa panel malzeme kataloğu en fazla 10000 kayıt içerebilir\./
+  );
+  assert.equal(getterRuns, 0);
+
+  const request = createRequest();
+  const before = JSON.stringify(request);
+  const result = calculateTableConstruction(request);
+  assert.equal(JSON.stringify(request), before);
+  assert.deepEqual(result.overallDimensionsMm, { width: 1200, length: 700, height: 750 });
+  assert.deepEqual(result.parts.map((part) => part.quantity), [1, 4, 2, 2]);
+  assert.deepEqual(
+    result.parts.map((part) => [part.width, part.length, part.thickness]),
+    [
+      [1200, 700, 18],
+      [60, 732, 60],
+      [1000, 100, 18],
+      [500, 100, 18]
+    ]
+  );
 });

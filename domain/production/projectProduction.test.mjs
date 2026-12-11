@@ -2367,7 +2367,7 @@ test("DOM-240B table construction preserves registered diagnostics and rejects o
   assert.equal(hostileReport.result, null);
   assert.equal(
     hostileReport.blockedFurniture[0].message,
-    "Masa konstrüksiyonu güvenli biçimde incelenemedi."
+    "Masa konstrüksiyon isteği alanları own enumerable data property olmalıdır."
   );
   assert.deepEqual(traps, {
     getPrototypeOf: 0,

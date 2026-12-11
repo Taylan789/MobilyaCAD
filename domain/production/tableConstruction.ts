@@ -78,37 +78,120 @@ export interface TableConstructionResult {
 const EDGE_KEYS = ["top", "bottom", "left", "right"] as const;
 const GRAIN_DIRECTIONS = ["length", "width", "none"] as const;
 const MATERIAL_ID_PATTERN = /^[a-z0-9][a-z0-9._-]{0,63}$/;
+const MAX_TABLE_MATERIALS = 10_000;
+const MAX_TABLE_THICKNESSES = 10_000;
+
+const EDGE_KEY_SET = new Set<string>(EDGE_KEYS);
+const GROUP_KEY_SET = new Set<string>(TABLE_PART_GROUPS);
+const ROOT_KEY_SET = new Set<string>(["schemaVersion", "family", "furniture", "profile", "materials"]);
+const FURNITURE_KEY_SET = new Set<string>(["id", "widthMm", "lengthMm", "heightMm", "material", "materialId"]);
+const PROFILE_KEY_SET = new Set<string>([
+  "topThicknessMm",
+  "legWidthMm",
+  "legDepthMm",
+  "legCount",
+  "aprons",
+  "edgeBandingByGroup",
+  "grainDirectionByGroup",
+  "materialIdByGroup"
+]);
+const APRON_KEY_SET = new Set<string>([
+  "enabled",
+  "heightMm",
+  "thicknessMm",
+  "longApronLengthMm",
+  "longApronCount",
+  "shortApronLengthMm",
+  "shortApronCount"
+]);
+const MATERIAL_KEY_SET = new Set<string>(["id", "name", "category", "thicknessesMm", "unit", "decor"]);
 
 type RecordValue = Record<string, unknown>;
 
-function denseDataArray(value: unknown, label: string, listMessage: string): unknown[] {
-  if (!Array.isArray(value)) throw createSafeValidationError(listMessage);
-  const items: unknown[] = [];
-  for (let index = 0; index < value.length; index += 1) {
-    const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
-    if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, "value")) {
-      throw createSafeValidationError(label + " boş veya erişimci içeren öğe taşıyamaz.");
+function denseDataArray(value: unknown, label: string, listMessage: string, maximum: number): unknown[] {
+  try {
+    if (!Array.isArray(value)) throw createSafeValidationError(listMessage);
+    if (Object.getPrototypeOf(value) !== Array.prototype) {
+      throw createSafeValidationError(label + " standart dizi olmalıdır.");
     }
-    items.push(descriptor.value);
+    const lengthDescriptor = Object.getOwnPropertyDescriptor(value, "length");
+    const length = lengthDescriptor && "value" in lengthDescriptor ? lengthDescriptor.value : undefined;
+    if (typeof length !== "number" || !Number.isSafeInteger(length) || length < 0) {
+      throw createSafeValidationError(listMessage);
+    }
+    if (length > maximum) {
+      throw createSafeValidationError(label + " en fazla " + maximum + " kayıt içerebilir.");
+    }
+    const items: unknown[] = [];
+    for (let index = 0; index < length; index += 1) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+      if (!descriptor || !descriptor.enumerable || !Object.prototype.hasOwnProperty.call(descriptor, "value")) {
+        throw createSafeValidationError(label + " boş veya erişimci içeren öğe taşıyamaz.");
+      }
+      items.push(descriptor.value);
+    }
+    const keys = Reflect.ownKeys(value);
+    if (keys.length !== length + 1) {
+      throw createSafeValidationError(label + " yoğun ve ek özelliksiz olmalıdır.");
+    }
+    for (const key of keys) {
+      if (key === "length") continue;
+      if (typeof key !== "string" || !/^(0|[1-9]\d*)$/.test(key) || Number(key) >= length) {
+        throw createSafeValidationError(label + " yalnızca sıralı indeks içermelidir.");
+      }
+    }
+    return items;
+  } catch (error) {
+    const message = safeThrownMessage(error, "");
+    if (message !== "") throw createSafeValidationError(message);
+    throw createSafeValidationError(label + " güvenli biçimde incelenemedi.");
   }
-  return items;
 }
 
 function isRecord(value: unknown): value is RecordValue {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function requireRecord(value: unknown, label: string): RecordValue {
-  if (!isRecord(value)) {
-    throw createSafeValidationError(label + " geçerli bir nesne olmalıdır.");
-  }
-  return value;
-}
-
-function requireOnlyKeys(value: RecordValue, allowed: readonly string[], label: string): void {
-  const unknownKey = Object.keys(value).find((key) => !allowed.includes(key));
-  if (unknownKey !== undefined) {
-    throw createSafeValidationError(label + " için desteklenmeyen alan: " + unknownKey + ".");
+function copyPlainDataRecord(
+  value: unknown,
+  label: string,
+  allowedKeys: ReadonlySet<string> | undefined,
+  unknownKeyMessage?: (key: string) => string
+): RecordValue {
+  try {
+    if (!isRecord(value)) {
+      throw createSafeValidationError(label + " geçerli bir nesne olmalıdır.");
+    }
+    const prototype = Object.getPrototypeOf(value);
+    if (prototype !== Object.prototype && prototype !== null) {
+      throw createSafeValidationError(label + " düz JSON nesnesi olmalıdır.");
+    }
+    const copy = Object.create(null) as RecordValue;
+    for (const key of Reflect.ownKeys(value)) {
+      if (typeof key !== "string") {
+        throw createSafeValidationError(label + " alanları yalnızca metin anahtarı içermelidir.");
+      }
+      if (allowedKeys !== undefined && !allowedKeys.has(key)) {
+        throw createSafeValidationError(
+          unknownKeyMessage === undefined ? label + " için desteklenmeyen alan: " + key + "." : unknownKeyMessage(key)
+        );
+      }
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (!descriptor || !descriptor.enumerable || !Object.prototype.hasOwnProperty.call(descriptor, "value")) {
+        throw createSafeValidationError(label + " alanları own enumerable data property olmalıdır.");
+      }
+      Object.defineProperty(copy, key, {
+        value: descriptor.value,
+        enumerable: true,
+        configurable: true,
+        writable: true
+      });
+    }
+    return copy;
+  } catch (error) {
+    const message = safeThrownMessage(error, "");
+    if (message !== "") throw createSafeValidationError(message);
+    throw createSafeValidationError(label + " güvenli biçimde incelenemedi.");
   }
 }
 
@@ -176,16 +259,17 @@ function normalizeMaterials(value: unknown): BodyPanelMaterialCatalogEntry[] {
   const rawEntries = denseDataArray(
     value,
     "Masa panel malzeme kataloğu",
-    "Masa panel malzeme kataloğu bir liste olmalıdır."
+    "Masa panel malzeme kataloğu bir liste olmalıdır.",
+    MAX_TABLE_MATERIALS
   );
 
   const seenIds = new Set<string>();
   return rawEntries.map((entry, index) => {
-    const material = requireRecord(entry, "Panel malzeme kataloğunun " + (index + 1) + ". kaydı");
-    requireOnlyKeys(
-      material,
-      ["id", "name", "category", "thicknessesMm", "unit", "decor"],
-      "Panel malzeme kataloğu kaydı"
+    const material = copyPlainDataRecord(
+      entry,
+      "Panel malzeme kataloğunun " + (index + 1) + ". kaydı",
+      MATERIAL_KEY_SET,
+      (key) => "Panel malzeme kataloğu kaydı için desteklenmeyen alan: " + key + "."
     );
 
     const id = requireMaterialId(material.id, "Panel malzeme kataloğu kimliği");
@@ -203,7 +287,8 @@ function normalizeMaterials(value: unknown): BodyPanelMaterialCatalogEntry[] {
     const rawThicknesses = denseDataArray(
       material.thicknessesMm,
       id + " panel kalınlıkları",
-      id + " için en az bir panel kalınlığı tanımlanmalıdır."
+      id + " için en az bir panel kalınlığı tanımlanmalıdır.",
+      MAX_TABLE_THICKNESSES
     );
     if (rawThicknesses.length === 0) {
       throw createSafeValidationError(id + " için en az bir panel kalınlığı tanımlanmalıdır.");
@@ -233,28 +318,18 @@ function normalizeMaterials(value: unknown): BodyPanelMaterialCatalogEntry[] {
 }
 
 function validateAprons(value: unknown): TableApronConstruction {
-  const apron = requireRecord(value, "Masa kayıt konstrüksiyonu");
+  const apron = copyPlainDataRecord(value, "Masa kayıt konstrüksiyonu", APRON_KEY_SET);
   if (apron.enabled === false) {
-    requireOnlyKeys(apron, ["enabled"], "Masa kayıt konstrüksiyonu");
+    for (const key of Object.keys(apron)) {
+      if (key !== "enabled") {
+        throw createSafeValidationError("Masa kayıt konstrüksiyonu için desteklenmeyen alan: " + key + ".");
+      }
+    }
     return { enabled: false };
   }
   if (apron.enabled !== true) {
     throw createSafeValidationError("Masa kayıt etkinliği açıkça true veya false olmalıdır.");
   }
-
-  requireOnlyKeys(
-    apron,
-    [
-      "enabled",
-      "heightMm",
-      "thicknessMm",
-      "longApronLengthMm",
-      "longApronCount",
-      "shortApronLengthMm",
-      "shortApronCount"
-    ],
-    "Masa kayıt konstrüksiyonu"
-  );
 
   const longApronCount = requireCount(apron.longApronCount, "Uzun kayıt adedi", true);
   const shortApronCount = requireCount(apron.shortApronCount, "Kısa kayıt adedi", true);
@@ -289,17 +364,16 @@ function validateAprons(value: unknown): TableApronConstruction {
 }
 
 function validateEdgeBandingByGroup(value: unknown): Record<TablePartGroup, EdgeBandingEdges> {
-  const source = requireRecord(value, "Masa parça grubu kenar bantlama ayarları");
-  for (const key of Object.keys(source)) {
-    if (!(TABLE_PART_GROUPS as readonly string[]).includes(key)) {
-      throw createSafeValidationError("Desteklenmeyen masa parça grubu: " + key + ".");
-    }
-  }
+  const source = copyPlainDataRecord(
+    value,
+    "Masa parça grubu kenar bantlama ayarları",
+    GROUP_KEY_SET,
+    (key) => "Desteklenmeyen masa parça grubu: " + key + "."
+  );
 
   const result = {} as Record<TablePartGroup, EdgeBandingEdges>;
   for (const group of TABLE_PART_GROUPS) {
-    const rawEdges = requireRecord(source[group], group + " kenar bantlama ayarları");
-    requireOnlyKeys(rawEdges, EDGE_KEYS, group + " kenar bantlama ayarları");
+    const rawEdges = copyPlainDataRecord(source[group], group + " kenar bantlama ayarları", EDGE_KEY_SET);
     const edges = {} as EdgeBandingEdges;
     for (const edge of EDGE_KEYS) {
       if (typeof rawEdges[edge] !== "boolean") {
@@ -315,12 +389,12 @@ function validateEdgeBandingByGroup(value: unknown): Record<TablePartGroup, Edge
 function validateGrainDirectionsByGroup(
   value: unknown
 ): Record<TablePartGroup, TableGrainDirection> {
-  const source = requireRecord(value, "Masa parça grubu damar yönleri");
-  for (const key of Object.keys(source)) {
-    if (!(TABLE_PART_GROUPS as readonly string[]).includes(key)) {
-      throw createSafeValidationError("Desteklenmeyen masa damar yönü grubu: " + key + ".");
-    }
-  }
+  const source = copyPlainDataRecord(
+    value,
+    "Masa parça grubu damar yönleri",
+    GROUP_KEY_SET,
+    (key) => "Desteklenmeyen masa damar yönü grubu: " + key + "."
+  );
 
   const result = {} as Record<TablePartGroup, TableGrainDirection>;
   for (const group of TABLE_PART_GROUPS) {
@@ -337,12 +411,14 @@ function validateMaterialIdsByGroup(
   value: unknown
 ): Partial<Record<TablePartGroup, string>> {
   if (value === undefined) return {};
-  const source = requireRecord(value, "Masa parça grubu malzeme atamaları");
+  const source = copyPlainDataRecord(
+    value,
+    "Masa parça grubu malzeme atamaları",
+    GROUP_KEY_SET,
+    (key) => "Desteklenmeyen masa malzeme grubu: " + key + "."
+  );
   const result: Partial<Record<TablePartGroup, string>> = {};
   for (const [group, materialId] of Object.entries(source)) {
-    if (!(TABLE_PART_GROUPS as readonly string[]).includes(group)) {
-      throw createSafeValidationError("Desteklenmeyen masa malzeme grubu: " + group + ".");
-    }
     result[group as TablePartGroup] = requireMaterialId(
       materialId,
       group + " parça grubu malzeme kimliği"
@@ -363,12 +439,7 @@ export function validateTableConstructionRequest(value: unknown): TableConstruct
 }
 
 function validateTableConstructionRequestInternal(value: unknown): TableConstructionRequest {
-  const root = requireRecord(value, "Masa konstrüksiyon isteği");
-  requireOnlyKeys(
-    root,
-    ["schemaVersion", "family", "furniture", "profile", "materials"],
-    "Masa konstrüksiyon isteği"
-  );
+  const root = copyPlainDataRecord(value, "Masa konstrüksiyon isteği", ROOT_KEY_SET);
   if (root.schemaVersion !== 1) {
     throw createSafeValidationError("Desteklenmeyen masa konstrüksiyon şema sürümü.");
   }
@@ -376,27 +447,8 @@ function validateTableConstructionRequestInternal(value: unknown): TableConstruc
     throw createSafeValidationError("Masa konstrüksiyon ailesi açıkça table olmalıdır.");
   }
 
-  const furniture = requireRecord(root.furniture, "Masa ölçüleri");
-  requireOnlyKeys(
-    furniture,
-    ["id", "widthMm", "lengthMm", "heightMm", "material", "materialId"],
-    "Masa ölçüleri"
-  );
-  const profile = requireRecord(root.profile, "Masa konstrüksiyon profili");
-  requireOnlyKeys(
-    profile,
-    [
-      "topThicknessMm",
-      "legWidthMm",
-      "legDepthMm",
-      "legCount",
-      "aprons",
-      "edgeBandingByGroup",
-      "grainDirectionByGroup",
-      "materialIdByGroup"
-    ],
-    "Masa konstrüksiyon profili"
-  );
+  const furniture = copyPlainDataRecord(root.furniture, "Masa ölçüleri", FURNITURE_KEY_SET);
+  const profile = copyPlainDataRecord(root.profile, "Masa konstrüksiyon profili", PROFILE_KEY_SET);
 
   const materialId = furniture.materialId === undefined
     ? undefined
