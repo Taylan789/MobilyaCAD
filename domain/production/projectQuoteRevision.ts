@@ -1764,12 +1764,104 @@ function revisionMaterialYieldBasisSnapshot(
  * Legacy nested v1 quantities remain absent: a numeric delta is returned only when both
  * matching endpoint groups carry explicit v2 totalQuantity provenance.
  */
+/**
+ * Descriptor-copies one yield-group comparison endpoint before any field is
+ * read, so accessor-backed snapshots/lines/partIds cannot execute getters,
+ * sparse lists cannot masquerade as unchanged groups, and class instances or
+ * extended lists are rejected instead of being silently accepted (DOM-425;
+ * DOM-336..424 pattern). Non-enumerable/accessor/symbol fields, cycles,
+ * non-standard prototypes and non-dense arrays are rejected; only copied
+ * records flow into the comparison (and into its returned line snapshots).
+ */
+function copyYieldGroupCompareValue(
+  value: unknown,
+  budget: { nodes: number },
+  ancestors: WeakSet<object>,
+  depth: number
+): unknown {
+  if (depth > 64 || ++budget.nodes > 250_000) {
+    throw createSafeValidationError("Verim grubu karşılaştırma girdisi derinlik veya kaynak sınırını aşıyor.");
+  }
+  if (value === null || value === undefined || typeof value === "string" || typeof value === "boolean") return value;
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) throw createSafeValidationError("Verim grubu karşılaştırma girdisi sonlu olmayan sayı içeremez.");
+    return value;
+  }
+  if (typeof value !== "object") throw createSafeValidationError("Verim grubu karşılaştırma girdisi JSON dışı değer içeriyor.");
+  if (ancestors.has(value)) throw createSafeValidationError("Verim grubu karşılaştırma girdisi döngüsel veri içeremez.");
+  ancestors.add(value);
+  try {
+    if (Array.isArray(value)) {
+      if (Object.getPrototypeOf(value) !== Array.prototype) {
+        throw createSafeValidationError("Verim grubu karşılaştırma girdisi standart diziler olmalıdır.");
+      }
+      const lengthDescriptor = Object.getOwnPropertyDescriptor(value, "length");
+      const length = lengthDescriptor && "value" in lengthDescriptor ? lengthDescriptor.value : undefined;
+      if (typeof length !== "number" || !Number.isSafeInteger(length) || length < 0) {
+        throw createSafeValidationError("Verim grubu karşılaştırma girdisi geçerli bir liste olmalıdır.");
+      }
+      const keys = Reflect.ownKeys(value);
+      if (keys.length !== length + 1) {
+        throw createSafeValidationError("Verim grubu karşılaştırma girdisi yoğun ve ek özelliksiz olmalıdır.");
+      }
+      for (const key of keys) {
+        if (key === "length") continue;
+        if (typeof key !== "string" || !/^(0|[1-9]\d*)$/.test(key) || Number(key) >= length) {
+          throw createSafeValidationError("Verim grubu karşılaştırma girdisi yalnızca sıralı indeks içermelidir.");
+        }
+      }
+      const copy: unknown[] = [];
+      for (let index = 0; index < length; index += 1) {
+        const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+        if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
+          throw createSafeValidationError("Verim grubu karşılaştırma girdisi own enumerable data property olmalıdır.");
+        }
+        copy.push(copyYieldGroupCompareValue(descriptor.value, budget, ancestors, depth + 1));
+      }
+      return copy;
+    }
+    const prototype = Object.getPrototypeOf(value);
+    if (prototype !== Object.prototype && prototype !== null) {
+      throw createSafeValidationError("Verim grubu karşılaştırma girdisi düz JSON nesnesi olmalıdır.");
+    }
+    // Copied lines flow into the public change records, so copies keep the
+    // standard prototype; defineProperty still creates own data properties
+    // (a "__proto__" key cannot invoke the inherited setter).
+    const copy: Record<string, unknown> = {};
+    for (const key of Reflect.ownKeys(value)) {
+      if (typeof key !== "string") {
+        throw createSafeValidationError("Verim grubu karşılaştırma girdisi sembol anahtarı içeremez.");
+      }
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
+        throw createSafeValidationError("Verim grubu karşılaştırma girdisi own enumerable data property olmalıdır.");
+      }
+      Object.defineProperty(copy, key, {
+        value: copyYieldGroupCompareValue(descriptor.value, budget, ancestors, depth + 1),
+        enumerable: true,
+        configurable: true,
+        writable: true
+      });
+    }
+    return copy;
+  } finally {
+    ancestors.delete(value);
+  }
+}
+
+function copyYieldGroupCompareSnapshot(value: unknown): unknown {
+  return copyYieldGroupCompareValue(value, { nodes: 0 }, new WeakSet<object>(), 0);
+}
+
 export function compareProjectQuoteRevisionMaterialYieldGroups(
   from: ProjectQuoteRevisionMaterialYieldBasisSnapshot | null,
   to: ProjectQuoteRevisionMaterialYieldBasisSnapshot | null
 ): ProjectQuoteRevisionMaterialYieldGroupChange[] {
   try {
-    return compareProjectQuoteRevisionMaterialYieldGroupsInternal(from, to);
+    return compareProjectQuoteRevisionMaterialYieldGroupsInternal(
+      copyYieldGroupCompareSnapshot(from) as ProjectQuoteRevisionMaterialYieldBasisSnapshot | null,
+      copyYieldGroupCompareSnapshot(to) as ProjectQuoteRevisionMaterialYieldBasisSnapshot | null
+    );
   } catch (error) {
     const message = safeThrownMessage(error, "");
     if (message !== "") throw createSafeValidationError(message);

@@ -8183,10 +8183,20 @@ test("DOM-410: iptal edilmiş revizyon geçmişi doğrulama ve kalan karşılaş
     });
   };
   assertYieldGenericThrow(() => compareProjectQuoteRevisionMaterialYieldGroups(revokedOf({}), null));
-  assertYieldGenericThrow(() => compareProjectQuoteRevisionMaterialYieldGroups(throwingGet(), null));
+  // DOM-425: a get-trap-only Proxy now surfaces only its descriptor view (an
+  // empty plain record, exactly like `{}` below) instead of executing the
+  // get trap; revoked/ownKeys/descriptor traps still map to the generic.
+  assert.deepEqual(compareProjectQuoteRevisionMaterialYieldGroups(throwingGet(), null), []);
   assertYieldGenericThrow(() => compareProjectQuoteRevisionMaterialYieldGroups(yieldSnapshot(revokedOf([])), null));
   assertYieldGenericThrow(() => compareProjectQuoteRevisionMaterialYieldGroups(yieldSnapshot([revokedOf({})]), null));
-  assertYieldGenericThrow(() => compareProjectQuoteRevisionMaterialYieldGroups(yieldSnapshot([throwingGet()]), null));
+  assert.throws(
+    () => compareProjectQuoteRevisionMaterialYieldGroups(yieldSnapshot([throwingGet()]), null),
+    (error) => {
+      assert.match(error.message, /Verim karşılaştırma grubu açık malzeme kimliği gerektirir/);
+      assertNoLeak(error.message);
+      return true;
+    }
+  );
   assert.throws(
     () => compareProjectQuoteRevisionMaterialYieldGroups(yieldSnapshot([{}]), null),
     /Verim karşılaştırma grubu açık malzeme kimliği gerektirir/
@@ -8222,4 +8232,180 @@ test("DOM-410: iptal edilmiş revizyon geçmişi doğrulama ve kalan karşılaş
   assert.equal(changes[0].totalQuantityDelta, 1);
   assert.deepEqual(compareProjectQuoteRevisionMaterialYieldGroups(null, null), []);
   assert.equal(JSON.stringify({ fromSnapshot, toSnapshot }), snapshotsBefore);
+});
+
+test("DOM-425: verim grubu karşılaştırması accessor/sparse/genişletilmiş/sınıf/sembol girdileri getter çalıştırmadan reddeder; yoğun geçerli snapshot'lar ve mm/m²/adet kimliği korunur", () => {
+  const secret = "DOM425_GIZLI_PROXY_MESAJI";
+  let getterRuns = 0;
+  const accessor = (value) => ({
+    enumerable: true,
+    configurable: true,
+    get() { getterRuns += 1; return value; }
+  });
+  const assertZeroGetterThrow = (run, pattern) => {
+    getterRuns = 0;
+    assert.throws(run, (error) => {
+      assert.match(error.message, pattern);
+      assert.equal(error.message.includes(secret), false);
+      return true;
+    });
+    assert.equal(getterRuns, 0);
+  };
+  const baseLine = {
+    materialId: "m-mdf",
+    material: "MDF 18",
+    thicknessMm: 18,
+    partIds: ["part-a"],
+    netAreaM2: 0.5,
+    yieldPercent: 80,
+    grossAreaM2: 0.625,
+    wasteAreaM2: 0.125,
+    totalQuantity: 2
+  };
+  const snapshot = (lines) => ({
+    basis: "net-consumption",
+    materialCostBasisSchemaVersion: 2,
+    materialYield: { summary: { lines } }
+  });
+
+  // Snapshot-level accessor (materialYield) never executes.
+  {
+    const from = { basis: "net-consumption", materialCostBasisSchemaVersion: 2 };
+    Object.defineProperty(from, "materialYield", accessor({ summary: { lines: [baseLine] } }));
+    assertZeroGetterThrow(
+      () => compareProjectQuoteRevisionMaterialYieldGroups(from, null),
+      /own enumerable data property/
+    );
+  }
+  // Line-level accessor identity/mm/quantity fields never execute.
+  for (const field of ["materialId", "thicknessMm", "material", "netAreaM2", "totalQuantity"]) {
+    const line = { ...baseLine };
+    Object.defineProperty(line, field, accessor(baseLine[field]));
+    assertZeroGetterThrow(
+      () => compareProjectQuoteRevisionMaterialYieldGroups(snapshot([line]), null),
+      /own enumerable data property/
+    );
+  }
+  // partIds element accessor never executes.
+  {
+    const line = { ...baseLine, partIds: ["part-a"] };
+    Object.defineProperty(line.partIds, "0", accessor("part-a"));
+    assertZeroGetterThrow(
+      () => compareProjectQuoteRevisionMaterialYieldGroups(snapshot([line]), snapshot([{ ...baseLine }])),
+      /own enumerable data property/
+    );
+  }
+  // Non-enumerable accessor and non-enumerable data fields are rejected unread.
+  {
+    const line = { ...baseLine };
+    Object.defineProperty(line, "material", { enumerable: false, configurable: true, get() { getterRuns += 1; return "MDF 18"; } });
+    assertZeroGetterThrow(
+      () => compareProjectQuoteRevisionMaterialYieldGroups(snapshot([line]), null),
+      /own enumerable data property/
+    );
+    const hidden = { ...baseLine };
+    Object.defineProperty(hidden, "material", { enumerable: false, configurable: true, writable: true, value: "MDF 18" });
+    assertZeroGetterThrow(
+      () => compareProjectQuoteRevisionMaterialYieldGroups(snapshot([hidden]), null),
+      /own enumerable data property/
+    );
+  }
+  // Sparse partIds can no longer masquerade as an unchanged group.
+  {
+    const fromIds = ["part-a", "part-b"];
+    delete fromIds[1];
+    assert.throws(
+      () => compareProjectQuoteRevisionMaterialYieldGroups(
+        snapshot([{ ...baseLine, partIds: fromIds }]),
+        snapshot([{ ...baseLine, partIds: ["part-a", "part-b"] }])
+      ),
+      /yoğun ve ek özelliksiz/
+    );
+  }
+  // Sparse/extended lines and extended partIds lists are rejected.
+  {
+    const sparseLines = [baseLine, baseLine];
+    delete sparseLines[1];
+    assert.throws(
+      () => compareProjectQuoteRevisionMaterialYieldGroups(snapshot(sparseLines), null),
+      /yoğun ve ek özelliksiz/
+    );
+    const extendedLines = [baseLine];
+    extendedLines.extra = true;
+    assert.throws(
+      () => compareProjectQuoteRevisionMaterialYieldGroups(snapshot(extendedLines), null),
+      /yoğun ve ek özelliksiz/
+    );
+    const extendedIds = ["part-a"];
+    extendedIds.extra = true;
+    assert.throws(
+      () => compareProjectQuoteRevisionMaterialYieldGroups(
+        snapshot([{ ...baseLine, partIds: extendedIds }]), null
+      ),
+      /yoğun ve ek özelliksiz/
+    );
+  }
+  // Class-instance line/snapshot records and symbol-keyed lines are rejected.
+  {
+    class LineRecord {}
+    const line = Object.assign(new LineRecord(), baseLine);
+    assert.throws(
+      () => compareProjectQuoteRevisionMaterialYieldGroups(snapshot([line]), null),
+      /düz JSON nesnesi/
+    );
+    const symbolLine = { ...baseLine, [Symbol("extra")]: true };
+    assert.throws(
+      () => compareProjectQuoteRevisionMaterialYieldGroups(snapshot([symbolLine]), null),
+      /sembol anahtarı/
+    );
+  }
+  // Cyclic snapshot graph is rejected without unbounded recursion.
+  {
+    const from = snapshot([baseLine]);
+    from.materialYield.summary.self = from;
+    assert.throws(
+      () => compareProjectQuoteRevisionMaterialYieldGroups(from, null),
+      /döngüsel/
+    );
+  }
+  // Throwing ownKeys/descriptor Proxy traps still surface only the generic.
+  {
+    const throwing = new Proxy(snapshot([baseLine]), {
+      ownKeys() { throw new Error(secret); }
+    });
+    assert.throws(
+      () => compareProjectQuoteRevisionMaterialYieldGroups(throwing, null),
+      (error) => {
+        assert.equal(error.message, "Teklif revizyon verim grubu karşılaştırması güvenli biçimde incelenemedi.");
+        assert.equal(error.message.includes(secret), false);
+        return true;
+      }
+    );
+  }
+
+  // Dense valid endpoints: materialId + 0.1 mm thickness identity, changed
+  // fields, quantity delta and legacy v1 unknown quantity are preserved;
+  // sources are not mutated and returned lines are copies.
+  const from = snapshot([{ ...baseLine }]);
+  const to = snapshot([{ ...baseLine, partIds: ["part-a", "part-b"], netAreaM2: 0.75, totalQuantity: 3 }]);
+  const before = JSON.stringify([from, to]);
+  const changes = compareProjectQuoteRevisionMaterialYieldGroups(from, to);
+  assert.equal(JSON.stringify([from, to]), before);
+  assert.equal(changes.length, 1);
+  assert.equal(changes[0].type, "changed");
+  assert.equal(changes[0].groupId, "m-mdf@18");
+  assert.deepEqual(changes[0].changedFields, ["partIds", "netAreaM2", "totalQuantity"]);
+  assert.equal(changes[0].totalQuantityDelta, 1);
+  assert.notEqual(changes[0].from, from.materialYield.summary.lines[0]);
+  assert.deepEqual(changes[0].from, from.materialYield.summary.lines[0]);
+
+  const legacyFrom = snapshot([{ ...baseLine }]);
+  delete legacyFrom.materialYield.summary.lines[0].totalQuantity;
+  const legacyChanges = compareProjectQuoteRevisionMaterialYieldGroups(
+    legacyFrom, snapshot([{ ...baseLine, totalQuantity: 5 }])
+  );
+  assert.equal(legacyChanges.length, 1);
+  assert.deepEqual(legacyChanges[0].changedFields, ["totalQuantityAvailability"]);
+  assert.equal(legacyChanges[0].totalQuantityDelta, null);
+  assert.deepEqual(compareProjectQuoteRevisionMaterialYieldGroups(null, null), []);
 });
