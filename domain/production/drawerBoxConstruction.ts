@@ -6,7 +6,7 @@
  * reveal, joinery, hardware, machining allowance or CNC coordinate is inferred.
  */
 
-import { createSafeValidationError } from "./safeThrownMessage.ts";
+import { createSafeValidationError, safeThrownMessage } from "./safeThrownMessage.ts";
 
 export const DRAWER_PANEL_GROUPS = [
   "sidePanels",
@@ -285,6 +285,18 @@ function validatePanelMaterialIds(value: unknown): Partial<Record<DrawerPanelGro
 export function validateDrawerBoxConstructionRequest(
   value: unknown
 ): DrawerBoxConstructionRequest {
+  try {
+    return validateDrawerBoxConstructionRequestInternal(value);
+  } catch (error) {
+    const message = safeThrownMessage(error, "");
+    if (message !== "") throw createSafeValidationError(message);
+    throw createSafeValidationError("Çekmece kutusu konstrüksiyon isteği güvenli biçimde incelenemedi.");
+  }
+}
+
+function validateDrawerBoxConstructionRequestInternal(
+  value: unknown
+): DrawerBoxConstructionRequest {
   const root = requireRecord(value, "Çekmece kutusu konstrüksiyon isteği");
   requireOnlyKeys(root, ["schemaVersion", "furniture", "drawerGroup", "spec", "materials"],
     "Çekmece kutusu konstrüksiyon isteği");
@@ -398,7 +410,17 @@ function roundMm(value: number, label: string): number {
  * inferred. All output dimensions are mm and quantities are piece counts.
  */
 export function calculateDrawerBoxConstruction(value: unknown): DrawerBoxConstructionResult {
-  const request = validateDrawerBoxConstructionRequest(value);
+  try {
+    return calculateDrawerBoxConstructionInternal(value);
+  } catch (error) {
+    const message = safeThrownMessage(error, "");
+    if (message !== "") throw createSafeValidationError(message);
+    throw createSafeValidationError("Çekmece kutusu konstrüksiyonu güvenli biçimde incelenemedi.");
+  }
+}
+
+function calculateDrawerBoxConstructionInternal(value: unknown): DrawerBoxConstructionResult {
+  const request = validateDrawerBoxConstructionRequestInternal(value);
   const { furniture, drawerGroup, spec, materials } = request;
   const innerWidthMm = roundMm(
     spec.outerWidth - spec.sideThickness * 2,

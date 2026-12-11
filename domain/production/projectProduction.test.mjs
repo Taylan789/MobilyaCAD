@@ -2534,7 +2534,7 @@ test("DOM-241 drawer-box construction preserves registered diagnostics and block
   assert.equal(hostileReport.result, null);
   assert.equal(
     hostileDiagnostic?.message,
-    "Çekmece kutusu konstrüksiyonu güvenli biçimde doğrulanamadı."
+    "Çekmece kutusu konstrüksiyonu güvenli biçimde incelenemedi."
   );
   assert.deepEqual(traps, {
     getPrototypeOf: 0,

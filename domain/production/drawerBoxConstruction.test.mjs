@@ -323,3 +323,77 @@ test("bilinmeyen alanlar sessizce kabul edilmez", () => {
     /desteklenmeyen alan/
   );
 });
+
+test("DOM-405: opak Proxy yansımaları ham hata iletisini sızdırmadan güvenli tanıya eşlenir", () => {
+  const secret = "SECRET_TRAP_MESSAGE_405";
+  const revoked = (target) => {
+    const revocable = Proxy.revocable(target, {});
+    revocable.revoke();
+    return revocable.proxy;
+  };
+  const throwingPrototype = new Proxy({}, {
+    getPrototypeOf() { throw new Error(secret); },
+    get() { throw new Error(secret); }
+  });
+  const generic = "Çekmece kutusu konstrüksiyon isteği güvenli biçimde incelenemedi.";
+  const calculateGeneric = "Çekmece kutusu konstrüksiyonu güvenli biçimde incelenemedi.";
+  const assertSafeThrow = (run, expected = generic) => {
+    assert.throws(run, (error) => {
+      assert.equal(error.message, expected);
+      assert.equal(error.message.includes(secret), false);
+      assert.equal(error.message.includes("IsArray"), false);
+      assert.equal(error.message.includes("revoked"), false);
+      return true;
+    });
+  };
+
+  assertSafeThrow(() => validateDrawerBoxConstructionRequest(revoked({})));
+  assertSafeThrow(() => calculateDrawerBoxConstruction(revoked({})), calculateGeneric);
+  assertSafeThrow(() => validateDrawerBoxConstructionRequest(throwingPrototype));
+  assertSafeThrow(() => calculateDrawerBoxConstruction(throwingPrototype), calculateGeneric);
+  assertSafeThrow(() => validateDrawerBoxConstructionRequest(createRequest({ materials: revoked([]) })));
+  assertSafeThrow(() => calculateDrawerBoxConstruction(createRequest({ materials: revoked([]) })), calculateGeneric);
+  assertSafeThrow(() => validateDrawerBoxConstructionRequest(createRequest({ materials: [revoked({})] })));
+  assertSafeThrow(() => validateDrawerBoxConstructionRequest(createRequest({
+    materials: [{ ...materials[0], thicknessesMm: revoked([]) }]
+  })));
+  const revokedFurniture = createRequest();
+  revokedFurniture.furniture = revoked({});
+  assertSafeThrow(() => validateDrawerBoxConstructionRequest(revokedFurniture));
+  const revokedDrawerGroup = createRequest();
+  revokedDrawerGroup.drawerGroup = revoked({});
+  assertSafeThrow(() => validateDrawerBoxConstructionRequest(revokedDrawerGroup));
+  const revokedSpec = createRequest();
+  revokedSpec.spec = revoked({});
+  assertSafeThrow(() => validateDrawerBoxConstructionRequest(revokedSpec));
+  assertSafeThrow(() => calculateDrawerBoxConstruction(revokedSpec), calculateGeneric);
+  assertSafeThrow(() => validateDrawerBoxConstructionRequest(createRequest({
+    spec: { edgeBanding: revoked({}) }
+  })));
+  assertSafeThrow(() => validateDrawerBoxConstructionRequest(createRequest({
+    spec: { grainDirection: revoked({}) }
+  })));
+  assertSafeThrow(() => validateDrawerBoxConstructionRequest(createRequest({
+    spec: { panelMaterialIds: revoked({}) }
+  })));
+  assertSafeThrow(() => calculateDrawerBoxConstruction(createRequest({
+    spec: { edgeBanding: revoked({}) }
+  })), calculateGeneric);
+
+  assert.throws(
+    () => validateDrawerBoxConstructionRequest({ ...createRequest(), schemaVersion: 2 }),
+    /Desteklenmeyen çekmece kutusu konstrüksiyon şema sürümü\./
+  );
+  assert.throws(
+    () => calculateDrawerBoxConstruction(createRequest({ spec: { outerWidth: 0 } })),
+    /Çekmece kutusu dış genişliği sıfırdan büyük ve sonlu bir mm değeri olmalıdır\./
+  );
+
+  const request = createRequest();
+  const before = JSON.stringify(request);
+  const result = calculateDrawerBoxConstruction(request);
+  assert.equal(JSON.stringify(request), before);
+  assert.deepEqual([result.innerWidthMm, result.bottomLengthMm], [468, 418]);
+  assert.deepEqual(result.parts.map((part) => part.quantity), [4, 4, 2, 2]);
+  assert.deepEqual(result.parts.map((part) => part.thickness), [16, 16, 8, 18]);
+});
