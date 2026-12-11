@@ -348,7 +348,6 @@ test("DOM-404: opak Proxy yansımaları ham hata iletisini sızdırmadan güvenl
     get() { throw new Error(secret); }
   });
   const generic = "Gardırop konstrüksiyon isteği güvenli biçimde incelenemedi.";
-  const calculateGeneric = "Gardırop konstrüksiyonu güvenli biçimde incelenemedi.";
   const assertSafeThrow = (run, expected = generic) => {
     assert.throws(run, (error) => {
       assert.equal(error.message, expected);
@@ -360,22 +359,145 @@ test("DOM-404: opak Proxy yansımaları ham hata iletisini sızdırmadan güvenl
   };
 
   assertSafeThrow(() => validateWardrobeConstructionRequest(revoked({})));
-  assertSafeThrow(() => calculateWardrobeConstruction(revoked({})), calculateGeneric);
+  assertSafeThrow(() => calculateWardrobeConstruction(revoked({})), generic);
   assertSafeThrow(() => validateWardrobeConstructionRequest(throwingPrototype));
-  assertSafeThrow(() => calculateWardrobeConstruction(throwingPrototype), calculateGeneric);
+  assertSafeThrow(() => calculateWardrobeConstruction(throwingPrototype), generic);
   assertSafeThrow(() => validateWardrobeConstructionRequest(createWardrobeRequest({ materials: revoked([]) })));
   const revokedFurniture = createWardrobeRequest();
   revokedFurniture.furniture = revoked({});
-  assertSafeThrow(() => validateWardrobeConstructionRequest(revokedFurniture));
-  assertSafeThrow(() => validateWardrobeConstructionRequest(createWardrobeRequest({ verticalDividers: revoked([]) })));
-  assertSafeThrow(() => calculateWardrobeConstruction(createWardrobeRequest({ verticalDividers: [revoked({})] })), calculateGeneric);
-  assertSafeThrow(() => calculateWardrobeConstruction(createWardrobeRequest({ verticalDividers: [], shelves: revoked([]) })), calculateGeneric);
-  assertSafeThrow(() => calculateWardrobeConstruction(createWardrobeRequest({ verticalDividers: [], shelves: [revoked({})] })), calculateGeneric);
+  assertSafeThrow(() => validateWardrobeConstructionRequest(revokedFurniture), "Mobilya ölçüleri güvenli biçimde incelenemedi.");
+  assertSafeThrow(() => validateWardrobeConstructionRequest(createWardrobeRequest({ verticalDividers: revoked([]) })), "Gardırop dikey bölücüleri güvenli biçimde incelenemedi.");
+  assertSafeThrow(() => calculateWardrobeConstruction(createWardrobeRequest({ verticalDividers: [revoked({})] })), "Gardırop dikey bölücüsünün 1. kaydı güvenli biçimde incelenemedi.");
+  assertSafeThrow(() => calculateWardrobeConstruction(createWardrobeRequest({ verticalDividers: [], shelves: revoked([]) })), "Gardırop rafları güvenli biçimde incelenemedi.");
+  assertSafeThrow(() => calculateWardrobeConstruction(createWardrobeRequest({ verticalDividers: [], shelves: [revoked({})] })), "Gardırop rafının 1. kaydı güvenli biçimde incelenemedi.");
 
   assert.throws(
     () => validateWardrobeConstructionRequest({ ...createWardrobeRequest(), schemaVersion: 2 }),
     /Desteklenmeyen gardırop konstrüksiyon şema sürümü\./
   );
+
+  const request = createWardrobeRequest();
+  const before = JSON.stringify(request);
+  const result = calculateWardrobeConstruction(request);
+  assert.equal(JSON.stringify(request), before);
+  assert.deepEqual(result.innerDimensionsMm, { width: 1764, height: 2164, depth: 582 });
+  const divider = result.parts.find((part) => part.id === "wardrobe-1-vertical-divider-center");
+  assert.deepEqual([divider.width, divider.length, divider.thickness, divider.quantity], [582, 2164, 18, 1]);
+});
+
+test("DOM-418: gardırop kayıtları tanımlayıcıyla kopyalanır; accessor/sınıf örnekleri/alt sınıf listeleri getter çalıştırmadan reddedilir", () => {
+  let getterRuns = 0;
+  const accessor = (target, key, value) => {
+    Object.defineProperty(target, key, {
+      enumerable: true,
+      get() {
+        getterRuns += 1;
+        return value;
+      }
+    });
+    return target;
+  };
+
+  const envelope = createWardrobeRequest();
+  accessor(envelope, "schemaVersion", 1);
+  assert.throws(
+    () => validateWardrobeConstructionRequest(envelope),
+    /Gardırop konstrüksiyon isteği alanları own enumerable data property olmalıdır\./
+  );
+
+  const furnitureRequest = createWardrobeRequest();
+  accessor(furnitureRequest.furniture, "widthMm", 1800);
+  assert.throws(
+    () => validateWardrobeConstructionRequest(furnitureRequest),
+    /Mobilya ölçüleri alanları own enumerable data property olmalıdır\./
+  );
+
+  const profileRequest = createWardrobeRequest();
+  accessor(profileRequest.profile, "shelfCount", 0);
+  assert.throws(
+    () => validateWardrobeConstructionRequest(profileRequest),
+    /Gardırop konstrüksiyon profili alanları own enumerable data property olmalıdır\./
+  );
+
+  const backPanelRequest = createWardrobeRequest();
+  accessor(backPanelRequest.profile.backPanel, "enabled", false);
+  assert.throws(
+    () => validateWardrobeConstructionRequest(backPanelRequest),
+    /Arkalık konstrüksiyonu alanları own enumerable data property olmalıdır\./
+  );
+
+  const doorsRequest = createWardrobeRequest();
+  accessor(doorsRequest.profile.doors, "count", 0);
+  assert.throws(
+    () => validateWardrobeConstructionRequest(doorsRequest),
+    /Kapak konstrüksiyonu alanları own enumerable data property olmalıdır\./
+  );
+
+  const groupEdgeRequest = createWardrobeRequest();
+  accessor(groupEdgeRequest.profile.edgeBandingByGroup.top, "top", false);
+  assert.throws(
+    () => validateWardrobeConstructionRequest(groupEdgeRequest),
+    /top kenar bantlama alanları own enumerable data property olmalıdır\./
+  );
+
+  const dividerRequest = createWardrobeRequest();
+  accessor(dividerRequest.verticalDividers[0], "offsetFromInnerLeftMm", 500);
+  assert.throws(
+    () => calculateWardrobeConstruction(dividerRequest),
+    /Gardırop dikey bölücüsünün 1\. kaydı alanları own enumerable data property olmalıdır\./
+  );
+
+  const dividerEdgeRequest = createWardrobeRequest();
+  accessor(dividerEdgeRequest.verticalDividers[0].edgeBanding, "left", true);
+  assert.throws(
+    () => calculateWardrobeConstruction(dividerEdgeRequest),
+    /Dikey bölücü kenar bantlama ayarları alanları own enumerable data property olmalıdır\./
+  );
+
+  const shelfRequest = createWardrobeRequest({ verticalDividers: [], shelves: [createShelf()] });
+  accessor(shelfRequest.shelves[0], "depthMm", 582);
+  assert.throws(
+    () => calculateWardrobeConstruction(shelfRequest),
+    /Gardırop rafının 1\. kaydı alanları own enumerable data property olmalıdır\./
+  );
+
+  class FurnitureRecord {
+    constructor() {
+      Object.assign(this, {
+        id: "wardrobe-1", widthMm: 1800, heightMm: 2200, depthMm: 600,
+        material: "MDF Lam 18", materialId: "mdf-18"
+      });
+    }
+  }
+  const classRequest = createWardrobeRequest();
+  classRequest.furniture = new FurnitureRecord();
+  assert.throws(
+    () => validateWardrobeConstructionRequest(classRequest),
+    /Mobilya ölçüleri düz JSON nesnesi olmalıdır\./
+  );
+
+  class DividerList extends Array {}
+  const extendedDividers = new DividerList();
+  extendedDividers.push(createDivider());
+  extendedDividers.extra = 1;
+  assert.throws(
+    () => calculateWardrobeConstruction(createWardrobeRequest({ verticalDividers: extendedDividers })),
+    /Gardırop dikey bölücüleri standart dizi olmalıdır\./
+  );
+
+  const symbolRequest = createWardrobeRequest();
+  symbolRequest.verticalDividers[0][Symbol("hidden")] = 1;
+  assert.throws(
+    () => calculateWardrobeConstruction(symbolRequest),
+    /Gardırop dikey bölücüsünün 1\. kaydı alanları yalnızca metin anahtarı içermelidir\./
+  );
+
+  const manyDividers = Array.from({ length: 10001 }, (_, index) => createDivider({ id: "d" + index }));
+  assert.throws(
+    () => calculateWardrobeConstruction(createWardrobeRequest({ verticalDividers: manyDividers })),
+    /Gardırop dikey bölücüleri en fazla 10000 kayıt içerebilir\./
+  );
+  assert.equal(getterRuns, 0);
 
   const request = createWardrobeRequest();
   const before = JSON.stringify(request);

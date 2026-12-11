@@ -11,6 +11,7 @@ import type {
   CabinetConstructionResult,
   EdgeBandingEdges
 } from "./cabinetConstruction.ts";
+import { BODY_PANEL_GROUPS } from "./bodyPanelMaterials.ts";
 import type { BodyPanelMaterialCatalogEntry } from "./bodyPanelMaterials.ts";
 
 const EDGE_KEYS = ["top", "bottom", "left", "right"] as const;
@@ -19,6 +20,20 @@ const PROFILE_KEYS = ["panelThicknessMm", "panelThicknessMmByGroup", "carcassSty
 const MATERIAL_ID_PATTERN = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 const DIVIDER_ID_PATTERN = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 const SHELF_ID_PATTERN = /^[a-z0-9][a-z0-9._-]{0,63}$/;
+const MAX_WARDROBE_DIVIDERS = 10_000;
+const MAX_WARDROBE_SHELVES = 10_000;
+
+const EDGE_KEY_SET = new Set<string>(EDGE_KEYS);
+const GROUP_KEY_SET = new Set<string>(BODY_PANEL_GROUPS);
+const ROOT_KEY_SET = new Set<string>(ROOT_KEYS);
+const PROFILE_KEY_SET = new Set<string>(PROFILE_KEYS);
+const DIVIDER_KEYS = new Set([
+  "id", "offsetFromInnerLeftMm", "thicknessMm", "materialId", "edgeBanding", "grainDirection"
+]);
+const SHELF_KEYS = new Set([
+  "id", "leftOffsetMm", "rightOffsetMm", "heightFromInnerBottomMm",
+  "frontOffsetMm", "depthMm", "thicknessMm", "materialId", "edgeBanding", "grainDirection"
+]);
 
 export type WardrobeGrainDirection = "width" | "length" | "none";
 
@@ -95,22 +110,87 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function requireRecord(value: unknown, label: string): Record<string, unknown> {
-  if (!isRecord(value)) throw createSafeValidationError(label + " geçerli bir nesne olmalıdır.");
-  return value;
+function denseDataArray(value: unknown, label: string, listMessage: string, maximum: number): unknown[] {
+  try {
+    if (!Array.isArray(value)) throw createSafeValidationError(listMessage);
+    if (Object.getPrototypeOf(value) !== Array.prototype) {
+      throw createSafeValidationError(label + " standart dizi olmalıdır.");
+    }
+    const lengthDescriptor = Object.getOwnPropertyDescriptor(value, "length");
+    const length = lengthDescriptor && "value" in lengthDescriptor ? lengthDescriptor.value : undefined;
+    if (typeof length !== "number" || !Number.isSafeInteger(length) || length < 0) {
+      throw createSafeValidationError(listMessage);
+    }
+    if (length > maximum) {
+      throw createSafeValidationError(label + " en fazla " + maximum + " kayıt içerebilir.");
+    }
+    const items: unknown[] = [];
+    for (let index = 0; index < length; index += 1) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+      if (!descriptor || !descriptor.enumerable || !Object.prototype.hasOwnProperty.call(descriptor, "value")) {
+        throw createSafeValidationError(label + " boş veya erişimci içeren öğe taşıyamaz.");
+      }
+      items.push(descriptor.value);
+    }
+    const keys = Reflect.ownKeys(value);
+    if (keys.length !== length + 1) {
+      throw createSafeValidationError(label + " yoğun ve ek özelliksiz olmalıdır.");
+    }
+    for (const key of keys) {
+      if (key === "length") continue;
+      if (typeof key !== "string" || !/^(0|[1-9]\d*)$/.test(key) || Number(key) >= length) {
+        throw createSafeValidationError(label + " yalnızca sıralı indeks içermelidir.");
+      }
+    }
+    return items;
+  } catch (error) {
+    const message = safeThrownMessage(error, "");
+    if (message !== "") throw createSafeValidationError(message);
+    throw createSafeValidationError(label + " güvenli biçimde incelenemedi.");
+  }
 }
 
-function denseDataArray(value: unknown, label: string, listMessage: string): unknown[] {
-  if (!Array.isArray(value)) throw createSafeValidationError(listMessage);
-  const items: unknown[] = [];
-  for (let index = 0; index < value.length; index += 1) {
-    const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
-    if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, "value")) {
-      throw createSafeValidationError(label + " boş veya erişimci içeren öğe taşıyamaz.");
+function copyPlainDataRecord(
+  value: unknown,
+  label: string,
+  allowedKeys: ReadonlySet<string> | undefined,
+  unknownKeyMessage?: (key: string) => string
+): Record<string, unknown> {
+  try {
+    if (!isRecord(value)) {
+      throw createSafeValidationError(label + " geçerli bir nesne olmalıdır.");
     }
-    items.push(descriptor.value);
+    const prototype = Object.getPrototypeOf(value);
+    if (prototype !== Object.prototype && prototype !== null) {
+      throw createSafeValidationError(label + " düz JSON nesnesi olmalıdır.");
+    }
+    const copy = Object.create(null) as Record<string, unknown>;
+    for (const key of Reflect.ownKeys(value)) {
+      if (typeof key !== "string") {
+        throw createSafeValidationError(label + " alanları yalnızca metin anahtarı içermelidir.");
+      }
+      if (allowedKeys !== undefined && !allowedKeys.has(key)) {
+        throw createSafeValidationError(
+          unknownKeyMessage === undefined ? label + " için desteklenmeyen alan: " + key + "." : unknownKeyMessage(key)
+        );
+      }
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (!descriptor || !descriptor.enumerable || !Object.prototype.hasOwnProperty.call(descriptor, "value")) {
+        throw createSafeValidationError(label + " alanları own enumerable data property olmalıdır.");
+      }
+      Object.defineProperty(copy, key, {
+        value: descriptor.value,
+        enumerable: true,
+        configurable: true,
+        writable: true
+      });
+    }
+    return copy;
+  } catch (error) {
+    const message = safeThrownMessage(error, "");
+    if (message !== "") throw createSafeValidationError(message);
+    throw createSafeValidationError(label + " güvenli biçimde incelenemedi.");
   }
-  return items;
 }
 
 function requireIdentifier(value: unknown, label: string): string {
@@ -144,12 +224,12 @@ function toTenthsMm(value: number, label: string): number {
 }
 
 function validateEdgeBanding(value: unknown, label: string): EdgeBandingEdges {
-  const source = requireRecord(value, label + " kenar bantlama ayarları");
-  for (const key of Object.keys(source)) {
-    if (!(EDGE_KEYS as readonly string[]).includes(key)) {
-      throw createSafeValidationError(label + " için desteklenmeyen kenar: " + key + ".");
-    }
-  }
+  const source = copyPlainDataRecord(
+    value,
+    label + " kenar bantlama ayarları",
+    EDGE_KEY_SET,
+    (key) => label + " için desteklenmeyen kenar: " + key + "."
+  );
   const result = {} as EdgeBandingEdges;
   for (const edge of EDGE_KEYS) {
     if (typeof source[edge] !== "boolean") {
@@ -161,11 +241,12 @@ function validateEdgeBanding(value: unknown, label: string): EdgeBandingEdges {
 }
 
 function validateDivider(value: unknown, index: number): WardrobeVerticalDividerSpec {
-  const divider = requireRecord(value, "Gardırop dikey bölücüsünün " + (index + 1) + ". kaydı");
-  const allowedKeys = ["id", "offsetFromInnerLeftMm", "thicknessMm", "materialId", "edgeBanding", "grainDirection"];
-  for (const key of Object.keys(divider)) {
-    if (!allowedKeys.includes(key)) throw createSafeValidationError("Dikey bölücüde desteklenmeyen alan: " + key + ".");
-  }
+  const divider = copyPlainDataRecord(
+    value,
+    "Gardırop dikey bölücüsünün " + (index + 1) + ". kaydı",
+    DIVIDER_KEYS,
+    (key) => "Dikey bölücüde desteklenmeyen alan: " + key + "."
+  );
   const id = requireIdentifier(divider.id, "Dikey bölücü kimliği");
   if (!DIVIDER_ID_PATTERN.test(id)) {
     throw createSafeValidationError("Dikey bölücü kimliği yalnızca küçük harf, rakam, nokta, alt çizgi ve tire içerebilir.");
@@ -186,14 +267,12 @@ function validateDivider(value: unknown, index: number): WardrobeVerticalDivider
 }
 
 function validateShelf(value: unknown, index: number): WardrobeShelfSpec {
-  const shelf = requireRecord(value, "Gardırop rafının " + (index + 1) + ". kaydı");
-  const allowedKeys = [
-    "id", "leftOffsetMm", "rightOffsetMm", "heightFromInnerBottomMm",
-    "frontOffsetMm", "depthMm", "thicknessMm", "materialId", "edgeBanding", "grainDirection"
-  ];
-  for (const key of Object.keys(shelf)) {
-    if (!allowedKeys.includes(key)) throw createSafeValidationError("Gardırop rafında desteklenmeyen alan: " + key + ".");
-  }
+  const shelf = copyPlainDataRecord(
+    value,
+    "Gardırop rafının " + (index + 1) + ". kaydı",
+    SHELF_KEYS,
+    (key) => "Gardırop rafında desteklenmeyen alan: " + key + "."
+  );
 
   const id = requireIdentifier(shelf.id, "Gardırop raf kimliği");
   if (!SHELF_ID_PATTERN.test(id)) {
@@ -220,37 +299,70 @@ function validateShelf(value: unknown, index: number): WardrobeShelfSpec {
 }
 
 function resolveWardrobeInput(value: unknown): ResolvedWardrobeInput {
-  const root = requireRecord(value, "Gardırop konstrüksiyon isteği");
-  for (const key of Object.keys(root)) {
-    if (!(ROOT_KEYS as readonly string[]).includes(key)) {
-      throw createSafeValidationError("Gardırop isteğinde desteklenmeyen alan: " + key + ".");
-    }
-  }
+  const root = copyPlainDataRecord(
+    value,
+    "Gardırop konstrüksiyon isteği",
+    ROOT_KEY_SET,
+    (key) => "Gardırop isteğinde desteklenmeyen alan: " + key + "."
+  );
   if (root.schemaVersion !== 1) throw createSafeValidationError("Desteklenmeyen gardırop konstrüksiyon şema sürümü.");
   if (root.family !== "wardrobe") throw createSafeValidationError("Gardırop konstrüksiyon ailesi açıkça wardrobe olmalıdır.");
   if (!Array.isArray(root.materials)) throw createSafeValidationError("Panel malzeme kataloğu bir liste olmalıdır.");
   const rawDividers = denseDataArray(
     root.verticalDividers,
     "Gardırop dikey bölücüleri",
-    "Gardırop dikey bölücüleri açıkça bir liste olmalıdır."
+    "Gardırop dikey bölücüleri açıkça bir liste olmalıdır.",
+    MAX_WARDROBE_DIVIDERS
   );
+  const rawShelfInput = root.shelves === undefined ? [] : root.shelves;
   const rawShelves = denseDataArray(
-    root.shelves === undefined ? [] : root.shelves,
+    rawShelfInput,
     "Gardırop rafları",
-    "Gardırop rafları bir liste olmalıdır."
+    "Gardırop rafları bir liste olmalıdır.",
+    MAX_WARDROBE_SHELVES
   );
 
-  const rawProfile = requireRecord(root.profile, "Gardırop konstrüksiyon profili");
-  for (const key of Object.keys(rawProfile)) {
-    if (!(PROFILE_KEYS as readonly string[]).includes(key)) {
-      throw createSafeValidationError("Gardırop profilinde desteklenmeyen alan: " + key + ".");
-    }
+  const profile = copyPlainDataRecord(
+    root.profile,
+    "Gardırop konstrüksiyon profili",
+    PROFILE_KEY_SET,
+    (key) => "Gardırop profilinde desteklenmeyen alan: " + key + "."
+  );
+  const furniture = copyPlainDataRecord(root.furniture, "Mobilya ölçüleri", undefined);
+  const backPanel = copyPlainDataRecord(profile.backPanel, "Arkalık konstrüksiyonu", undefined);
+  const doors = copyPlainDataRecord(profile.doors, "Kapak konstrüksiyonu", undefined);
+
+  const rawEdgesOuter = copyPlainDataRecord(
+    profile.edgeBandingByGroup,
+    "Parça grubu kenar bantlama ayarları",
+    GROUP_KEY_SET,
+    (key) => "Desteklenmeyen kenar bantlama grubu: " + key + "."
+  );
+  const edgeBandingCopies: Record<string, Record<string, unknown>> = {};
+  for (const group of BODY_PANEL_GROUPS) {
+    edgeBandingCopies[group] = copyPlainDataRecord(rawEdgesOuter[group], group + " kenar bantlama", undefined);
   }
+  const rawPanelThicknesses = profile.panelThicknessMmByGroup === undefined
+    ? undefined
+    : copyPlainDataRecord(
+        profile.panelThicknessMmByGroup,
+        "Panel grubu kalınlık ayarları",
+        GROUP_KEY_SET,
+        (key) => "Desteklenmeyen panel kalınlık grubu: " + key + "."
+      );
 
   const cabinetRequest = validateCabinetConstructionRequest({
     schemaVersion: 1,
-    furniture: root.furniture,
-    profile: root.profile,
+    furniture,
+    profile: {
+      panelThicknessMm: profile.panelThicknessMm,
+      ...(rawPanelThicknesses === undefined ? {} : { panelThicknessMmByGroup: rawPanelThicknesses }),
+      carcassStyle: profile.carcassStyle,
+      backPanel,
+      shelfCount: profile.shelfCount,
+      doors,
+      edgeBandingByGroup: edgeBandingCopies
+    },
     materials: root.materials,
     ...(root.panelMaterialOverrides === undefined ? {} : { panelMaterialOverrides: root.panelMaterialOverrides })
   });

@@ -2263,7 +2263,7 @@ test("DOM-239 wardrobe construction preserves registered diagnostics and rejects
   assert.equal(hostileReport.status, "blocked");
   assert.equal(hostileReport.canExport, false);
   assert.equal(hostileReport.result, null);
-  assert.equal(hostileReport.blockedFurniture[0].message, "Gardırop konstrüksiyonu güvenli biçimde incelenemedi.");
+  assert.equal(hostileReport.blockedFurniture[0].message, "Gardırop konstrüksiyon isteği alanları own enumerable data property olmalıdır.");
   assert.deepEqual(traps, { getPrototypeOf: 0, get: 0, ownKeys: 0, getOwnPropertyDescriptor: 0 });
 });
 
