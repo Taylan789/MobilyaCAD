@@ -614,34 +614,57 @@ function summarizeQuoteMaterialLines(quote: ProjectQuoteSummary): {
 }
 
 function validateStockSheetPartCoverage(productionReport: unknown, stockReport: unknown): void {
-  if (!isQuoteRecord(productionReport) || !isQuoteRecord(productionReport.result) ||
-      !Array.isArray(productionReport.result.parts) || !isQuoteRecord(stockReport) ||
-      !isQuoteRecord(stockReport.result) || !Array.isArray(stockReport.result.groups)) {
-    throw createSafeValidationError("Levha satın alma raporu doğrulanmış proje Part snapshot'ıyla karşılaştırılamadı.");
-  }
-  const partsById = new Map<string, QuoteRecord>();
-  for (const [index, rawPart] of productionReport.result.parts.entries()) {
-    if (!isQuoteRecord(rawPart) || typeof rawPart.id !== "string" || rawPart.id.trim() === "" ||
-        typeof rawPart.materialId !== "string" || rawPart.materialId.trim() === "" ||
-        typeof rawPart.thickness !== "number" || !Number.isFinite(rawPart.thickness) || rawPart.thickness <= 0 ||
-        partsById.has(rawPart.id)) {
-      throw createSafeValidationError("Proje Part snapshot'ının " + (index + 1) + ". satırı levha maliyeti için geçersiz.");
+  // DOM-445: descriptor-copy the report/result records, the Part and group
+  // lists, each entry and the source-ID lists before any field read, so
+  // accessor-backed or get-trap records (whose descriptor view the hardened
+  // downstream consumers already accepted) never execute getters/traps here
+  // and opaque reflection failures map to registered label diagnostics
+  // instead of collapsing to the whole-entry generic (DOM-444 precedent).
+  // Dense malformed shapes keep the original specific diagnostics.
+  const coverageMessage = "Levha satın alma raporu doğrulanmış proje Part snapshot'ıyla karşılaştırılamadı.";
+  const report = copyPlainBasisRecord(productionReport, "Levha satın alma doğrulanmış üretim raporu", coverageMessage);
+  const result = copyPlainBasisRecord(report.result, "Levha satın alma üretim sonucu", coverageMessage);
+  const rawParts = copyDenseBasisArray(result.parts, "Levha satın alma üretim Part listesi", coverageMessage);
+  const stock = copyPlainBasisRecord(stockReport, "Levha satın alma raporu", coverageMessage);
+  const stockResult = copyPlainBasisRecord(stock.result, "Levha satın alma sonucu", coverageMessage);
+  const rawGroups = copyDenseBasisArray(stockResult.groups, "Levha satın alma grupları", coverageMessage);
+  const partsById = new Map<string, RecordValue>();
+  for (const [index, rawPartValue] of rawParts.entries()) {
+    const invalidPartMessage = "Proje Part snapshot'ının " + (index + 1) + ". satırı levha maliyeti için geçersiz.";
+    const part = copyPlainBasisRecord(
+      rawPartValue,
+      "Levha satın alma üretim Part kaydının " + (index + 1) + ". öğesi",
+      invalidPartMessage
+    );
+    if (typeof part.id !== "string" || part.id.trim() === "" ||
+        typeof part.materialId !== "string" || part.materialId.trim() === "" ||
+        typeof part.thickness !== "number" || !Number.isFinite(part.thickness) || part.thickness <= 0 ||
+        partsById.has(part.id)) {
+      throw createSafeValidationError(invalidPartMessage);
     }
-    partsById.set(rawPart.id, rawPart);
+    partsById.set(part.id, part);
   }
   const covered = new Set<string>();
-  for (const [index, rawGroup] of stockReport.result.groups.entries()) {
-    if (!isQuoteRecord(rawGroup) || typeof rawGroup.materialId !== "string" ||
-        typeof rawGroup.thicknessMm !== "number" || !Number.isFinite(rawGroup.thicknessMm) ||
-        rawGroup.thicknessMm <= 0 || !Array.isArray(rawGroup.sourcePartIds) || rawGroup.sourcePartIds.length === 0) {
-      throw createSafeValidationError("Levha satın alma " + (index + 1) + ". grubu Part kaynağı veya malzeme kimliği taşımıyor.");
+  for (const [index, rawGroupValue] of rawGroups.entries()) {
+    const groupLabel = "Levha satın alma " + (index + 1) + ". grubu";
+    const groupInvalidMessage = groupLabel + " Part kaynağı veya malzeme kimliği taşımıyor.";
+    const group = copyPlainBasisRecord(rawGroupValue, groupLabel, groupInvalidMessage);
+    const sourcePartIds = copyDenseBasisArray(
+      group.sourcePartIds,
+      groupLabel + " kaynak Part ID listesi",
+      groupInvalidMessage
+    );
+    if (typeof group.materialId !== "string" ||
+        typeof group.thicknessMm !== "number" || !Number.isFinite(group.thicknessMm) ||
+        group.thicknessMm <= 0 || sourcePartIds.length === 0) {
+      throw createSafeValidationError(groupInvalidMessage);
     }
-    for (const partId of rawGroup.sourcePartIds) {
+    for (const partId of sourcePartIds) {
       if (typeof partId !== "string" || covered.has(partId)) throw createSafeValidationError("Levha satın alma Part kaynakları eksik veya gruplar arasında yineleniyor.");
       const part = partsById.get(partId);
       if (!part) throw createSafeValidationError("Levha satın alma raporu proje dışı Part içeriyor: " + partId + ".");
       const thicknessMm = Math.round((part.thickness as number) * 10) / 10;
-      if (part.materialId !== rawGroup.materialId || Math.abs(thicknessMm - rawGroup.thicknessMm) > 1e-9) {
+      if (part.materialId !== group.materialId || Math.abs(thicknessMm - (group.thicknessMm as number)) > 1e-9) {
         throw createSafeValidationError(partId + " Part malzeme kimliği veya mm kalınlığı levha grubuyla eşleşmiyor.");
       }
       covered.add(partId);

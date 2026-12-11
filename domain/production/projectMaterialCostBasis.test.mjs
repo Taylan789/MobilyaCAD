@@ -591,3 +591,81 @@ test("DOM-444 material cost basis descriptor-copies request/report records and d
     assert.deepEqual(report, snapshot);
   }
 });
+
+test("DOM-445 quote-with-basis stock coverage descriptor-copies production/stock records without executing get traps", () => {
+  const secret = "DOM445SECRET";
+  const getTrap = (target, counter) => new Proxy(target, {
+    get() { counter.calls += 1; throw new Error(secret); }
+  });
+  const assertNoLeak = (result) => {
+    const serialized = JSON.stringify(result.diagnostics);
+    assert.equal(serialized.includes(secret), false);
+    assert.equal(serialized.includes("IsArray"), false);
+    assert.equal(serialized.includes("revoked"), false);
+  };
+  const stockQuote = (productionReport, stockSheetPurchaseReport) => calculateProjectQuoteWithMaterialCostBasis(
+    quoteBasisInput(productionReport, {
+      basis: "stock-sheet-purchase",
+      stockSheetPurchaseReport,
+      consumptionPriceTable: [],
+      workItems: [],
+      tariffTable: []
+    })
+  );
+
+  // Get-trap-only proxies expose a valid descriptor view that every hardened
+  // downstream consumer already accepts; validateStockSheetPartCoverage used
+  // to read them raw, executing the trap once and collapsing the whole quote
+  // to the generic diagnostic (local repro on base cdb0c79: getTraps=1,
+  // blocked/generic at all seven levels). It now descriptor-copies first.
+  const wrapCases = [
+    ["part record", (prod, stock, proxy) => { prod.result.parts[0] = proxy(prod.result.parts[0]); }],
+    ["parts list", (prod, stock, proxy) => { prod.result.parts = proxy(prod.result.parts); }],
+    ["production result", (prod, stock, proxy) => { prod.result = proxy(prod.result); }],
+    ["stock result", (prod, stock, proxy) => { stock.result = proxy(stock.result); }],
+    ["groups list", (prod, stock, proxy) => { stock.result.groups = proxy(stock.result.groups); }],
+    ["group record", (prod, stock, proxy) => { stock.result.groups[0] = proxy(stock.result.groups[0]); }],
+    ["sourcePartIds list", (prod, stock, proxy) => { stock.result.groups[0].sourcePartIds = proxy(stock.result.groups[0].sourcePartIds); }]
+  ];
+  for (const [name, wrap] of wrapCases) {
+    const prod = structuredClone(createQuoteProductionReport({ edgeBanding: false }));
+    const stock = structuredClone(createQuoteStockSheetReport(prod));
+    const counter = { calls: 0 };
+    const expectedCost = stock.result.totals.stockSheetPurchaseCostMinor;
+    const expectedGroups = stock.result.groupCount;
+    wrap(prod, stock, (target) => getTrap(target, counter));
+    const result = stockQuote(prod, stock);
+    assert.equal(result.status, "ready", name + ": " + result.diagnostics.join("; "));
+    assert.equal(counter.calls, 0, name);
+    assert.equal(result.panelMaterialCostMinor, expectedCost, name);
+    assert.equal(result.materialSourceCount, expectedGroups, name);
+    assertNoLeak(result);
+  }
+
+  // Accessor Part fields still block atomically with zero getter executions.
+  {
+    const prod = structuredClone(createQuoteProductionReport({ edgeBanding: false }));
+    const stock = structuredClone(createQuoteStockSheetReport(prod));
+    let getterCalls = 0;
+    Object.defineProperty(prod.result.parts[0], "thickness", {
+      enumerable: true, configurable: true,
+      get() { getterCalls += 1; return 18; }
+    });
+    const result = stockQuote(prod, stock);
+    assert.equal(result.status, "blocked");
+    assert.equal(result.grandTotalMinor, null);
+    assert.equal(getterCalls, 0);
+    assertNoLeak(result);
+  }
+
+  // Dense valid stock quote remains ready with sheet-purchase totals unchanged.
+  {
+    const prod = createQuoteProductionReport({ edgeBanding: false });
+    const stock = createQuoteStockSheetReport(prod);
+    const result = stockQuote(prod, stock);
+    assert.equal(result.status, "ready", result.diagnostics.join("; "));
+    assert.equal(result.panelMaterialCostMinor, stock.result.totals.stockSheetPurchaseCostMinor);
+    assert.ok(result.panelMaterialCostMinor > 0);
+    assert.equal(result.grandTotalMinor, result.panelMaterialCostMinor);
+  }
+});
