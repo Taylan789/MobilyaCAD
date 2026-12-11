@@ -929,3 +929,125 @@ test("DOM-365: accessor/sparse production report, Part fields, stock definitions
   );
   assert.equal(JSON.stringify(denseRequest), before);
 });
+
+test("DOM-438 batch record/list classifications never leak opaque reflection failures", () => {
+  const secret = "dom438-opaque-secret";
+  const revoked = (target) => {
+    const revocable = Proxy.revocable(target, {});
+    revocable.revoke();
+    return revocable.proxy;
+  };
+  const throwing = (target) => new Proxy(target, {
+    getPrototypeOf() { throw new Error(secret); },
+    ownKeys() { throw new Error(secret); },
+    getOwnPropertyDescriptor() { throw new Error(secret); }
+  });
+  const validReport = () => report([part({ id: "mdf-part" })]);
+  const validStocks = () => [stock(sheet("mdf-18", 18))];
+  const validRequest = () => request(validReport(), validStocks());
+  const assertExactBlocked = (value, diagnostics) => {
+    const result = createProjectSheetNestingBatches(value);
+    assert.equal(result.status, "blocked");
+    assert.equal(result.result, null);
+    assert.deepEqual(result.diagnostics, diagnostics);
+    const serialized = JSON.stringify(result.diagnostics);
+    assert.equal(serialized.includes(secret), false);
+    assert.equal(serialized.includes("IsArray"), false);
+    assert.equal(serialized.includes("revoked"), false);
+  };
+
+  // Opaque root/report/result classifications surface their label diagnostic (DOM-426..437 pattern).
+  for (const input of [revoked(validRequest()), throwing(validRequest())]) {
+    assertExactBlocked(input, ["Proje levha batch gruplama isteği güvenli biçimde incelenemedi."]);
+  }
+  for (const productionReport of [revoked(validReport()), throwing(validReport())]) {
+    assertExactBlocked(
+      request(productionReport, validStocks()),
+      ["Proje üretim raporu güvenli biçimde incelenemedi."]
+    );
+  }
+  const revokedResultReport = validReport();
+  revokedResultReport.result = revoked(revokedResultReport.result);
+  assertExactBlocked(
+    request(revokedResultReport, validStocks()),
+    ["Proje üretim sonucu güvenli biçimde incelenemedi."]
+  );
+  const revokedPartsReport = validReport();
+  revokedPartsReport.result.parts = revoked(revokedPartsReport.result.parts);
+  assertExactBlocked(
+    request(revokedPartsReport, validStocks()),
+    ["Proje üretim parçaları güvenli biçimde incelenemedi."]
+  );
+  for (const entry of [revoked(part({ id: "mdf-part" })), throwing(part({ id: "mdf-part" }))]) {
+    assertExactBlocked(
+      request(report([entry]), validStocks()),
+      ["Proje üretim listesinin 1. parçası güvenli biçimde incelenemedi."]
+    );
+  }
+  for (const partIds of [revoked(["mdf-part"]), throwing(["mdf-part"])]) {
+    assertExactBlocked(
+      request(validReport(), validStocks(), { partIds }),
+      ["Levha batch parça seçimi güvenli biçimde incelenemedi."]
+    );
+  }
+  for (const stockSheets of [revoked(validStocks()), throwing(validStocks())]) {
+    assertExactBlocked(
+      request(validReport(), stockSheets),
+      ["Levha tanımı listesi güvenli biçimde incelenemedi."]
+    );
+  }
+  assertExactBlocked(
+    request(validReport(), [revoked(stock(sheet("mdf-18", 18)))]),
+    ["Levha tanımının 1. kaydı güvenli biçimde incelenemedi."]
+  );
+  assertExactBlocked(
+    request(validReport(), [throwing(stock(sheet("mdf-18", 18)))]),
+    ["Levha tanımı güvenli biçimde incelenemedi."]
+  );
+  assertExactBlocked(
+    request(validReport(), [stock(revoked(sheet("mdf-18", 18)))]),
+    ["Levha tanımının 1. levhası güvenli biçimde incelenemedi."]
+  );
+  assertExactBlocked(
+    request(validReport(), [stock(throwing(sheet("mdf-18", 18)))]),
+    ["Levha güvenli biçimde incelenemedi."]
+  );
+
+  // Dense non-list/non-record inputs keep their specific diagnostics.
+  assertExactBlocked(
+    request(validReport(), validStocks(), { partIds: "x" }),
+    ["Levha batch parça seçimi bir liste olmalıdır."]
+  );
+  assertExactBlocked(
+    request(validReport(), "x"),
+    ["Levha tanımı listesi bir liste olmalıdır."]
+  );
+  assertExactBlocked(
+    request(report(["x"]), validStocks()),
+    ["Proje üretim listesinin 1. parçası geçerli bir nesne olmalıdır."]
+  );
+
+  // Dense valid input still reconciles mm sheets, kerf and quantities; sources unmutated.
+  const denseReport = report([
+    part({ id: "mdf-part", quantity: 2 }),
+    part({ id: "plywood-part", materialId: "plywood-18", material: "Kontrplak", quantity: 3 })
+  ]);
+  const denseRequest = request(denseReport, [
+    stock(sheet("mdf-18", 18), 3.2),
+    stock(sheet("plywood-18", 18, "width"), 4)
+  ]);
+  const before = JSON.stringify(denseRequest);
+  const ready = createProjectSheetNestingBatches(denseRequest);
+  assert.equal(ready.status, "ready");
+  assert.deepEqual(ready.sourcePartIds, ["mdf-part", "plywood-part"]);
+  assert.deepEqual(ready.excludedPartIds, []);
+  assert.deepEqual(
+    ready.result?.batches.map((batch) => [batch.materialId, batch.thicknessMm, batch.batch.kerfMm, batch.batch.totalPieceCount]),
+    [["mdf-18", 18, 3.2, 2], ["plywood-18", 18, 4, 3]]
+  );
+  assert.deepEqual(
+    ready.result?.batches.map((batch) => batch.sourcePartIds),
+    [["mdf-part"], ["plywood-part"]]
+  );
+  assert.equal(JSON.stringify(denseRequest), before);
+});
