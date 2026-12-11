@@ -296,6 +296,111 @@ test("opaque thrown Proxy values are not inspected by project nesting diagnostic
 
   assert.equal(result.status, "blocked");
   assert.equal(result.result, null);
-  assert.deepEqual(result.diagnostics, ["Proje levha yerleşim girdisi güvenli biçimde doğrulanamadı."]);
+  // DOM-437: copyDataRecord now guards the classification, so the request
+  // envelope surfaces its label diagnostic instead of the whole-input generic.
+  assert.deepEqual(result.diagnostics, ["Proje levha yerleşim isteği güvenli biçimde incelenemedi."]);
   assert.deepEqual(trapCalls, { getPrototypeOf: 0, get: 0, ownKeys: 0, getOwnPropertyDescriptor: 0 });
+});
+
+test("DOM-437 nesting-input record/list classifications never leak opaque reflection failures", () => {
+  const secret = "dom437-opaque-secret";
+  const revoked = (target) => {
+    const revocable = Proxy.revocable(target, {});
+    revocable.revoke();
+    return revocable.proxy;
+  };
+  const throwing = (target) => new Proxy(target, {
+    getPrototypeOf() { throw new Error(secret); },
+    ownKeys() { throw new Error(secret); },
+    getOwnPropertyDescriptor() { throw new Error(secret); }
+  });
+  const validRequest = () => request(report([part()]));
+  const assertExactBlocked = (value, diagnostics) => {
+    const result = createProjectSheetNestingInput(value);
+    assert.equal(result.status, "blocked");
+    assert.equal(result.result, null);
+    assert.deepEqual(result.diagnostics, diagnostics);
+    const serialized = JSON.stringify(result.diagnostics);
+    assert.equal(serialized.includes(secret), false);
+    assert.equal(serialized.includes("IsArray"), false);
+    assert.equal(serialized.includes("revoked"), false);
+    return result;
+  };
+
+  // Opaque root/report/result/list/entry classifications surface their label diagnostic (DOM-426..436 pattern).
+  for (const input of [revoked(validRequest()), throwing(validRequest())]) {
+    assertExactBlocked(input, ["Proje levha yerleşim isteği güvenli biçimde incelenemedi."]);
+  }
+  for (const productionReport of [revoked(report([part()])), throwing(report([part()]))]) {
+    assertExactBlocked(
+      request(productionReport),
+      ["Proje üretim raporu güvenli biçimde incelenemedi."]
+    );
+  }
+  assertExactBlocked(
+    request(report([part()], { result: revoked(report([part()]).result) })),
+    ["Proje üretim sonucu güvenli biçimde incelenemedi."]
+  );
+  assertExactBlocked(
+    request(report([part()], { result: { schemaVersion: 1, parts: revoked([part()]) } })),
+    ["Proje üretim parçaları güvenli biçimde incelenemedi."]
+  );
+  for (const entry of [revoked(part()), throwing(part())]) {
+    assertExactBlocked(
+      request(report([entry])),
+      ["Proje üretim listesinin 1. parçası güvenli biçimde incelenemedi."]
+    );
+  }
+  for (const partIds of [revoked(["part-1"]), throwing(["part-1"])]) {
+    assertExactBlocked(
+      request(report([part()]), { partIds }),
+      ["Levha batch parça seçimi güvenli biçimde incelenemedi."]
+    );
+  }
+  for (const grainDirectionsByPartId of [revoked({ "part-1": "length" }), throwing({ "part-1": "length" })]) {
+    assertExactBlocked(
+      request(report([part()]), { grainDirectionsByPartId }),
+      ["Parça damar yönü eşlemesi güvenli biçimde incelenemedi."]
+    );
+  }
+  for (const sheetValue of [revoked({ ...sheet }), throwing({ ...sheet })]) {
+    assertExactBlocked(
+      request(report([part()]), { sheet: sheetValue }),
+      ["Levha güvenli biçimde incelenemedi."]
+    );
+  }
+
+  // Dense non-list/non-record inputs keep their specific diagnostics.
+  assertExactBlocked(
+    request(report([part()], { result: { schemaVersion: 1, parts: "x" } })),
+    ["Proje üretim sonucu geçerli bir v1 Part listesi içermelidir."]
+  );
+  assertExactBlocked(
+    request(report(["x"])),
+    ["Proje üretim listesinin 1. parçası geçerli bir nesne olmalıdır."]
+  );
+  assertExactBlocked(
+    request(report([part()]), { partIds: "x" }),
+    ["Levha batch parça seçimi bir liste olmalıdır."]
+  );
+  assertExactBlocked(
+    request(report([part()]), { grainDirectionsByPartId: "x" }),
+    ["Parça damar yönü eşlemesi geçerli bir nesne olmalıdır."]
+  );
+
+  // Dense valid input still reconciles mm dimensions, quantity and provenance; sources unmutated.
+  const denseValue = validRequest();
+  const before = JSON.stringify(denseValue);
+  const ready = createProjectSheetNestingInput(denseValue);
+  assert.equal(ready.status, "ready");
+  assert.deepEqual(ready.sourcePartIds, ["part-1"]);
+  assert.deepEqual(ready.excludedPartIds, []);
+  assert.deepEqual(
+    (({ widthMm, lengthMm, thicknessMm, quantity, materialId, kerfMm }) => [widthMm, lengthMm, thicknessMm, quantity, materialId, kerfMm])(
+      { ...ready.result.parts[0], kerfMm: ready.result.kerfMm }
+    ),
+    [500, 700, 18, 2, "mdf-18", 3.2]
+  );
+  assert.equal(ready.result.totalPieceCount, 2);
+  assert.equal(JSON.stringify(denseValue), before);
 });
