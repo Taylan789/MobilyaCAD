@@ -27,8 +27,90 @@ const materialCostCategories = ["material", "hardware", "labor", "operation", "w
 
 type RecordValue = Record<string, unknown>;
 
-function isRecord(value: unknown): value is RecordValue {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+function isSafeBasisValidationError(error: unknown): boolean {
+  return typeof error === "object" && error !== null && safeThrownMessage(error, "") !== "";
+}
+
+/**
+ * Copies a plain record through own enumerable data descriptors only.
+ * Accessor fields, class instances, symbol keys and opaque reflection
+ * failures are rejected before any field value is read; dense malformed
+ * values keep their specific diagnostics and opaque throws map to the
+ * registered label generic without leaking trap messages.
+ */
+function copyPlainBasisRecord(value: unknown, label: string, notRecordMessage?: string): RecordValue {
+  try {
+    if (typeof value !== "object" || value === null || Array.isArray(value)) {
+      throw createSafeValidationError(notRecordMessage ?? (label + " geçerli bir nesne olmalıdır."));
+    }
+    const prototype = Object.getPrototypeOf(value);
+    if (prototype !== Object.prototype && prototype !== null) {
+      throw createSafeValidationError(label + " düz JSON nesnesi olmalıdır.");
+    }
+    const copy = Object.create(null) as RecordValue;
+    for (const key of Reflect.ownKeys(value)) {
+      if (typeof key !== "string") {
+        throw createSafeValidationError(label + " sembol anahtarı içeremez.");
+      }
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
+        throw createSafeValidationError(label + " own enumerable data property içermelidir.");
+      }
+      Object.defineProperty(copy, key, {
+        value: descriptor.value, enumerable: true, configurable: true, writable: true
+      });
+    }
+    return copy;
+  } catch (error) {
+    if (isSafeBasisValidationError(error)) throw error;
+    throw createSafeValidationError(label + " güvenli biçimde incelenemedi.");
+  }
+}
+
+const maxBasisEntries = 100_000;
+
+/**
+ * Copies a dense plain array through own enumerable data descriptors only:
+ * standard Array prototype, descriptor length within the bound, dense
+ * index-only keys and data elements. Dense malformed values keep their
+ * specific diagnostics; opaque reflection throws map to the label generic.
+ */
+function copyDenseBasisArray(value: unknown, label: string, notListMessage?: string): unknown[] {
+  try {
+    if (!Array.isArray(value)) {
+      throw createSafeValidationError(notListMessage ?? (label + " bir liste olmalıdır."));
+    }
+    if (Object.getPrototypeOf(value) !== Array.prototype) {
+      throw createSafeValidationError(label + " standart yoğun dizi olmalıdır.");
+    }
+    const lengthDescriptor = Object.getOwnPropertyDescriptor(value, "length");
+    const length = lengthDescriptor && "value" in lengthDescriptor ? lengthDescriptor.value : undefined;
+    if (typeof length !== "number" || !Number.isSafeInteger(length) || length < 0 || length > maxBasisEntries) {
+      throw createSafeValidationError(label + " boş veya erişimci içeren öğe taşıyamaz.");
+    }
+    const keys = Reflect.ownKeys(value);
+    if (keys.length !== length + 1) {
+      throw createSafeValidationError(label + " boş veya erişimci içeren öğe taşıyamaz.");
+    }
+    for (const key of keys) {
+      if (key === "length") continue;
+      if (typeof key !== "string" || !/^(0|[1-9]\d*)$/.test(key) || Number(key) >= length) {
+        throw createSafeValidationError(label + " boş veya erişimci içeren öğe taşıyamaz.");
+      }
+    }
+    const items: unknown[] = [];
+    for (let index = 0; index < length; index += 1) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+      if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
+        throw createSafeValidationError(label + " boş veya erişimci içeren öğe taşıyamaz.");
+      }
+      items.push(descriptor.value);
+    }
+    return items;
+  } catch (error) {
+    if (isSafeBasisValidationError(error)) throw error;
+    throw createSafeValidationError(label + " güvenli biçimde incelenemedi.");
+  }
 }
 
 function safeCount(value: unknown, label: string): number {
@@ -50,10 +132,11 @@ function currency(value: unknown, label: string): string {
 }
 
 function diagnostics(value: unknown, label: string): string[] {
-  if (!Array.isArray(value) || value.some(item => typeof item !== "string")) {
+  const items = copyDenseBasisArray(value, label, label + " metin tanı listesi olmalıdır.");
+  if (items.some(item => typeof item !== "string")) {
     throw createSafeValidationError(label + " metin tanı listesi olmalıdır.");
   }
-  return value.slice();
+  return items as string[];
 }
 
 function createSummary(
@@ -95,44 +178,67 @@ function readyNetConsumption(report: RecordValue): ProjectMaterialCostBasisSumma
   if (required !== priced || missing.length !== 0) {
     return incomplete("net-consumption", messages.length ? messages : ["Net tüketim için tüm gerekli fiyatlar tamamlanmalıdır."], required);
   }
-  if (!isRecord(report.costSummary)) throw createSafeValidationError("Hazır net tüketim raporunda maliyet özeti bulunmalıdır.");
-  const summary = report.costSummary;
-  if (summary.status !== "ready" || !Array.isArray(summary.lines) || summary.lines.length !== priced) {
+  const summary = copyPlainBasisRecord(
+    report.costSummary,
+    "Net tüketim maliyet özeti",
+    "Hazır net tüketim raporunda maliyet özeti bulunmalıdır."
+  );
+  const lines = copyDenseBasisArray(
+    summary.lines,
+    "Net tüketim maliyet satırları",
+    "Net tüketim maliyet özeti hazır ve satır sayısıyla tutarlı olmalıdır."
+  );
+  if (summary.status !== "ready" || lines.length !== priced) {
     throw createSafeValidationError("Net tüketim maliyet özeti hazır ve satır sayısıyla tutarlı olmalıdır.");
   }
   const reportCurrency = currency(report.currencyCode, "Net tüketim raporu");
   const summaryCurrency = currency(summary.currencyCode, "Net tüketim maliyet özeti");
   if (reportCurrency !== summaryCurrency) throw createSafeValidationError("Net tüketim raporu ile maliyet özeti para birimleri eşleşmiyor.");
-  const categoryTotals = isRecord(summary.categoryTotalsMinor) ? summary.categoryTotalsMinor : null;
-  if (categoryTotals === null) throw createSafeValidationError("Net tüketim kategori toplamları bulunmalıdır.");
+  const categoryTotals = copyPlainBasisRecord(
+    summary.categoryTotalsMinor,
+    "Net tüketim kategori toplamları",
+    "Net tüketim kategori toplamları bulunmalıdır."
+  );
 
   const calculated: Record<string, bigint> = Object.fromEntries(materialCostCategories.map(category => [category, 0n]));
   let lineGrandTotal = 0n;
   const materialLineIds = new Set<string>();
-  for (const [index, line] of summary.lines.entries()) {
-    if (!isRecord(line) || typeof line.id !== "string" || line.id.trim() === "" ||
+  const copiedLines: RecordValue[] = [];
+  for (const [index, rawLineValue] of lines.entries()) {
+    const line = copyPlainBasisRecord(rawLineValue, "Net tüketim maliyetinin " + (index + 1) + ". satırı");
+    if (typeof line.id !== "string" || line.id.trim() === "" ||
         typeof line.category !== "string" || !materialCostCategories.includes(line.category as typeof materialCostCategories[number])) {
       throw createSafeValidationError("Net tüketim maliyetinin " + (index + 1) + ". satır kimliği veya kategorisi geçersiz.");
     }
+    copiedLines.push(line);
     const amount = safeMinor(line.lineTotalMinor, "Net tüketim satır tutarı");
     calculated[line.category] += BigInt(amount);
     lineGrandTotal += BigInt(amount);
     if (line.category === "material") materialLineIds.add(line.id);
   }
 
-  if (!Array.isArray(report.linePartSources)) {
-    throw createSafeValidationError("Net tüketim Part kaynak eşlemesi bulunmalıdır; panel malzemesi kenar bandından ayrı doğrulanmalıdır.");
-  }
+  const rawSources = copyDenseBasisArray(
+    report.linePartSources,
+    "Net tüketim Part kaynak eşlemesi",
+    "Net tüketim Part kaynak eşlemesi bulunmalıdır; panel malzemesi kenar bandından ayrı doğrulanmalıdır."
+  );
   const sourceByCostLineId = new Map<string, RecordValue>();
-  for (const [index, rawSource] of report.linePartSources.entries()) {
-    if (!isRecord(rawSource) || typeof rawSource.costLineId !== "string" || rawSource.costLineId.trim() === "" ||
+  for (const [index, rawSourceValue] of rawSources.entries()) {
+    const sourceLabel = "Net tüketim Part kaynak eşlemesinin " + (index + 1) + ". satırı";
+    const rawSource = copyPlainBasisRecord(rawSourceValue, sourceLabel);
+    const sourcePartIds = copyDenseBasisArray(
+      rawSource.sourcePartIds,
+      sourceLabel + " Part ID listesi",
+      sourceLabel + " geçersiz."
+    );
+    if (typeof rawSource.costLineId !== "string" || rawSource.costLineId.trim() === "" ||
         (rawSource.resourceType !== "material" && rawSource.resourceType !== "edge-banding") ||
         typeof rawSource.resourceId !== "string" || rawSource.resourceId.trim() === "" ||
         typeof rawSource.unit !== "string" || rawSource.unit.trim() === "" ||
-        !Array.isArray(rawSource.sourcePartIds) || rawSource.sourcePartIds.length === 0 ||
-        rawSource.sourcePartIds.some(id => typeof id !== "string" || id.trim() === "") ||
-        new Set(rawSource.sourcePartIds).size !== rawSource.sourcePartIds.length) {
-      throw createSafeValidationError("Net tüketim Part kaynak eşlemesinin " + (index + 1) + ". satırı geçersiz.");
+        sourcePartIds.length === 0 ||
+        sourcePartIds.some(id => typeof id !== "string" || id.trim() === "") ||
+        new Set(sourcePartIds).size !== sourcePartIds.length) {
+      throw createSafeValidationError(sourceLabel + " geçersiz.");
     }
     if (!materialLineIds.has(rawSource.costLineId) || sourceByCostLineId.has(rawSource.costLineId)) {
       throw createSafeValidationError("Net tüketim Part kaynak eşlemesi maliyet satırlarıyla bire bir eşleşmelidir.");
@@ -145,7 +251,7 @@ function readyNetConsumption(report: RecordValue): ProjectMaterialCostBasisSumma
 
   let materialCost = 0n;
   let materialLineCount = 0;
-  for (const line of summary.lines) {
+  for (const line of copiedLines) {
     if (line.category !== "material") continue;
     const source = sourceByCostLineId.get(line.id as string);
     if (source?.resourceType === "material") {
@@ -169,31 +275,43 @@ function readyNetConsumption(report: RecordValue): ProjectMaterialCostBasisSumma
 }
 
 function readyStockSheetPurchase(report: RecordValue): ProjectMaterialCostBasisSummary {
-  if (report.schemaVersion !== 1 || !isRecord(report.result)) {
+  if (report.schemaVersion !== 1) {
     throw createSafeValidationError("Levha satın alma raporu şema v1 sonuç nesnesi içermelidir.");
   }
-  const result = report.result;
-  if (result.schemaVersion !== 1 || !Array.isArray(result.groups)) {
+  const result = copyPlainBasisRecord(
+    report.result,
+    "Levha satın alma sonucu",
+    "Levha satın alma raporu şema v1 sonuç nesnesi içermelidir."
+  );
+  const groups = copyDenseBasisArray(
+    result.groups,
+    "Levha satın alma grupları",
+    "Levha satın alma özeti şema v1 grupları içermelidir."
+  );
+  if (result.schemaVersion !== 1) {
     throw createSafeValidationError("Levha satın alma özeti şema v1 grupları içermelidir.");
   }
   const groupCount = safeCount(result.groupCount, "Levha satın alma grup sayısı");
-  if (groupCount === 0 || groupCount !== result.groups.length) {
+  if (groupCount === 0 || groupCount !== groups.length) {
     throw createSafeValidationError("Hazır levha satın alma grup sayısı boş veya tutarsız.");
   }
   const resultCurrency = currency(result.currencyCode, "Levha satın alma özeti");
-  const totals = isRecord(result.totals) ? result.totals : null;
-  if (totals === null) {
-    throw createSafeValidationError("Levha satın alma toplamları bulunmalıdır.");
-  }
+  const totals = copyPlainBasisRecord(
+    result.totals,
+    "Levha satın alma toplamları",
+    "Levha satın alma toplamları bulunmalıdır."
+  );
   const expectedSheets = safeCount(totals.sheetCount, "Levha satın alma adedi");
   const expectedCost = safeMinor(totals.stockSheetPurchaseCostMinor, "Levha satın alma maliyeti");
   let sheetCount = 0;
   let purchaseCost = 0n;
   const seenGroupIds = new Set<string>();
-  for (const [index, rawGroup] of result.groups.entries()) {
-    if (!isRecord(rawGroup)) {
-      throw createSafeValidationError("Levha satın alma " + (index + 1) + ". grubu geçersiz.");
-    }
+  for (const [index, rawGroupValue] of groups.entries()) {
+    const rawGroup = copyPlainBasisRecord(
+      rawGroupValue,
+      "Levha satın alma " + (index + 1) + ". grubu",
+      "Levha satın alma " + (index + 1) + ". grubu geçersiz."
+    );
     const groupId = rawGroup.groupId;
     if (typeof groupId !== "string" || groupId.trim() === "" || seenGroupIds.has(groupId)) {
       throw createSafeValidationError("Levha satın alma grup kimliği eksik veya yineleniyor.");
@@ -212,9 +330,14 @@ function readyStockSheetPurchase(report: RecordValue): ProjectMaterialCostBasisS
     if (BigInt(count) * BigInt(unitPrice) !== BigInt(groupCost)) {
       throw createSafeValidationError(groupId + " satın alma maliyeti levha adedi × birim fiyatla eşleşmiyor.");
     }
-    if (!Array.isArray(rawGroup.sourcePartIds) || rawGroup.sourcePartIds.length === 0 ||
-        rawGroup.sourcePartIds.some(id => typeof id !== "string" || id.trim() === "") ||
-        new Set(rawGroup.sourcePartIds).size !== rawGroup.sourcePartIds.length) {
+    const groupSourcePartIds = copyDenseBasisArray(
+      rawGroup.sourcePartIds,
+      "Levha satın alma " + groupId + " kaynak Part ID listesi",
+      groupId + " kaynak Part kimlikleri eksik veya yineleniyor."
+    );
+    if (groupSourcePartIds.length === 0 ||
+        groupSourcePartIds.some(id => typeof id !== "string" || id.trim() === "") ||
+        new Set(groupSourcePartIds).size !== groupSourcePartIds.length) {
       throw createSafeValidationError(groupId + " kaynak Part kimlikleri eksik veya yineleniyor.");
     }
     sheetCount += count;
@@ -235,16 +358,15 @@ function readyStockSheetPurchase(report: RecordValue): ProjectMaterialCostBasisS
 export function calculateProjectMaterialCostBasisSummary(value: unknown): ProjectMaterialCostBasisSummary {
   let basis: ProjectMaterialCostBasis | null = null;
   try {
-    if (!isRecord(value)) throw createSafeValidationError("Malzeme maliyet temeli isteği geçerli bir nesne olmalıdır.");
-    const extra = Object.keys(value).find(key => !["schemaVersion", "basis", "sourceReport"].includes(key));
+    const requestCopy = copyPlainBasisRecord(value, "Malzeme maliyet temeli isteği");
+    const extra = Object.keys(requestCopy).find(key => !["schemaVersion", "basis", "sourceReport"].includes(key));
     if (extra !== undefined) throw createSafeValidationError("Malzeme maliyet temeli isteği desteklenmeyen alan içeriyor: " + extra + ".");
-    if (value.schemaVersion !== 1) throw createSafeValidationError("Desteklenmeyen malzeme maliyet temeli şema sürümü.");
-    if (value.basis !== "net-consumption" && value.basis !== "stock-sheet-purchase") {
+    if (requestCopy.schemaVersion !== 1) throw createSafeValidationError("Desteklenmeyen malzeme maliyet temeli şema sürümü.");
+    if (requestCopy.basis !== "net-consumption" && requestCopy.basis !== "stock-sheet-purchase") {
       throw createSafeValidationError("Malzeme maliyet temeli net-consumption veya stock-sheet-purchase olmalıdır.");
     }
-    basis = value.basis;
-    if (!isRecord(value.sourceReport)) throw createSafeValidationError("Seçilen malzeme maliyet raporu geçerli bir nesne olmalıdır.");
-    const report = value.sourceReport;
+    basis = requestCopy.basis;
+    const report = copyPlainBasisRecord(requestCopy.sourceReport, "Seçilen malzeme maliyet raporu");
     if (basis === "net-consumption") {
       if (report.status === "empty") {
         if (report.currencyCode !== null) throw createSafeValidationError("Boş net tüketim raporunda para birimi bulunmamalıdır.");
@@ -261,9 +383,13 @@ export function calculateProjectMaterialCostBasisSummary(value: unknown): Projec
       if (report.status === "incomplete") {
         const required = safeCount(report.requiredLineCount, "Eksik net tüketim gerekli satır sayısı");
         safeCount(report.pricedLineCount, "Eksik net tüketim fiyatlı satır sayısı");
-        if (!Array.isArray(report.missingPrices)) throw createSafeValidationError("Eksik net tüketim fiyat listesi geçerli bir liste olmalıdır.");
+        const missingPrices = copyDenseBasisArray(
+          report.missingPrices,
+          "Eksik net tüketim fiyat listesi",
+          "Eksik net tüketim fiyat listesi geçerli bir liste olmalıdır."
+        );
         const messages = diagnostics(report.diagnostics, "Eksik net tüketim tanı listesi");
-        return incomplete(basis, messages.length ? messages : report.missingPrices.length ? ["Net tüketim fiyatları tamamlanmamıştır."] : [], required);
+        return incomplete(basis, messages.length ? messages : missingPrices.length ? ["Net tüketim fiyatları tamamlanmamıştır."] : [], required);
       }
       if (report.status !== "ready") throw createSafeValidationError("Net tüketim raporu durumu desteklenmiyor.");
       return readyNetConsumption(report);
@@ -273,11 +399,16 @@ export function calculateProjectMaterialCostBasisSummary(value: unknown): Projec
       return blocked(basis, diagnostics(report.diagnostics, "Levha satın alma tanı listesi").join(" ") || "Levha satın alma raporu engellendi.");
     }
     if (report.status === "empty") {
-      if (report.schemaVersion !== 1 || !isRecord(report.result) || report.result.schemaVersion !== 1 ||
-          report.result.groupCount !== 0 || !Array.isArray(report.result.groups) || report.result.groups.length !== 0 ||
-          !isRecord(report.result.totals) || report.result.totals.sheetCount !== 0 ||
-          report.result.totals.stockSheetPurchaseCostMinor !== 0 || report.result.currencyCode !== null) {
-        throw createSafeValidationError("Boş levha satın alma raporu sıfır grup ve sıfır toplamla tutarlı olmalıdır.");
+      const emptyStockMessage = "Boş levha satın alma raporu sıfır grup ve sıfır toplamla tutarlı olmalıdır.";
+      if (report.schemaVersion !== 1) throw createSafeValidationError(emptyStockMessage);
+      const emptyResult = copyPlainBasisRecord(report.result, "Levha satın alma sonucu", emptyStockMessage);
+      const emptyGroups = copyDenseBasisArray(emptyResult.groups, "Levha satın alma grupları", emptyStockMessage);
+      const emptyTotals = copyPlainBasisRecord(emptyResult.totals, "Levha satın alma toplamları", emptyStockMessage);
+      if (emptyResult.schemaVersion !== 1 ||
+          emptyResult.groupCount !== 0 || emptyGroups.length !== 0 ||
+          emptyTotals.sheetCount !== 0 ||
+          emptyTotals.stockSheetPurchaseCostMinor !== 0 || emptyResult.currencyCode !== null) {
+        throw createSafeValidationError(emptyStockMessage);
       }
       diagnostics(report.diagnostics, "Boş levha satın alma tanı listesi");
       return empty(basis);

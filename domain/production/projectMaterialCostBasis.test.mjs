@@ -390,7 +390,8 @@ test("DOM-399 material cost basis maps opaque Proxy failures to registered diagn
   assert.equal(revokedResult.status, "blocked");
   assert.equal(revokedResult.materialCostMinor, null);
   assert.equal(revokedResult.sourceCount, 0);
-  assert.deepEqual(revokedResult.diagnostics, ["Malzeme maliyet temeli güvenli biçimde incelenemedi."]);
+  // DOM-444: opaque request classification now maps to the registered request-label generic.
+  assert.deepEqual(revokedResult.diagnostics, ["Malzeme maliyet temeli isteği güvenli biçimde incelenemedi."]);
   assertNoLeak(revokedResult);
 
   const ownKeysProxy = new Proxy(
@@ -400,7 +401,8 @@ test("DOM-399 material cost basis maps opaque Proxy failures to registered diagn
   const ownKeysResult = calculateProjectMaterialCostBasisSummary(ownKeysProxy);
   assert.equal(ownKeysResult.status, "blocked");
   assert.equal(ownKeysResult.materialCostMinor, null);
-  assert.deepEqual(ownKeysResult.diagnostics, ["Malzeme maliyet temeli güvenli biçimde incelenemedi."]);
+  // DOM-444: opaque request reflection now maps to the registered request-label generic.
+  assert.deepEqual(ownKeysResult.diagnostics, ["Malzeme maliyet temeli isteği güvenli biçimde incelenemedi."]);
   assertNoLeak(ownKeysResult);
 
   const nestedGetProxy = new Proxy({}, { get() { throw new Error(secret); } });
@@ -408,7 +410,8 @@ test("DOM-399 material cost basis maps opaque Proxy failures to registered diagn
   assert.equal(nestedResult.status, "blocked");
   assert.equal(nestedResult.basis, "net-consumption");
   assert.equal(nestedResult.materialCostMinor, null);
-  assert.deepEqual(nestedResult.diagnostics, ["Malzeme maliyet temeli güvenli biçimde incelenemedi."]);
+  // DOM-444: the get-trap sourceReport descriptor-copies to an empty plain record, so the dense unsupported-status diagnostic applies.
+  assert.deepEqual(nestedResult.diagnostics, ["Net tüketim raporu durumu desteklenmiyor."]);
   assertNoLeak(nestedResult);
 
   const revokedNested = Proxy.revocable({}, {});
@@ -416,7 +419,8 @@ test("DOM-399 material cost basis maps opaque Proxy failures to registered diagn
   const revokedNestedResult = calculateProjectMaterialCostBasisSummary(request("net-consumption", revokedNested.proxy));
   assert.equal(revokedNestedResult.status, "blocked");
   assert.equal(revokedNestedResult.materialCostMinor, null);
-  assert.deepEqual(revokedNestedResult.diagnostics, ["Malzeme maliyet temeli güvenli biçimde incelenemedi."]);
+  // DOM-444: opaque sourceReport classification now maps to its registered label generic.
+  assert.deepEqual(revokedNestedResult.diagnostics, ["Seçilen malzeme maliyet raporu güvenli biçimde incelenemedi."]);
   assertNoLeak(revokedNestedResult);
 
   const revokedQuote = Proxy.revocable({ schemaVersion: 1, basis: "net-consumption" }, {});
@@ -452,4 +456,138 @@ test("DOM-399 material cost basis maps opaque Proxy failures to registered diagn
   assert.equal(denseResult.sourceCount, 2);
   assert.equal(denseResult.currencyCode, "TRY");
   assert.deepEqual(dense, denseSnapshot);
+});
+
+test("DOM-444 material cost basis descriptor-copies request/report records and dense lists without executing getters", () => {
+  const secret = "DOM444SECRET";
+  const assertAtomicBlocked = (result, diagnostic) => {
+    assert.equal(result.status, "blocked");
+    assert.equal(result.materialCostMinor, null);
+    assert.equal(result.sourceCount, 0);
+    assert.deepEqual(result.diagnostics, [diagnostic]);
+    const serialized = JSON.stringify(result);
+    assert.equal(serialized.includes(secret), false);
+    assert.equal(serialized.includes("IsArray"), false);
+    assert.equal(serialized.includes("revoked"), false);
+  };
+  const defineGetter = (target, key, value) => {
+    let calls = 0;
+    Object.defineProperty(target, key, {
+      enumerable: true, configurable: true,
+      get() { calls += 1; return value; }
+    });
+    return () => calls;
+  };
+
+  // Accessor basis on the request never executes and keeps its specific diagnostic.
+  {
+    const q = request("net-consumption", netConsumptionReport());
+    const getCalls = defineGetter(q, "basis", "net-consumption");
+    const result = calculateProjectMaterialCostBasisSummary(q);
+    assertAtomicBlocked(result, "Malzeme maliyet temeli isteği own enumerable data property içermelidir.");
+    assert.equal(getCalls(), 0);
+  }
+
+  // Accessor status on the selected source report never executes.
+  {
+    const report = netConsumptionReport();
+    const getCalls = defineGetter(report, "status", "ready");
+    const result = calculateProjectMaterialCostBasisSummary(request("net-consumption", report));
+    assertAtomicBlocked(result, "Seçilen malzeme maliyet raporu own enumerable data property içermelidir.");
+    assert.equal(getCalls(), 0);
+  }
+
+  // Accessor line total on a cost line never executes.
+  {
+    const report = netConsumptionReport();
+    const line = { id: "material-a", category: "material" };
+    const getCalls = defineGetter(line, "lineTotalMinor", 1200);
+    report.costSummary.lines[0] = line;
+    const result = calculateProjectMaterialCostBasisSummary(request("net-consumption", report));
+    assertAtomicBlocked(result, "Net tüketim maliyetinin 1. satırı own enumerable data property içermelidir.");
+    assert.equal(getCalls(), 0);
+  }
+
+  // Class-instance and symbol-keyed source reports are not silently ready.
+  {
+    class Report {}
+    const report = new Report();
+    Object.assign(report, netConsumptionReport());
+    assertAtomicBlocked(
+      calculateProjectMaterialCostBasisSummary(request("net-consumption", report)),
+      "Seçilen malzeme maliyet raporu düz JSON nesnesi olmalıdır."
+    );
+    const symbolReport = netConsumptionReport();
+    symbolReport[Symbol("dom444")] = 1;
+    assertAtomicBlocked(
+      calculateProjectMaterialCostBasisSummary(request("net-consumption", symbolReport)),
+      "Seçilen malzeme maliyet raporu sembol anahtarı içeremez."
+    );
+  }
+
+  // Sparse and subclass cost lines keep dense-list diagnostics.
+  {
+    const sparseReport = netConsumptionReport();
+    delete sparseReport.costSummary.lines[4];
+    assertAtomicBlocked(
+      calculateProjectMaterialCostBasisSummary(request("net-consumption", sparseReport)),
+      "Net tüketim maliyet satırları boş veya erişimci içeren öğe taşıyamaz."
+    );
+    class Lines extends Array {}
+    const subclassReport = netConsumptionReport();
+    subclassReport.costSummary.lines = Lines.from(subclassReport.costSummary.lines);
+    assertAtomicBlocked(
+      calculateProjectMaterialCostBasisSummary(request("net-consumption", subclassReport)),
+      "Net tüketim maliyet satırları standart yoğun dizi olmalıdır."
+    );
+  }
+
+  // Accessor diagnostics elements never execute.
+  {
+    const report = netConsumptionReport();
+    const diagnosticsList = [];
+    const getCalls = defineGetter(diagnosticsList, "0", "x");
+    diagnosticsList.length = 1;
+    report.diagnostics = diagnosticsList;
+    const result = calculateProjectMaterialCostBasisSummary(request("net-consumption", report));
+    assertAtomicBlocked(result, "Teklif tanı listesi boş veya erişimci içeren öğe taşıyamaz.");
+    assert.equal(getCalls(), 0);
+  }
+
+  // Revoked cost lines map to the registered label generic without leakage.
+  {
+    const report = netConsumptionReport();
+    const revoked = Proxy.revocable(report.costSummary.lines, {
+      ownKeys() { throw new Error(secret); }
+    });
+    revoked.revoke();
+    report.costSummary.lines = revoked.proxy;
+    assertAtomicBlocked(
+      calculateProjectMaterialCostBasisSummary(request("net-consumption", report)),
+      "Net tüketim maliyet satırları güvenli biçimde incelenemedi."
+    );
+  }
+
+  // Accessor Part ID elements in source provenance never execute.
+  {
+    const report = netConsumptionReport();
+    const ids = [];
+    const getCalls = defineGetter(ids, "0", "panel-a");
+    ids.length = 1;
+    report.linePartSources[0].sourcePartIds = ids;
+    const result = calculateProjectMaterialCostBasisSummary(request("net-consumption", report));
+    assertAtomicBlocked(result, "Net tüketim Part kaynak eşlemesinin 1. satırı Part ID listesi boş veya erişimci içeren öğe taşıyamaz.");
+    assert.equal(getCalls(), 0);
+  }
+
+  // Dense valid input remains ready with net panel totals and unmutated sources.
+  {
+    const report = netConsumptionReport();
+    const snapshot = structuredClone(report);
+    const result = calculateProjectMaterialCostBasisSummary(request("net-consumption", report));
+    assert.equal(result.status, "ready");
+    assert.equal(result.materialCostMinor, 2000);
+    assert.equal(result.sourceCount, 2);
+    assert.deepEqual(report, snapshot);
+  }
 });
