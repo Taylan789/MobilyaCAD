@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { calculateProjectCostSummary, PROJECT_COST_CATEGORIES } from "./projectCostSummary.ts";
+import { calculateProjectCostLineTotalMinor, calculateProjectCostSummary, PROJECT_COST_CATEGORIES } from "./projectCostSummary.ts";
 import { safeThrownMessage } from "./safeThrownMessage.ts";
 
 const line = (overrides = {}) => ({
@@ -227,4 +227,91 @@ test("opaque thrown values from cost-input reflection are never inspected", () =
     return true;
   });
   assert.equal(opaqueTrapCalls, 0);
+});
+
+test("DOM-412: maliyet satırı etiketi opak Proxy/accessor girdilerinde ham mesaj sızdırmadan kayıtlı tanıya eşlenir; dense tutarlar korunur", () => {
+  const secret = "DOM412_GIZLI_PROXY_MESAJI";
+  const generic = "Maliyet satırı etiketi güvenli biçimde incelenemedi.";
+  const revoked = (target) => {
+    const revocable = Proxy.revocable(target, {});
+    revocable.revoke();
+    return revocable.proxy;
+  };
+  const throwingGet = (target = {}) => new Proxy(target, {
+    get() { throw new Error(secret); }
+  });
+  const assertNoLeak = (text) => {
+    assert.equal(String(text).includes(secret), false);
+    assert.equal(String(text).includes("IsArray"), false);
+    assert.equal(String(text).includes("revoked"), false);
+    assert.equal(String(text).includes("Symbol"), false);
+  };
+  const assertGeneric = (fn) => {
+    assert.throws(fn, (error) => {
+      assert.equal(error.message, generic);
+      assert.equal(safeThrownMessage(error, "fallback"), generic);
+      assertNoLeak(error.message);
+      return true;
+    });
+  };
+
+  // Opaque labels were previously coerced into diagnostics, executing traps
+  // and leaking their messages (or a raw TypeError for symbols).
+  assertGeneric(() => calculateProjectCostLineTotalMinor(1, 100, revoked({})));
+  assertGeneric(() => calculateProjectCostLineTotalMinor(1, 100, revoked([])));
+  assertGeneric(() => calculateProjectCostLineTotalMinor(1, 100, throwingGet()));
+  assertGeneric(() => calculateProjectCostLineTotalMinor(1, 100, throwingGet([])));
+  assertGeneric(() => calculateProjectCostLineTotalMinor(revoked({}), revoked([]), revoked({})));
+  for (const primitive of [null, 42, true, Symbol("etiket")]) {
+    assertGeneric(() => calculateProjectCostLineTotalMinor(1, 100, primitive));
+  }
+  assertGeneric(() => calculateProjectCostLineTotalMinor(1, 100, new String("MDF panel")));
+
+  // Accessor-backed / sneaky labels are never coerced: zero getter/toString runs.
+  let getterRuns = 0;
+  const accessorLabel = {};
+  Object.defineProperty(accessorLabel, "toString", {
+    enumerable: true,
+    get() { getterRuns += 1; throw new Error(secret); }
+  });
+  assertGeneric(() => calculateProjectCostLineTotalMinor(1, 100, accessorLabel));
+  assert.equal(getterRuns, 0);
+
+  let toStringRuns = 0;
+  const sneakyLabel = {
+    toString() { toStringRuns += 1; return "MDF panel"; }
+  };
+  assertGeneric(() => calculateProjectCostLineTotalMinor(1, 100, sneakyLabel));
+  assert.equal(toStringRuns, 0);
+
+  // Opaque quantity/unit-price values keep their specific registered diagnostics.
+  assert.throws(() => calculateProjectCostLineTotalMinor(throwingGet(), 100, "MDF panel"), (error) => {
+    assert.equal(error.message, "MDF panel miktarı pozitif, sonlu ve güvenli aralıkta bir sayı olmalıdır.");
+    assertNoLeak(error.message);
+    return true;
+  });
+  assert.throws(() => calculateProjectCostLineTotalMinor(1, revoked([]), "MDF panel"), (error) => {
+    assert.equal(error.message, "MDF panel birim fiyatı negatif olmayan güvenli bir tam sayı olmalıdır.");
+    assertNoLeak(error.message);
+    return true;
+  });
+
+  // Default and blank labels keep the standard diagnostic prefix.
+  assert.throws(() => calculateProjectCostLineTotalMinor(1.0000001, 100), (error) => {
+    assert.equal(error.message, "Maliyet satırı miktarı en fazla 6 anlamlı ondalık basamak içerebilir.");
+    return true;
+  });
+  assert.throws(() => calculateProjectCostLineTotalMinor(1, -1, "   "), (error) => {
+    assert.equal(error.message, "Maliyet satırı birim fiyatı negatif olmayan güvenli bir tam sayı olmalıdır.");
+    return true;
+  });
+
+  // Dense valid quantities/prices keep six-decimal half-up minor totals.
+  assert.equal(calculateProjectCostLineTotalMinor(0.000001, 500000), 1);
+  assert.equal(calculateProjectCostLineTotalMinor(0.000001, 499999), 0);
+  assert.equal(calculateProjectCostLineTotalMinor(2.5, 1250, "MDF panel"), 3125);
+  assert.equal(calculateProjectCostLineTotalMinor(0.42, 25), 11);
+  const summary = calculateProjectCostSummary([line()]);
+  assert.equal(summary.status, "ready");
+  assert.equal(summary.grandTotalMinor, 3125);
 });

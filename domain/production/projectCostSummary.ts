@@ -1,4 +1,4 @@
-import { createSafeValidationError } from "./safeThrownMessage.ts";
+import { createSafeValidationError, safeThrownMessage } from "./safeThrownMessage.ts";
 /**
  * Explicit, user-supplied project cost calculation.
  *
@@ -200,25 +200,40 @@ function toSafeMinorUnits(value: bigint, label: string): number {
 /**
  * Calculates a single line using the same six-decimal quantity and half-up
  * minor-unit rounding rule used by the project cost summary.
+ * Opaque Proxy/accessor labels are classified by typeof checks only:
+ * they surface a registered generic diagnostic instead of being coerced
+ * into the message, which would execute traps/getters.
  */
 export function calculateProjectCostLineTotalMinor(
   quantity: unknown,
   unitPriceMinor: unknown,
   label = "Maliyet satırı"
 ): number {
-  if (
-    typeof unitPriceMinor !== "number" ||
-    !Number.isSafeInteger(unitPriceMinor) ||
-    unitPriceMinor < 0
-  ) {
-    throw createSafeValidationError(label + " birim fiyatı negatif olmayan güvenli bir tam sayı olmalıdır.");
-  }
+  let diagnosticLabel = "Maliyet satırı";
+  try {
+    if (typeof label === "string" && label.trim() !== "") diagnosticLabel = label;
+    else if (typeof label !== "string") {
+      throw createSafeValidationError("Maliyet satırı etiketi güvenli biçimde incelenemedi.");
+    }
 
-  const quantityMicros = quantityToMicros(quantity, label + " miktarı");
-  const lineTotal = (
-    quantityMicros * BigInt(unitPriceMinor) + quantityScale / 2n
-  ) / quantityScale;
-  return toSafeMinorUnits(lineTotal, label + " satır tutarı");
+    if (
+      typeof unitPriceMinor !== "number" ||
+      !Number.isSafeInteger(unitPriceMinor) ||
+      unitPriceMinor < 0
+    ) {
+      throw createSafeValidationError(diagnosticLabel + " birim fiyatı negatif olmayan güvenli bir tam sayı olmalıdır.");
+    }
+
+    const quantityMicros = quantityToMicros(quantity, diagnosticLabel + " miktarı");
+    const lineTotal = (
+      quantityMicros * BigInt(unitPriceMinor) + quantityScale / 2n
+    ) / quantityScale;
+    return toSafeMinorUnits(lineTotal, diagnosticLabel + " satır tutarı");
+  } catch (error) {
+    const message = safeThrownMessage(error, "");
+    if (message !== "") throw createSafeValidationError(message);
+    throw createSafeValidationError("Maliyet satırı etiketi güvenli biçimde incelenemedi.");
+  }
 }
 
 function emptyCategoryTotals(): ProjectCostCategoryTotals {
