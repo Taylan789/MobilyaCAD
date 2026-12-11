@@ -44,10 +44,16 @@ type RecordValue = Record<string, unknown>;
 const areaSummaryFallback = "Proje kesim planı alan özeti güvenli biçimde hesaplanamadı.";
 
 function record(value: unknown, label: string): RecordValue {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    throw createSafeValidationError(label + " geçerli bir nesne olmalıdır.");
+  try {
+    if (typeof value !== "object" || value === null || Array.isArray(value)) {
+      throw createSafeValidationError(label + " geçerli bir nesne olmalıdır.");
+    }
+    return value as RecordValue;
+  } catch (error) {
+    const message = safeThrownMessage(error, "");
+    if (message !== "") throw createSafeValidationError(message);
+    throw createSafeValidationError(label + " güvenli biçimde incelenemedi.");
   }
-  return value as RecordValue;
 }
 
 const REQUEST_KEYS = new Set(["schemaVersion", "sourcePartIds", "groups"]);
@@ -73,70 +79,82 @@ function copyDataRecord(
   label: string,
   allowedKeys: ReadonlySet<string>
 ): RecordValue {
-  const prototype = Object.getPrototypeOf(value);
-  if (prototype !== Object.prototype && prototype !== null) {
-    throw createSafeValidationError(label + " düz JSON nesnesi olmalıdır.");
-  }
-  const keys = Reflect.ownKeys(value);
-  if (keys.length > MAX_AREA_SUMMARY_RECORD_KEYS) {
-    throw createSafeValidationError(label + " alanları güvenli biçimde incelenemedi.");
-  }
-  const copy = Object.create(null) as RecordValue;
-  for (const key of keys) {
-    if (typeof key !== "string") {
-      throw createSafeValidationError(label + " alanları yalnızca metin anahtarı içermelidir.");
+  try {
+    const prototype = Object.getPrototypeOf(value);
+    if (prototype !== Object.prototype && prototype !== null) {
+      throw createSafeValidationError(label + " düz JSON nesnesi olmalıdır.");
     }
-    if (!allowedKeys.has(key)) {
-      throw createSafeValidationError(label + " için desteklenmeyen alan: " + key + ".");
+    const keys = Reflect.ownKeys(value);
+    if (keys.length > MAX_AREA_SUMMARY_RECORD_KEYS) {
+      throw createSafeValidationError(label + " alanları güvenli biçimde incelenemedi.");
     }
-    const descriptor = Object.getOwnPropertyDescriptor(value, key);
-    if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
-      throw createSafeValidationError(label + " alanları own enumerable data property olmalıdır.");
+    const copy = Object.create(null) as RecordValue;
+    for (const key of keys) {
+      if (typeof key !== "string") {
+        throw createSafeValidationError(label + " alanları yalnızca metin anahtarı içermelidir.");
+      }
+      if (!allowedKeys.has(key)) {
+        throw createSafeValidationError(label + " için desteklenmeyen alan: " + key + ".");
+      }
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
+        throw createSafeValidationError(label + " alanları own enumerable data property olmalıdır.");
+      }
+      Object.defineProperty(copy, key, {
+        value: descriptor.value,
+        enumerable: true,
+        configurable: true,
+        writable: true
+      });
     }
-    Object.defineProperty(copy, key, {
-      value: descriptor.value,
-      enumerable: true,
-      configurable: true,
-      writable: true
-    });
+    return copy;
+  } catch (error) {
+    const message = safeThrownMessage(error, "");
+    if (message !== "") throw createSafeValidationError(message);
+    throw createSafeValidationError(label + " güvenli biçimde incelenemedi.");
   }
-  return copy;
 }
 
 function copyDenseValueList(value: unknown, label: string): unknown[] {
-  if (!Array.isArray(value)) throw createSafeValidationError(label + " bir liste olmalıdır.");
-  if (Object.getPrototypeOf(value) !== Array.prototype) {
-    throw createSafeValidationError(label + " standart bir liste olmalıdır.");
-  }
-  const lengthDescriptor = Object.getOwnPropertyDescriptor(value, "length");
-  const length = lengthDescriptor && "value" in lengthDescriptor ? lengthDescriptor.value : undefined;
-  if (
-    typeof length !== "number" ||
-    !Number.isSafeInteger(length) ||
-    length < 0 ||
-    length > MAX_AREA_SUMMARY_LIST_ITEMS
-  ) {
-    throw createSafeValidationError(label + " bir liste olmalıdır ve " + MAX_AREA_SUMMARY_LIST_ITEMS + " kaydı aşmamalıdır.");
-  }
-  const keys = Reflect.ownKeys(value);
-  if (keys.length !== length + 1) {
-    throw createSafeValidationError(label + " boş veya erişimci öğe ya da ek alan taşıyamaz.");
-  }
-  for (const key of keys) {
-    if (key === "length") continue;
-    if (typeof key !== "string" || !/^(0|[1-9]\d*)$/.test(key) || Number(key) >= length) {
-      throw createSafeValidationError(label + " yalnızca sıralı indeks içermelidir.");
+  try {
+    if (!Array.isArray(value)) throw createSafeValidationError(label + " bir liste olmalıdır.");
+    if (Object.getPrototypeOf(value) !== Array.prototype) {
+      throw createSafeValidationError(label + " standart bir liste olmalıdır.");
     }
-  }
-  const items: unknown[] = [];
-  for (let index = 0; index < length; index += 1) {
-    const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
-    if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
-      throw createSafeValidationError(label + " boş veya erişimci içeren öğe taşıyamaz; own enumerable data property olmalıdır.");
+    const lengthDescriptor = Object.getOwnPropertyDescriptor(value, "length");
+    const length = lengthDescriptor && "value" in lengthDescriptor ? lengthDescriptor.value : undefined;
+    if (
+      typeof length !== "number" ||
+      !Number.isSafeInteger(length) ||
+      length < 0 ||
+      length > MAX_AREA_SUMMARY_LIST_ITEMS
+    ) {
+      throw createSafeValidationError(label + " bir liste olmalıdır ve " + MAX_AREA_SUMMARY_LIST_ITEMS + " kaydı aşmamalıdır.");
     }
-    items.push(descriptor.value);
+    const keys = Reflect.ownKeys(value);
+    if (keys.length !== length + 1) {
+      throw createSafeValidationError(label + " boş veya erişimci öğe ya da ek alan taşıyamaz.");
+    }
+    for (const key of keys) {
+      if (key === "length") continue;
+      if (typeof key !== "string" || !/^(0|[1-9]\d*)$/.test(key) || Number(key) >= length) {
+        throw createSafeValidationError(label + " yalnızca sıralı indeks içermelidir.");
+      }
+    }
+    const items: unknown[] = [];
+    for (let index = 0; index < length; index += 1) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+      if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
+        throw createSafeValidationError(label + " boş veya erişimci içeren öğe taşıyamaz; own enumerable data property olmalıdır.");
+      }
+      items.push(descriptor.value);
+    }
+    return items;
+  } catch (error) {
+    const message = safeThrownMessage(error, "");
+    if (message !== "") throw createSafeValidationError(message);
+    throw createSafeValidationError(label + " güvenli biçimde incelenemedi.");
   }
-  return items;
 }
 
 function copyCutPlanReport(value: unknown): RecordValue {

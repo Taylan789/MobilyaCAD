@@ -364,8 +364,10 @@ test("DOM-236 project area-summary boundary hides opaque thrown Proxy values", (
   const report = calculateProjectSheetCutPlanAreaSummary(hostileInput);
   assert.equal(report.status, "blocked");
   assert.equal(report.result, null);
+  // DOM-435: copyDataRecord now guards the classification, so the request
+  // envelope surfaces its label diagnostic instead of the whole-summary generic.
   assert.deepEqual(report.diagnostics, [
-    "Proje kesim planı alan özeti güvenli biçimde hesaplanamadı."
+    "Proje kesim planı alan özeti isteği güvenli biçimde incelenemedi."
   ]);
   assert.deepEqual(trapCalls, {
     getPrototypeOf: 0,
@@ -493,5 +495,132 @@ test("DOM-367: accessor/sparse proje alan özeti zarfı, grup kayıtları ve nes
     unoccupiedUsableAreaMm2: 880000,
     geometricOccupancyPercent: 12
   });
+  assert.equal(JSON.stringify(denseValue), before);
+});
+
+test("DOM-435 project area-summary record/list classifications never leak opaque reflection failures", () => {
+  const secret = "dom435-opaque-secret";
+  const revoked = (target) => {
+    const revocable = Proxy.revocable(target, {});
+    revocable.revoke();
+    return revocable.proxy;
+  };
+  const throwing = (target) => new Proxy(target, {
+    getPrototypeOf() { throw new Error(secret); },
+    ownKeys() { throw new Error(secret); },
+    getOwnPropertyDescriptor() { throw new Error(secret); }
+  });
+  const plan = makeCutPlan({ id: "part-1", materialId: "mdf-18", thicknessMm: 18, quantity: 2 });
+  const validGroup = group(plan);
+  const cloneGroup = () => JSON.parse(JSON.stringify(validGroup));
+  const requestWith = (mutateGroup) => {
+    const candidate = cloneGroup();
+    mutateGroup(candidate);
+    return { schemaVersion: 1, sourcePartIds: ["part-1"], groups: [candidate] };
+  };
+  const assertExactBlocked = (value, diagnostics) => {
+    const report = calculateProjectSheetCutPlanAreaSummary(value);
+    assert.equal(report.status, "blocked");
+    assert.equal(report.result, null);
+    assert.deepEqual(report.diagnostics, diagnostics);
+    const serialized = JSON.stringify(report.diagnostics);
+    assert.equal(serialized.includes(secret), false);
+    assert.equal(serialized.includes("IsArray"), false);
+    assert.equal(serialized.includes("revoked"), false);
+  };
+
+  // Opaque root/record classifications surface their label diagnostic (DOM-426..434 pattern).
+  for (const input of [revoked({}), throwing({})]) {
+    assertExactBlocked(input, ["Proje kesim planı alan özeti isteği güvenli biçimde incelenemedi."]);
+  }
+  for (const sourcePartIds of [revoked(["part-1"]), throwing(["part-1"])]) {
+    assertExactBlocked(
+      { schemaVersion: 1, sourcePartIds, groups: [validGroup] },
+      ["Proje seçili Part ID listesi güvenli biçimde incelenemedi."]
+    );
+  }
+  for (const groups of [revoked([validGroup]), throwing([validGroup])]) {
+    assertExactBlocked(
+      { schemaVersion: 1, sourcePartIds: ["part-1"], groups },
+      ["Proje kesim planı grupları güvenli biçimde incelenemedi."]
+    );
+  }
+  assertExactBlocked(
+    { schemaVersion: 1, sourcePartIds: ["part-1"], groups: [revoked(validGroup)] },
+    ["Kesim planı grubunun 1. kaydı güvenli biçimde incelenemedi."]
+  );
+  assertExactBlocked(
+    { schemaVersion: 1, sourcePartIds: ["part-1"], groups: [throwing(validGroup)] },
+    ["Kesim planı grubu güvenli biçimde incelenemedi."]
+  );
+  assertExactBlocked(
+    requestWith((candidate) => { candidate.sourcePartIds = revoked(["part-1"]); }),
+    ['["mdf-18",180] kaynak Part ID listesi güvenli biçimde incelenemedi.']
+  );
+
+  // Opaque nested cut-plan classifications surface their label diagnostics.
+  for (const cutPlanReport of [revoked(plan), throwing(plan)]) {
+    assertExactBlocked(
+      requestWith((candidate) => { candidate.cutPlanReport = cutPlanReport; }),
+      ["Kesim planı raporu güvenli biçimde incelenemedi."]
+    );
+  }
+  assertExactBlocked(
+    requestWith((candidate) => { candidate.cutPlanReport.diagnostics = revoked([]); }),
+    ["Kesim planı raporu tanıları güvenli biçimde incelenemedi."]
+  );
+  assertExactBlocked(
+    requestWith((candidate) => { candidate.cutPlanReport.result = revoked(candidate.cutPlanReport.result); }),
+    ["Kesim planı sonucu güvenli biçimde incelenemedi."]
+  );
+  assertExactBlocked(
+    requestWith((candidate) => { candidate.cutPlanReport.result = throwing(candidate.cutPlanReport.result); }),
+    ["Kesim planı sonucu güvenli biçimde incelenemedi."]
+  );
+  assertExactBlocked(
+    requestWith((candidate) => { candidate.cutPlanReport.result.sourceParts = revoked(candidate.cutPlanReport.result.sourceParts); }),
+    ["Kesim planı kaynak parçaları güvenli biçimde incelenemedi."]
+  );
+  assertExactBlocked(
+    requestWith((candidate) => { candidate.cutPlanReport.result.sourceParts = [revoked(candidate.cutPlanReport.result.sourceParts[0])]; }),
+    ["Kesim planı kaynak parçasının 1. kaydı güvenli biçimde incelenemedi."]
+  );
+  assertExactBlocked(
+    requestWith((candidate) => { candidate.cutPlanReport.result.sourceParts = [throwing(candidate.cutPlanReport.result.sourceParts[0])]; }),
+    ["Kesim planı kaynak parçası güvenli biçimde incelenemedi."]
+  );
+  assertExactBlocked(
+    requestWith((candidate) => { candidate.cutPlanReport.result.sheets = revoked(candidate.cutPlanReport.result.sheets); }),
+    ["Kesim planı levha kayıtları güvenli biçimde incelenemedi."]
+  );
+  assertExactBlocked(
+    requestWith((candidate) => { candidate.cutPlanReport.result.sheets = [revoked(candidate.cutPlanReport.result.sheets[0])]; }),
+    ["Kesim planı levhasının 1. kaydı güvenli biçimde incelenemedi."]
+  );
+  assertExactBlocked(
+    requestWith((candidate) => { candidate.cutPlanReport.result.sheets[0].placements = revoked(candidate.cutPlanReport.result.sheets[0].placements); }),
+    ["Kesim planı placement kayıtları güvenli biçimde incelenemedi."]
+  );
+
+  // Dense non-list inputs keep their specific diagnostics.
+  assertExactBlocked(
+    { schemaVersion: 1, sourcePartIds: "x", groups: [] },
+    ["Proje seçili Part ID listesi bir liste olmalıdır."]
+  );
+  assertExactBlocked(
+    { schemaVersion: 1, sourcePartIds: ["part-1"], groups: "x" },
+    ["Proje kesim planı grupları bir liste olmalıdır."]
+  );
+
+  // Dense valid input still summarizes mm areas with provenance, source unmutated.
+  const denseValue = { schemaVersion: 1, sourcePartIds: ["part-1"], groups: [validGroup] };
+  const before = JSON.stringify(denseValue);
+  const ready = calculateProjectSheetCutPlanAreaSummary(denseValue);
+  assert.equal(ready.status, "ready");
+  assert.ok(ready.result);
+  assert.equal(ready.result.totals.sheetCount, 1);
+  assert.equal(ready.result.totals.grossSheetAreaMm2, 1000000);
+  assert.equal(ready.result.totals.placedPartAreaMm2, 120000);
+  assert.deepEqual(ready.result.groups[0].sourcePartIds, ["part-1"]);
   assert.equal(JSON.stringify(denseValue), before);
 });
