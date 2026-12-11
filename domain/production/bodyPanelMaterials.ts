@@ -46,6 +46,7 @@ const materialIdPattern = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 const bodyPanelMaterialCatalogKeys = new Set(["id", "name", "category", "decor", "thicknessesMm", "unit"]);
 const maxBodyPanelMaterialCatalogEntries = 10_000;
 const maxBodyPanelThicknessEntries = 10_000;
+const maxBodyPanelPartEntries = 10_000;
 
 const partKeyToGroup: Readonly<Record<string, BodyPanelGroup>> = {
   "left-side": "leftSide",
@@ -56,10 +57,6 @@ const partKeyToGroup: Readonly<Record<string, BodyPanelGroup>> = {
   back: "back",
   door: "door"
 };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function isBodyPanelGroup(value: string): value is BodyPanelGroup {
   return (BODY_PANEL_GROUPS as readonly string[]).includes(value);
@@ -97,6 +94,96 @@ function inspectBodyPanelInput<T>(read: () => T, label: string): T {
     return read();
   } catch {
     throw createSafeValidationError(label + " güvenli biçimde incelenemedi.");
+  }
+}
+
+/**
+ * Descriptor-copies a bounded dense list of part records (any string keys)
+ * before any field is read, so accessor getters never execute and only the
+ * copies flow downstream (DOM-414..420 pattern). Opaque reflection failures
+ * surface only the entry's registered generic diagnostic.
+ */
+function copyDenseBodyPanelPartRecords(
+  value: unknown,
+  genericMessage: string
+): Record<string, unknown>[] {
+  const label = "Gövde panel parçaları";
+  try {
+    if (!Array.isArray(value)) {
+      throw createSafeValidationError(label + " bir liste olmalıdır.");
+    }
+    if (Object.getPrototypeOf(value) !== Array.prototype) {
+      throw createSafeValidationError(label + " standart bir liste olmalıdır.");
+    }
+
+    const lengthDescriptor = Object.getOwnPropertyDescriptor(value, "length");
+    const length = lengthDescriptor && "value" in lengthDescriptor ? lengthDescriptor.value : undefined;
+    if (
+      typeof length !== "number" ||
+      !Number.isSafeInteger(length) ||
+      length < 0 ||
+      length > maxBodyPanelPartEntries
+    ) {
+      throw createSafeValidationError(
+        label + " liste olmalı ve " + maxBodyPanelPartEntries + " satırı aşmamalıdır."
+      );
+    }
+
+    const keys = Reflect.ownKeys(value);
+    if (keys.length !== length + 1) {
+      throw createSafeValidationError(label + " dizileri yoğun ve ek özelliksiz olmalıdır.");
+    }
+    for (const key of keys) {
+      if (key === "length") continue;
+      if (
+        typeof key !== "string" ||
+        !/^(0|[1-9]\d*)$/.test(key) ||
+        Number(key) >= length
+      ) {
+        throw createSafeValidationError(label + " dizileri yalnızca sıralı indeks içermelidir.");
+      }
+    }
+
+    const copied: Record<string, unknown>[] = [];
+    for (let index = 0; index < length; index += 1) {
+      const rowDescriptor = Object.getOwnPropertyDescriptor(value, String(index));
+      if (!rowDescriptor || !rowDescriptor.enumerable || !("value" in rowDescriptor)) {
+        throw createSafeValidationError(label + " dizileri own enumerable data property içermelidir.");
+      }
+
+      const row = rowDescriptor.value;
+      if (typeof row !== "object" || row === null || Array.isArray(row)) {
+        throw createSafeValidationError(label + " satırları düz JSON nesnesi olmalıdır.");
+      }
+      const rowPrototype = Object.getPrototypeOf(row);
+      if (rowPrototype !== Object.prototype && rowPrototype !== null) {
+        throw createSafeValidationError(label + " satırları düz JSON nesnesi olmalıdır.");
+      }
+
+      const rowCopy = Object.create(null) as Record<string, unknown>;
+      for (const key of Reflect.ownKeys(row)) {
+        if (typeof key !== "string") {
+          throw createSafeValidationError(label + " satırları sembol anahtarı içeremez.");
+        }
+        const descriptor = Object.getOwnPropertyDescriptor(row, key);
+        if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
+          throw createSafeValidationError(label + " satırları own enumerable data property içermelidir.");
+        }
+        Object.defineProperty(rowCopy, key, {
+          value: descriptor.value,
+          enumerable: true,
+          configurable: true,
+          writable: true
+        });
+      }
+      copied.push(rowCopy);
+    }
+
+    return copied;
+  } catch (error) {
+    const message = safeThrownMessage(error, "");
+    if (message !== "") throw createSafeValidationError(message);
+    throw createSafeValidationError(genericMessage);
   }
 }
 
@@ -306,9 +393,10 @@ function resolveBodyPanelMaterialAssignmentsInternal<T extends BodyPanelMaterial
   overrides: unknown,
   materials: readonly BodyPanelMaterialCatalogEntry[]
 ): T[] {
-  if (!Array.isArray(parts)) {
-    throw createSafeValidationError("Gövde panel parçaları bir liste olmalıdır.");
-  }
+  const copiedParts = copyDenseBodyPanelPartRecords(
+    parts,
+    "Gövde panel malzeme çözümlemesi güvenli biçimde incelenemedi."
+  );
 
   const normalizedOverrides = validateBodyPanelMaterialOverrides(overrides);
   const catalog = normalizeMaterialCatalog(materials);
@@ -323,45 +411,47 @@ function resolveBodyPanelMaterialAssignmentsInternal<T extends BodyPanelMaterial
 
   const seenPartIds = new Set<string>();
 
-  return parts.map((part, index) => {
-    if (!isRecord(part)) {
-      throw createSafeValidationError(`Gövde panel parçalarının ${index + 1}. kaydı geçersiz.`);
-    }
-    if (typeof part.id !== "string" || part.id.trim() === "") {
+  return copiedParts.map((part, index) => {
+    const id = part.id;
+    if (typeof id !== "string" || id.trim() === "") {
       throw createSafeValidationError(`Gövde panel parçalarının ${index + 1}. kimliği eksik.`);
     }
-    if (seenPartIds.has(part.id)) {
-      throw createSafeValidationError(`Yinelenen gövde panel parça kimliği: ${part.id}.`);
+    if (seenPartIds.has(id)) {
+      throw createSafeValidationError(`Yinelenen gövde panel parça kimliği: ${id}.`);
     }
-    seenPartIds.add(part.id);
+    seenPartIds.add(id);
 
-    if (typeof part.group !== "string" || !isBodyPanelGroup(part.group)) {
-      throw createSafeValidationError(`${part.id} için gövde panel grubu geçersiz.`);
+    const group = part.group;
+    if (typeof group !== "string" || !isBodyPanelGroup(group)) {
+      throw createSafeValidationError(`${id} için gövde panel grubu geçersiz.`);
     }
+    const thicknessMm = part.thicknessMm;
     if (
-      typeof part.thicknessMm !== "number" ||
-      !Number.isFinite(part.thicknessMm) ||
-      part.thicknessMm <= 0
+      typeof thicknessMm !== "number" ||
+      !Number.isFinite(thicknessMm) ||
+      thicknessMm <= 0
     ) {
-      throw createSafeValidationError(`${part.id} kalınlığı pozitif ve sonlu bir mm değeri olmalıdır.`);
+      throw createSafeValidationError(`${id} kalınlığı pozitif ve sonlu bir mm değeri olmalıdır.`);
     }
-    if (typeof part.material !== "string" || part.material.trim() === "") {
-      throw createSafeValidationError(`${part.id} için legacy malzeme adı boş olamaz.`);
+    const materialLabel = part.material;
+    if (typeof materialLabel !== "string" || materialLabel.trim() === "") {
+      throw createSafeValidationError(`${id} için legacy malzeme adı boş olamaz.`);
     }
-    if (part.materialId !== undefined && !isMaterialId(part.materialId)) {
-      throw createSafeValidationError(`${part.id} malzeme kimliği geçersiz.`);
+    const existingMaterialId = part.materialId;
+    if (existingMaterialId !== undefined && !isMaterialId(existingMaterialId)) {
+      throw createSafeValidationError(`${id} malzeme kimliği geçersiz.`);
     }
 
-    const materialId = normalizedOverrides[part.group] ?? part.materialId;
+    const materialId = normalizedOverrides[group] ?? existingMaterialId;
     if (materialId === undefined) return { ...part } as unknown as T;
 
     const material = catalog.get(materialId);
     if (!material) {
-      throw createSafeValidationError(`${part.id} için ${materialId} malzeme kimliği katalogda bulunamadı.`);
+      throw createSafeValidationError(`${id} için ${materialId} malzeme kimliği katalogda bulunamadı.`);
     }
-    if (!material.thicknessesMm.includes(part.thicknessMm)) {
+    if (!material.thicknessesMm.includes(thicknessMm)) {
       throw createSafeValidationError(
-        `${part.id}: ${material.name} için ${part.thicknessMm} mm kalınlık katalogda tanımlı değil.`
+        `${id}: ${material.name} için ${thicknessMm} mm kalınlık katalogda tanımlı değil.`
       );
     }
 
@@ -369,7 +459,7 @@ function resolveBodyPanelMaterialAssignmentsInternal<T extends BodyPanelMaterial
       ...part,
       material: material.name,
       materialId
-    } as T;
+    } as unknown as T;
   });
 }
 
@@ -415,16 +505,13 @@ function resolveCabinetBodyPanelPartsInternal<T extends CabinetBodyPanelPartLike
   if (typeof furnitureId !== "string" || furnitureId.trim() === "" || furnitureId.trim() !== furnitureId) {
     throw createSafeValidationError("Gövde panel malzeme çözümlemesi için geçerli mobilya kimliği gereklidir.");
   }
-  if (!Array.isArray(parts)) {
-    throw createSafeValidationError("Gövde panel parçaları bir liste olmalıdır.");
-  }
+  const copiedParts = copyDenseBodyPanelPartRecords(
+    parts,
+    "Gövde panel parça çözümlemesi güvenli biçimde incelenemedi."
+  );
 
-  const recognized: Array<{ index: number; part: T; group: BodyPanelGroup }> = [];
-  for (const [index, part] of parts.entries()) {
-    if (typeof part !== "object" || part === null || Array.isArray(part)) {
-      throw createSafeValidationError(`Gövde panel parçalarının ${index + 1}. kaydı geçersiz.`);
-    }
-    const record = part as unknown as Record<string, unknown>;
+  const recognized: Array<{ index: number; part: Record<string, unknown>; group: BodyPanelGroup }> = [];
+  for (const [index, record] of copiedParts.entries()) {
     if (
       typeof record.furnitureId !== "string" ||
       record.furnitureId.trim() === "" ||
@@ -437,16 +524,16 @@ function resolveCabinetBodyPanelPartsInternal<T extends CabinetBodyPanelPartLike
 
     const group = getBodyPanelGroupFromPartId(furnitureId, record.id);
     if (group === null) continue;
-    recognized.push({ index, part, group });
+    recognized.push({ index, part: record, group });
   }
 
   const resolved = resolveBodyPanelMaterialAssignments(
     recognized.map(({ part, group }) => ({
-      id: part.id,
+      id: part.id as string,
       group,
-      thicknessMm: part.thickness,
-      material: part.material,
-      ...(part.materialId === undefined ? {} : { materialId: part.materialId })
+      thicknessMm: part.thickness as number,
+      material: part.material as string,
+      ...(part.materialId === undefined ? {} : { materialId: part.materialId as string })
     })),
     overrides,
     materials
@@ -465,13 +552,13 @@ function resolveCabinetBodyPanelPartsInternal<T extends CabinetBodyPanelPartLike
     })
   );
 
-  return parts.map((part, index) => {
+  return copiedParts.map((part, index) => {
     const assignment = assignments.get(index);
-    if (!assignment) return part;
+    if (!assignment) return { ...part } as unknown as T;
     return {
       ...part,
       material: assignment.material,
       ...(assignment.materialId === undefined ? {} : { materialId: assignment.materialId })
-    };
+    } as unknown as T;
   });
 }

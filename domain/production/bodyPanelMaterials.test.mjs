@@ -440,3 +440,114 @@ test("DOM-409: opaque Proxy reflections in body-panel resolve entries map to saf
     ]
   );
 });
+
+test("DOM-421: accessor/sparse/extended/class/symbol body-panel part entries are rejected without executing getters", () => {
+  let getterCalls = 0;
+  const accessor = (value) => ({
+    enumerable: true,
+    configurable: true,
+    get() {
+      getterCalls += 1;
+      return value;
+    }
+  });
+
+  const assignmentPart = {};
+  Object.defineProperties(assignmentPart, {
+    id: accessor("cab-1-top"),
+    group: accessor("top"),
+    thicknessMm: accessor(18),
+    material: accessor("MDF Lam 18"),
+    materialId: accessor("mdf-18")
+  });
+  assert.throws(
+    () => resolveBodyPanelMaterialAssignments([assignmentPart], { top: "mdf-18" }, materials),
+    /Gövde panel parçaları satırları own enumerable data property içermelidir\./
+  );
+  assert.equal(getterCalls, 0);
+
+  const cabinetPart = {};
+  Object.defineProperties(cabinetPart, {
+    id: accessor("cab-1-top"),
+    furnitureId: accessor("cab-1"),
+    thickness: accessor(18),
+    material: accessor("MDF Lam 18")
+  });
+  assert.throws(
+    () => resolveCabinetBodyPanelParts("cab-1", [cabinetPart], { top: "mdf-18" }, materials),
+    /Gövde panel parçaları satırları own enumerable data property içermelidir\./
+  );
+  assert.equal(getterCalls, 0);
+
+  // Non-enumerable identity field is rejected the same way.
+  const hiddenId = part("cab-1-top", "top", 18);
+  Object.defineProperty(hiddenId, "id", { enumerable: false, configurable: true, value: "cab-1-top" });
+  assert.throws(
+    () => resolveBodyPanelMaterialAssignments([hiddenId], {}, materials),
+    /own enumerable data property/
+  );
+
+  // Sparse and extended lists never reach per-part resolution.
+  const sparse = [];
+  sparse[1] = part("cab-1-top", "top", 18);
+  assert.throws(
+    () => resolveBodyPanelMaterialAssignments(sparse, { top: "mdf-18" }, materials),
+    /dizileri yoğun ve ek özelliksiz olmalıdır\./
+  );
+  assert.throws(
+    () => resolveCabinetBodyPanelParts("cab-1", sparse, {}, materials),
+    /dizileri yoğun ve ek özelliksiz olmalıdır\./
+  );
+  const extended = [part("cab-1-top", "top", 18)];
+  extended.extra = true;
+  assert.throws(
+    () => resolveBodyPanelMaterialAssignments(extended, {}, materials),
+    /dizileri yoğun ve ek özelliksiz olmalıdır\./
+  );
+
+  // Oversize lists are rejected from the length descriptor before element reads.
+  assert.throws(
+    () => resolveBodyPanelMaterialAssignments(new Array(10_001), {}, materials),
+    /liste olmalı ve 10000 satırı aşmamalıdır\./
+  );
+
+  // Class-instance entries and symbol keys are not plain JSON records.
+  class AssignmentPart {
+    constructor() {
+      Object.assign(this, part("cab-1-top", "top", 18));
+    }
+  }
+  assert.throws(
+    () => resolveBodyPanelMaterialAssignments([new AssignmentPart()], {}, materials),
+    /satırları düz JSON nesnesi olmalıdır\./
+  );
+  const symbolKeyed = { ...part("cab-1-top", "top", 18), [Symbol("extra")]: 1 };
+  assert.throws(
+    () => resolveBodyPanelMaterialAssignments([symbolKeyed], {}, materials),
+    /satırları sembol anahtarı içeremez\./
+  );
+
+  // Null-prototype part entries and dense valid rows keep mm/quantity/extra fields.
+  const nullProtoPart = Object.assign(Object.create(null), part("cab-1-top", "top", 18));
+  const resolved = resolveBodyPanelMaterialAssignments([nullProtoPart], { top: "ply-18" }, materials);
+  assert.equal(resolved[0].materialId, "ply-18");
+  assert.equal(resolved[0].material, "Kontrplak 18");
+  assert.equal(resolved[0].thicknessMm, 18);
+  assert.equal(resolved[0].quantity, 2);
+
+  const cabinetParts = [
+    { id: "cab-1-top", furnitureId: "cab-1", thickness: 18, material: "Eski malzeme adı", materialId: "mdf-18", quantity: 2, width: 560 },
+    { id: "cab-2-top", furnitureId: "cab-2", thickness: 18, material: "MDF Lam 18", materialId: "mdf-18", quantity: 1 }
+  ];
+  const beforeCabinetParts = JSON.stringify(cabinetParts);
+  const resolvedCabinetParts = resolveCabinetBodyPanelParts("cab-1", cabinetParts, { top: "ply-18" }, materials);
+  assert.equal(JSON.stringify(cabinetParts), beforeCabinetParts);
+  assert.deepEqual(
+    resolvedCabinetParts.map(({ material, materialId, thickness, quantity }) => [material, materialId, thickness, quantity]),
+    [
+      ["Kontrplak 18", "ply-18", 18, 2],
+      ["MDF Lam 18", "mdf-18", 18, 1]
+    ]
+  );
+  assert.equal(resolvedCabinetParts[0].width, 560);
+});
