@@ -9,6 +9,7 @@ import {
   appendProjectQuoteRevision,
   compareProjectQuoteRevisions,
   compareProjectQuoteRevisionStockSheetGroups,
+  compareProjectQuoteRevisionMaterialYieldGroups,
   calculateProjectQuoteRevisionSourceMapAudit,
   calculateProjectQuoteRevisionSourceIntegrityAudit,
   compareProjectQuoteRevisionSourceMaps,
@@ -1244,7 +1245,7 @@ test("DOM-397: iptal edilmiş Proxy geçmiş girdisi ham hata fırlatmadan ve gi
   const blockedRevoked = serializeProjectQuoteRevisionHistoryFile(revoked.proxy);
   assert.equal(blockedRevoked.status, "blocked");
   assert.equal(blockedRevoked.json, null);
-  assert.equal(blockedRevoked.diagnostics[0], "Teklif revizyon geçmişi JSON dosyası güvenli biçimde incelenemedi.");
+  assert.equal(blockedRevoked.diagnostics[0], "Teklif revizyon geçmişi güvenli biçimde incelenemedi.");
   assertNoLeak(blockedRevoked.diagnostics);
 
   const throwingOwnKeys = new Proxy(
@@ -8126,4 +8127,99 @@ test("DOM-394: fırlatan ve iptal edilmiş Proxy revizyon girdileri ham mesaj s�
     snapshotResult.snapshot?.quoteSummary.costSummary?.grandTotalMinor
   );
   assert.equal(JSON.stringify(denseRevisionInput), denseBefore);
+});
+
+test("DOM-410: iptal edilmiş revizyon geçmişi doğrulama ve kalan karşılaştırma/denetim girişlerinden ham mesaj sızdırmadan atomik bloklanır; verim grubu karşılaştırması opak Proxy hatalarını kayıtlı tanıya çevirir", () => {
+  const secret = "DOM410_GIZLI_PROXY_MESAJI";
+  const historyGeneric = "Teklif revizyon geçmişi güvenli biçimde incelenemedi.";
+  const assertNoLeak = (text) => {
+    assert.equal(text.includes(secret), false);
+    assert.equal(text.includes("IsArray"), false);
+    assert.equal(text.includes("revoked"), false);
+  };
+  const assertBlocked = (result, payloadKey) => {
+    assert.equal(result.status, "blocked");
+    assert.equal(result[payloadKey], null);
+    assert.equal(result.diagnostics.length, 1);
+    assert.equal(result.diagnostics[0], historyGeneric);
+    assertNoLeak(result.diagnostics.join("\n"));
+  };
+
+  const revokedHistory = Proxy.revocable({ projectId: "project-42", revisions: [] }, {});
+  revokedHistory.revoke();
+  assertBlocked(validateProjectQuoteRevisionHistory(revokedHistory.proxy), "history");
+  assertBlocked(compareProjectQuoteRevisions(revokedHistory.proxy, "quote-r1", "quote-r2"), "comparison");
+  assertBlocked(
+    compareProjectQuoteRevisionStockSheetGroups(revokedHistory.proxy, "quote-r1", "quote-r2"),
+    "comparison"
+  );
+  assertBlocked(calculateProjectQuoteRevisionSourceMapAudit(revokedHistory.proxy), "audit");
+  assertBlocked(calculateProjectQuoteRevisionSourceIntegrityAudit(revokedHistory.proxy), "audit");
+  assertBlocked(compareProjectQuoteRevisionSourceMaps(revokedHistory.proxy, "quote-r1", "quote-r2"), "comparison");
+
+  const notObject = validateProjectQuoteRevisionHistory(null);
+  assert.equal(notObject.status, "blocked");
+  assert.equal(notObject.diagnostics[0], "Teklif revizyon geçmişi geçerli bir nesne olmalıdır.");
+  const emptyHistory = validateProjectQuoteRevisionHistory({ projectId: "project-42", revisions: [] });
+  assert.equal(emptyHistory.status, "empty", emptyHistory.diagnostics.join("; "));
+
+  const yieldGeneric = "Teklif revizyon verim grubu karşılaştırması güvenli biçimde incelenemedi.";
+  const throwingGet = () => new Proxy({}, {
+    get() {
+      throw new Error(secret);
+    }
+  });
+  const revokedOf = (target) => {
+    const revocable = Proxy.revocable(target, {});
+    revocable.revoke();
+    return revocable.proxy;
+  };
+  const yieldSnapshot = (lines) => ({ materialYield: { summary: { lines } } });
+  const assertYieldGenericThrow = (fn) => {
+    assert.throws(fn, (error) => {
+      assert.equal(error.message, yieldGeneric);
+      assertNoLeak(error.message);
+      return true;
+    });
+  };
+  assertYieldGenericThrow(() => compareProjectQuoteRevisionMaterialYieldGroups(revokedOf({}), null));
+  assertYieldGenericThrow(() => compareProjectQuoteRevisionMaterialYieldGroups(throwingGet(), null));
+  assertYieldGenericThrow(() => compareProjectQuoteRevisionMaterialYieldGroups(yieldSnapshot(revokedOf([])), null));
+  assertYieldGenericThrow(() => compareProjectQuoteRevisionMaterialYieldGroups(yieldSnapshot([revokedOf({})]), null));
+  assertYieldGenericThrow(() => compareProjectQuoteRevisionMaterialYieldGroups(yieldSnapshot([throwingGet()]), null));
+  assert.throws(
+    () => compareProjectQuoteRevisionMaterialYieldGroups(yieldSnapshot([{}]), null),
+    /Verim karşılaştırma grubu açık malzeme kimliği gerektirir/
+  );
+
+  const fromLine = {
+    materialId: "m-mdf",
+    material: "MDF 18",
+    thicknessMm: 18,
+    partIds: ["part-a"],
+    netAreaM2: 0.5,
+    yieldPercent: 80,
+    grossAreaM2: 0.625,
+    wasteAreaM2: 0.125,
+    totalQuantity: 2
+  };
+  const toLine = {
+    ...fromLine,
+    partIds: ["part-a", "part-b"],
+    netAreaM2: 0.75,
+    grossAreaM2: 0.9375,
+    wasteAreaM2: 0.1875,
+    totalQuantity: 3
+  };
+  const fromSnapshot = yieldSnapshot([fromLine]);
+  const toSnapshot = yieldSnapshot([toLine]);
+  const snapshotsBefore = JSON.stringify({ fromSnapshot, toSnapshot });
+  const changes = compareProjectQuoteRevisionMaterialYieldGroups(fromSnapshot, toSnapshot);
+  assert.equal(changes.length, 1);
+  assert.equal(changes[0].type, "changed");
+  assert.equal(changes[0].groupId, "m-mdf@18");
+  assert.deepEqual(changes[0].changedFields, ["partIds", "netAreaM2", "grossAreaM2", "wasteAreaM2", "totalQuantity"]);
+  assert.equal(changes[0].totalQuantityDelta, 1);
+  assert.deepEqual(compareProjectQuoteRevisionMaterialYieldGroups(null, null), []);
+  assert.equal(JSON.stringify({ fromSnapshot, toSnapshot }), snapshotsBefore);
 });

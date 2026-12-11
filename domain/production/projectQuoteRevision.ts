@@ -1335,8 +1335,8 @@ export function getProjectQuoteRevisionAppendCapacityBlocker(value: unknown): st
  * The supplied order is authoritative: revisions are never sorted or repaired.
  */
 export function validateProjectQuoteRevisionHistory(value: unknown): ProjectQuoteRevisionHistoryResult {
-  if (!isRecord(value)) return blockedHistory("Teklif revizyon geçmişi geçerli bir nesne olmalıdır.");
   try {
+    if (!isRecord(value)) return blockedHistory("Teklif revizyon geçmişi geçerli bir nesne olmalıdır.");
     rejectExcessiveRevisionHistoryBeforeClone(value);
     const safeValue = cloneRevisionInput(value);
     if (!isRecord(safeValue)) throw createSafeValidationError("Teklif revizyon geçmişi geçerli bir nesne olmalıdır.");
@@ -1765,6 +1765,19 @@ function revisionMaterialYieldBasisSnapshot(
  * matching endpoint groups carry explicit v2 totalQuantity provenance.
  */
 export function compareProjectQuoteRevisionMaterialYieldGroups(
+  from: ProjectQuoteRevisionMaterialYieldBasisSnapshot | null,
+  to: ProjectQuoteRevisionMaterialYieldBasisSnapshot | null
+): ProjectQuoteRevisionMaterialYieldGroupChange[] {
+  try {
+    return compareProjectQuoteRevisionMaterialYieldGroupsInternal(from, to);
+  } catch (error) {
+    const message = safeThrownMessage(error, "");
+    if (message !== "") throw createSafeValidationError(message);
+    throw createSafeValidationError("Teklif revizyon verim grubu karşılaştırması güvenli biçimde incelenemedi.");
+  }
+}
+
+function compareProjectQuoteRevisionMaterialYieldGroupsInternal(
   from: ProjectQuoteRevisionMaterialYieldBasisSnapshot | null,
   to: ProjectQuoteRevisionMaterialYieldBasisSnapshot | null
 ): ProjectQuoteRevisionMaterialYieldGroupChange[] {
