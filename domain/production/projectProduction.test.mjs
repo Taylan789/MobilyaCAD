@@ -2534,9 +2534,11 @@ test("DOM-241 drawer-box construction preserves registered diagnostics and block
   assert.equal(hostileReport.status, "blocked");
   assert.equal(hostileReport.canExport, false);
   assert.equal(hostileReport.result, null);
+  // DOM-416: the drawer-box leaf now registers the root copy-boundary
+  // accessor diagnostic, which the consumer preserves (DOM-414 precedent).
   assert.equal(
     hostileDiagnostic?.message,
-    "Çekmece kutusu konstrüksiyonu güvenli biçimde incelenemedi."
+    "Çekmece kutusu konstrüksiyon isteği alanları own enumerable data property olmalıdır."
   );
   assert.deepEqual(traps, {
     getPrototypeOf: 0,

@@ -336,7 +336,6 @@ test("DOM-405: opak Proxy yansımaları ham hata iletisini sızdırmadan güvenl
     get() { throw new Error(secret); }
   });
   const generic = "Çekmece kutusu konstrüksiyon isteği güvenli biçimde incelenemedi.";
-  const calculateGeneric = "Çekmece kutusu konstrüksiyonu güvenli biçimde incelenemedi.";
   const assertSafeThrow = (run, expected = generic) => {
     assert.throws(run, (error) => {
       assert.equal(error.message, expected);
@@ -348,37 +347,46 @@ test("DOM-405: opak Proxy yansımaları ham hata iletisini sızdırmadan güvenl
   };
 
   assertSafeThrow(() => validateDrawerBoxConstructionRequest(revoked({})));
-  assertSafeThrow(() => calculateDrawerBoxConstruction(revoked({})), calculateGeneric);
+  // DOM-416: the root copy boundary registers the validate generic diagnostic,
+  // which the calculate wrapper now preserves (DOM-368/DOM-369/DOM-414 precedent).
+  assertSafeThrow(() => calculateDrawerBoxConstruction(revoked({})));
   assertSafeThrow(() => validateDrawerBoxConstructionRequest(throwingPrototype));
-  assertSafeThrow(() => calculateDrawerBoxConstruction(throwingPrototype), calculateGeneric);
-  assertSafeThrow(() => validateDrawerBoxConstructionRequest(createRequest({ materials: revoked([]) })));
-  assertSafeThrow(() => calculateDrawerBoxConstruction(createRequest({ materials: revoked([]) })), calculateGeneric);
-  assertSafeThrow(() => validateDrawerBoxConstructionRequest(createRequest({ materials: [revoked({})] })));
+  assertSafeThrow(() => calculateDrawerBoxConstruction(throwingPrototype));
+  const materialsGeneric = "Çekmece panel malzeme kataloğu güvenli biçimde incelenemedi.";
+  assertSafeThrow(() => validateDrawerBoxConstructionRequest(createRequest({ materials: revoked([]) })), materialsGeneric);
+  assertSafeThrow(() => calculateDrawerBoxConstruction(createRequest({ materials: revoked([]) })), materialsGeneric);
+  assertSafeThrow(() => validateDrawerBoxConstructionRequest(createRequest({ materials: [revoked({})] })),
+    "Panel malzeme kataloğunun 1. kaydı güvenli biçimde incelenemedi.");
   assertSafeThrow(() => validateDrawerBoxConstructionRequest(createRequest({
     materials: [{ ...materials[0], thicknessesMm: revoked([]) }]
-  })));
+  })), "mdf-18 panel kalınlıkları güvenli biçimde incelenemedi.");
   const revokedFurniture = createRequest();
   revokedFurniture.furniture = revoked({});
-  assertSafeThrow(() => validateDrawerBoxConstructionRequest(revokedFurniture));
+  const furnitureGeneric = "Mobilya kimliği güvenli biçimde incelenemedi.";
+  assertSafeThrow(() => validateDrawerBoxConstructionRequest(revokedFurniture), furnitureGeneric);
+  assertSafeThrow(() => calculateDrawerBoxConstruction(revokedFurniture), furnitureGeneric);
   const revokedDrawerGroup = createRequest();
   revokedDrawerGroup.drawerGroup = revoked({});
-  assertSafeThrow(() => validateDrawerBoxConstructionRequest(revokedDrawerGroup));
+  assertSafeThrow(() => validateDrawerBoxConstructionRequest(revokedDrawerGroup),
+    "Çekmece grubu kimliği güvenli biçimde incelenemedi.");
   const revokedSpec = createRequest();
   revokedSpec.spec = revoked({});
-  assertSafeThrow(() => validateDrawerBoxConstructionRequest(revokedSpec));
-  assertSafeThrow(() => calculateDrawerBoxConstruction(revokedSpec), calculateGeneric);
+  const specGeneric = "Çekmece kutusu ölçüleri güvenli biçimde incelenemedi.";
+  assertSafeThrow(() => validateDrawerBoxConstructionRequest(revokedSpec), specGeneric);
+  assertSafeThrow(() => calculateDrawerBoxConstruction(revokedSpec), specGeneric);
+  const edgeBandingGeneric = "Çekmece panel grubu kenar bantlama ayarları güvenli biçimde incelenemedi.";
   assertSafeThrow(() => validateDrawerBoxConstructionRequest(createRequest({
     spec: { edgeBanding: revoked({}) }
-  })));
+  })), edgeBandingGeneric);
   assertSafeThrow(() => validateDrawerBoxConstructionRequest(createRequest({
     spec: { grainDirection: revoked({}) }
-  })));
+  })), "Çekmece panel grubu damar yönleri güvenli biçimde incelenemedi.");
   assertSafeThrow(() => validateDrawerBoxConstructionRequest(createRequest({
     spec: { panelMaterialIds: revoked({}) }
-  })));
+  })), "Çekmece panel malzeme atamaları güvenli biçimde incelenemedi.");
   assertSafeThrow(() => calculateDrawerBoxConstruction(createRequest({
     spec: { edgeBanding: revoked({}) }
-  })), calculateGeneric);
+  })), edgeBandingGeneric);
 
   assert.throws(
     () => validateDrawerBoxConstructionRequest({ ...createRequest(), schemaVersion: 2 }),
@@ -394,6 +402,139 @@ test("DOM-405: opak Proxy yansımaları ham hata iletisini sızdırmadan güvenl
   const result = calculateDrawerBoxConstruction(request);
   assert.equal(JSON.stringify(request), before);
   assert.deepEqual([result.innerWidthMm, result.bottomLengthMm], [468, 418]);
+  assert.deepEqual(result.parts.map((part) => part.quantity), [4, 4, 2, 2]);
+  assert.deepEqual(result.parts.map((part) => part.thickness), [16, 16, 8, 18]);
+});
+
+test("DOM-416: çekmece envelope/kayıt alanlarındaki accessor, sınıf örneği, sembol ve uzatılmış liste girdileri getter çalıştırmadan reddedilir; dense mm/adet korunur", () => {
+  const secret = "DOM416_GIZLI_PROXY_MESAJI";
+  let getterRuns = 0;
+  const accessor = (value) => ({
+    enumerable: true,
+    get() { getterRuns += 1; return value; }
+  });
+  const freshRequest = () => JSON.parse(JSON.stringify(createRequest()));
+  const throwsWith = (run, pattern) => {
+    assert.throws(run, (error) => {
+      assert.match(error.message, pattern);
+      assert.equal(error.message.includes(secret), false);
+      assert.equal(error.message.includes("revoked"), false);
+      return true;
+    });
+  };
+
+  // Envelope accessor field.
+  const accessorEnvelope = freshRequest();
+  Object.defineProperty(accessorEnvelope, "schemaVersion", accessor(1));
+  throwsWith(() => calculateDrawerBoxConstruction(accessorEnvelope), /own enumerable data property/);
+
+  // Furniture / drawer-group accessor identity fields.
+  for (const field of ["furniture", "drawerGroup"]) {
+    const request = freshRequest();
+    Object.defineProperty(request[field], "id", accessor(request[field].id));
+    throwsWith(() => calculateDrawerBoxConstruction(request), /own enumerable data property/);
+  }
+
+  // Spec accessor mm / quantity / panel-material fields.
+  for (const field of ["outerWidth", "quantity", "panelMaterialIds"]) {
+    const request = freshRequest();
+    Object.defineProperty(request.spec, field, accessor(request.spec[field]));
+    throwsWith(() => calculateDrawerBoxConstruction(request), /own enumerable data property/);
+  }
+
+  // Edge-banding outer group and inner edge accessor fields.
+  const accessorEdgeGroup = freshRequest();
+  Object.defineProperty(accessorEdgeGroup.spec.edgeBanding, "sidePanels", accessor({ ...noBanding, top: true }));
+  throwsWith(() => calculateDrawerBoxConstruction(accessorEdgeGroup), /own enumerable data property/);
+  const accessorEdge = freshRequest();
+  Object.defineProperty(accessorEdge.spec.edgeBanding.sidePanels, "top", accessor(true));
+  throwsWith(() => calculateDrawerBoxConstruction(accessorEdge), /own enumerable data property/);
+
+  // Grain-direction accessor field.
+  const accessorGrain = freshRequest();
+  Object.defineProperty(accessorGrain.spec.grainDirection, "bottomPanel", accessor("length"));
+  throwsWith(() => calculateDrawerBoxConstruction(accessorGrain), /own enumerable data property/);
+
+  // Panel-material assignment accessor field.
+  const accessorAssignment = freshRequest();
+  accessorAssignment.spec.panelMaterialIds = {};
+  Object.defineProperty(accessorAssignment.spec.panelMaterialIds, "bottomPanel", accessor("mdf-8"));
+  throwsWith(() => calculateDrawerBoxConstruction(accessorAssignment), /own enumerable data property/);
+
+  // Catalogue entry accessor fields.
+  for (const field of ["name", "thicknessesMm"]) {
+    const entry = { ...materials[1] };
+    Object.defineProperty(entry, field, accessor(entry[field]));
+    throwsWith(() => calculateDrawerBoxConstruction(createRequest({ materials: [entry] })),
+      /own enumerable data property/);
+  }
+
+  // Non-enumerable field.
+  const hidden = freshRequest();
+  Object.defineProperty(hidden.spec, "quantity", { enumerable: false, value: 2 });
+  throwsWith(() => calculateDrawerBoxConstruction(hidden), /own enumerable data property/);
+
+  // Class-instance records.
+  for (const field of ["furniture", "drawerGroup", "spec"]) {
+    const request = freshRequest();
+    request[field] = Object.assign(Object.create({}), request[field]);
+    throwsWith(() => calculateDrawerBoxConstruction(request), /düz JSON nesnesi/);
+  }
+  throwsWith(() => calculateDrawerBoxConstruction(createRequest({
+    materials: [Object.assign(Object.create({}), materials[0])]
+  })), /düz JSON nesnesi/);
+
+  // Symbol-keyed records.
+  const symbolSpec = freshRequest();
+  symbolSpec.spec[Symbol("extra")] = true;
+  throwsWith(() => calculateDrawerBoxConstruction(symbolSpec), /yalnızca metin anahtarı/);
+
+  // Extended / subclass materials and thicknesses lists.
+  class MaterialArray extends Array {}
+  const subclassMaterials = new MaterialArray(...materials);
+  throwsWith(() => calculateDrawerBoxConstruction(createRequest({ materials: subclassMaterials })),
+    /standart dizi/);
+  const extendedMaterials = [...materials];
+  extendedMaterials.extra = true;
+  throwsWith(() => calculateDrawerBoxConstruction(createRequest({ materials: extendedMaterials })),
+    /yoğun ve ek özelliksiz/);
+  const extendedThicknesses = [16];
+  extendedThicknesses.extra = true;
+  throwsWith(() => calculateDrawerBoxConstruction(createRequest({
+    materials: [{ ...materials[1], thicknessesMm: extendedThicknesses }]
+  })), /yoğun ve ek özelliksiz/);
+
+  // Oversize catalogue / thickness lists hit the shared 10,000 bound.
+  const oversizeMaterials = Array.from({ length: 10_001 }, (_, i) => ({
+    ...materials[0], id: "mdf-" + i
+  }));
+  throwsWith(() => calculateDrawerBoxConstruction(createRequest({ materials: oversizeMaterials })),
+    /en fazla 10000 kayıt/);
+  const oversizeThicknesses = Array.from({ length: 10_001 }, (_, i) => i + 1);
+  throwsWith(() => calculateDrawerBoxConstruction(createRequest({
+    materials: [{ ...materials[0], thicknessesMm: oversizeThicknesses }]
+  })), /en fazla 10000 kayıt/);
+
+  // Throwing Proxy nested in a valid envelope leaks only the generic diagnostic.
+  const throwing = new Proxy({}, {
+    get() { throw new Error(secret); },
+    ownKeys() { throw new Error(secret); },
+    getOwnPropertyDescriptor() { throw new Error(secret); }
+  });
+  const throwingSpec = freshRequest();
+  throwingSpec.spec = throwing;
+  throwsWith(() => calculateDrawerBoxConstruction(throwingSpec), /güvenli biçimde incelenemedi/);
+
+  assert.equal(getterRuns, 0);
+
+  // Dense valid request: mm geometry, 0.1 mm rounding, quantities and
+  // catalogue/thickness identity unchanged; source request not mutated.
+  const request = createRequest({ spec: { outerWidth: 500.26, sideThickness: 16.03, outerDepth: 450.25, frontBackThickness: 16.025 } });
+  const before = JSON.stringify(request);
+  const result = calculateDrawerBoxConstruction(request);
+  assert.equal(JSON.stringify(request), before);
+  assert.equal(result.innerWidthMm, 468.2);
+  assert.equal(result.bottomLengthMm, 418.2);
   assert.deepEqual(result.parts.map((part) => part.quantity), [4, 4, 2, 2]);
   assert.deepEqual(result.parts.map((part) => part.thickness), [16, 16, 8, 18]);
 });

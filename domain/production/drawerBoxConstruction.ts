@@ -16,6 +16,19 @@ export const DRAWER_PANEL_GROUPS = [
 ] as const;
 
 const EDGE_KEYS = ["top", "bottom", "left", "right"] as const;
+const EDGE_KEY_SET = new Set<string>(EDGE_KEYS);
+const GROUP_KEY_SET = new Set<string>(DRAWER_PANEL_GROUPS);
+const ROOT_KEYS = new Set(["schemaVersion", "furniture", "drawerGroup", "spec", "materials"]);
+const ID_ONLY_KEYS = new Set(["id"]);
+const SPEC_KEYS = new Set([
+  "outerWidth", "sideHeight", "outerDepth", "sideThickness",
+  "frontBackThickness", "bottomThickness", "visibleFrontWidth",
+  "visibleFrontHeight", "visibleFrontThickness", "quantity", "material",
+  "materialId", "panelMaterialIds", "bottomFit", "edgeBanding", "grainDirection"
+]);
+const MATERIAL_KEYS = new Set(["id", "name", "category", "decor", "thicknessesMm", "unit"]);
+const MAX_DRAWER_MATERIALS = 10_000;
+const MAX_DRAWER_THICKNESSES = 10_000;
 const GRAIN_DIRECTIONS = ["length", "width", "none"] as const;
 const MATERIAL_ID_PATTERN = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 
@@ -92,34 +105,90 @@ export interface DrawerBoxConstructionResult {
 
 type RecordValue = Record<string, unknown>;
 
-function denseDataArray(value: unknown, label: string, listMessage: string): unknown[] {
-  if (!Array.isArray(value)) throw createSafeValidationError(listMessage);
-  const items: unknown[] = [];
-  for (let index = 0; index < value.length; index += 1) {
-    const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
-    if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, "value")) {
-      throw createSafeValidationError(label + " boş veya erişimci içeren öğe taşıyamaz.");
+function denseDataArray(value: unknown, label: string, listMessage: string, maximum: number): unknown[] {
+  try {
+    if (!Array.isArray(value)) throw createSafeValidationError(listMessage);
+    if (Object.getPrototypeOf(value) !== Array.prototype) {
+      throw createSafeValidationError(label + " standart dizi olmalıdır.");
     }
-    items.push(descriptor.value);
+    const lengthDescriptor = Object.getOwnPropertyDescriptor(value, "length");
+    const length = lengthDescriptor && "value" in lengthDescriptor ? lengthDescriptor.value : undefined;
+    if (typeof length !== "number" || !Number.isSafeInteger(length) || length < 0) {
+      throw createSafeValidationError(listMessage);
+    }
+    if (length > maximum) {
+      throw createSafeValidationError(label + " en fazla " + maximum + " kayıt içerebilir.");
+    }
+    const items: unknown[] = [];
+    for (let index = 0; index < length; index += 1) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+      if (!descriptor || !descriptor.enumerable || !Object.prototype.hasOwnProperty.call(descriptor, "value")) {
+        throw createSafeValidationError(label + " boş veya erişimci içeren öğe taşıyamaz.");
+      }
+      items.push(descriptor.value);
+    }
+    const keys = Reflect.ownKeys(value);
+    if (keys.length !== length + 1) {
+      throw createSafeValidationError(label + " yoğun ve ek özelliksiz olmalıdır.");
+    }
+    for (const key of keys) {
+      if (key === "length") continue;
+      if (typeof key !== "string" || !/^(0|[1-9]\d*)$/.test(key) || Number(key) >= length) {
+        throw createSafeValidationError(label + " yalnızca sıralı indeks içermelidir.");
+      }
+    }
+    return items;
+  } catch (error) {
+    const message = safeThrownMessage(error, "");
+    if (message !== "") throw createSafeValidationError(message);
+    throw createSafeValidationError(label + " güvenli biçimde incelenemedi.");
   }
-  return items;
 }
 
 function isRecord(value: unknown): value is RecordValue {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function requireRecord(value: unknown, label: string): RecordValue {
-  if (!isRecord(value)) {
-    throw createSafeValidationError(label + " geçerli bir nesne olmalıdır.");
-  }
-  return value;
-}
-
-function requireOnlyKeys(value: RecordValue, allowed: readonly string[], label: string): void {
-  const unknownKey = Object.keys(value).find((key) => !allowed.includes(key));
-  if (unknownKey !== undefined) {
-    throw createSafeValidationError(label + " için desteklenmeyen alan: " + unknownKey + ".");
+function copyPlainDataRecord(
+  value: unknown,
+  label: string,
+  allowedKeys: ReadonlySet<string>,
+  unknownKeyMessage?: (key: string) => string
+): RecordValue {
+  try {
+    if (!isRecord(value)) {
+      throw createSafeValidationError(label + " geçerli bir nesne olmalıdır.");
+    }
+    const prototype = Object.getPrototypeOf(value);
+    if (prototype !== Object.prototype && prototype !== null) {
+      throw createSafeValidationError(label + " düz JSON nesnesi olmalıdır.");
+    }
+    const copy = Object.create(null) as RecordValue;
+    for (const key of Reflect.ownKeys(value)) {
+      if (typeof key !== "string") {
+        throw createSafeValidationError(label + " alanları yalnızca metin anahtarı içermelidir.");
+      }
+      if (!allowedKeys.has(key)) {
+        throw createSafeValidationError(
+          unknownKeyMessage === undefined ? label + " için desteklenmeyen alan: " + key + "." : unknownKeyMessage(key)
+        );
+      }
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
+        throw createSafeValidationError(label + " alanları own enumerable data property olmalıdır.");
+      }
+      Object.defineProperty(copy, key, {
+        value: descriptor.value,
+        enumerable: true,
+        configurable: true,
+        writable: true
+      });
+    }
+    return copy;
+  } catch (error) {
+    const message = safeThrownMessage(error, "");
+    if (message !== "") throw createSafeValidationError(message);
+    throw createSafeValidationError(label + " güvenli biçimde incelenemedi.");
   }
 }
 
@@ -159,16 +228,16 @@ function normalizeMaterialCatalog(value: unknown): DrawerPanelMaterialCatalogEnt
   const rawEntries = denseDataArray(
     value,
     "Çekmece panel malzeme kataloğu",
-    "Çekmece panel malzeme kataloğu bir liste olmalıdır."
+    "Çekmece panel malzeme kataloğu bir liste olmalıdır.",
+    MAX_DRAWER_MATERIALS
   );
 
   const seenIds = new Set<string>();
   return rawEntries.map((entry, index) => {
-    const material = requireRecord(entry, "Panel malzeme kataloğunun " + (index + 1) + ". kaydı");
-    requireOnlyKeys(
-      material,
-      ["id", "name", "category", "decor", "thicknessesMm", "unit"],
-      "Panel malzeme kataloğu kaydı"
+    const material = copyPlainDataRecord(
+      entry,
+      "Panel malzeme kataloğunun " + (index + 1) + ". kaydı",
+      MATERIAL_KEYS
     );
 
     const id = requireMaterialId(material.id, "Panel malzeme kataloğu kimliği");
@@ -186,7 +255,8 @@ function normalizeMaterialCatalog(value: unknown): DrawerPanelMaterialCatalogEnt
     const rawThicknesses = denseDataArray(
       material.thicknessesMm,
       id + " panel kalınlıkları",
-      id + " için en az bir panel kalınlığı tanımlanmalıdır."
+      id + " için en az bir panel kalınlığı tanımlanmalıdır.",
+      MAX_DRAWER_THICKNESSES
     );
     if (rawThicknesses.length === 0) {
       throw createSafeValidationError(id + " için en az bir panel kalınlığı tanımlanmalıdır.");
@@ -222,17 +292,16 @@ function normalizeMaterialCatalog(value: unknown): DrawerPanelMaterialCatalogEnt
 }
 
 function validateEdgeBanding(value: unknown): DrawerEdgeBanding {
-  const source = requireRecord(value, "Çekmece panel grubu kenar bantlama ayarları");
-  for (const key of Object.keys(source)) {
-    if (!(DRAWER_PANEL_GROUPS as readonly string[]).includes(key)) {
-      throw createSafeValidationError("Desteklenmeyen çekmece panel grubu: " + key + ".");
-    }
-  }
+  const source = copyPlainDataRecord(
+    value,
+    "Çekmece panel grubu kenar bantlama ayarları",
+    GROUP_KEY_SET,
+    (key) => "Desteklenmeyen çekmece panel grubu: " + key + "."
+  );
 
   const result = {} as Record<DrawerPanelGroup, DrawerEdgeBandingEdges>;
   for (const group of DRAWER_PANEL_GROUPS) {
-    const edges = requireRecord(source[group], group + " kenar bantlama ayarları");
-    requireOnlyKeys(edges, EDGE_KEYS, group + " kenar bantlama ayarları");
+    const edges = copyPlainDataRecord(source[group], group + " kenar bantlama ayarları", EDGE_KEY_SET);
     const normalized = {} as DrawerEdgeBandingEdges;
     for (const edge of EDGE_KEYS) {
       if (typeof edges[edge] !== "boolean") {
@@ -246,12 +315,12 @@ function validateEdgeBanding(value: unknown): DrawerEdgeBanding {
 }
 
 function validateGrainDirections(value: unknown): DrawerGrainDirections {
-  const source = requireRecord(value, "Çekmece panel grubu damar yönleri");
-  for (const key of Object.keys(source)) {
-    if (!(DRAWER_PANEL_GROUPS as readonly string[]).includes(key)) {
-      throw createSafeValidationError("Desteklenmeyen damar yönü panel grubu: " + key + ".");
-    }
-  }
+  const source = copyPlainDataRecord(
+    value,
+    "Çekmece panel grubu damar yönleri",
+    GROUP_KEY_SET,
+    (key) => "Desteklenmeyen damar yönü panel grubu: " + key + "."
+  );
 
   const result = {} as Record<DrawerPanelGroup, DrawerGrainDirection>;
   for (const group of DRAWER_PANEL_GROUPS) {
@@ -266,15 +335,17 @@ function validateGrainDirections(value: unknown): DrawerGrainDirections {
 
 function validatePanelMaterialIds(value: unknown): Partial<Record<DrawerPanelGroup, string>> {
   if (value === undefined) return {};
-  const source = requireRecord(value, "Çekmece panel malzeme atamaları");
+  const source = copyPlainDataRecord(
+    value,
+    "Çekmece panel malzeme atamaları",
+    GROUP_KEY_SET,
+    (key) => "Desteklenmeyen çekmece panel malzeme grubu: " + key + "."
+  );
   const result: Partial<Record<DrawerPanelGroup, string>> = {};
 
-  for (const [group, materialId] of Object.entries(source)) {
-    if (!(DRAWER_PANEL_GROUPS as readonly string[]).includes(group)) {
-      throw createSafeValidationError("Desteklenmeyen çekmece panel malzeme grubu: " + group + ".");
-    }
+  for (const group of Object.keys(source)) {
     result[group as DrawerPanelGroup] = requireMaterialId(
-      materialId,
+      source[group],
       group + " panel grubu malzeme kimliği"
     );
   }
@@ -297,28 +368,14 @@ export function validateDrawerBoxConstructionRequest(
 function validateDrawerBoxConstructionRequestInternal(
   value: unknown
 ): DrawerBoxConstructionRequest {
-  const root = requireRecord(value, "Çekmece kutusu konstrüksiyon isteği");
-  requireOnlyKeys(root, ["schemaVersion", "furniture", "drawerGroup", "spec", "materials"],
-    "Çekmece kutusu konstrüksiyon isteği");
+  const root = copyPlainDataRecord(value, "Çekmece kutusu konstrüksiyon isteği", ROOT_KEYS);
   if (root.schemaVersion !== 1) {
     throw createSafeValidationError("Desteklenmeyen çekmece kutusu konstrüksiyon şema sürümü.");
   }
 
-  const furniture = requireRecord(root.furniture, "Mobilya kimliği");
-  requireOnlyKeys(furniture, ["id"], "Mobilya");
-  const drawerGroup = requireRecord(root.drawerGroup, "Çekmece grubu kimliği");
-  requireOnlyKeys(drawerGroup, ["id"], "Çekmece grubu");
-  const spec = requireRecord(root.spec, "Çekmece kutusu ölçüleri");
-  requireOnlyKeys(
-    spec,
-    [
-      "outerWidth", "sideHeight", "outerDepth", "sideThickness",
-      "frontBackThickness", "bottomThickness", "visibleFrontWidth",
-      "visibleFrontHeight", "visibleFrontThickness", "quantity", "material",
-      "materialId", "panelMaterialIds", "bottomFit", "edgeBanding", "grainDirection"
-    ],
-    "Çekmece kutusu ölçüleri"
-  );
+  const furniture = copyPlainDataRecord(root.furniture, "Mobilya kimliği", ID_ONLY_KEYS);
+  const drawerGroup = copyPlainDataRecord(root.drawerGroup, "Çekmece grubu kimliği", ID_ONLY_KEYS);
+  const spec = copyPlainDataRecord(root.spec, "Çekmece kutusu ölçüleri", SPEC_KEYS);
 
   const normalizedMaterials = normalizeMaterialCatalog(root.materials);
   const materialById = new Map(normalizedMaterials.map((material) => [material.id, material]));
