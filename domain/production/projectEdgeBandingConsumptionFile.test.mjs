@@ -363,7 +363,9 @@ test("DOM-372 edge-banding consumption JSON rejects accessor/Proxy/class group r
   const proxyGroupResult = serializeProjectEdgeBandingConsumptionFile([proxyGroup]);
   assert.equal(proxyGroupResult.status, "blocked");
   assert.equal(proxyGroupResult.json, null);
-  assert.deepEqual(proxyGroupResult.diagnostics, ["Kenar bandı tüketimi doğrulanamadı."]);
+  // DOM-433: safeRecord now guards the classification, so the group record
+  // surfaces its label diagnostic instead of the whole-file generic.
+  assert.deepEqual(proxyGroupResult.diagnostics, ["Kenar bandı grubu 1 güvenli biçimde incelenemedi."]);
   assert.equal(proxyGroupResult.diagnostics.join(" ").includes(secret), false);
 
   const proxyGroups = new Proxy([valid], {
@@ -371,7 +373,9 @@ test("DOM-372 edge-banding consumption JSON rejects accessor/Proxy/class group r
   });
   const proxyGroupsResult = serializeProjectEdgeBandingConsumptionFile(proxyGroups);
   assert.equal(proxyGroupsResult.status, "blocked");
-  assert.deepEqual(proxyGroupsResult.diagnostics, ["Kenar bandı tüketimi doğrulanamadı."]);
+  // DOM-433: denseDataArray now guards the classification, so the top-level
+  // list surfaces its label diagnostic instead of the whole-file generic.
+  assert.deepEqual(proxyGroupsResult.diagnostics, ["Kenar bandı grupları güvenli biçimde incelenemedi."]);
   assert.equal(proxyGroupsResult.diagnostics.join(" ").includes(secret), false);
 
   class GroupRecord { constructor() { Object.assign(this, valid); } }
@@ -414,6 +418,69 @@ test("DOM-372 edge-banding consumption JSON rejects accessor/Proxy/class group r
   assert.equal(serialized.status, "ready");
   const parsed = parseProjectEdgeBandingConsumptionFile(serialized.json);
   assert.equal(parsed.status, "ready");
+  assert.deepEqual(parsed.groups, [valid]);
+  assert.equal(parsed.groups[0].totalLengthMm, 1100);
+  assert.equal(parsed.groups[0].totalQuantity, 1100);
+});
+
+test("DOM-433 edge-banding consumption file record/list classifications never leak opaque reflection failures", () => {
+  const secret = "dom433-opaque-secret";
+  const revoked = (target) => {
+    const revocable = Proxy.revocable(target, {});
+    revocable.revoke();
+    return revocable.proxy;
+  };
+  const throwing = (target) => new Proxy(target, {
+    getPrototypeOf() { throw new Error(secret); },
+    ownKeys() { throw new Error(secret); },
+    getOwnPropertyDescriptor() { throw new Error(secret); }
+  });
+  const valid = {
+    edgeBandingId: "pvc-top", unit: "mm", edge: "top", partLineCount: 2, totalQuantity: 1100,
+    totalLengthMm: 1100, edgeCount: 3, partIds: ["part-a", "part-b"], furnitureIds: ["cab-a", "cab-b"]
+  };
+  const assertBlocked = (result, diagnostics) => {
+    assert.equal(result.status, "blocked");
+    assert.equal(result.json, null);
+    assert.deepEqual(result.diagnostics, diagnostics);
+    const serialized = JSON.stringify(result.diagnostics);
+    assert.equal(serialized.includes(secret), false);
+    assert.equal(serialized.includes("IsArray"), false);
+    assert.equal(serialized.includes("revoked"), false);
+  };
+
+  // Opaque top-level list classifications surface their label diagnostic (DOM-426..432 pattern).
+  for (const input of [revoked([valid]), throwing([valid])]) {
+    assert.doesNotThrow(() => assertBlocked(serializeProjectEdgeBandingConsumptionFile(input), ["Kenar bandı grupları güvenli biçimde incelenemedi."]));
+  }
+
+  // Opaque group-record classifications surface their label diagnostic.
+  for (const input of [revoked(valid), throwing(valid)]) {
+    assertBlocked(serializeProjectEdgeBandingConsumptionFile([input]), ["Kenar bandı grubu 1 güvenli biçimde incelenemedi."]);
+  }
+
+  // Opaque inner ID-list classifications surface their field label diagnostics.
+  for (const input of [revoked(valid.partIds), throwing(valid.partIds)]) {
+    assertBlocked(serializeProjectEdgeBandingConsumptionFile([{ ...valid, partIds: input }]),
+      ["Kenar bandı grubu 1 Part kimlikleri güvenli biçimde incelenemedi."]);
+  }
+  for (const input of [revoked(valid.furnitureIds), throwing(valid.furnitureIds)]) {
+    assertBlocked(serializeProjectEdgeBandingConsumptionFile([{ ...valid, furnitureIds: input }]),
+      ["Kenar bandı grubu 1 mobilya kimlikleri güvenli biçimde incelenemedi."]);
+  }
+
+  // Dense non-list inputs keep their specific diagnostics.
+  assertBlocked(serializeProjectEdgeBandingConsumptionFile("x"), ["Kenar bandı grupları bir liste olmalıdır."]);
+  assertBlocked(serializeProjectEdgeBandingConsumptionFile([{ ...valid, partIds: "x" }]),
+    ["Kenar bandı grubu 1 Part kimlikleri bir liste olmalıdır."]);
+
+  // Dense valid input still round-trips with mm totals and Part/furniture provenance, source unmutated.
+  const before = JSON.stringify(valid);
+  const serialized = serializeProjectEdgeBandingConsumptionFile([valid]);
+  assert.equal(serialized.status, "ready", serialized.diagnostics.join("; "));
+  assert.equal(JSON.stringify(valid), before);
+  const parsed = parseProjectEdgeBandingConsumptionFile(serialized.json);
+  assert.equal(parsed.status, "ready", parsed.diagnostics.join("; "));
   assert.deepEqual(parsed.groups, [valid]);
   assert.equal(parsed.groups[0].totalLengthMm, 1100);
   assert.equal(parsed.groups[0].totalQuantity, 1100);

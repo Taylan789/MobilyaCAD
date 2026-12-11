@@ -296,3 +296,54 @@ test("parser rejects non-text and oversized inputs", () => {
   assert.equal(parseProjectMaterialConsumptionCsv(null).status, "blocked");
   assert.equal(parseProjectMaterialConsumptionCsv("x".repeat(5_000_001)).status, "blocked");
 });
+
+test("DOM-433 material consumption CSV record/list classifications never leak opaque reflection failures", () => {
+  const secret = "dom433-opaque-secret";
+  const revoked = (target) => {
+    const revocable = Proxy.revocable(target, {});
+    revocable.revoke();
+    return revocable.proxy;
+  };
+  const throwing = (target) => new Proxy(target, {
+    getPrototypeOf() { throw new Error(secret); },
+    ownKeys() { throw new Error(secret); },
+    getOwnPropertyDescriptor() { throw new Error(secret); }
+  });
+  const assertBlocked = (result, diagnostics) => {
+    assert.equal(result.status, "blocked");
+    assert.equal(result.csv, null);
+    assert.deepEqual(result.diagnostics, diagnostics);
+    const serialized = JSON.stringify(result.diagnostics);
+    assert.equal(serialized.includes(secret), false);
+    assert.equal(serialized.includes("IsArray"), false);
+    assert.equal(serialized.includes("revoked"), false);
+  };
+  const valid = createSummary();
+
+  // Opaque top-level list classifications surface their label diagnostic (DOM-426..432 pattern).
+  for (const input of [revoked(valid), throwing(valid)]) {
+    assert.doesNotThrow(() => assertBlocked(serializeProjectMaterialConsumptionCsv(input), ["Malzeme özeti güvenli biçimde incelenemedi."]));
+  }
+
+  // Opaque group-record classifications surface their label diagnostic.
+  for (const input of [revoked(valid[0]), throwing(valid[0])]) {
+    assertBlocked(serializeProjectMaterialConsumptionCsv([input]), ["Malzeme özeti güvenli biçimde incelenemedi."]);
+  }
+
+  // Opaque furniture-id list classifications surface their field label diagnostic.
+  for (const input of [revoked(["cab-1"]), throwing(["cab-1"])]) {
+    assertBlocked(serializeProjectMaterialConsumptionCsv([{ ...valid[0], furnitureIds: input }]),
+      ["Malzeme grubu 1 mobilya kimlikleri güvenli biçimde incelenemedi."]);
+  }
+
+  // Dense non-list input keeps its specific diagnostic.
+  assertBlocked(serializeProjectMaterialConsumptionCsv("x"), ["Malzeme özeti bir liste olmalıdır."]);
+
+  // Dense valid input still round-trips with mm/m²/m³ totals and provenance, source unmutated.
+  const denseSource = createSummary();
+  const before = JSON.stringify(denseSource);
+  const { parsed } = roundTrip(denseSource);
+  assert.equal(JSON.stringify(denseSource), before);
+  assert.deepEqual(parsed.materials, denseSource);
+  assert.equal(parsed.materials[0].thicknessMm, 18);
+});
