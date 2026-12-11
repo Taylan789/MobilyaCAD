@@ -364,3 +364,79 @@ test("panel malzeme kataloğu isteğe bağlı dekor metnini kabul eder ve yanlı
     [{ ...materials[0], decor: { label: "Mat Beyaz" } }]
   ), /dekor etiketi metin olmalıdır/);
 });
+
+test("DOM-409: opaque Proxy reflections in body-panel resolve entries map to safe diagnostics without leaking raw messages", () => {
+  const secret = "SECRET_TRAP_MESSAGE_409";
+  const revoked = (target) => {
+    const revocable = Proxy.revocable(target, {});
+    revocable.revoke();
+    return revocable.proxy;
+  };
+  const throwingGetPart = () => new Proxy({}, {
+    get() { throw new Error(secret); },
+    getPrototypeOf() { throw new Error(secret); },
+    ownKeys() { throw new Error(secret); }
+  });
+  const assertSafeThrow = (run, expected) => {
+    assert.throws(run, (error) => {
+      assert.equal(error.message, expected);
+      assert.equal(error.message.includes(secret), false);
+      assert.equal(error.message.includes("IsArray"), false);
+      assert.equal(error.message.includes("revoked"), false);
+      return true;
+    });
+  };
+
+  const resolveGeneric = "Gövde panel malzeme çözümlemesi güvenli biçimde incelenemedi.";
+  const cabinetGeneric = "Gövde panel parça çözümlemesi güvenli biçimde incelenemedi.";
+
+  assertSafeThrow(() => resolveBodyPanelMaterialAssignments(revoked([]), {}, materials), resolveGeneric);
+  assertSafeThrow(() => resolveBodyPanelMaterialAssignments([revoked({})], {}, materials), resolveGeneric);
+  assertSafeThrow(() => resolveBodyPanelMaterialAssignments([throwingGetPart()], {}, materials), resolveGeneric);
+
+  assertSafeThrow(() => resolveCabinetBodyPanelParts("cab-1", revoked([]), {}, materials), cabinetGeneric);
+  assertSafeThrow(() => resolveCabinetBodyPanelParts("cab-1", [revoked({})], {}, materials), cabinetGeneric);
+  assertSafeThrow(() => resolveCabinetBodyPanelParts("cab-1", [throwingGetPart()], {}, materials), cabinetGeneric);
+
+  // Specific registered diagnostics are preserved.
+  assert.throws(
+    () => resolveBodyPanelMaterialAssignments("invalid", {}, materials),
+    /Gövde panel parçaları bir liste olmalıdır\./
+  );
+  assert.throws(
+    () => resolveBodyPanelMaterialAssignments([part("cab-top", "top", 18)], { top: "missing-panel" }, materials),
+    /malzeme kimliği katalogda bulunamadı/
+  );
+  assert.throws(
+    () => resolveCabinetBodyPanelParts(revoked({}), [], {}, materials),
+    /geçerli mobilya kimliği gereklidir/
+  );
+
+  // Dense valid inputs still resolve mm thicknesses and quantities, source unmutated.
+  const parts = [part("cab-1-top", "top", 18), part("cab-1-shelf", "shelf", 8)];
+  const beforeParts = JSON.stringify(parts);
+  const resolved = resolveBodyPanelMaterialAssignments(parts, { shelf: "mdf-8" }, materials);
+  assert.equal(JSON.stringify(parts), beforeParts);
+  assert.deepEqual(
+    resolved.map(({ materialId, material, thicknessMm, quantity }) => [materialId, material, thicknessMm, quantity]),
+    [
+      ["mdf-18", "MDF Lam 18", 18, 2],
+      ["mdf-8", "MDF Lam 8", 8, 2]
+    ]
+  );
+
+  const cabinetParts = [
+    { id: "cab-1-top", furnitureId: "cab-1", thickness: 18, material: "Eski malzeme adı", materialId: "mdf-18", quantity: 2 },
+    { id: "other-1-top", furnitureId: "other-1", thickness: 18, material: "Eski malzeme adı", materialId: "mdf-18", quantity: 1 }
+  ];
+  const beforeCabinetParts = JSON.stringify(cabinetParts);
+  const resolvedCabinetParts = resolveCabinetBodyPanelParts("cab-1", cabinetParts, { top: "ply-18" }, materials);
+  assert.equal(JSON.stringify(cabinetParts), beforeCabinetParts);
+  assert.deepEqual(
+    resolvedCabinetParts.map(({ material, materialId, thickness, quantity }) => [material, materialId, thickness, quantity]),
+    [
+      ["Kontrplak 18", "ply-18", 18, 2],
+      ["Eski malzeme adı", "mdf-18", 18, 1]
+    ]
+  );
+});

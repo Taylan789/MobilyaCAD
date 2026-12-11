@@ -7,7 +7,7 @@
  * selected material catalogue entry.
  */
 
-import { createSafeValidationError } from "./safeThrownMessage.ts";
+import { createSafeValidationError, safeThrownMessage } from "./safeThrownMessage.ts";
 import { copyDenseDataRecordList } from "./descriptorSafeInput.ts";
 
 export const BODY_PANEL_GROUPS = [
@@ -292,6 +292,20 @@ export function resolveBodyPanelMaterialAssignments<T extends BodyPanelMaterialP
   overrides: unknown,
   materials: readonly BodyPanelMaterialCatalogEntry[]
 ): T[] {
+  try {
+    return resolveBodyPanelMaterialAssignmentsInternal(parts, overrides, materials);
+  } catch (error) {
+    const message = safeThrownMessage(error, "");
+    if (message !== "") throw createSafeValidationError(message);
+    throw createSafeValidationError("Gövde panel malzeme çözümlemesi güvenli biçimde incelenemedi.");
+  }
+}
+
+function resolveBodyPanelMaterialAssignmentsInternal<T extends BodyPanelMaterialPart>(
+  parts: readonly T[],
+  overrides: unknown,
+  materials: readonly BodyPanelMaterialCatalogEntry[]
+): T[] {
   if (!Array.isArray(parts)) {
     throw createSafeValidationError("Gövde panel parçaları bir liste olmalıdır.");
   }
@@ -378,6 +392,21 @@ export interface CabinetBodyPanelPartLike {
  * values are preserved.
  */
 export function resolveCabinetBodyPanelParts<T extends CabinetBodyPanelPartLike>(
+  furnitureId: string,
+  parts: readonly T[],
+  overrides: unknown,
+  materials: readonly BodyPanelMaterialCatalogEntry[]
+): T[] {
+  try {
+    return resolveCabinetBodyPanelPartsInternal(furnitureId, parts, overrides, materials);
+  } catch (error) {
+    const message = safeThrownMessage(error, "");
+    if (message !== "") throw createSafeValidationError(message);
+    throw createSafeValidationError("Gövde panel parça çözümlemesi güvenli biçimde incelenemedi.");
+  }
+}
+
+function resolveCabinetBodyPanelPartsInternal<T extends CabinetBodyPanelPartLike>(
   furnitureId: string,
   parts: readonly T[],
   overrides: unknown,
