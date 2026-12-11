@@ -598,3 +598,109 @@ test("DOM-368 TV ünitesi zarf, dikey bölücü/raf listesi ve kayıt alanların
     [432, 500, 8, 1]
   );
 });
+
+test("DOM-408: opaque Proxy reflections in TV unit sub-inputs map to safe diagnostics without leaking raw messages", () => {
+  const secret = "SECRET_TRAP_MESSAGE_408";
+  const revoked = (target) => {
+    const revocable = Proxy.revocable(target, {});
+    revocable.revoke();
+    return revocable.proxy;
+  };
+  const generic = "TV ünitesi konstrüksiyonu güvenli biçimde incelenemedi.";
+  const assertSafeThrow = (run) => {
+    assert.throws(run, (error) => {
+      assert.equal(error.message.includes(secret), false);
+      assert.equal(error.message.includes("IsArray"), false);
+      assert.equal(error.message.includes("revoked"), false);
+      return true;
+    });
+  };
+
+  // Envelope revoked maps to its already-registered root diagnostic.
+  assert.throws(
+    () => calculateTvUnitConstruction(revoked({})),
+    (error) => {
+      assert.equal(error.message, "TV ünitesi isteği güvenli biçimde incelenemedi.");
+      assert.equal(error.message.includes("IsArray"), false);
+      return true;
+    }
+  );
+
+  // Nested sub-inputs that escape the cabinet leaf without safe mapping must
+  // fall back to the TV-unit generic at the public entry.
+  const genericCases = [
+    () => { const r = createRequest(); r.furniture = revoked({}); return calculateTvUnitConstruction(r); },
+    () => { const r = createRequest(); r.profile = revoked({}); return calculateTvUnitConstruction(r); },
+    () => calculateTvUnitConstruction(createRequest({ materials: revoked([]) })),
+    () => calculateTvUnitConstruction(createRequest({ verticalDividers: revoked([]) })),
+    () => calculateTvUnitConstruction(createRequest({ shelves: revoked([]) })),
+    () => { const r = createRequest(); r.profile.edgeBandingByGroup = revoked({}); return calculateTvUnitConstruction(r); },
+    () => { const r = createRequest(); r.profile.backPanel = revoked({}); return calculateTvUnitConstruction(r); },
+    () => { const r = createRequest(); r.profile.doors = revoked({}); return calculateTvUnitConstruction(r); },
+    () => calculateTvUnitConstruction(createRequest({
+      materials: [{ id: "mdf", name: "MDF", category: "panel", thicknessesMm: revoked([]), unit: "mm" }]
+    })),
+    () => {
+      const r = createRequest();
+      r.profile.shelfCount = 0;
+      r.materials = shelfMaterials;
+      r.verticalDividers = [revoked({})];
+      return calculateTvUnitConstruction(r);
+    },
+    () => {
+      const r = createRequest();
+      r.profile.shelfCount = 0;
+      r.materials = shelfMaterials;
+      r.shelves = [revoked({})];
+      return calculateTvUnitConstruction(r);
+    }
+  ];
+  const listGeneric = "TV ünitesi dikey bölücüleri güvenli biçimde incelenemedi.";
+  for (const run of genericCases.slice(0, 9)) {
+    assert.throws(run, (error) => {
+      assert.equal(error.message, generic);
+      assert.equal(error.message.includes(secret), false);
+      assert.equal(error.message.includes("IsArray"), false);
+      assert.equal(error.message.includes("revoked"), false);
+      return true;
+    });
+  }
+  // Revoked list entries are already mapped by the list-copy helper.
+  for (const [run, expected] of [
+    [genericCases[9], listGeneric],
+    [genericCases[10], "TV ünitesi rafları güvenli biçimde incelenemedi."]
+  ]) {
+    assert.throws(run, (error) => {
+      assert.equal(error.message, expected);
+      assert.equal(error.message.includes(secret), false);
+      assert.equal(error.message.includes("IsArray"), false);
+      assert.equal(error.message.includes("revoked"), false);
+      return true;
+    });
+  }
+  assertSafeThrow(() => calculateTvUnitConstruction(revoked({})));
+
+  // Specific registered diagnostics are preserved.
+  assert.throws(
+    () => calculateTvUnitConstruction(createRequest({ schemaVersion: 2 })),
+    /Desteklenmeyen TV ünitesi konstrüksiyon şema sürümü\./
+  );
+  assert.throws(
+    () => calculateTvUnitConstruction(createRequest({ verticalDividers: "invalid" })),
+    /TV ünitesi dikey bölücüleri bir liste olmalıdır\./
+  );
+  assert.throws(
+    () => calculateTvUnitConstruction(createRequest({
+      furniture: { id: "tv-1", widthMm: 0, heightMm: 420, depthMm: 450, material: "Legacy MDF" }
+    })),
+    /Dolap genişliği sıfırdan büyük ve sonlu bir mm değeri olmalıdır\./
+  );
+
+  // Dense valid request still resolves with source unmutated.
+  const request = createRequest();
+  const before = JSON.stringify(request);
+  const result = calculateTvUnitConstruction(request);
+  assert.equal(JSON.stringify(request), before);
+  assert.deepEqual(result.innerDimensionsMm, { width: 1764, height: 384, depth: 432 });
+  assert.deepEqual(result.parts.map((part) => part.quantity), [1, 1, 1, 1, 2]);
+});

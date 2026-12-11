@@ -596,6 +596,18 @@ function resolveTvUnitInput(value: unknown): ResolvedTvUnitInput {
 export function calculateTvUnitConstruction(
   value: unknown
 ): TvUnitConstructionResult {
+  try {
+    return calculateTvUnitConstructionInternal(value);
+  } catch (error) {
+    const message = safeThrownMessage(error, "");
+    if (message !== "") throw createSafeValidationError(message);
+    throw createSafeValidationError("TV ünitesi konstrüksiyonu güvenli biçimde incelenemedi.");
+  }
+}
+
+function calculateTvUnitConstructionInternal(
+  value: unknown
+): TvUnitConstructionResult {
   const { cabinetRequest, baseResult, innerDimensionsMm, verticalDividers, shelves } = resolveTvUnitInput(value);
   const dividerParts: TvUnitVerticalDividerPart[] = verticalDividers.map((divider) => {
     const material = cabinetRequest.materials.find((entry) => entry.id === divider.materialId);
