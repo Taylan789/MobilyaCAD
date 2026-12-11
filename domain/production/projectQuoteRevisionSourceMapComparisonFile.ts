@@ -362,7 +362,19 @@ function blockedImport(text:string):ProjectQuoteRevisionSourceMapComparisonFileP
 /** Exports provenance only; monetary comparison data remains in its own JSON/CSV contract. */
 export function serializeProjectQuoteRevisionSourceMapComparisonFile(value:unknown):ProjectQuoteRevisionSourceMapComparisonFileSerializationResult {
   try {
-    const copied=copyJson(value),r=record(copied,"Kaynak eşleme sonucu");
+    // DOM-447: copyJson reflects on the untrusted input with raw Array.isArray/
+    // getPrototypeOf/Reflect.ownKeys; opaque reflection failures (revoked or
+    // throwing-trap Proxies at any depth) surface the registered label
+    // diagnostic instead of collapsing to the whole-export generic, while
+    // registered copy diagnostics (accessor/sparse/class/cyclic inputs) pass
+    // through unchanged (DOM-426..446 pattern).
+    let copied:unknown;
+    try {
+      copied=copyJson(value);
+    } catch (error) {
+      throw createSafeValidationError(message(error,"Kaynak eşleme sonucu güvenli biçimde incelenemedi."));
+    }
+    const r=record(copied,"Kaynak eşleme sonucu");
     keys(r,["status","comparison","diagnostics"],["status","comparison","diagnostics"],"Kaynak eşleme sonucu");
     if(r.status!=="ready"||!Array.isArray(r.diagnostics)||r.diagnostics.length!==0)throw createSafeValidationError("Yalnızca tanısız hazır kaynak karşılaştırması aktarılabilir.");
     const comparison=validateComparison(r.comparison);

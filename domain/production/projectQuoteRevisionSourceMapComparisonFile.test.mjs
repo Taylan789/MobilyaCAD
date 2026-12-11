@@ -165,7 +165,9 @@ test("DOM-385 serialize rejects opaque Proxy and accessor inputs without leaking
   );
   assert.equal(rootResult.status, "blocked");
   assert.equal(rootResult.json, null);
-  assert.deepEqual(rootResult.diagnostics, ["Kaynak karşılaştırması güvenli biçimde aktarılamadı."]);
+  // DOM-447: opaque copy failures now surface the copy-boundary label diagnostic
+  // instead of the whole-export generic (DOM-432..446 precedent).
+  assert.deepEqual(rootResult.diagnostics, ["Kaynak eşleme sonucu güvenli biçimde incelenemedi."]);
   assert.equal(JSON.stringify(rootResult).includes(secret), false);
 
   const nestedResult = serializeProjectQuoteRevisionSourceMapComparisonFile({
@@ -175,7 +177,8 @@ test("DOM-385 serialize rejects opaque Proxy and accessor inputs without leaking
   });
   assert.equal(nestedResult.status, "blocked");
   assert.equal(nestedResult.json, null);
-  assert.deepEqual(nestedResult.diagnostics, ["Kaynak karşılaştırması güvenli biçimde aktarılamadı."]);
+  // DOM-447: nested opaque copy failures surface the same label diagnostic.
+  assert.deepEqual(nestedResult.diagnostics, ["Kaynak eşleme sonucu güvenli biçimde incelenemedi."]);
   assert.equal(JSON.stringify(nestedResult).includes(secret), false);
 
   let getterRuns = 0;
@@ -201,4 +204,112 @@ test("DOM-385 serialize rejects opaque Proxy and accessor inputs without leaking
     diagnostics: []
   });
   assert.equal(validAgain.status, "ready", validAgain.diagnostics.join(" | "));
+});
+
+test("DOM-447 serialize copy failures at any depth surface the label diagnostic without leaking or running traps", () => {
+  const secret = "DOM447-SECRET-TRAP-MESSAGE";
+  const revokedOf = (target) => {
+    const revoked = Proxy.revocable(target, {});
+    revoked.revoke();
+    return revoked.proxy;
+  };
+  const throwingProxy = (value) => new Proxy(value, {
+    getPrototypeOf() { throw new Error(secret); },
+    ownKeys() { throw new Error(secret); },
+    getOwnPropertyDescriptor() { throw new Error(secret); },
+    get() { throw new Error(secret); }
+  });
+  const validInput = () => ({
+    status: "ready",
+    comparison: createComparison(),
+    diagnostics: []
+  });
+  const labelDiagnostic = "Kaynak eşleme sonucu güvenli biçimde incelenemedi.";
+  const assertBlockedWithLabel = (result) => {
+    assert.equal(result.status, "blocked");
+    assert.equal(result.json, null);
+    assert.deepEqual(result.diagnostics, [labelDiagnostic]);
+    const joined = result.diagnostics.join("\n");
+    assert.equal(joined.includes(secret), false);
+    assert.equal(joined.includes("IsArray"), false);
+    assert.equal(joined.includes("revoked"), false);
+  };
+
+  // Revoked and throwing-trap inputs previously collapsed to the whole-export
+  // generic because copyJson ran its raw reflection outside any label guard
+  // (local repro on base b3bbbfa). They now surface the registered label
+  // diagnostic at every depth, atomically blocked with null json.
+  for (const target of [{}, []]) {
+    assertBlockedWithLabel(serializeProjectQuoteRevisionSourceMapComparisonFile(revokedOf(target)));
+  }
+  assertBlockedWithLabel(serializeProjectQuoteRevisionSourceMapComparisonFile(throwingProxy(validInput())));
+  assertBlockedWithLabel(serializeProjectQuoteRevisionSourceMapComparisonFile({
+    status: "ready",
+    comparison: revokedOf(createComparison()),
+    diagnostics: []
+  }));
+  assertBlockedWithLabel(serializeProjectQuoteRevisionSourceMapComparisonFile({
+    status: "ready",
+    comparison: throwingProxy(createComparison()),
+    diagnostics: []
+  }));
+  assertBlockedWithLabel(serializeProjectQuoteRevisionSourceMapComparisonFile({
+    status: "ready",
+    comparison: createComparison(),
+    diagnostics: revokedOf([])
+  }));
+  assertBlockedWithLabel(serializeProjectQuoteRevisionSourceMapComparisonFile({
+    status: "ready",
+    comparison: createComparison(),
+    diagnostics: throwingProxy([])
+  }));
+
+  // Dense malformed inputs keep their specific copy diagnostics.
+  let getterRuns = 0;
+  const accessorInput = { comparison: createComparison(), diagnostics: [] };
+  Object.defineProperty(accessorInput, "status", {
+    enumerable: true,
+    get() { getterRuns += 1; return "ready"; }
+  });
+  const accessorResult = serializeProjectQuoteRevisionSourceMapComparisonFile(accessorInput);
+  assert.equal(accessorResult.status, "blocked");
+  assert.equal(accessorResult.json, null);
+  assert.deepEqual(accessorResult.diagnostics, ["Nesne alanları own data property olmalıdır."]);
+  assert.equal(getterRuns, 0);
+
+  const sparseResult = serializeProjectQuoteRevisionSourceMapComparisonFile({
+    status: "ready",
+    comparison: createComparison(),
+    diagnostics: new Array(2)
+  });
+  assert.equal(sparseResult.status, "blocked");
+  assert.deepEqual(sparseResult.diagnostics, ["Listeler yoğun ve ek özelliksiz olmalıdır."]);
+
+  class Envelope { }
+  const classResult = serializeProjectQuoteRevisionSourceMapComparisonFile(
+    Object.assign(new Envelope(), validInput())
+  );
+  assert.equal(classResult.status, "blocked");
+  assert.deepEqual(classResult.diagnostics, ["Nesneler düz JSON nesnesi olmalıdır."]);
+
+  // A get-trap-only Proxy around a dense valid input serializes ready through
+  // the descriptor copy with zero get-trap executions.
+  let getRuns = 0;
+  const getTrapInput = new Proxy(validInput(), {
+    get(target, key, receiver) {
+      getRuns += 1;
+      return Reflect.get(target, key, receiver);
+    }
+  });
+  const ready = serializeProjectQuoteRevisionSourceMapComparisonFile(getTrapInput);
+  assert.equal(ready.status, "ready", ready.diagnostics.join("; "));
+  assert.ok(ready.json);
+  assert.equal(getRuns, 0);
+
+  // Dense valid input remains ready and the source input is unmutated.
+  const denseInput = validInput();
+  const denseBefore = JSON.stringify(denseInput);
+  const denseResult = serializeProjectQuoteRevisionSourceMapComparisonFile(denseInput);
+  assert.equal(denseResult.status, "ready", denseResult.diagnostics.join("; "));
+  assert.equal(JSON.stringify(denseInput), denseBefore);
 });
