@@ -1042,7 +1042,7 @@ function calculateCabinetProjectProductionWithDiagnosticsInternal(
   const panelGeometryByPartId = new Map<string, PanelCutoutGeometryResult>();
   const seenPanelCutoutPartIds = new Set<string>();
 
-  for (const [index, request] of panelCutoutRequests.entries()) {
+  for (const [, request] of panelCutoutRequests.entries()) {
     let partId: string | null = null;
     let part: ProjectProductionPart | undefined;
     try {
