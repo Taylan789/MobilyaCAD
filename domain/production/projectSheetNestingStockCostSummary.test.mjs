@@ -375,7 +375,9 @@ test("DOM-366: accessor/sparse stock-cost envelope, sheetPrices list and price f
     get(target, key) { return target[key]; },
     getOwnPropertyDescriptor(target, key) { return Object.getOwnPropertyDescriptor(target, key); }
   });
-  const proxyReport = assertBlocked(proxyEnvelope, /güvenli biçimde doğrulanamadı/);
+  // DOM-436: copyDataRecord now guards the classification, so the request
+  // envelope surfaces its label diagnostic instead of the whole-summary generic.
+  const proxyReport = assertBlocked(proxyEnvelope, /Proje levha satın alma maliyeti isteği güvenli biçimde incelenemedi/);
   assert.doesNotMatch(proxyReport.diagnostics.join(" "), /SECRET-PROXY-MESSAGE/);
 
   const sheetPrices = [
@@ -402,4 +404,87 @@ test("DOM-366: accessor/sparse stock-cost envelope, sheetPrices list and price f
     ["plywood-8", 8, ["part-plywood"], 1, 1000, 1000, "TRY", "kontrplak-fiyat:v2"]
   ]);
   assert.equal(JSON.stringify(denseRequest), before);
+});
+
+test("DOM-436 stock-cost record/list classifications never leak opaque reflection failures", () => {
+  const secret = "dom436-opaque-secret";
+  const revoked = (target) => {
+    const revocable = Proxy.revocable(target, {});
+    revocable.revoke();
+    return revocable.proxy;
+  };
+  const throwing = (target) => new Proxy(target, {
+    getPrototypeOf() { throw new Error(secret); },
+    ownKeys() { throw new Error(secret); },
+    getOwnPropertyDescriptor() { throw new Error(secret); }
+  });
+  const areaSummaryRequest = twoGroupRequest();
+  const areaReport = calculateProjectSheetCutPlanAreaSummary(areaSummaryRequest);
+  assert.equal(areaReport.status, "ready", areaReport.diagnostics.join("; "));
+  assert.ok(areaReport.result);
+  const validRequest = () => ({
+    schemaVersion: 1,
+    areaSummaryRequest,
+    sheetPrices: pricesFor(areaReport, [2500, 1000])
+  });
+  const requestWithPrices = (sheetPrices) => ({ schemaVersion: 1, areaSummaryRequest, sheetPrices });
+  const assertExactBlocked = (value, diagnostics) => {
+    const report = calculateProjectSheetNestingStockCostSummary(value);
+    assert.equal(report.status, "blocked");
+    assert.equal(report.result, null);
+    assert.deepEqual(report.diagnostics, diagnostics);
+    const serialized = JSON.stringify(report.diagnostics);
+    assert.equal(serialized.includes(secret), false);
+    assert.equal(serialized.includes("IsArray"), false);
+    assert.equal(serialized.includes("revoked"), false);
+  };
+
+  // Opaque root/list/entry classifications surface their label diagnostic (DOM-426..435 pattern).
+  for (const input of [revoked(validRequest()), throwing(validRequest())]) {
+    assertExactBlocked(input, ["Proje levha satın alma maliyeti isteği güvenli biçimde incelenemedi."]);
+  }
+  for (const sheetPrices of [revoked(pricesFor(areaReport, [2500, 1000])), throwing(pricesFor(areaReport, [2500, 1000]))]) {
+    assertExactBlocked(
+      requestWithPrices(sheetPrices),
+      ["Levha fiyat tanımları güvenli biçimde incelenemedi."]
+    );
+  }
+  assertExactBlocked(
+    requestWithPrices([revoked(pricesFor(areaReport, [2500, 1000])[0]), pricesFor(areaReport, [2500, 1000])[1]]),
+    ["Levha fiyat tanımının 1. kaydı güvenli biçimde incelenemedi."]
+  );
+  assertExactBlocked(
+    requestWithPrices([throwing(pricesFor(areaReport, [2500, 1000])[0]), pricesFor(areaReport, [2500, 1000])[1]]),
+    ["Levha fiyat tanımı güvenli biçimde incelenemedi."]
+  );
+
+  // Dense non-list input keeps its specific diagnostic.
+  assertExactBlocked(
+    requestWithPrices("x"),
+    ["Levha fiyat tanımları bir liste olmalıdır."]
+  );
+  assertExactBlocked(
+    requestWithPrices(["x", pricesFor(areaReport, [2500, 1000])[1]]),
+    ["Levha fiyat tanımının 1. kaydı geçerli bir nesne olmalıdır."]
+  );
+
+  // Dense valid input still reconciles sheet counts and minor-unit costs; sources unmutated.
+  const denseValue = validRequest();
+  const before = JSON.stringify(denseValue);
+  const ready = calculateProjectSheetNestingStockCostSummary(denseValue);
+  assert.equal(ready.status, "ready");
+  assert.ok(ready.result);
+  assert.deepEqual(ready.result.totals, { sheetCount: 3, stockSheetPurchaseCostMinor: 6000 });
+  assert.deepEqual(ready.result.groups.map(group => [
+    group.materialId,
+    group.thicknessMm,
+    group.sourcePartIds,
+    group.sheetCount,
+    group.stockSheetCostMinor,
+    group.currencyCode
+  ]), [
+    ["mdf-18", 18, ["part-mdf"], 2, 5000, "TRY"],
+    ["plywood-8", 8, ["part-plywood"], 1, 1000, "TRY"]
+  ]);
+  assert.equal(JSON.stringify(denseValue), before);
 });
