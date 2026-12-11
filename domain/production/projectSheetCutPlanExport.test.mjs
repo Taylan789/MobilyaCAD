@@ -858,7 +858,9 @@ test("DOM-233 thrown Proxy values are normalized without reflection, getters or 
   assert.equal(freshnessResult.status, "blocked");
   assert.equal(freshnessResult.result, null);
   assert.equal(freshnessResult.json, null);
-  assert.match(freshnessResult.diagnostics.join(" "), /güvenli biçimde tamamlanamadı/);
+  // DOM-434: safeRecord now guards the classification, so the request
+  // envelope surfaces its label diagnostic instead of the whole-validation generic.
+  assert.match(freshnessResult.diagnostics.join(" "), /Proje kesim planı güncellik isteği güvenli biçimde incelenemedi/);
   assert.equal(freshnessInspections, 0);
 });
 

@@ -728,14 +728,16 @@ test("DOM-230 restored JSON v2/v3 freshness and export block on Part Proxy refle
       const freshness = validateProjectSheetCutPlanFreshness(freshnessRequest);
       assertNotFresh(freshness, "blocked");
       assert.deepEqual(freshness.sourcePartIds, ["part-1"], version + " / " + scenario.name);
-      assert.deepEqual(freshness.diagnostics, ["Kesim planı güncellik doğrulaması güvenli biçimde tamamlanamadı."], version + " / " + scenario.name);
+      // DOM-434: safeRecord now guards the classification, so the Part record
+      // surfaces its label diagnostic instead of the whole-validation generic.
+      assert.deepEqual(freshness.diagnostics, ["Güncel üretim Part kaydının 1. öğesi güvenli biçimde incelenemedi."], version + " / " + scenario.name);
       const exported = createFreshProjectSheetCutPlanExport({ schemaVersion: 1, freshness: freshnessRequest });
       assert.equal(exported.status, "blocked", version + " / " + scenario.name);
       assert.equal(exported.freshnessStatus, "blocked", version + " / " + scenario.name);
       assert.equal(exported.result, null, version + " / " + scenario.name);
       assert.equal(exported.json, null, version + " / " + scenario.name);
       assert.deepEqual(exported.sourcePartIds, ["part-1"], version + " / " + scenario.name);
-      assert.deepEqual(exported.diagnostics, ["Kesim planı güncellik doğrulaması güvenli biçimde tamamlanamadı."], version + " / " + scenario.name);
+      assert.deepEqual(exported.diagnostics, ["Güncel üretim Part kaydının 1. öğesi güvenli biçimde incelenemedi."], version + " / " + scenario.name);
       assert.equal(getterCalls, 0, version + " / " + scenario.name);
     }
   }
@@ -778,7 +780,9 @@ test("DOM-231 freshness request and production-report envelopes reject Proxy tra
     const freshness = validateProjectSheetCutPlanFreshness(request);
     assertNotFresh(freshness, "blocked");
     assert.deepEqual(freshness.sourcePartIds, []);
-    assert.deepEqual(freshness.diagnostics, ["Kesim planı güncellik doğrulaması güvenli biçimde tamamlanamadı."]);
+    // DOM-434: safeRecord now guards the classification, so the request
+    // envelope surfaces its label diagnostic instead of the whole-validation generic.
+    assert.deepEqual(freshness.diagnostics, ["Proje kesim planı güncellik isteği güvenli biçimde incelenemedi."]);
 
     const exported = createFreshProjectSheetCutPlanExport({ schemaVersion: 1, freshness: request });
     assert.equal(exported.status, "blocked", scenario.name);
@@ -820,7 +824,9 @@ test("DOM-231 freshness request and production-report envelopes reject Proxy tra
     const freshness = validateProjectSheetCutPlanFreshness(request);
     assertNotFresh(freshness, "blocked");
     assert.deepEqual(freshness.sourcePartIds, ["part-1"], scenario.name);
-    assert.deepEqual(freshness.diagnostics, ["Kesim planı güncellik doğrulaması güvenli biçimde tamamlanamadı."]);
+    // DOM-434: safeRecord now guards the classification, so the production
+    // report surfaces its label diagnostic instead of the whole-validation generic.
+    assert.deepEqual(freshness.diagnostics, ["Güncel proje üretim raporu güvenli biçimde incelenemedi."]);
 
     const exported = createFreshProjectSheetCutPlanExport({ schemaVersion: 1, freshness: request });
     assert.equal(exported.status, "blocked", scenario.name);
@@ -1014,7 +1020,9 @@ test("DOM-371 grain eşlemesi, güncel Part kayıt alanları ve yoğun liste zar
     grainDirectionsByPartId: grainProxy
   });
   assertNotFresh(proxyGrainResult, "blocked");
-  assert.deepEqual(proxyGrainResult.diagnostics, ["Kesim planı güncellik doğrulaması güvenli biçimde tamamlanamadı."]);
+  // DOM-434: safeRecord now guards the classification, so the grain map
+  // surfaces its label diagnostic instead of the whole-validation generic.
+  assert.deepEqual(proxyGrainResult.diagnostics, ["Parça damar yönü eşlemesi güvenli biçimde incelenemedi."]);
   assert.equal(proxyGrainResult.diagnostics.join(" ").includes(secret), false);
   assert.equal(grainTrapCalls, 1);
 
@@ -1089,4 +1097,114 @@ test("DOM-371 grain eşlemesi, güncel Part kayıt alanları ve yoğun liste zar
   });
   assertNotFresh(extendedSelectionResult, "blocked");
   assert.match(extendedSelectionResult.diagnostics.join(" "), /Güncel seçili Part ID listesi yoğun ve ek özelliksiz olmalıdır/);
+});
+
+test("DOM-434 freshness record/list classifications never leak opaque reflection failures", () => {
+  const secret = "dom434-opaque-secret";
+  const revoked = (target) => {
+    const revocable = Proxy.revocable(target, {});
+    revocable.revoke();
+    return revocable.proxy;
+  };
+  const throwing = (target) => new Proxy(target, {
+    getPrototypeOf() { throw new Error(secret); },
+    ownKeys() { throw new Error(secret); },
+    getOwnPropertyDescriptor() { throw new Error(secret); }
+  });
+  const v1Json = savedPlan([part()]);
+  const v2Json = savedPlanV2([part()], undefined, ["part-1"]);
+  const assertBlocked = (result, diagnostics, sourcePartIds = ["part-1"]) => {
+    assertNotFresh(result, "blocked");
+    assert.deepEqual(result.diagnostics, diagnostics);
+    assert.deepEqual(result.sourcePartIds, sourcePartIds);
+    const serialized = JSON.stringify(result.diagnostics);
+    assert.equal(serialized.includes(secret), false);
+    assert.equal(serialized.includes("IsArray"), false);
+    assert.equal(serialized.includes("revoked"), false);
+  };
+
+  // Opaque root/record classifications surface their label diagnostic (DOM-426..433 pattern).
+  for (const input of [revoked({}), throwing({})]) {
+    assert.doesNotThrow(() => assertBlocked(
+      validateProjectSheetCutPlanFreshness(input),
+      ["Proje kesim planı güncellik isteği güvenli biçimde incelenemedi."],
+      []
+    ));
+  }
+  for (const input of [revoked(productionReport([part()])), throwing(productionReport([part()]))]) {
+    assertBlocked(
+      validateProjectSheetCutPlanFreshness({ schemaVersion: 1, savedPlanJson: v1Json, productionReport: input }),
+      ["Güncel proje üretim raporu güvenli biçimde incelenemedi."]
+    );
+  }
+  const revokedResult = { ...productionReport([part()]), result: revoked({ schemaVersion: 1, furniture: [], parts: [part()] }) };
+  const throwingResult = { ...productionReport([part()]), result: throwing({ schemaVersion: 1, furniture: [], parts: [part()] }) };
+  for (const report of [revokedResult, throwingResult]) {
+    assertBlocked(
+      validateProjectSheetCutPlanFreshness({ schemaVersion: 1, savedPlanJson: v1Json, productionReport: report }),
+      ["Güncel proje üretim sonucu güvenli biçimde incelenemedi."]
+    );
+  }
+
+  // Opaque Part-list classifications (list value and entry record) surface their label diagnostics.
+  for (const parts of [revoked([part()]), throwing([part()])]) {
+    assertBlocked(
+      validateProjectSheetCutPlanFreshness({
+        schemaVersion: 1, savedPlanJson: v1Json,
+        productionReport: { ...productionReport([part()]), result: { schemaVersion: 1, furniture: [], parts } }
+      }),
+      ["Güncel proje üretim Part listesi güvenli biçimde incelenemedi."]
+    );
+  }
+  for (const entry of [revoked(part()), throwing(part())]) {
+    assertBlocked(
+      validateProjectSheetCutPlanFreshness({ schemaVersion: 1, savedPlanJson: v1Json, productionReport: productionReport([entry]) }),
+      ["Güncel üretim Part kaydının 1. öğesi güvenli biçimde incelenemedi."]
+    );
+  }
+
+  // Opaque grain-map and current-selection classifications surface their label diagnostics.
+  for (const grain of [revoked({ "part-1": "length" }), throwing({ "part-1": "length" })]) {
+    assertBlocked(
+      validateProjectSheetCutPlanFreshness({
+        schemaVersion: 1, savedPlanJson: v1Json, productionReport: productionReport([part()]),
+        grainDirectionsByPartId: grain
+      }),
+      ["Parça damar yönü eşlemesi güvenli biçimde incelenemedi."]
+    );
+  }
+  for (const selected of [revoked(["part-1"]), throwing(["part-1"])]) {
+    assertBlocked(
+      validateProjectSheetCutPlanFreshness({
+        schemaVersion: 1, savedPlanJson: v2Json, productionReport: productionReport([part()]),
+        currentSelectedPartIds: selected
+      }),
+      ["Güncel seçili Part ID listesi güvenli biçimde incelenemedi."]
+    );
+  }
+
+  // Dense non-list/non-record inputs keep their specific diagnostics.
+  assertBlocked(
+    validateProjectSheetCutPlanFreshness({
+      schemaVersion: 1, savedPlanJson: v1Json,
+      productionReport: { ...productionReport([part()]), result: { schemaVersion: 1, furniture: [], parts: "x" } }
+    }),
+    ["Güncel proje üretim sonucu geçerli bir v1 Part listesi taşımalıdır."]
+  );
+  assertBlocked(
+    validateProjectSheetCutPlanFreshness({
+      schemaVersion: 1, savedPlanJson: v2Json, productionReport: productionReport([part()]),
+      currentSelectedPartIds: "x"
+    }),
+    ["Proje kesim planı JSON v2 freshness doğrulaması için güncel currentSelectedPartIds listesi gereklidir."]
+  );
+
+  // Dense valid input still validates fresh with saved-selection provenance, source unmutated.
+  const denseReport = productionReport([part()]);
+  const before = JSON.stringify(denseReport);
+  const fresh = validateProjectSheetCutPlanFreshness({ schemaVersion: 1, savedPlanJson: v1Json, productionReport: denseReport });
+  assert.equal(fresh.status, "fresh");
+  assert.equal(JSON.stringify(denseReport), before);
+  assert.deepEqual(fresh.sourcePartIds, ["part-1"]);
+  assert.equal(fresh.json, v1Json);
 });
