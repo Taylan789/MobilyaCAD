@@ -1,4 +1,4 @@
-import { createSafeValidationError } from "./safeThrownMessage.ts";
+import { createSafeValidationError, safeThrownMessage } from "./safeThrownMessage.ts";
 
 import {
   calculateCabinetConstruction,
@@ -411,11 +411,27 @@ function resolveWardrobeInput(value: unknown): ResolvedWardrobeInput {
 
 /** Explicit wardrobe carcass, dividers and optional shelves; no rail, hinge or CNC defaults are inferred. */
 export function validateWardrobeConstructionRequest(value: unknown): WardrobeConstructionRequest {
-  return resolveWardrobeInput(value).request;
+  try {
+    return resolveWardrobeInput(value).request;
+  } catch (error) {
+    const message = safeThrownMessage(error, "");
+    if (message !== "") throw createSafeValidationError(message);
+    throw createSafeValidationError("Gardırop konstrüksiyon isteği güvenli biçimde incelenemedi.");
+  }
 }
 
 /** Calculates the carcass, full-cavity dividers and explicitly positioned shelf panels. */
 export function calculateWardrobeConstruction(value: unknown): WardrobeConstructionResult {
+  try {
+    return calculateWardrobeConstructionInternal(value);
+  } catch (error) {
+    const message = safeThrownMessage(error, "");
+    if (message !== "") throw createSafeValidationError(message);
+    throw createSafeValidationError("Gardırop konstrüksiyonu güvenli biçimde incelenemedi.");
+  }
+}
+
+function calculateWardrobeConstructionInternal(value: unknown): WardrobeConstructionResult {
   const { request, baseResult, innerDimensionsMm, shelves } = resolveWardrobeInput(value);
   const dividerParts: WardrobeDividerPart[] = request.verticalDividers.map((divider) => {
     const material = request.materials.find((entry) => entry.id === divider.materialId);

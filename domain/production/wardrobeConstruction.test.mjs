@@ -335,3 +335,53 @@ test("DOM-352 gardırop dikey bölücü ve raf listelerindeki sparse/accessor ö
   const divider = result.parts.find((part) => part.id === "wardrobe-1-vertical-divider-center");
   assert.deepEqual([divider.width, divider.length, divider.thickness, divider.quantity], [582, 2164, 18, 1]);
 });
+
+test("DOM-404: opak Proxy yansımaları ham hata iletisini sızdırmadan güvenli tanıya eşlenir", () => {
+  const secret = "SECRET_TRAP_MESSAGE_404";
+  const revoked = (target) => {
+    const revocable = Proxy.revocable(target, {});
+    revocable.revoke();
+    return revocable.proxy;
+  };
+  const throwingPrototype = new Proxy({}, {
+    getPrototypeOf() { throw new Error(secret); },
+    get() { throw new Error(secret); }
+  });
+  const generic = "Gardırop konstrüksiyon isteği güvenli biçimde incelenemedi.";
+  const calculateGeneric = "Gardırop konstrüksiyonu güvenli biçimde incelenemedi.";
+  const assertSafeThrow = (run, expected = generic) => {
+    assert.throws(run, (error) => {
+      assert.equal(error.message, expected);
+      assert.equal(error.message.includes(secret), false);
+      assert.equal(error.message.includes("IsArray"), false);
+      assert.equal(error.message.includes("revoked"), false);
+      return true;
+    });
+  };
+
+  assertSafeThrow(() => validateWardrobeConstructionRequest(revoked({})));
+  assertSafeThrow(() => calculateWardrobeConstruction(revoked({})), calculateGeneric);
+  assertSafeThrow(() => validateWardrobeConstructionRequest(throwingPrototype));
+  assertSafeThrow(() => calculateWardrobeConstruction(throwingPrototype), calculateGeneric);
+  assertSafeThrow(() => validateWardrobeConstructionRequest(createWardrobeRequest({ materials: revoked([]) })));
+  const revokedFurniture = createWardrobeRequest();
+  revokedFurniture.furniture = revoked({});
+  assertSafeThrow(() => validateWardrobeConstructionRequest(revokedFurniture));
+  assertSafeThrow(() => validateWardrobeConstructionRequest(createWardrobeRequest({ verticalDividers: revoked([]) })));
+  assertSafeThrow(() => calculateWardrobeConstruction(createWardrobeRequest({ verticalDividers: [revoked({})] })), calculateGeneric);
+  assertSafeThrow(() => calculateWardrobeConstruction(createWardrobeRequest({ verticalDividers: [], shelves: revoked([]) })), calculateGeneric);
+  assertSafeThrow(() => calculateWardrobeConstruction(createWardrobeRequest({ verticalDividers: [], shelves: [revoked({})] })), calculateGeneric);
+
+  assert.throws(
+    () => validateWardrobeConstructionRequest({ ...createWardrobeRequest(), schemaVersion: 2 }),
+    /Desteklenmeyen gardırop konstrüksiyon şema sürümü\./
+  );
+
+  const request = createWardrobeRequest();
+  const before = JSON.stringify(request);
+  const result = calculateWardrobeConstruction(request);
+  assert.equal(JSON.stringify(request), before);
+  assert.deepEqual(result.innerDimensionsMm, { width: 1764, height: 2164, depth: 582 });
+  const divider = result.parts.find((part) => part.id === "wardrobe-1-vertical-divider-center");
+  assert.deepEqual([divider.width, divider.length, divider.thickness, divider.quantity], [582, 2164, 18, 1]);
+});
