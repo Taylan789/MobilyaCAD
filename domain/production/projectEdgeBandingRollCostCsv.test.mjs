@@ -380,7 +380,9 @@ testFn("DOM-390 opaque Proxy reflection failures never leak trap messages in rol
   const ownKeysResult = serialize(ownKeysTrap);
   assert.equal(ownKeysResult.status, "blocked");
   assert.equal(ownKeysResult.csv, null);
-  assert.deepEqual(ownKeysResult.diagnostics, serializeDiagnostic);
+  // DOM-440: requireExactKeys is now guarded per call, so the root ownKeys trap
+  // surfaces its label diagnostic instead of the whole-serialize generic (DOM-426 precedent).
+  assert.deepEqual(ownKeysResult.diagnostics, ["Rulo maliyet özeti güvenli biçimde incelenemedi."]);
   assert.equal(JSON.stringify(ownKeysResult).includes(secret), false);
 
   const nestedSource = readySummary();
@@ -425,4 +427,118 @@ testFn("DOM-390 opaque Proxy reflection failures never leak trap messages in rol
   assert.equal(invalidParse.status, "blocked");
   assert.equal(invalidParse.summary, null);
   assert.deepEqual(invalidParse.diagnostics, ["CSV başlık ve özet satırı içermelidir."]);
+});
+
+testFn("DOM-440 roll-cost CSV record/list classifications never collapse revoked inputs to the whole-serialize generic", () => {
+  const secret = "dom440-opaque-secret";
+  const revoked = (target) => {
+    const revocable = Proxy.revocable(target, {});
+    revocable.revoke();
+    return revocable.proxy;
+  };
+  const throwing = (target) => new Proxy(target, {
+    getPrototypeOf() { throw new Error(secret); },
+    ownKeys() { throw new Error(secret); },
+    getOwnPropertyDescriptor() { throw new Error(secret); }
+  });
+  const assertBlocked = (result, diagnostics) => {
+    assert.equal(result.status, "blocked");
+    assert.equal(result.csv, null);
+    assert.deepEqual(result.diagnostics, diagnostics);
+    const serialized = JSON.stringify(result.diagnostics);
+    assert.equal(serialized.includes(secret), false);
+    assert.equal(serialized.includes("IsArray"), false);
+    assert.equal(serialized.includes("revoked"), false);
+  };
+
+  // Opaque root record classifications surface the root label diagnostic (DOM-426..439 pattern).
+  assertBlocked(serialize(revoked(readySummary())), ["Rulo maliyet özeti güvenli biçimde incelenemedi."]);
+  assertBlocked(serialize(throwing(readySummary())), ["Rulo maliyet özeti güvenli biçimde incelenemedi."]);
+  // Dense non-record roots keep the specific diagnostic.
+  assertBlocked(serialize("x"), ["Rulo maliyet özeti geçerli bir nesne olmalıdır."]);
+  assertBlocked(serialize([]), ["Rulo maliyet özeti geçerli bir nesne olmalıdır."]);
+
+  // Revoked nested lists/records surface their own label diagnostics.
+  const revokedLineSources = readySummary();
+  revokedLineSources.lineSources = revoked(revokedLineSources.lineSources);
+  assertBlocked(serialize(revokedLineSources), ["Rulo maliyet kaynakları güvenli biçimde incelenemedi."]);
+
+  const revokedLineSource = readySummary();
+  revokedLineSource.lineSources[0] = revoked(revokedLineSource.lineSources[0]);
+  assertBlocked(serialize(revokedLineSource), ["Rulo maliyetinin 1. kaynak satırı güvenli biçimde incelenemedi."]);
+
+  const revokedPartIds = readySummary();
+  revokedPartIds.lineSources[0].partIds = revoked(["part-a", "part-z"]);
+  assertBlocked(serialize(revokedPartIds), ["Rulo maliyetinin 1. kaynak satırı Part ID'leri güvenli biçimde incelenemedi."]);
+
+  const stringPartIds = readySummary();
+  stringPartIds.lineSources[0].partIds = "part-a";
+  assertBlocked(serialize(stringPartIds), ["Rulo maliyetinin 1. kaynak satırı Part ID'leri en fazla 10000 kimlik içeren liste olmalıdır."]);
+
+  const revokedMissingSpecs = readySummary();
+  revokedMissingSpecs.missingRollSpecs = revoked([]);
+  assertBlocked(serialize(revokedMissingSpecs), ["Eksik rulo tanımları güvenli biçimde incelenemedi."]);
+
+  const revokedCostSummary = readySummary();
+  revokedCostSummary.costSummary = revoked(revokedCostSummary.costSummary);
+  assertBlocked(serialize(revokedCostSummary), ["Rulo maliyet özeti maliyet satırları güvenli biçimde incelenemedi."]);
+
+  const revokedCostLines = readySummary();
+  revokedCostLines.costSummary = { ...revokedCostLines.costSummary, lines: revoked(revokedCostLines.costSummary.lines) };
+  assertBlocked(serialize(revokedCostLines), ["Rulo maliyet satırları güvenli biçimde incelenemedi."]);
+
+  const revokedCostLine = readySummary();
+  revokedCostLine.costSummary = {
+    ...revokedCostLine.costSummary,
+    lines: [revoked(revokedCostLine.costSummary.lines[0]), revokedCostLine.costSummary.lines[1]]
+  };
+  assertBlocked(serialize(revokedCostLine), ["Rulo maliyetinin 1. satırı güvenli biçimde incelenemedi."]);
+
+  const revokedCategoryTotals = readySummary();
+  revokedCategoryTotals.costSummary = {
+    ...revokedCategoryTotals.costSummary,
+    categoryTotalsMinor: revoked(revokedCategoryTotals.costSummary.categoryTotalsMinor)
+  };
+  assertBlocked(serialize(revokedCategoryTotals), ["Rulo maliyet kategori toplamları güvenli biçimde incelenemedi."]);
+
+  const revokedEmptyPrices = {
+    status: "empty", currencyCode: null, requiredLineCount: 0, pricedLineCount: 0,
+    missingRollSpecs: [], missingPrices: revoked([]), diagnostics: [], lineSources: [], costSummary: null
+  };
+  assertBlocked(serialize(revokedEmptyPrices), ["Eksik rulo fiyatları güvenli biçimde incelenemedi."]);
+
+  const revokedBlockedDiagnostics = readySummary({ status: "blocked", diagnostics: revoked(["Eksik fiyat"]) });
+  assertBlocked(serialize(revokedBlockedDiagnostics), ["Rulo maliyet tanıları güvenli biçimde incelenemedi."]);
+
+  // Strengthened dense-list guard: subclass/extended lists block with their specific diagnostics.
+  class SubArray extends Array {}
+  const subclassSources = readySummary();
+  const subclassList = new SubArray();
+  subclassList.push(...subclassSources.lineSources);
+  subclassSources.lineSources = subclassList;
+  assertBlocked(serialize(subclassSources), ["Rulo maliyet kaynakları yalnızca standart dizi olmalıdır."]);
+
+  const extendedSources = readySummary();
+  extendedSources.lineSources.extra = 1;
+  assertBlocked(serialize(extendedSources), ["Rulo maliyet kaynakları yoğun ve ek özelliksiz olmalıdır."]);
+
+  const subclassPartIds = readySummary();
+  const subclassIds = new SubArray();
+  subclassIds.push("part-a", "part-z");
+  subclassPartIds.lineSources[0].partIds = subclassIds;
+  assertBlocked(serialize(subclassPartIds), ["Rulo maliyetinin 1. kaynak satırı Part ID'leri yalnızca standart dizi olmalıdır."]);
+
+  const extendedCostLines = readySummary();
+  const extendedLines = [...extendedCostLines.costSummary.lines];
+  extendedLines.extra = 1;
+  extendedCostLines.costSummary = { ...extendedCostLines.costSummary, lines: extendedLines };
+  assertBlocked(serialize(extendedCostLines), ["Rulo maliyet satırları yoğun ve ek özelliksiz olmalıdır."]);
+
+  // Dense valid input stays ready and the source is not mutated.
+  const dense = readySummary();
+  const exported = serialize(dense);
+  assert.equal(exported.status, "ready");
+  assert.deepEqual(parse(exported.csv).summary, dense);
+  assert.equal(parse(exported.csv).summary.costSummary.grandTotalMinor, 62000);
+  assert.deepEqual(dense, readySummary());
 });
