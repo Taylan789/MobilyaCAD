@@ -166,28 +166,104 @@ const MAX_BOOKSHELF_SHELVES = 500;
 const MAX_SHELF_SUPPORT_HARDWARE_ITEMS = 100;
 const MAX_BOOKSHELF_SUPPORT_HARDWARE_ITEMS = 1000;
 
+const EDGE_KEY_SET = new Set<string>(EDGE_KEYS);
+const BOOKSHELF_GROUP_KEY_SET = new Set<string>(BOOKSHELF_PANEL_GROUPS);
+const ROOT_KEY_SET = new Set<string>(ROOT_KEYS);
+const PROFILE_KEY_SET = new Set<string>(PROFILE_KEYS);
+const DIVIDER_KEYS = new Set([
+  "id", "offsetFromInnerLeftMm", "thicknessMm", "materialId", "edgeBanding", "grainDirection"
+]);
+const SHELF_KEYS = new Set([
+  "id", "leftOffsetMm", "rightOffsetMm", "heightFromInnerBottomMm",
+  "frontOffsetMm", "depthMm", "thicknessMm", "materialId", "edgeBanding", "grainDirection", "supportHardware"
+]);
+const SUPPORT_HARDWARE_KEYS = new Set(["id", "hardwareId", "name", "quantity", "unit", "sourceReference"]);
+
+function denseDataArray(value: unknown, label: string, listMessage: string, maximum: number): unknown[] {
+  try {
+    if (!Array.isArray(value)) throw createSafeValidationError(listMessage);
+    if (Object.getPrototypeOf(value) !== Array.prototype) {
+      throw createSafeValidationError(label + " standart dizi olmalıdır.");
+    }
+    const lengthDescriptor = Object.getOwnPropertyDescriptor(value, "length");
+    const length = lengthDescriptor && "value" in lengthDescriptor ? lengthDescriptor.value : undefined;
+    if (typeof length !== "number" || !Number.isSafeInteger(length) || length < 0) {
+      throw createSafeValidationError(listMessage);
+    }
+    if (length > maximum) {
+      throw createSafeValidationError(label + " en fazla " + maximum + " kayıt içerebilir.");
+    }
+    const items: unknown[] = [];
+    for (let index = 0; index < length; index += 1) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+      if (!descriptor || !descriptor.enumerable || !Object.prototype.hasOwnProperty.call(descriptor, "value")) {
+        throw createSafeValidationError(label + " boş veya erişimci içeren öğe taşıyamaz.");
+      }
+      items.push(descriptor.value);
+    }
+    const keys = Reflect.ownKeys(value);
+    if (keys.length !== length + 1) {
+      throw createSafeValidationError(label + " yoğun ve ek özelliksiz olmalıdır.");
+    }
+    for (const key of keys) {
+      if (key === "length") continue;
+      if (typeof key !== "string" || !/^(0|[1-9]\d*)$/.test(key) || Number(key) >= length) {
+        throw createSafeValidationError(label + " yalnızca sıralı indeks içermelidir.");
+      }
+    }
+    return items;
+  } catch (error) {
+    const message = safeThrownMessage(error, "");
+    if (message !== "") throw createSafeValidationError(message);
+    throw createSafeValidationError(label + " güvenli biçimde incelenemedi.");
+  }
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function requireRecord(value: unknown, label: string): Record<string, unknown> {
-  if (!isRecord(value)) {
-    throw createSafeValidationError(label + " geçerli bir nesne olmalıdır.");
-  }
-  return value;
-}
-
-function denseDataArray(value: unknown, label: string, listMessage: string): unknown[] {
-  if (!Array.isArray(value)) throw createSafeValidationError(listMessage);
-  const items: unknown[] = [];
-  for (let index = 0; index < value.length; index += 1) {
-    const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
-    if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, "value")) {
-      throw createSafeValidationError(label + " boş veya erişimci içeren öğe taşıyamaz.");
+function copyPlainDataRecord(
+  value: unknown,
+  label: string,
+  allowedKeys: ReadonlySet<string> | undefined,
+  unknownKeyMessage?: (key: string) => string
+): Record<string, unknown> {
+  try {
+    if (!isRecord(value)) {
+      throw createSafeValidationError(label + " geçerli bir nesne olmalıdır.");
     }
-    items.push(descriptor.value);
+    const prototype = Object.getPrototypeOf(value);
+    if (prototype !== Object.prototype && prototype !== null) {
+      throw createSafeValidationError(label + " düz JSON nesnesi olmalıdır.");
+    }
+    const copy = Object.create(null) as Record<string, unknown>;
+    for (const key of Reflect.ownKeys(value)) {
+      if (typeof key !== "string") {
+        throw createSafeValidationError(label + " alanları yalnızca metin anahtarı içermelidir.");
+      }
+      if (allowedKeys !== undefined && !allowedKeys.has(key)) {
+        throw createSafeValidationError(
+          unknownKeyMessage === undefined ? label + " için desteklenmeyen alan: " + key + "." : unknownKeyMessage(key)
+        );
+      }
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (!descriptor || !descriptor.enumerable || !Object.prototype.hasOwnProperty.call(descriptor, "value")) {
+        throw createSafeValidationError(label + " alanları own enumerable data property olmalıdır.");
+      }
+      Object.defineProperty(copy, key, {
+        value: descriptor.value,
+        enumerable: true,
+        configurable: true,
+        writable: true
+      });
+    }
+    return copy;
+  } catch (error) {
+    const message = safeThrownMessage(error, "");
+    if (message !== "") throw createSafeValidationError(message);
+    throw createSafeValidationError(label + " güvenli biçimde incelenemedi.");
   }
-  return items;
 }
 
 function requirePositiveMm(value: unknown, label: string): number {
@@ -214,15 +290,12 @@ function toTenthsMm(value: number, label: string): number {
 }
 
 function validateBookshelfDivider(value: unknown, index: number): BookshelfVerticalDividerSpec {
-  const divider = requireRecord(value, "Kitaplık dikey bölücüsünün " + (index + 1) + ". kaydı");
-  const allowedKeys = [
-    "id", "offsetFromInnerLeftMm", "thicknessMm", "materialId", "edgeBanding", "grainDirection"
-  ];
-  for (const key of Object.keys(divider)) {
-    if (!allowedKeys.includes(key)) {
-      throw createSafeValidationError("Kitaplık dikey bölücüsünde desteklenmeyen alan: " + key + ".");
-    }
-  }
+  const divider = copyPlainDataRecord(
+    value,
+    "Kitaplık dikey bölücüsünün " + (index + 1) + ". kaydı",
+    DIVIDER_KEYS,
+    (key) => "Kitaplık dikey bölücüsünde desteklenmeyen alan: " + key + "."
+  );
 
   const id = divider.id;
   if (typeof id !== "string" || id.trim() === "" || id.trim() !== id || !DIVIDER_ID_PATTERN.test(id)) {
@@ -239,12 +312,12 @@ function validateBookshelfDivider(value: unknown, index: number): BookshelfVerti
     throw createSafeValidationError("Kitaplık dikey bölücü damar yönü width, length veya none olmalıdır.");
   }
 
-  const rawEdges = requireRecord(divider.edgeBanding, "Kitaplık dikey bölücü kenar bantlama ayarları");
-  for (const key of Object.keys(rawEdges)) {
-    if (!(EDGE_KEYS as readonly string[]).includes(key)) {
-      throw createSafeValidationError("Kitaplık dikey bölücüsünde desteklenmeyen kenar: " + key + ".");
-    }
-  }
+  const rawEdges = copyPlainDataRecord(
+    divider.edgeBanding,
+    "Kitaplık dikey bölücü kenar bantlama ayarları",
+    EDGE_KEY_SET,
+    (key) => "Kitaplık dikey bölücüsünde desteklenmeyen kenar: " + key + "."
+  );
   const edgeBanding = {} as EdgeBandingEdges;
   for (const edge of EDGE_KEYS) {
     if (typeof rawEdges[edge] !== "boolean") {
@@ -276,13 +349,12 @@ function validateBookshelfDivider(value: unknown, index: number): BookshelfVerti
 }
 
 function validateBookshelfShelfSupportHardware(value: unknown, index: number): BookshelfShelfSupportHardwareSpec {
-  const item = requireRecord(value, "Kitaplık raf destek donanımının " + (index + 1) + ". kaydı");
-  const allowedKeys = ["id", "hardwareId", "name", "quantity", "unit", "sourceReference"];
-  for (const key of Object.keys(item)) {
-    if (!allowedKeys.includes(key)) {
-      throw createSafeValidationError("Kitaplık raf destek donanımında desteklenmeyen alan: " + key + ".");
-    }
-  }
+  const item = copyPlainDataRecord(
+    value,
+    "Kitaplık raf destek donanımının " + (index + 1) + ". kaydı",
+    SUPPORT_HARDWARE_KEYS,
+    (key) => "Kitaplık raf destek donanımında desteklenmeyen alan: " + key + "."
+  );
   const readText = (raw: unknown, label: string, maxLength: number): string => {
     if (typeof raw !== "string" || raw.trim() === "" || raw.trim() !== raw || raw.length > maxLength) {
       throw createSafeValidationError(label + " boş olmayan, sınırlandırılmış ve kenar boşluğu içermeyen bir metin olmalıdır.");
@@ -303,16 +375,12 @@ function validateBookshelfShelfSupportHardware(value: unknown, index: number): B
 }
 
 function validateBookshelfShelf(value: unknown, index: number): BookshelfShelfSpec {
-  const shelf = requireRecord(value, "Kitaplık rafının " + (index + 1) + ". kaydı");
-  const allowedKeys = [
-    "id", "leftOffsetMm", "rightOffsetMm", "heightFromInnerBottomMm",
-    "frontOffsetMm", "depthMm", "thicknessMm", "materialId", "edgeBanding", "grainDirection", "supportHardware"
-  ];
-  for (const key of Object.keys(shelf)) {
-    if (!allowedKeys.includes(key)) {
-      throw createSafeValidationError("Kitaplık rafında desteklenmeyen alan: " + key + ".");
-    }
-  }
+  const shelf = copyPlainDataRecord(
+    value,
+    "Kitaplık rafının " + (index + 1) + ". kaydı",
+    SHELF_KEYS,
+    (key) => "Kitaplık rafında desteklenmeyen alan: " + key + "."
+  );
   const id = shelf.id;
   if (typeof id !== "string" || id.trim() === "" || id.trim() !== id || !SHELF_ID_PATTERN.test(id)) {
     throw createSafeValidationError("Kitaplık raf kimliği geçersiz.");
@@ -325,12 +393,12 @@ function validateBookshelfShelf(value: unknown, index: number): BookshelfShelfSp
   if (shelf.grainDirection !== "width" && shelf.grainDirection !== "length" && shelf.grainDirection !== "none") {
     throw createSafeValidationError("Kitaplık raf damar yönü width, length veya none olmalıdır.");
   }
-  const rawEdges = requireRecord(shelf.edgeBanding, "Kitaplık rafı kenar bantlama ayarları");
-  for (const key of Object.keys(rawEdges)) {
-    if (!(EDGE_KEYS as readonly string[]).includes(key)) {
-      throw createSafeValidationError("Kitaplık rafında desteklenmeyen kenar: " + key + ".");
-    }
-  }
+  const rawEdges = copyPlainDataRecord(
+    shelf.edgeBanding,
+    "Kitaplık rafı kenar bantlama ayarları",
+    EDGE_KEY_SET,
+    (key) => "Kitaplık rafında desteklenmeyen kenar: " + key + "."
+  );
   const edgeBanding = {} as EdgeBandingEdges;
   for (const edge of EDGE_KEYS) {
     if (typeof rawEdges[edge] !== "boolean") {
@@ -339,16 +407,13 @@ function validateBookshelfShelf(value: unknown, index: number): BookshelfShelfSp
     edgeBanding[edge] = rawEdges[edge] as boolean;
   }
   const rawSupportHardware = shelf.supportHardware;
-  if (rawSupportHardware !== undefined &&
-      (!Array.isArray(rawSupportHardware) || rawSupportHardware.length > MAX_SHELF_SUPPORT_HARDWARE_ITEMS)) {
-    throw createSafeValidationError(id + " raf destek donanımı en fazla " + MAX_SHELF_SUPPORT_HARDWARE_ITEMS + " katalog satırı içeren bir liste olmalıdır.");
-  }
   const denseSupportHardware = rawSupportHardware === undefined
     ? []
     : denseDataArray(
         rawSupportHardware,
         id + " raf destek donanımı",
-        id + " raf destek donanımı en fazla " + MAX_SHELF_SUPPORT_HARDWARE_ITEMS + " katalog satırı içeren bir liste olmalıdır."
+        id + " raf destek donanımı en fazla " + MAX_SHELF_SUPPORT_HARDWARE_ITEMS + " katalog satırı içeren bir liste olmalıdır.",
+        MAX_SHELF_SUPPORT_HARDWARE_ITEMS
       );
   const seenSupportHardwareIds = new Set<string>();
   const supportHardware = denseSupportHardware.map((entry, hardwareIndex) => {
@@ -395,12 +460,12 @@ export function validateBookshelfConstructionRequest(
 function validateBookshelfConstructionRequestInternal(
   value: unknown
 ): BookshelfConstructionRequest {
-  const root = requireRecord(value, "Kitaplık konstrüksiyon isteği");
-  for (const key of Object.keys(root)) {
-    if (!(ROOT_KEYS as readonly string[]).includes(key)) {
-      throw createSafeValidationError("Kitaplık isteğinde desteklenmeyen alan: " + key + ".");
-    }
-  }
+  const root = copyPlainDataRecord(
+    value,
+    "Kitaplık konstrüksiyon isteği",
+    ROOT_KEY_SET,
+    (key) => "Kitaplık isteğinde desteklenmeyen alan: " + key + "."
+  );
   if (root.schemaVersion !== 1) {
     throw createSafeValidationError("Desteklenmeyen kitaplık konstrüksiyon şema sürümü.");
   }
@@ -411,35 +476,39 @@ function validateBookshelfConstructionRequestInternal(
     throw createSafeValidationError("Panel malzeme kataloğu bir liste olmalıdır.");
   }
 
-  const profile = requireRecord(root.profile, "Kitaplık konstrüksiyon profili");
-  for (const key of Object.keys(profile)) {
-    if (!(PROFILE_KEYS as readonly string[]).includes(key)) {
-      throw createSafeValidationError("Kitaplık profilinde desteklenmeyen alan: " + key + ".");
-    }
-  }
+  const profile = copyPlainDataRecord(
+    root.profile,
+    "Kitaplık konstrüksiyon profili",
+    PROFILE_KEY_SET,
+    (key) => "Kitaplık profilinde desteklenmeyen alan: " + key + "."
+  );
+  const furniture = copyPlainDataRecord(root.furniture, "Mobilya ölçüleri", undefined);
+  const backPanel = copyPlainDataRecord(profile.backPanel, "Arkalık konstrüksiyonu", undefined);
 
-  const rawEdges = requireRecord(profile.edgeBandingByGroup, "Kitaplık panel grubu kenar bantlama ayarları");
-  for (const key of Object.keys(rawEdges)) {
-    if (!(BOOKSHELF_PANEL_GROUPS as readonly string[]).includes(key)) {
-      throw createSafeValidationError("Kitaplık için desteklenmeyen panel grubu: " + key + ".");
-    }
-  }
+  const rawEdgesOuter = copyPlainDataRecord(
+    profile.edgeBandingByGroup,
+    "Kitaplık panel grubu kenar bantlama ayarları",
+    BOOKSHELF_GROUP_KEY_SET,
+    (key) => "Kitaplık için desteklenmeyen panel grubu: " + key + "."
+  );
   for (const group of BOOKSHELF_PANEL_GROUPS) {
-    if (!Object.prototype.hasOwnProperty.call(rawEdges, group)) {
+    if (!Object.prototype.hasOwnProperty.call(rawEdgesOuter, group)) {
       throw createSafeValidationError("Kitaplık " + group + " panel grubu kenar bantlama ayarı eksik.");
     }
+  }
+  const edgeBandingCopies: Record<string, Record<string, unknown>> = {};
+  for (const group of BOOKSHELF_PANEL_GROUPS) {
+    edgeBandingCopies[group] = copyPlainDataRecord(rawEdgesOuter[group], group + " kenar bantlama", undefined);
   }
 
   const rawPanelThicknesses = profile.panelThicknessMmByGroup === undefined
     ? undefined
-    : requireRecord(profile.panelThicknessMmByGroup, "Kitaplık panel grubu kalınlıkları");
-  if (rawPanelThicknesses !== undefined) {
-    for (const key of Object.keys(rawPanelThicknesses)) {
-      if (!(BOOKSHELF_PANEL_GROUPS as readonly string[]).includes(key)) {
-        throw createSafeValidationError("Kitaplık için desteklenmeyen panel kalınlık grubu: " + key + ".");
-      }
-    }
-  }
+    : copyPlainDataRecord(
+        profile.panelThicknessMmByGroup,
+        "Kitaplık panel grubu kalınlıkları",
+        BOOKSHELF_GROUP_KEY_SET,
+        (key) => "Kitaplık için desteklenmeyen panel kalınlık grubu: " + key + "."
+      );
 
   const panelMaterialOverrides = validateBodyPanelMaterialOverrides(root.panelMaterialOverrides);
   if (Object.prototype.hasOwnProperty.call(panelMaterialOverrides, "door")) {
@@ -448,16 +517,16 @@ function validateBookshelfConstructionRequestInternal(
 
   const cabinetRequest = validateCabinetConstructionRequest({
     schemaVersion: 1,
-    furniture: root.furniture,
+    furniture,
     profile: {
       panelThicknessMm: profile.panelThicknessMm,
       ...(rawPanelThicknesses === undefined ? {} : { panelThicknessMmByGroup: rawPanelThicknesses }),
       carcassStyle: profile.carcassStyle,
-      backPanel: profile.backPanel,
+      backPanel,
       shelfCount: profile.shelfCount,
       doors: { enabled: false, count: 0 },
       edgeBandingByGroup: {
-        ...rawEdges,
+        ...edgeBandingCopies,
         door: NO_DOOR_BANDING
       }
     },
@@ -485,13 +554,11 @@ function validateBookshelfConstructionRequestInternal(
   }
 
   const rawDividerInput = root.verticalDividers === undefined ? [] : root.verticalDividers;
-  if (!Array.isArray(rawDividerInput) || rawDividerInput.length > MAX_VERTICAL_DIVIDERS) {
-    throw createSafeValidationError("Kitaplık dikey bölücüleri en fazla " + MAX_VERTICAL_DIVIDERS + " kayıt içeren bir liste olmalıdır.");
-  }
   const rawDividers = denseDataArray(
     rawDividerInput,
     "Kitaplık dikey bölücüleri",
-    "Kitaplık dikey bölücüleri en fazla " + MAX_VERTICAL_DIVIDERS + " kayıt içeren bir liste olmalıdır."
+    "Kitaplık dikey bölücüleri en fazla " + MAX_VERTICAL_DIVIDERS + " kayıt içeren bir liste olmalıdır.",
+    MAX_VERTICAL_DIVIDERS
   );
   const seenDividerIds = new Set<string>();
   const verticalDividers = rawDividers.map((entry, index) => {
@@ -504,13 +571,11 @@ function validateBookshelfConstructionRequestInternal(
   });
 
   const rawShelfInput = root.shelves === undefined ? [] : root.shelves;
-  if (!Array.isArray(rawShelfInput) || rawShelfInput.length > MAX_BOOKSHELF_SHELVES) {
-    throw createSafeValidationError("Kitaplık rafları en fazla " + MAX_BOOKSHELF_SHELVES + " kayıt içeren bir liste olmalıdır.");
-  }
   const rawShelves = denseDataArray(
     rawShelfInput,
     "Kitaplık rafları",
-    "Kitaplık rafları en fazla " + MAX_BOOKSHELF_SHELVES + " kayıt içeren bir liste olmalıdır."
+    "Kitaplık rafları en fazla " + MAX_BOOKSHELF_SHELVES + " kayıt içeren bir liste olmalıdır.",
+    MAX_BOOKSHELF_SHELVES
   );
   const seenShelfIds = new Set<string>();
   const shelves = rawShelves.map((entry, index) => {

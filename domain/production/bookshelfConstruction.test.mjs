@@ -670,18 +670,18 @@ test("DOM-403: opak Proxy yansımaları ham hata iletisini sızdırmadan güvenl
   revokedFurniture.furniture = revoked({});
   assertSafeThrow(
     () => validateBookshelfConstructionRequest(revokedFurniture),
-    "Kitaplık konstrüksiyon isteği güvenli biçimde incelenemedi."
+    "Mobilya ölçüleri güvenli biçimde incelenemedi."
   );
   assertSafeThrow(
     () => validateBookshelfConstructionRequest(createRequest({ shelves: revoked([]) })),
-    "Kitaplık konstrüksiyon isteği güvenli biçimde incelenemedi."
+    "Kitaplık rafları güvenli biçimde incelenemedi."
   );
   assertSafeThrow(
     () => calculateBookshelfConstruction(createRequest({
       profile: { shelfCount: 0 },
       verticalDividers: [revoked({})]
     })),
-    "Kitaplık konstrüksiyon isteği güvenli biçimde incelenemedi."
+    "Kitaplık dikey bölücüsünün 1. kaydı güvenli biçimde incelenemedi."
   );
 
   assert.throws(
@@ -696,4 +696,139 @@ test("DOM-403: opak Proxy yansımaları ham hata iletisini sızdırmadan güvenl
   assert.deepEqual(result.innerDimensionsMm, { width: 764, height: 2000, depth: 282 });
   assert.equal(result.parts.find((part) => part.id === "book-1-left-side")?.quantity, 1);
   assert.equal(result.parts.find((part) => part.id === "book-1-shelf")?.quantity, 3);
+});
+
+test("DOM-417: kitaplık kayıtları tanımlayıcıyla kopyalanır; accessor/sınıf örnekleri/alt sınıf listeleri getter çalıştırmadan reddedilir", () => {
+  let getterRuns = 0;
+  const accessor = (target, key, value) => {
+    Object.defineProperty(target, key, {
+      enumerable: true,
+      get() {
+        getterRuns += 1;
+        return value;
+      }
+    });
+    return target;
+  };
+  const validDividerRequest = () => createRequest({
+    profile: { shelfCount: 0 },
+    verticalDividers: [createDivider()],
+    shelves: []
+  });
+
+  const envelope = createRequest();
+  accessor(envelope, "schemaVersion", 1);
+  assert.throws(
+    () => validateBookshelfConstructionRequest(envelope),
+    /Kitaplık konstrüksiyon isteği alanları own enumerable data property olmalıdır\./
+  );
+
+  const furnitureRequest = createRequest();
+  accessor(furnitureRequest.furniture, "widthMm", 800);
+  assert.throws(
+    () => validateBookshelfConstructionRequest(furnitureRequest),
+    /Mobilya ölçüleri alanları own enumerable data property olmalıdır\./
+  );
+
+  const profileRequest = createRequest();
+  accessor(profileRequest.profile, "shelfCount", 3);
+  assert.throws(
+    () => validateBookshelfConstructionRequest(profileRequest),
+    /Kitaplık konstrüksiyon profili alanları own enumerable data property olmalıdır\./
+  );
+
+  const dividerRequest = validDividerRequest();
+  accessor(dividerRequest.verticalDividers[0], "offsetFromInnerLeftMm", 300);
+  assert.throws(
+    () => calculateBookshelfConstruction(dividerRequest),
+    /Kitaplık dikey bölücüsünün 1\. kaydı alanları own enumerable data property olmalıdır\./
+  );
+
+  const dividerEdgesRequest = validDividerRequest();
+  accessor(dividerEdgesRequest.verticalDividers[0].edgeBanding, "top", false);
+  assert.throws(
+    () => calculateBookshelfConstruction(dividerEdgesRequest),
+    /Kitaplık dikey bölücü kenar bantlama ayarları alanları own enumerable data property olmalıdır\./
+  );
+
+  const shelfRequest = createRequest({
+    profile: { shelfCount: 0 },
+    verticalDividers: [],
+    shelves: [createShelf()]
+  });
+  accessor(shelfRequest.shelves[0], "depthMm", 282);
+  assert.throws(
+    () => calculateBookshelfConstruction(shelfRequest),
+    /Kitaplık rafının 1\. kaydı alanları own enumerable data property olmalıdır\./
+  );
+
+  const hardwareItem = {
+    id: "support-a",
+    hardwareId: "fixture-maker-shelf-support-01",
+    name: "Fixture shelf support",
+    quantity: 4,
+    unit: "adet",
+    sourceReference: "fixture manufacturer catalogue / page 12"
+  };
+  const hardwareRequest = createRequest({
+    profile: { shelfCount: 0 },
+    verticalDividers: [],
+    shelves: [createShelf({ supportHardware: [hardwareItem] })]
+  });
+  accessor(hardwareRequest.shelves[0].supportHardware[0], "quantity", 4);
+  assert.throws(
+    () => calculateBookshelfConstruction(hardwareRequest),
+    /Kitaplık raf destek donanımının 1\. kaydı alanları own enumerable data property olmalıdır\./
+  );
+  assert.equal(getterRuns, 0);
+
+  class FurnitureRecord {
+    constructor() {
+      Object.assign(this, {
+        id: "book-1", widthMm: 800, heightMm: 2000, depthMm: 300,
+        material: "MDF Lam 18", materialId: "mdf-18"
+      });
+    }
+  }
+  const classRequest = createRequest();
+  classRequest.furniture = new FurnitureRecord();
+  assert.throws(
+    () => validateBookshelfConstructionRequest(classRequest),
+    /Mobilya ölçüleri düz JSON nesnesi olmalıdır\./
+  );
+
+  class DividerList extends Array {}
+  const extendedDividers = new DividerList();
+  extendedDividers.push(createDivider());
+  extendedDividers.extra = 1;
+  assert.throws(
+    () => calculateBookshelfConstruction(createRequest({
+      profile: { shelfCount: 0 },
+      verticalDividers: extendedDividers,
+      shelves: []
+    })),
+    /Kitaplık dikey bölücüleri standart dizi olmalıdır\./
+  );
+
+  const symbolRequest = validDividerRequest();
+  symbolRequest.verticalDividers[0][Symbol("hidden")] = 1;
+  assert.throws(
+    () => calculateBookshelfConstruction(symbolRequest),
+    /Kitaplık dikey bölücüsünün 1\. kaydı alanları yalnızca metin anahtarı içermelidir\./
+  );
+
+  const manyDividers = Array.from({ length: 101 }, (_, index) => createDivider({ id: "d" + index }));
+  assert.throws(
+    () => calculateBookshelfConstruction(createRequest({
+      profile: { shelfCount: 0 },
+      verticalDividers: manyDividers,
+      shelves: []
+    })),
+    /Kitaplık dikey bölücüleri en fazla 100 kayıt içerebilir\./
+  );
+  assert.equal(getterRuns, 0);
+
+  const result = calculateBookshelfConstruction(validDividerRequest());
+  assert.deepEqual(result.innerDimensionsMm, { width: 764, height: 2000, depth: 282 });
+  assert.equal(result.parts.some((part) => part.id === "book-1-vertical-divider-left"), true);
 });
