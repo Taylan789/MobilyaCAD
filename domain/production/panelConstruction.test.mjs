@@ -209,3 +209,69 @@ test("doğrulama ve hesaplama kaynak isteği değiştirmez", () => {
   calculatePanelConstruction(request);
   assert.equal(JSON.stringify(request), before);
 });
+
+test("DOM-406: opak Proxy yansımaları ham hata iletisini sızdırmadan güvenli tanıya eşlenir", () => {
+  const secret = "SECRET_TRAP_MESSAGE_406";
+  const revoked = (target) => {
+    const revocable = Proxy.revocable(target, {});
+    revocable.revoke();
+    return revocable.proxy;
+  };
+  const throwingPrototype = new Proxy({}, {
+    getPrototypeOf() { throw new Error(secret); },
+    get() { throw new Error(secret); }
+  });
+  const generic = "Özel panel konstrüksiyon isteği güvenli biçimde incelenemedi.";
+  const calculateGeneric = "Özel panel konstrüksiyonu güvenli biçimde incelenemedi.";
+  const assertSafeThrow = (run, expected = generic) => {
+    assert.throws(run, (error) => {
+      assert.equal(error.message, expected);
+      assert.equal(error.message.includes(secret), false);
+      assert.equal(error.message.includes("IsArray"), false);
+      assert.equal(error.message.includes("revoked"), false);
+      return true;
+    });
+  };
+
+  assertSafeThrow(() => validatePanelConstructionRequest(revoked({})));
+  assertSafeThrow(() => calculatePanelConstruction(revoked({})), calculateGeneric);
+  assertSafeThrow(() => validatePanelConstructionRequest(throwingPrototype));
+  assertSafeThrow(() => calculatePanelConstruction(throwingPrototype), calculateGeneric);
+  assertSafeThrow(() => validatePanelConstructionRequest(createRequest({ materials: revoked([]) })));
+  assertSafeThrow(() => calculatePanelConstruction(createRequest({ materials: revoked([]) })), calculateGeneric);
+  assertSafeThrow(() => validatePanelConstructionRequest(createRequest({ materials: [revoked({})] })));
+  assertSafeThrow(() => validatePanelConstructionRequest(createRequest({
+    materials: [{ ...materials[0], thicknessesMm: revoked([]) }]
+  })));
+  const revokedFurniture = createRequest();
+  revokedFurniture.furniture = revoked({});
+  assertSafeThrow(() => validatePanelConstructionRequest(revokedFurniture));
+  assertSafeThrow(() => calculatePanelConstruction(revokedFurniture), calculateGeneric);
+  const revokedProfile = createRequest();
+  revokedProfile.profile = revoked({});
+  assertSafeThrow(() => validatePanelConstructionRequest(revokedProfile));
+  assertSafeThrow(() => validatePanelConstructionRequest(createRequest({
+    profile: { edgeBanding: revoked({}) }
+  })));
+  assertSafeThrow(() => calculatePanelConstruction(createRequest({
+    profile: { edgeBanding: revoked({}) }
+  })), calculateGeneric);
+
+  assert.throws(
+    () => validatePanelConstructionRequest({ ...createRequest(), schemaVersion: 2 }),
+    /Desteklenmeyen özel panel konstrüksiyon şema sürümü\./
+  );
+  assert.throws(
+    () => calculatePanelConstruction(createRequest({ furniture: { widthMm: 0 } })),
+    /Özel panel genişliği sıfırdan büyük ve sonlu bir mm değeri olmalıdır\./
+  );
+
+  const request = createRequest();
+  const before = JSON.stringify(request);
+  const result = calculatePanelConstruction(request);
+  assert.equal(JSON.stringify(request), before);
+  assert.deepEqual(result.overallDimensionsMm, { width: 900, length: 250, thickness: 18 });
+  assert.deepEqual(result.parts.map((part) => part.quantity), [2]);
+  assert.deepEqual(result.parts.map((part) => part.thickness), [18]);
+  assert.equal(result.parts[0].materialId, "mdf-18");
+});

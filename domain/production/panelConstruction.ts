@@ -1,4 +1,4 @@
-import { createSafeValidationError } from "./safeThrownMessage.ts";
+import { createSafeValidationError, safeThrownMessage } from "./safeThrownMessage.ts";
 import type { BodyPanelMaterialCatalogEntry } from "./bodyPanelMaterials.ts";
 import type { EdgeBandingEdges } from "./cabinetConstruction.ts";
 
@@ -174,6 +174,16 @@ function normalizeMaterials(value: unknown): BodyPanelMaterialCatalogEntry[] {
 
 /** Validates one custom, rectangular panel without inferring joinery or placement. */
 export function validatePanelConstructionRequest(value: unknown): PanelConstructionRequest {
+  try {
+    return validatePanelConstructionRequestInternal(value);
+  } catch (error) {
+    const message = safeThrownMessage(error, "");
+    if (message !== "") throw createSafeValidationError(message);
+    throw createSafeValidationError("Özel panel konstrüksiyon isteği güvenli biçimde incelenemedi.");
+  }
+}
+
+function validatePanelConstructionRequestInternal(value: unknown): PanelConstructionRequest {
   const root = requireRecord(value, "Özel panel konstrüksiyon isteği");
   requireOnlyKeys(root, ["schemaVersion", "family", "furniture", "profile", "materials"], "Özel panel konstrüksiyon isteği");
   if (root.schemaVersion !== 1) throw createSafeValidationError("Desteklenmeyen özel panel konstrüksiyon şema sürümü.");
@@ -230,7 +240,17 @@ function resolveMaterial(
 
 /** Produces one quantity-weighted Part row for an explicitly dimensioned custom panel. */
 export function calculatePanelConstruction(value: unknown): PanelConstructionResult {
-  const request = validatePanelConstructionRequest(value);
+  try {
+    return calculatePanelConstructionInternal(value);
+  } catch (error) {
+    const message = safeThrownMessage(error, "");
+    if (message !== "") throw createSafeValidationError(message);
+    throw createSafeValidationError("Özel panel konstrüksiyonu güvenli biçimde incelenemedi.");
+  }
+}
+
+function calculatePanelConstructionInternal(value: unknown): PanelConstructionResult {
+  const request = validatePanelConstructionRequestInternal(value);
   const { furniture, profile } = request;
   const material = resolveMaterial(furniture, request.materials);
   const part: PanelConstructionPart = {

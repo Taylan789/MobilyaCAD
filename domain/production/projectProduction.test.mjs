@@ -2484,7 +2484,7 @@ test("DOM-240D custom-panel construction preserves registered diagnostics and re
   assert.equal(hostileReport.result, null);
   assert.equal(
     hostileReport.blockedFurniture[0].message,
-    "Özel panel konstrüksiyonu güvenli biçimde doğrulanamadı."
+    "Özel panel konstrüksiyonu güvenli biçimde incelenemedi."
   );
   assert.deepEqual(traps, {
     getPrototypeOf: 0,
