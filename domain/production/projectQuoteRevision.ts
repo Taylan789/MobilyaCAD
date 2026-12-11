@@ -1425,7 +1425,17 @@ export function appendProjectQuoteRevision(
   if (validatedHistory.status === "blocked" || validatedHistory.history === null) {
     return blockedHistory(validatedHistory.diagnostics[0] ?? "Teklif revizyon geçmişi doğrulanamadı.");
   }
-  if (!isRecord(revisionValue)) {
+  // DOM-446: classify the revision input under an explicit guard so opaque
+  // reflection failures (e.g. a revoked Proxy, whose raw Array.isArray throws
+  // outside the try below) surface the registered label diagnostic instead of
+  // escaping to the caller; dense non-record inputs keep the specific one.
+  let revisionIsRecord: boolean;
+  try {
+    revisionIsRecord = isRecord(revisionValue);
+  } catch {
+    return blockedHistory("Yeni teklif revizyon girdisi güvenli biçimde incelenemedi.");
+  }
+  if (!revisionIsRecord) {
     return blockedHistory("Yeni teklif revizyon girdisi geçerli bir nesne olmalıdır.");
   }
 

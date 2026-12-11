@@ -8409,3 +8409,87 @@ test("DOM-425: verim grubu karşılaştırması accessor/sparse/genişletilmiş/
   assert.equal(legacyChanges[0].totalQuantityDelta, null);
   assert.deepEqual(compareProjectQuoteRevisionMaterialYieldGroups(null, null), []);
 });
+
+test("DOM-446 append revizyon girdisi sınıflandırması revoked Proxy'de ham IsArray hatası sızdırmaz", () => {
+  const emptyHistory = { projectId: "project-42", revisions: [] };
+  const secret = "DOM446-SECRET-TRAP-MESSAGE";
+  const revokedOf = (target) => {
+    const revoked = Proxy.revocable(target, {});
+    revoked.revoke();
+    return revoked.proxy;
+  };
+  const validRevisionInput = () => ({
+    revisionId: "quote-r1",
+    createdAt: "2026-11-17T10:00:00Z",
+    pricingSnapshot: createSnapshot()
+  });
+  const assertNoLeak = (result) => {
+    const joined = result.diagnostics.join("\n");
+    assert.equal(joined.includes(secret), false);
+    assert.equal(joined.includes("IsArray"), false);
+    assert.equal(joined.includes("revoked"), false);
+  };
+
+  // Revoked revision inputs previously escaped appendProjectQuoteRevision as a
+  // raw `Cannot perform 'IsArray' ...` TypeError because isRecord ran outside
+  // the entry try (local repro on base e9cca23). They now surface the
+  // registered revision-input label diagnostic with an atomic blocked result.
+  for (const target of [{}, []]) {
+    const result = appendProjectQuoteRevision(emptyHistory, revokedOf(target));
+    assert.equal(result.status, "blocked");
+    assert.equal(result.history, null);
+    assert.deepEqual(result.diagnostics, ["Yeni teklif revizyon girdisi güvenli biçimde incelenemedi."]);
+    assertNoLeak(result);
+  }
+
+  // Dense non-record inputs keep their specific diagnostic.
+  for (const dense of ["quote-r1", null, [], 42]) {
+    const result = appendProjectQuoteRevision(emptyHistory, dense);
+    assert.equal(result.status, "blocked");
+    assert.equal(result.history, null);
+    assert.deepEqual(result.diagnostics, ["Yeni teklif revizyon girdisi geçerli bir nesne olmalıdır."]);
+  }
+
+  // A get-trap-only Proxy around a dense valid revision input appends ready
+  // through the descriptor copy with zero get-trap executions.
+  let getRuns = 0;
+  const getTrapRevision = new Proxy(validRevisionInput(), {
+    get(target, key, receiver) {
+      getRuns += 1;
+      return Reflect.get(target, key, receiver);
+    }
+  });
+  const ready = appendProjectQuoteRevision(emptyHistory, getTrapRevision);
+  assert.equal(ready.status, "ready", ready.diagnostics.join("; "));
+  assert.equal(ready.history?.revisions.length, 1);
+  assert.equal(ready.history?.revisions[0].revisionId, "quote-r1");
+  assert.equal(getRuns, 0);
+
+  // Accessor-backed revision input fields block without executing getters.
+  let getterRuns = 0;
+  const accessorRevision = {};
+  Object.defineProperty(accessorRevision, "revisionId", {
+    enumerable: true,
+    get() { getterRuns += 1; return "quote-r1"; }
+  });
+  Object.defineProperty(accessorRevision, "createdAt", {
+    enumerable: true,
+    value: "2026-11-17T10:00:00Z"
+  });
+  Object.defineProperty(accessorRevision, "pricingSnapshot", {
+    enumerable: true,
+    value: createSnapshot()
+  });
+  const accessorResult = appendProjectQuoteRevision(emptyHistory, accessorRevision);
+  assert.equal(accessorResult.status, "blocked");
+  assert.equal(accessorResult.history, null);
+  assert.equal(getterRuns, 0);
+  assertNoLeak(accessorResult);
+
+  // Dense valid append remains ready and the source history is unmutated.
+  const denseBefore = JSON.stringify(emptyHistory);
+  const denseResult = appendProjectQuoteRevision(emptyHistory, validRevisionInput());
+  assert.equal(denseResult.status, "ready", denseResult.diagnostics.join("; "));
+  assert.equal(denseResult.history?.revisions.length, 1);
+  assert.equal(JSON.stringify(emptyHistory), denseBefore);
+});
