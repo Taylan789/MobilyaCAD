@@ -115,6 +115,111 @@ function requireRequiredKeys(value: Record<string, unknown>, keys: Set<string>, 
   }
 }
 
+const comparisonJsonCopyMaxNodes = 250_000;
+
+/**
+ * Copies the untrusted serialize input through own-data descriptors before any
+ * field read (DOM-423). Accessors, symbol keys, sparse or extended arrays,
+ * custom prototypes and cycles fail closed without executing getters; opaque
+ * reflection throws propagate to the entry catch, which maps them to the
+ * registered generic diagnostic (DOM-395). Non-enumerable data properties are
+ * dropped unread, matching prior key/JSON semantics. Primitive values are
+ * preserved exactly so downstream validation diagnostics are unchanged.
+ */
+function copyComparisonJsonValue(value: unknown, label: string): unknown {
+  let visitedNodes = 0;
+  const ancestors = new WeakSet<object>();
+
+  function copy(current: unknown, depth: number): unknown {
+    visitedNodes += 1;
+    if (visitedNodes > comparisonJsonCopyMaxNodes) {
+      throw createSafeValidationError(label + " düğüm sayısı sınırını aşıyor.");
+    }
+    if (
+      current === null || current === undefined ||
+      typeof current === "string" || typeof current === "boolean" || typeof current === "number"
+    ) {
+      return current;
+    }
+    if (typeof current !== "object") {
+      throw createSafeValidationError(label + " yalnızca JSON uyumlu veri içerebilir.");
+    }
+    if (depth > PROJECT_QUOTE_REVISION_COMPARISON_JSON_SCAN_MAX_DEPTH) {
+      throw createSafeValidationError(label + " iç içe nesne/dizi derinliği sınırını aşıyor.");
+    }
+    if (ancestors.has(current)) {
+      throw createSafeValidationError(label + " döngüsel referans içeremez.");
+    }
+    ancestors.add(current);
+    try {
+      if (Array.isArray(current)) {
+        if (Object.getPrototypeOf(current) !== Array.prototype) {
+          throw createSafeValidationError(label + " dizileri yalnızca standart dizi olmalıdır.");
+        }
+        const lengthDescriptor = Object.getOwnPropertyDescriptor(current, "length");
+        const length = lengthDescriptor && "value" in lengthDescriptor ? lengthDescriptor.value : undefined;
+        if (
+          typeof length !== "number" || !Number.isSafeInteger(length) ||
+          length < 0 || length > comparisonJsonCopyMaxNodes
+        ) {
+          throw createSafeValidationError(label + " dizi uzunluğu geçersiz veya sınır dışı.");
+        }
+        const keys = Reflect.ownKeys(current);
+        if (keys.length !== length + 1) {
+          throw createSafeValidationError(label + " dizileri yoğun ve ek özelliksiz olmalıdır.");
+        }
+        for (const key of keys) {
+          if (key === "length") continue;
+          if (typeof key !== "string" || !/^(0|[1-9]\d*)$/.test(key) || Number(key) >= length) {
+            throw createSafeValidationError(label + " dizileri yalnızca sıralı indeks içerebilir.");
+          }
+        }
+        const copiedArray: unknown[] = [];
+        for (let index = 0; index < length; index += 1) {
+          const descriptor = Object.getOwnPropertyDescriptor(current, String(index));
+          if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
+            throw createSafeValidationError(label + " dizi öğeleri own enumerable data property olmalıdır.");
+          }
+          copiedArray.push(copy(descriptor.value, depth + 1));
+        }
+        return copiedArray;
+      }
+      const prototype = Object.getPrototypeOf(current);
+      if (prototype !== Object.prototype && prototype !== null) {
+        throw createSafeValidationError(label + " nesneleri düz JSON nesnesi olmalıdır.");
+      }
+      const copiedRecord = Object.create(null) as Record<string, unknown>;
+      for (const key of Reflect.ownKeys(current)) {
+        if (typeof key !== "string") {
+          throw createSafeValidationError(label + " nesneleri sembol anahtarı içeremez.");
+        }
+        const descriptor = Object.getOwnPropertyDescriptor(current, key);
+        if (!descriptor || !("value" in descriptor)) {
+          throw createSafeValidationError(label + " nesne alanları own enumerable data property olmalıdır.");
+        }
+        // Non-enumerable data properties are dropped without being copied:
+        // downstream key checks and JSON serialization never read them (the
+        // CSV parser result carries non-enumerable formatVersion metadata
+        // that must survive a parse -> serialize round-trip). Accessor
+        // descriptors of any enumerability are rejected above with zero
+        // getter runs.
+        if (!descriptor.enumerable) continue;
+        Object.defineProperty(copiedRecord, key, {
+          value: copy(descriptor.value, depth + 1),
+          enumerable: true,
+          configurable: true,
+          writable: true
+        });
+      }
+      return copiedRecord;
+    } finally {
+      ancestors.delete(current);
+    }
+  }
+
+  return copy(value, 0);
+}
+
 function requireText(value: unknown, label: string, maximum: number): string {
   if (
     typeof value !== "string" ||
@@ -1378,24 +1483,25 @@ export function serializeProjectQuoteRevisionComparisonFile(
   resultValue: unknown
 ): ProjectQuoteRevisionComparisonFileSerializationResult {
   try {
-    if (!isRecord(resultValue)) throw createSafeValidationError("Teklif karşılaştırma sonucu geçerli bir nesne olmalıdır.");
-    requireExactKeys(resultValue, new Set(["status", "comparison", "diagnostics"]), "Teklif karşılaştırma sonucu");
-    if (resultValue.status !== "ready") throw createSafeValidationError("Yalnızca hazır teklif karşılaştırmaları JSON'a aktarılabilir.");
-    if (!Array.isArray(resultValue.diagnostics) || resultValue.diagnostics.length !== 0) {
+    const copiedResultValue = copyComparisonJsonValue(resultValue, "Teklif karşılaştırması");
+    if (!isRecord(copiedResultValue)) throw createSafeValidationError("Teklif karşılaştırma sonucu geçerli bir nesne olmalıdır.");
+    requireExactKeys(copiedResultValue, new Set(["status", "comparison", "diagnostics"]), "Teklif karşılaştırma sonucu");
+    if (copiedResultValue.status !== "ready") throw createSafeValidationError("Yalnızca hazır teklif karşılaştırmaları JSON'a aktarılabilir.");
+    if (!Array.isArray(copiedResultValue.diagnostics) || copiedResultValue.diagnostics.length !== 0) {
       throw createSafeValidationError("Hazır teklif karşılaştırması tanı/engel içermemelidir.");
     }
-    const hasStockSheetGroupComparison = isRecord(resultValue.comparison) &&
-      Object.prototype.hasOwnProperty.call(resultValue.comparison, "stockSheetGroupComparison");
-    const hasMaterialYieldComparison = isRecord(resultValue.comparison) &&
-      Object.prototype.hasOwnProperty.call(resultValue.comparison, "materialYieldComparison");
-    const yieldComparisonRecord = isRecord(resultValue.comparison) &&
-      isRecord(resultValue.comparison.materialYieldComparison)
-      ? resultValue.comparison.materialYieldComparison
+    const hasStockSheetGroupComparison = isRecord(copiedResultValue.comparison) &&
+      Object.prototype.hasOwnProperty.call(copiedResultValue.comparison, "stockSheetGroupComparison");
+    const hasMaterialYieldComparison = isRecord(copiedResultValue.comparison) &&
+      Object.prototype.hasOwnProperty.call(copiedResultValue.comparison, "materialYieldComparison");
+    const yieldComparisonRecord = isRecord(copiedResultValue.comparison) &&
+      isRecord(copiedResultValue.comparison.materialYieldComparison)
+      ? copiedResultValue.comparison.materialYieldComparison
       : null;
     const hasMaterialYieldGroupChanges = yieldComparisonRecord !== null &&
       Object.prototype.hasOwnProperty.call(yieldComparisonRecord, "groupChanges");
     const comparison = validateComparison(
-      resultValue.comparison,
+      copiedResultValue.comparison,
       true,
       true,
       hasStockSheetGroupComparison,

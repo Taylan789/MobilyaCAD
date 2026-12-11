@@ -1623,3 +1623,137 @@ test("DOM-395: fırlatan ve iptal edilmiş Proxy karşılaştırma girdileri ham
   assert.equal(ready.json.includes('"projectId":"project-42"'), true);
   assert.equal(JSON.stringify(denseInput), denseBefore);
 });
+
+test("DOM-423: comparison serialize rejects accessor/sparse/class/symbol inputs without executing getters", () => {
+  const assertBlockedNoGetter = (candidate, runs, label) => {
+    const result = serializeProjectQuoteRevisionComparisonFile(candidate);
+    assert.equal(result.status, "blocked", label);
+    assert.equal(result.json, null, label);
+    assert.equal(runs(), 0, label);
+  };
+
+  {
+    // envelope status accessor
+    const base = readyComparisonResult();
+    let r = 0;
+    const env = { ...base };
+    Object.defineProperty(env, "status", { enumerable: true, configurable: true, get() { r += 1; return "ready"; } });
+    const res = serializeProjectQuoteRevisionComparisonFile(env);
+    assert.equal(res.status, "blocked");
+    assert.equal(res.json, null);
+    assert.equal(r, 0);
+  }
+  {
+    // comparison currencyCode accessor
+    const base = readyComparisonResult();
+    let runs = 0;
+    const cmp = { ...base.comparison };
+    Object.defineProperty(cmp, "currencyCode", { enumerable: true, configurable: true, get() { runs += 1; return "TRY"; } });
+    base.comparison = cmp;
+    assertBlockedNoGetter(base, () => runs, "currencyCode accessor");
+  }
+  {
+    // line quantity accessor
+    const base = readyComparisonResult();
+    let runs = 0;
+    const from = { ...base.comparison.lineChanges[0].from };
+    Object.defineProperty(from, "quantity", { enumerable: true, configurable: true, get() { runs += 1; return 2; } });
+    base.comparison.lineChanges = [{ ...base.comparison.lineChanges[0], from }];
+    assertBlockedNoGetter(base, () => runs, "line quantity accessor");
+  }
+  {
+    // categoryDeltasMinor accessor
+    const base = readyComparisonResult();
+    let runs = 0;
+    const deltas = { ...base.comparison.categoryDeltasMinor };
+    Object.defineProperty(deltas, "material", { enumerable: true, configurable: true, get() { runs += 1; return 1250; } });
+    base.comparison.categoryDeltasMinor = deltas;
+    assertBlockedNoGetter(base, () => runs, "category delta accessor");
+  }
+  {
+    // extended lineChanges list
+    const base = readyComparisonResult();
+    base.comparison.lineChanges.extra = 1;
+    assertBlockedNoGetter(base, () => 0, "extended lineChanges");
+  }
+  {
+    // sparse lineChanges list
+    const base = readyComparisonResult();
+    const sparse = [];
+    sparse.length = base.comparison.lineChanges.length;
+    base.comparison.lineChanges = sparse;
+    assertBlockedNoGetter(base, () => 0, "sparse lineChanges");
+  }
+  {
+    // symbol-keyed line record
+    const base = readyComparisonResult();
+    base.comparison.lineChanges[0].from[Symbol("dom423")] = 1;
+    assertBlockedNoGetter(base, () => 0, "symbol-keyed line");
+  }
+  {
+    // class-instance line record
+    class LineRecord {}
+    const base = readyComparisonResult();
+    const inst = new LineRecord();
+    for (const key of Object.keys(base.comparison.lineChanges[0].from)) inst[key] = base.comparison.lineChanges[0].from[key];
+    base.comparison.lineChanges = [{ ...base.comparison.lineChanges[0], from: inst }];
+    assertBlockedNoGetter(base, () => 0, "class-instance line");
+  }
+  {
+    // accessor element in sourcePartIds
+    const base = readyComparisonResult();
+    let runs = 0;
+    const ids = [...base.comparison.lineChanges[0].from.sourcePartIds];
+    Object.defineProperty(ids, "0", { enumerable: true, configurable: true, get() { runs += 1; return "part-a"; } });
+    base.comparison.lineChanges[0].from.sourcePartIds = ids;
+    assertBlockedNoGetter(base, () => runs, "accessor sourcePartIds element");
+  }
+  {
+    // non-enumerable accessor field
+    const base = readyComparisonResult();
+    let runs = 0;
+    const from = { ...base.comparison.lineChanges[0].from };
+    Object.defineProperty(from, "description", { enumerable: false, configurable: true, get() { runs += 1; return from.description; } });
+    base.comparison.lineChanges = [{ ...base.comparison.lineChanges[0], from }];
+    const result = serializeProjectQuoteRevisionComparisonFile(base);
+    assert.equal(result.status, "blocked");
+    assert.equal(result.json, null);
+    assert.equal(runs, 0);
+  }
+  {
+    // cyclic comparison graph
+    const base = readyComparisonResult();
+    base.comparison.self = base.comparison;
+    const result = serializeProjectQuoteRevisionComparisonFile(base);
+    assert.equal(result.status, "blocked");
+    assert.equal(result.json, null);
+  }
+  {
+    // CSV serialize delegates to the same copied validation
+    const base = readyComparisonResult();
+    let runs = 0;
+    const env = { ...base };
+    Object.defineProperty(env, "status", { enumerable: true, configurable: true, get() { runs += 1; return "ready"; } });
+    const result = serializeProjectQuoteRevisionComparisonCsv(env);
+    assert.equal(result.status, "blocked");
+    assert.equal(result.csv, null);
+    assert.equal(runs, 0);
+  }
+  {
+    // Dense valid input still serializes and round-trips; source unmutated.
+    const base = readyComparisonResult();
+    const before = JSON.stringify(base);
+    const serialized = serializeProjectQuoteRevisionComparisonFile(base);
+    assert.equal(serialized.status, "ready", serialized.diagnostics.join("; "));
+    const parsed = parseProjectQuoteRevisionComparisonFile(serialized.json);
+    assert.equal(parsed.status, "ready");
+    assert.deepEqual(parsed.comparison, base.comparison);
+    assert.equal(JSON.stringify(base), before);
+    // Non-enumerable data metadata (CSV parse formatVersion style) is dropped
+    // unread, preserving the designed parse -> serialize round-trip.
+    const withMetadata = { ...readyComparisonResult() };
+    Object.defineProperty(withMetadata, "formatVersion", { value: 5, enumerable: false });
+    const metaSerialized = serializeProjectQuoteRevisionComparisonFile(withMetadata);
+    assert.equal(metaSerialized.status, "ready", metaSerialized.diagnostics.join("; "));
+  }
+});
