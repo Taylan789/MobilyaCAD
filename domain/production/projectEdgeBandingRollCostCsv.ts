@@ -158,6 +158,29 @@ function copyBlockedDiagnostics(value: unknown): unknown[] {
   }
 }
 
+/**
+ * Reads a list length through its own data descriptor only (DOM-452), so
+ * classification/pre-check reads on untrusted lists never execute `get`
+ * traps or getters. Non-arrays yield `undefined` (callers keep their
+ * registered mismatch diagnostics); opaque reflection failures and
+ * accessor-backed lengths surface the registered label diagnostics.
+ */
+function dataArrayLength(value: unknown, label: string): number | undefined {
+  try {
+    if (!Array.isArray(value)) return undefined;
+    const lengthDescriptor = Object.getOwnPropertyDescriptor(value, "length");
+    const length = lengthDescriptor && "value" in lengthDescriptor ? lengthDescriptor.value : undefined;
+    if (typeof length !== "number" || !Number.isSafeInteger(length) || length < 0) {
+      throw createSafeValidationError(label + " geçerli bir own data length alanı taşımalıdır.");
+    }
+    return length;
+  } catch (error) {
+    const message = safeThrownMessage(error, "");
+    if (message !== "") throw createSafeValidationError(message);
+    throw createSafeValidationError(label + " güvenli biçimde incelenemedi.");
+  }
+}
+
 function denseDataArray(value: unknown, label: string, maximum: number): unknown[] {
   try {
     if (!Array.isArray(value)) throw createSafeValidationError(label + " liste olmalıdır.");
@@ -258,14 +281,11 @@ function validateMm(value: unknown, label: string, allowZero: boolean, maximum =
 }
 
 function validateSortedIds(value: unknown, label: string): string[] {
-  try {
-    if (!Array.isArray(value) || value.length > maxSourceIds) {
-      throw createSafeValidationError(label + " en fazla " + maxSourceIds + " kimlik içeren liste olmalıdır.");
-    }
-  } catch (error) {
-    const message = safeThrownMessage(error, "");
-    if (message !== "") throw createSafeValidationError(message);
-    throw createSafeValidationError(label + " güvenli biçimde incelenemedi.");
+  // DOM-452: the pre-check length comes from the own data descriptor, never
+  // a direct `.length` read that would execute a Proxy `get` trap.
+  const length = dataArrayLength(value, label);
+  if (length === undefined || length > maxSourceIds) {
+    throw createSafeValidationError(label + " en fazla " + maxSourceIds + " kimlik içeren liste olmalıdır.");
   }
   const items: string[] = [];
   for (const [index, raw] of denseDataArray(value, label, maxSourceIds).entries()) {
@@ -283,13 +303,9 @@ function optionalText(value: unknown, label: string, maxLength: number): string 
 }
 
 function requireEmptyArray(value: unknown, label: string): void {
-  try {
-    if (!Array.isArray(value) || value.length !== 0) throw createSafeValidationError(label + " boş liste olmalıdır.");
-  } catch (error) {
-    const message = safeThrownMessage(error, "");
-    if (message !== "") throw createSafeValidationError(message);
-    throw createSafeValidationError(label + " güvenli biçimde incelenemedi.");
-  }
+  // DOM-452: descriptor length read; opaque failures keep the label
+  // diagnostic and `get` traps never execute.
+  if (dataArrayLength(value, label) !== 0) throw createSafeValidationError(label + " boş liste olmalıdır.");
 }
 
 function validateLineSource(value: unknown, index: number): NormalizedLineSource {
@@ -339,17 +355,17 @@ function validateReadySummary(value: Record<string, unknown>): NormalizedReadySu
   if (requiredLineCount > maxRows || requiredLineCount !== pricedLineCount) {
     throw createSafeValidationError("Rulo maliyet satır sayısı 1.000 sınırında ve tüm satırlar fiyatlanmış olmalıdır.");
   }
-  let lineSourcesIsList = false;
+  // DOM-452: pre-check lengths are descriptor reads, so revoked/opaque
+  // lists keep their registered label diagnostics with zero `get` traps.
   let lineSourcesLength: unknown;
   try {
-    lineSourcesIsList = Array.isArray(value.lineSources);
-    if (lineSourcesIsList) lineSourcesLength = (value.lineSources as unknown[]).length;
+    lineSourcesLength = dataArrayLength(value.lineSources, "Rulo maliyet kaynakları");
   } catch (error) {
     const message = safeThrownMessage(error, "");
     if (message !== "") throw createSafeValidationError(message);
     throw createSafeValidationError("Rulo maliyet kaynakları güvenli biçimde incelenemedi.");
   }
-  if (!lineSourcesIsList || lineSourcesLength !== requiredLineCount) {
+  if (lineSourcesLength !== requiredLineCount) {
     throw createSafeValidationError("Rulo maliyet kaynakları satır sayısıyla uyuşmalıdır.");
   }
   const lineSources = denseDataArray(value.lineSources, "Rulo maliyet kaynakları", maxRows).map(validateLineSource);
@@ -360,18 +376,16 @@ function validateReadySummary(value: Record<string, unknown>): NormalizedReadySu
   }
   const rawCost = copyDataRecord(value.costSummary, "Hazır rulo maliyet özeti maliyet satırları içermelidir.", "Rulo maliyet özeti maliyet satırları");
   requireExactKeys(rawCost, costSummaryKeys, "Rulo maliyet özeti");
-  let costLinesIsList = false;
   let costLinesLength: unknown;
   try {
-    costLinesIsList = Array.isArray(rawCost.lines);
-    if (costLinesIsList) costLinesLength = (rawCost.lines as unknown[]).length;
+    costLinesLength = dataArrayLength(rawCost.lines, "Rulo maliyet satırları");
   } catch (error) {
     const message = safeThrownMessage(error, "");
     if (message !== "") throw createSafeValidationError(message);
     throw createSafeValidationError("Rulo maliyet satırları güvenli biçimde incelenemedi.");
   }
   if (rawCost.status !== "ready" || rawCost.currencyCode !== currencyCode || rawCost.lineCount !== requiredLineCount ||
-      !costLinesIsList || costLinesLength !== requiredLineCount) {
+      costLinesLength !== requiredLineCount) {
     throw createSafeValidationError("Rulo maliyet satırları, adet veya para birimiyle uyuşmuyor.");
   }
   const denseCostLines = denseDataArray(rawCost.lines, "Rulo maliyet satırları", maxRows);
@@ -444,11 +458,12 @@ function validateEmptySummary(value: Record<string, unknown>): void {
   requireEmptyArray(value.missingPrices, "Eksik rulo fiyatları");
   requireEmptyArray(value.diagnostics, "Rulo maliyet tanıları");
   requireEmptyArray(value.lineSources, "Rulo maliyet kaynakları");
+  // DOM-452: emptiness of the four lists is already enforced above by
+  // `requireEmptyArray` descriptor reads; repeating direct `.length`
+  // reads here would execute Proxy `get` traps for no extra validation.
   if (
     value.status !== "empty" || value.currencyCode !== null ||
-    value.requiredLineCount !== 0 || value.pricedLineCount !== 0 ||
-    (value.missingRollSpecs as unknown[]).length !== 0 || (value.missingPrices as unknown[]).length !== 0 ||
-    (value.diagnostics as unknown[]).length !== 0 || (value.lineSources as unknown[]).length !== 0 || value.costSummary !== null
+    value.requiredLineCount !== 0 || value.pricedLineCount !== 0 || value.costSummary !== null
   ) {
     throw createSafeValidationError("Boş rulo maliyet özeti fiyat, kaynak, tanı veya satır içermemelidir.");
   }

@@ -663,3 +663,138 @@ testFn("DOM-441 roll-cost CSV record fields never execute getters and reject cla
   assert.equal(parse(exported.csv).summary.costSummary.grandTotalMinor, 62000);
   assert.deepEqual(dense, readySummary());
 });
+
+testFn("DOM-452 roll-cost CSV list lengths are descriptor reads and never execute Proxy get traps", () => {
+  const secret = "dom452-opaque-secret";
+  const assertBlocked = (result, diagnostics) => {
+    assert.equal(result.status, "blocked");
+    assert.equal(result.csv, null);
+    assert.deepEqual(result.diagnostics, diagnostics);
+    const serialized = JSON.stringify(result.diagnostics);
+    assert.equal(serialized.includes(secret), false);
+    assert.equal(serialized.includes("IsArray"), false);
+    assert.equal(serialized.includes("revoked"), false);
+  };
+  const revoked = (target) => {
+    const revocable = Proxy.revocable(target, {});
+    revocable.revoke();
+    return revocable.proxy;
+  };
+
+  // Deep get-trap-only proxies around every nested list/record of a valid
+  // ready or empty summary serialize with zero trap executions (DOM-445
+  // pattern): before DOM-452 the serialize pre-checks read `.length`
+  // directly on missingRollSpecs/missingPrices/diagnostics/lineSources,
+  // each line source's partIds/furnitureIds and costSummary.lines.
+  let traps = 0;
+  const deepWrap = (value) => {
+    if (value === null || typeof value !== "object") return value;
+    const target = Array.isArray(value)
+      ? value.map(deepWrap)
+      : Object.fromEntries(Object.entries(value).map(([key, item]) => [key, deepWrap(item)]));
+    return new Proxy(target, {
+      get(t, key, receiver) { traps += 1; return Reflect.get(t, key, receiver); }
+    });
+  };
+  const wrappedReady = serialize(deepWrap(readySummary()));
+  assert.equal(wrappedReady.status, "ready", wrappedReady.diagnostics.join("; "));
+  assert.equal(traps, 0);
+  assert.deepEqual(parse(wrappedReady.csv).summary, readySummary());
+  assert.equal(parse(wrappedReady.csv).summary.costSummary.grandTotalMinor, 62000);
+
+  const wrappedEmpty = serialize(deepWrap(emptySummary()));
+  assert.equal(wrappedEmpty.status, "empty", wrappedEmpty.diagnostics.join("; "));
+  assert.equal(traps, 0);
+
+  // A `get` trap that throws only on `length` is never consulted: the
+  // descriptor length is read instead, at every former direct-read site.
+  let lengthTraps = 0;
+  const throwingLengthGet = (target) => new Proxy(target, {
+    get(t, key, receiver) {
+      if (key === "length") { lengthTraps += 1; throw new Error(secret); }
+      return Reflect.get(t, key, receiver);
+    }
+  });
+  const lengthTrapReady = readySummary();
+  lengthTrapReady.missingRollSpecs = throwingLengthGet([]);
+  lengthTrapReady.missingPrices = throwingLengthGet([]);
+  lengthTrapReady.diagnostics = throwingLengthGet([]);
+  lengthTrapReady.lineSources = throwingLengthGet(lengthTrapReady.lineSources);
+  lengthTrapReady.lineSources[0].partIds = throwingLengthGet(lengthTrapReady.lineSources[0].partIds);
+  lengthTrapReady.lineSources[0].furnitureIds = throwingLengthGet(lengthTrapReady.lineSources[0].furnitureIds);
+  lengthTrapReady.costSummary = {
+    ...lengthTrapReady.costSummary,
+    lines: throwingLengthGet(lengthTrapReady.costSummary.lines)
+  };
+  const lengthTrapResult = serialize(lengthTrapReady);
+  assert.equal(lengthTrapResult.status, "ready", lengthTrapResult.diagnostics.join("; "));
+  assert.equal(lengthTraps, 0);
+  assert.equal(parse(lengthTrapResult.csv).summary.costSummary.grandTotalMinor, 62000);
+
+  const lengthTrapEmpty = emptySummary();
+  lengthTrapEmpty.missingRollSpecs = throwingLengthGet([]);
+  lengthTrapEmpty.missingPrices = throwingLengthGet([]);
+  lengthTrapEmpty.diagnostics = throwingLengthGet([]);
+  lengthTrapEmpty.lineSources = throwingLengthGet([]);
+  const lengthTrapEmptyResult = serialize(lengthTrapEmpty);
+  assert.equal(lengthTrapEmptyResult.status, "empty", lengthTrapEmptyResult.diagnostics.join("; "));
+  assert.equal(lengthTraps, 0);
+
+  // Revoked lists keep their registered per-list label diagnostics.
+  const revokedMissingPrices = readySummary();
+  revokedMissingPrices.missingPrices = revoked([]);
+  assertBlocked(serialize(revokedMissingPrices), ["Eksik rulo fiyatları güvenli biçimde incelenemedi."]);
+
+  const revokedFurnitureIds = readySummary();
+  revokedFurnitureIds.lineSources[0].furnitureIds = revoked(["cab-a"]);
+  assertBlocked(serialize(revokedFurnitureIds), ["Rulo maliyetinin 1. kaynak satırı mobilya ID'leri güvenli biçimde incelenemedi."]);
+
+  const revokedEmptySources = emptySummary();
+  revokedEmptySources.lineSources = revoked([]);
+  assertBlocked(serialize(revokedEmptySources), ["Rulo maliyet kaynakları güvenli biçimde incelenemedi."]);
+
+  // An accessor-backed `length` descriptor blocks with the registered
+  // label diagnostic and zero getter executions. (The engine itself
+  // rejects an accessor `length` descriptor for a real array as a Proxy
+  // invariant violation, so the opaque failure maps to the label generic.)
+  let lengthGetterRuns = 0;
+  const accessorLength = readySummary();
+  accessorLength.lineSources[0].partIds = new Proxy(["part-a", "part-z"], {
+    getOwnPropertyDescriptor(t, key) {
+      if (key === "length") {
+        return { enumerable: false, configurable: true, get() { lengthGetterRuns += 1; return 2; } };
+      }
+      return Reflect.getOwnPropertyDescriptor(t, key);
+    }
+  });
+  assertBlocked(serialize(accessorLength), ["Rulo maliyetinin 1. kaynak satırı Part ID'leri güvenli biçimde incelenemedi."]);
+  assert.equal(lengthGetterRuns, 0);
+
+  // A descriptor trap throwing an opaque secret on `length` surfaces only
+  // the registered label diagnostic.
+  const throwingDescriptor = readySummary();
+  throwingDescriptor.lineSources[0].partIds = new Proxy(["part-a", "part-z"], {
+    getOwnPropertyDescriptor(t, key) {
+      if (key === "length") throw new Error(secret);
+      return Reflect.getOwnPropertyDescriptor(t, key);
+    }
+  });
+  assertBlocked(serialize(throwingDescriptor), ["Rulo maliyetinin 1. kaynak satırı Part ID'leri güvenli biçimde incelenemedi."]);
+
+  // Dense specifics are preserved: non-empty required-empty lists, line
+  // source count mismatches and the source remains unmutated.
+  const nonEmptyMissing = readySummary();
+  nonEmptyMissing.missingRollSpecs = ["pvc-x"];
+  assertBlocked(serialize(nonEmptyMissing), ["Eksik rulo tanımları boş liste olmalıdır."]);
+
+  const mismatch = readySummary();
+  mismatch.lineSources = mismatch.lineSources.slice(0, 1);
+  assertBlocked(serialize(mismatch), ["Rulo maliyet kaynakları satır sayısıyla uyuşmalıdır."]);
+
+  const dense = readySummary();
+  const exported = serialize(dense);
+  assert.equal(exported.status, "ready");
+  assert.deepEqual(parse(exported.csv).summary, dense);
+  assert.equal(parse(exported.csv).summary.costSummary.grandTotalMinor, 62000);
+  assert.deepEqual(dense, readySummary());
+});
