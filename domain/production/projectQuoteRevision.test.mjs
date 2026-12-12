@@ -8090,18 +8090,21 @@ test("DOM-394: fırlatan ve iptal edilmiş Proxy revizyon girdileri ham mesaj s�
   };
 
   const createResult = createProjectQuoteRevision(ownKeysProxy(createFirstRevision()));
-  assertBlockedWithoutLeak(createResult, "Teklif revizyonu güvenli biçimde incelenemedi.");
+  // DOM-450: the outermost revision-input clone now surfaces its registered
+  // label diagnostic instead of collapsing to the whole-revision generic.
+  assertBlockedWithoutLeak(createResult, "Teklif revizyon girdisi güvenli biçimde incelenemedi.");
   assert.equal(createResult.revision, null);
 
   const revokedRevision = Proxy.revocable(createFirstRevision(), {});
   revokedRevision.revoke();
   const revokedResult = createProjectQuoteRevision(revokedRevision.proxy);
-  assertBlockedWithoutLeak(revokedResult, "Teklif revizyonu güvenli biçimde incelenemedi.");
+  assertBlockedWithoutLeak(revokedResult, "Teklif revizyon girdisi güvenli biçimde incelenemedi.");
   assert.equal(revokedResult.revision, null);
 
   const historyInput = { projectId: "project-42", revisions: [] };
   const validateResult = validateProjectQuoteRevisionHistory(ownKeysProxy(historyInput));
-  assertBlockedWithoutLeak(validateResult, "Teklif revizyon geçmişi güvenli biçimde incelenemedi.");
+  // DOM-450: the outermost history-input clone surfaces its registered label.
+  assertBlockedWithoutLeak(validateResult, "Teklif revizyon geçmişi girdisi güvenli biçimde incelenemedi.");
   assert.equal(validateResult.history, null);
 
   const capacityBlocker = getProjectQuoteRevisionAppendCapacityBlocker(descriptorProxy(historyInput));
@@ -8113,7 +8116,9 @@ test("DOM-394: fırlatan ve iptal edilmiş Proxy revizyon girdileri ham mesaj s�
   assert.equal(appendResult.history, null);
 
   const compareResult = compareProjectQuoteRevisions(ownKeysProxy(historyInput), "quote-r1", "quote-r2");
-  assertBlockedWithoutLeak(compareResult, "Teklif revizyon geçmişi güvenli biçimde incelenemedi.");
+  // DOM-450: the comparison propagates the history-input label diagnostic
+  // from validateProjectQuoteRevisionHistory instead of its whole generic.
+  assertBlockedWithoutLeak(compareResult, "Teklif revizyon geçmişi girdisi güvenli biçimde incelenemedi.");
   assert.equal(compareResult.comparison, null);
 
   const denseRevisionInput = createFirstRevision();
@@ -8492,4 +8497,127 @@ test("DOM-446 append revizyon girdisi sınıflandırması revoked Proxy'de ham I
   assert.equal(denseResult.status, "ready", denseResult.diagnostics.join("; "));
   assert.equal(denseResult.history?.revisions.length, 1);
   assert.equal(JSON.stringify(emptyHistory), denseBefore);
+});
+
+test("DOM-450 cloneRevisionInput en dış kopyaları revoked/opaque girdilerde kayıtlı etiket tanısı üretir", () => {
+  const secret = "DOM450-SECRET-TRAP-MESSAGE";
+  const createLabel = "Teklif revizyon girdisi güvenli biçimde incelenemedi.";
+  const historyLabel = "Teklif revizyon geçmişi girdisi güvenli biçimde incelenemedi.";
+  const appendLabel = "Yeni teklif revizyon girdisi güvenli biçimde incelenemedi.";
+  const revokedOf = (target) => {
+    const revoked = Proxy.revocable(target, {});
+    revoked.revoke();
+    return revoked.proxy;
+  };
+  const ownKeysOf = (target) => new Proxy(target, {
+    ownKeys() { throw new Error(secret); }
+  });
+  const assertNoLeak = (result) => {
+    const joined = result.diagnostics.join("\n");
+    assert.equal(joined.includes(secret), false);
+    assert.equal(joined.includes("IsArray"), false);
+    assert.equal(joined.includes("revoked"), false);
+  };
+  const assertBlocked = (result, payloadKey, diagnostic) => {
+    assert.equal(result.status, "blocked", result.diagnostics.join("; "));
+    assert.equal(result[payloadKey], null);
+    assert.deepEqual(result.diagnostics, [diagnostic]);
+    assertNoLeak(result);
+  };
+
+  // createProjectQuoteRevision: revoked root, throwing-ownKeys root and a
+  // revoked nested pricingSnapshot all collapsed to the whole-revision
+  // generic on base 68f7e6b (local repro); they now surface the label.
+  assertBlocked(createProjectQuoteRevision(revokedOf(createFirstRevision())), "revision", createLabel);
+  assertBlocked(createProjectQuoteRevision(ownKeysOf(createFirstRevision())), "revision", createLabel);
+  assertBlocked(
+    createProjectQuoteRevision(createFirstRevision({ pricingSnapshot: revokedOf(createSnapshot()) })),
+    "revision", createLabel
+  );
+
+  // validateProjectQuoteRevisionHistory: throwing-ownKeys root, a revoked
+  // history entry and a revoked nested snapshot inside an entry.
+  const emptyHistory = { projectId: "project-42", revisions: [] };
+  assertBlocked(validateProjectQuoteRevisionHistory(ownKeysOf(emptyHistory)), "history", historyLabel);
+  assertBlocked(validateProjectQuoteRevisionHistory({ projectId: "project-42", revisions: [revokedOf({})] }), "history", historyLabel);
+  assertBlocked(
+    validateProjectQuoteRevisionHistory({
+      projectId: "project-42",
+      revisions: [{ ...createFirstRevision(), pricingSnapshot: revokedOf(createSnapshot()) }]
+    }),
+    "history", historyLabel
+  );
+
+  // appendProjectQuoteRevision: the outermost revision clone previously
+  // collapsed nested revoked/throwing snapshots to the history generic.
+  const appendInput = (pricingSnapshot) => ({
+    revisionId: "quote-r1",
+    createdAt: "2026-11-17T10:00:00Z",
+    pricingSnapshot
+  });
+  assertBlocked(appendProjectQuoteRevision(emptyHistory, appendInput(revokedOf(createSnapshot()))), "history", appendLabel);
+  assertBlocked(appendProjectQuoteRevision(emptyHistory, appendInput(ownKeysOf(createSnapshot()))), "history", appendLabel);
+
+  // Registered copy diagnostics pass through unchanged with zero getter runs.
+  let getterRuns = 0;
+  const accessorRevision = createFirstRevision();
+  Object.defineProperty(accessorRevision, "revisionId", {
+    enumerable: true,
+    get() { getterRuns += 1; return "quote-r1"; }
+  });
+  const accessorResult = createProjectQuoteRevision(accessorRevision);
+  assert.equal(accessorResult.status, "blocked");
+  assert.equal(accessorResult.revision, null);
+  assert.deepEqual(accessorResult.diagnostics, ["Teklif revizyon girdisi JSON dışı nesne alanı içeriyor."]);
+  assert.equal(getterRuns, 0);
+
+  const cyclicRevision = createFirstRevision();
+  cyclicRevision.self = cyclicRevision;
+  assertBlocked(createProjectQuoteRevision(cyclicRevision), "revision", "Teklif revizyon girdisi döngüsel veri içeriyor.");
+
+  // Dense non-record inputs keep their specific diagnostics.
+  assertBlocked(createProjectQuoteRevision(null), "revision", "Teklif revizyon girdisi geçerli bir nesne olmalıdır.");
+  assertBlocked(validateProjectQuoteRevisionHistory(null), "history", "Teklif revizyon geçmişi geçerli bir nesne olmalıdır.");
+
+  // Get-trap-only Proxies wrap valid descriptor data: every entry serializes
+  // ready with zero trap executions and reconciled totals (DOM-447..449).
+  let getTraps = 0;
+  const getTrapOnly = (target) => new Proxy(target, {
+    get(t, key, receiver) { getTraps += 1; return Reflect.get(t, key, receiver); }
+  });
+  const getTrapCreate = createProjectQuoteRevision(getTrapOnly(createFirstRevision()));
+  assert.equal(getTrapCreate.status, "ready", getTrapCreate.diagnostics.join("; "));
+  assert.equal(getTraps, 0);
+  assert.equal(
+    getTrapCreate.revision?.pricingSnapshot.quoteSummary.costSummary?.grandTotalMinor,
+    snapshotResult.snapshot?.quoteSummary.costSummary?.grandTotalMinor
+  );
+
+  const validEnvelope = createProjectQuoteRevision(createFirstRevision()).revision;
+  const getTrapValidate = validateProjectQuoteRevisionHistory(
+    getTrapOnly({ projectId: "project-42", revisions: [validEnvelope] })
+  );
+  assert.equal(getTrapValidate.status, "ready", getTrapValidate.diagnostics.join("; "));
+  assert.equal(getTraps, 0);
+  assert.equal(getTrapValidate.history?.revisions.length, 1);
+  assert.equal(
+    getTrapValidate.history?.revisions[0].pricingSnapshot.quoteSummary.costSummary?.grandTotalMinor,
+    snapshotResult.snapshot?.quoteSummary.costSummary?.grandTotalMinor
+  );
+
+  const getTrapAppend = appendProjectQuoteRevision(emptyHistory, appendInput(getTrapOnly(createSnapshot())));
+  assert.equal(getTrapAppend.status, "ready", getTrapAppend.diagnostics.join("; "));
+  assert.equal(getTraps, 0);
+  assert.equal(getTrapAppend.history?.revisions.length, 1);
+
+  // Dense valid inputs remain ready and sources are unmutated.
+  const denseRevision = createFirstRevision();
+  const denseRevisionBefore = JSON.stringify(denseRevision);
+  const denseCreate = createProjectQuoteRevision(denseRevision);
+  assert.equal(denseCreate.status, "ready", denseCreate.diagnostics.join("; "));
+  assert.equal(JSON.stringify(denseRevision), denseRevisionBefore);
+  const denseHistoryBefore = JSON.stringify(emptyHistory);
+  const denseAppend = appendProjectQuoteRevision(emptyHistory, appendInput(createSnapshot()));
+  assert.equal(denseAppend.status, "ready", denseAppend.diagnostics.join("; "));
+  assert.equal(JSON.stringify(emptyHistory), denseHistoryBefore);
 });

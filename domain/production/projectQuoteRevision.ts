@@ -237,6 +237,21 @@ function cloneRevisionInput(
   return cloned;
 }
 
+/**
+ * DOM-450: runs the outermost revision-input copy under an explicit guard so
+ * opaque reflection failures at any depth surface the entry's registered
+ * label diagnostic instead of collapsing to the whole-entry generic, while
+ * registered copy diagnostics pass through unchanged (DOM-447..449 pattern).
+ */
+function cloneRevisionInputAtEntry(value: unknown, labelDiagnostic: string): unknown {
+  try {
+    return cloneRevisionInput(value);
+  } catch (error) {
+    if ((typeof error === "object" && error !== null) && safeThrownMessage(error, "") !== "") throw error;
+    throw createSafeValidationError(labelDiagnostic);
+  }
+}
+
 function requireOnlyKeys(value: Record<string, unknown>, keys: Set<string>, label: string): void {
   for (const key of Object.keys(value)) {
     if (!keys.has(key)) {
@@ -1265,7 +1280,9 @@ function createProjectQuoteRevisionWithSourceIntegrity(value: unknown): ProjectQ
 
 export function createProjectQuoteRevision(value: unknown): ProjectQuoteRevisionResult {
   try {
-    return createProjectQuoteRevisionWithSourceIntegrity(cloneRevisionInput(value));
+    return createProjectQuoteRevisionWithSourceIntegrity(
+      cloneRevisionInputAtEntry(value, "Teklif revizyon girdisi güvenli biçimde incelenemedi.")
+    );
   } catch (error) {
     return blocked(safeThrownMessage(error, "Teklif revizyonu güvenli biçimde incelenemedi."));
   }
@@ -1338,7 +1355,7 @@ export function validateProjectQuoteRevisionHistory(value: unknown): ProjectQuot
   try {
     if (!isRecord(value)) return blockedHistory("Teklif revizyon geçmişi geçerli bir nesne olmalıdır.");
     rejectExcessiveRevisionHistoryBeforeClone(value);
-    const safeValue = cloneRevisionInput(value);
+    const safeValue = cloneRevisionInputAtEntry(value, "Teklif revizyon geçmişi girdisi güvenli biçimde incelenemedi.");
     if (!isRecord(safeValue)) throw createSafeValidationError("Teklif revizyon geçmişi geçerli bir nesne olmalıdır.");
     requireOnlyKeys(safeValue, historyInputKeys, "Teklif revizyon geçmişi");
     if (safeValue.schemaVersion !== undefined && safeValue.schemaVersion !== 1) {
@@ -1440,7 +1457,7 @@ export function appendProjectQuoteRevision(
   }
 
   try {
-    const safeRevisionValue = cloneRevisionInput(revisionValue);
+    const safeRevisionValue = cloneRevisionInputAtEntry(revisionValue, "Yeni teklif revizyon girdisi güvenli biçimde incelenemedi.");
     if (!isRecord(safeRevisionValue)) throw createSafeValidationError("Yeni teklif revizyon girdisi geçerli bir nesne olmalıdır.");
     requireOnlyKeys(safeRevisionValue, appendInputKeys, "Yeni teklif revizyon girdisi");
     const currentHistory = validatedHistory.history;
