@@ -282,7 +282,9 @@ test("DOM-387 opaque Proxy reflection failures never leak trap messages in roll-
   assert.equal(pricingWrite.status, "blocked");
   assert.equal(pricingWrite.project, null);
   assert.equal(pricingWrite.pricing, null);
-  assert.deepEqual(pricingWrite.diagnostics, ["Kenar bandı rulo girdileri güvenli biçimde güncellenemedi."]);
+  // DOM-449: the initial pricing clone now surfaces its registered label
+  // diagnostic instead of collapsing to the whole-write generic.
+  assert.deepEqual(pricingWrite.diagnostics, ["Kenar bandı rulo fiyatlama uzantısı güvenli biçimde incelenemedi."]);
   assert.equal(JSON.stringify(pricingWrite).includes(secret), false);
 
   const savedProject = project({ edgeBandingRollPricing: pricing() });
@@ -303,5 +305,93 @@ test("DOM-387 opaque Proxy reflection failures never leak trap messages in roll-
   assert.equal(denseWrite.status, "ready", denseWrite.diagnostics.join("; "));
   assert.deepEqual(denseWrite.pricing.rollSpecs.map((spec) => [spec.edgeBandingId, spec.rollLengthMm, spec.wasteAllowanceMm]), [["pvc-a", 100000, 0], ["pvc-b", 50000, 25]]);
   assert.deepEqual(denseWrite.pricing.rollPriceTable.map((price) => [price.edgeBandingId, price.unit, price.unitPriceMinor, price.currencyCode]), [["pvc-a", "rulo", 0, "TRY"], ["pvc-b", "rulo", 12000, "TRY"]]);
+  assert.deepEqual(denseInput, pricing());
+});
+
+test("DOM-449 revoked/opaque pricing copies surface the pricing-extension label diagnostic at read and write", () => {
+  const secret = "secret-proxy-token-dom449";
+  const labelDiagnostic = "Kenar bandı rulo fiyatlama uzantısı güvenli biçimde incelenemedi.";
+  const assertNoLeak = (result) => {
+    const text = JSON.stringify(result);
+    assert.equal(text.includes(secret), false);
+    assert.equal(text.includes("IsArray"), false);
+    assert.equal(text.includes("revoked"), false);
+  };
+
+  const revokedRoot = Proxy.revocable(pricing(), {});
+  revokedRoot.revoke();
+  const rootWrite = setProjectEdgeBandingRollPricingInProjectFile(project(), revokedRoot.proxy);
+  assert.equal(rootWrite.status, "blocked");
+  assert.equal(rootWrite.project, null);
+  assert.equal(rootWrite.pricing, null);
+  assert.deepEqual(rootWrite.diagnostics, [labelDiagnostic]);
+  assertNoLeak(rootWrite);
+
+  const throwingPricing = new Proxy(pricing(), {
+    getOwnPropertyDescriptor(target, key) {
+      if (key === "rollSpecs") throw new Error(secret);
+      return Reflect.getOwnPropertyDescriptor(target, key);
+    }
+  });
+  const throwingWrite = setProjectEdgeBandingRollPricingInProjectFile(project(), throwingPricing);
+  assert.equal(throwingWrite.status, "blocked");
+  assert.equal(throwingWrite.project, null);
+  assert.equal(throwingWrite.pricing, null);
+  assert.deepEqual(throwingWrite.diagnostics, [labelDiagnostic]);
+  assertNoLeak(throwingWrite);
+
+  const nestedSpec = pricing();
+  const revokedSpec = Proxy.revocable(nestedSpec.rollSpecs[0], {});
+  revokedSpec.revoke();
+  nestedSpec.rollSpecs = [revokedSpec.proxy, nestedSpec.rollSpecs[1]];
+  const nestedWrite = setProjectEdgeBandingRollPricingInProjectFile(project(), nestedSpec);
+  assert.equal(nestedWrite.status, "blocked");
+  assert.equal(nestedWrite.project, null);
+  assert.equal(nestedWrite.pricing, null);
+  assert.deepEqual(nestedWrite.diagnostics, [labelDiagnostic]);
+  assertNoLeak(nestedWrite);
+
+  const nestedPrice = pricing();
+  const revokedPrice = Proxy.revocable(nestedPrice.rollPriceTable[0], {});
+  revokedPrice.revoke();
+  nestedPrice.rollPriceTable = [revokedPrice.proxy, nestedPrice.rollPriceTable[1]];
+  const nestedRead = readProjectEdgeBandingRollPricingFromProjectFile(project({ edgeBandingRollPricing: nestedPrice }));
+  assert.equal(nestedRead.status, "blocked");
+  assert.equal(nestedRead.pricing, null);
+  assert.deepEqual(nestedRead.diagnostics, [labelDiagnostic]);
+  assertNoLeak(nestedRead);
+
+  // Registered copy diagnostics pass through unchanged with zero getter runs.
+  let getterRuns = 0;
+  const accessorPricing = pricing();
+  Object.defineProperty(accessorPricing, "schemaVersion", { enumerable: true, get() { getterRuns += 1; return 1; } });
+  const accessorWrite = setProjectEdgeBandingRollPricingInProjectFile(project(), accessorPricing);
+  assert.equal(accessorWrite.status, "blocked");
+  assert.equal(accessorWrite.project, null);
+  assert.equal(accessorWrite.pricing, null);
+  assert.deepEqual(accessorWrite.diagnostics, ["Proje zarfı JSON dışı nesne alanı içeriyor."]);
+  assert.equal(getterRuns, 0);
+
+  const cyclicPricing = pricing();
+  cyclicPricing.self = cyclicPricing;
+  const cyclicWrite = setProjectEdgeBandingRollPricingInProjectFile(project(), cyclicPricing);
+  assert.equal(cyclicWrite.status, "blocked");
+  assert.deepEqual(cyclicWrite.diagnostics, ["Proje zarfı döngüsel veri içeriyor."]);
+
+  // A get-trap-only Proxy wraps valid descriptor data: it serializes ready
+  // with zero trap executions (DOM-447/DOM-448 precedent).
+  let getTraps = 0;
+  const getTrapPricing = new Proxy(pricing(), {
+    get(target, key, receiver) { getTraps += 1; return Reflect.get(target, key, receiver); }
+  });
+  const getTrapWrite = setProjectEdgeBandingRollPricingInProjectFile(project(), getTrapPricing);
+  assert.equal(getTrapWrite.status, "ready", getTrapWrite.diagnostics.join("; "));
+  assert.equal(getTraps, 0);
+  assert.deepEqual(getTrapWrite.pricing.rollSpecs.map((spec) => [spec.edgeBandingId, spec.rollLengthMm, spec.wasteAllowanceMm]), [["pvc-a", 100000, 0], ["pvc-b", 50000, 25]]);
+  assert.deepEqual(getTrapWrite.pricing.rollPriceTable.map((price) => [price.edgeBandingId, price.unitPriceMinor, price.currencyCode]), [["pvc-a", 0, "TRY"], ["pvc-b", 12000, "TRY"]]);
+
+  const denseInput = pricing();
+  const denseWrite = setProjectEdgeBandingRollPricingInProjectFile(project(), denseInput);
+  assert.equal(denseWrite.status, "ready", denseWrite.diagnostics.join("; "));
   assert.deepEqual(denseInput, pricing());
 });

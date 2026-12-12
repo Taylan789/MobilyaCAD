@@ -259,7 +259,19 @@ function inspect(value: unknown, cloneEnvelope = false): Envelope {
 }
 
 function validatePricing(value: unknown): ProjectEdgeBandingRollPricingInput {
-  const safeValue = cloneAndFreezeJsonValue(value, new WeakSet<object>(), { bytes: 0 });
+  // DOM-449: the initial clone reflects over the untrusted pricing value at
+  // any depth; opaque reflection failures surface under this copy's
+  // registered label instead of collapsing to the whole read/write entry
+  // generics, while registered copy diagnostics pass through unchanged
+  // (DOM-447/DOM-448 pattern).
+  let clonedValue: unknown;
+  try {
+    clonedValue = cloneAndFreezeJsonValue(value, new WeakSet<object>(), { bytes: 0 });
+  } catch (error) {
+    if ((typeof error === "object" && error !== null) && safeThrownMessage(error, "") !== "") throw error;
+    throw createSafeValidationError("Kenar bandı rulo fiyatlama uzantısı güvenli biçimde incelenemedi.");
+  }
+  const safeValue = clonedValue;
   if (!isRecord(safeValue)) throw createSafeValidationError("Kenar bandı rulo fiyatlama uzantısı geçerli bir nesne olmalıdır.");
   for (const key of Object.keys(safeValue)) if (!envelopeKeys.has(key)) throw createSafeValidationError("Rulo fiyatlama uzantısı desteklenmeyen alan içeriyor: " + key + ".");
   if (readOwnEnumerableDataProperty(safeValue, "schemaVersion") !== 1) throw createSafeValidationError("Kenar bandı rulo fiyatlama uzantısı yalnızca schemaVersion 1 destekler.");
