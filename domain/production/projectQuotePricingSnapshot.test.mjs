@@ -1466,3 +1466,136 @@ test("DOM-393: iptal edilmiş ve fırlatan Proxy snapshot girdileri ham mesaj s�
     laborOperationTariffList: denseInput.laborOperationTariffList
   }, denseSnapshot);
 });
+
+test("DOM-448: bounded quote-source copy surfaces per-source label diagnostics for revoked/opaque inputs", () => {
+  const secret = "DOM448_GIZLI_PROXY_MESAJI";
+  const revoked = (target) => {
+    const handle = Proxy.revocable(target, {});
+    handle.revoke();
+    return handle.proxy;
+  };
+  const assertBlockedLabel = (result, diagnostic) => {
+    assert.equal(result.status, "blocked");
+    assert.equal(result.snapshot, null);
+    assert.equal(result.quoteSummary, null);
+    assert.equal(result.diagnostics.length, 1);
+    assert.equal(result.diagnostics[0], diagnostic);
+    assert.equal(result.diagnostics.join("\n").includes(secret), false);
+    assert.equal(result.diagnostics.join("\n").includes("IsArray"), false);
+    assert.equal(result.diagnostics.join("\n").includes("revoked"), false);
+  };
+
+  // DOM-448: copyBoundedJsonValue reflects on each public pricing source with
+  // raw Array.isArray/getPrototypeOf/Reflect.ownKeys outside the entry catch,
+  // so revoked proxies collapsed to the whole-input generic
+  // "Teklif fiyat snapshot girdisi güvenli biçimde incelenemedi." instead of
+  // their registered source label (DOM-447 pattern).
+  assertBlockedLabel(
+    createProjectQuotePricingSnapshot(createInput({ productionReport: revoked([]) })),
+    "Teklif üretim raporu güvenli biçimde incelenemedi."
+  );
+  assertBlockedLabel(
+    createProjectQuotePricingSnapshot(createInput({ consumptionPriceTable: revoked([]) })),
+    "Teklif tüketim fiyat tablosu güvenli biçimde incelenemedi."
+  );
+  assertBlockedLabel(
+    createProjectQuotePricingSnapshot(createInput({ workItems: revoked([]) })),
+    "Teklif işçilik/operasyon satırları güvenli biçimde incelenemedi."
+  );
+  assertBlockedLabel(
+    createProjectQuotePricingSnapshot(createInput({ tariffTable: revoked([]) })),
+    "Teklif tarife tablosu güvenli biçimde incelenemedi."
+  );
+  assertBlockedLabel(
+    createProjectQuotePricingSnapshot(createInput({ productionReport: { result: revoked({}) } })),
+    "Teklif üretim raporu güvenli biçimde incelenemedi."
+  );
+  assertBlockedLabel(
+    createProjectQuotePricingSnapshot(createInput({
+      materialCostBasis: { basis: "net-consumption", materialYieldInputs: revoked([]) }
+    })),
+    "Teklif malzeme verim girdileri güvenli biçimde incelenemedi."
+  );
+  assertBlockedLabel(
+    createProjectQuotePricingSnapshot(createInput({
+      materialCostBasis: { basis: "stock-sheet-purchase", stockSheetPurchaseReport: revoked({}) }
+    })),
+    "Levha satın alma raporu güvenli biçimde incelenemedi."
+  );
+
+  const throwingPriceTable = new Proxy(structuredClone(consumptionPrices), {
+    getPrototypeOf() {
+      throw new Error(secret);
+    }
+  });
+  assertBlockedLabel(
+    createProjectQuotePricingSnapshot(createInput({ consumptionPriceTable: throwingPriceTable })),
+    "Teklif tüketim fiyat tablosu güvenli biçimde incelenemedi."
+  );
+
+  // Registered copy specifics pass through unchanged, with zero getter runs.
+  let getterCalls = 0;
+  const accessorPrice = { ...consumptionPrices[0] };
+  Object.defineProperty(accessorPrice, "unitPriceMinor", {
+    enumerable: true,
+    configurable: true,
+    get() {
+      getterCalls += 1;
+      return 1250;
+    }
+  });
+  assertBlockedLabel(
+    createProjectQuotePricingSnapshot(createInput({ consumptionPriceTable: [accessorPrice] })),
+    "Teklif tüketim fiyat tablosu own enumerable data property içermelidir."
+  );
+  assert.equal(getterCalls, 0);
+
+  const cyclicReport = createReport();
+  cyclicReport.self = cyclicReport;
+  assertBlockedLabel(
+    createProjectQuotePricingSnapshot(createInput({ productionReport: cyclicReport })),
+    "Teklif üretim raporu döngüsel referans içeremez."
+  );
+
+  const sparsePrices = [];
+  sparsePrices[2] = { ...consumptionPrices[0] };
+  assertBlockedLabel(
+    createProjectQuotePricingSnapshot(createInput({ consumptionPriceTable: sparsePrices })),
+    "Teklif tüketim fiyat tablosu dizileri yoğun ve ek özelliksiz olmalıdır."
+  );
+
+  // A get-trap-only Proxy around a valid source is consumed through its
+  // descriptor view: ready with zero trap executions and reconciled totals.
+  let getTrapCalls = 0;
+  const getTrapPrices = new Proxy(structuredClone(consumptionPrices), {
+    get(target, key, receiver) {
+      getTrapCalls += 1;
+      return Reflect.get(target, key, receiver);
+    }
+  });
+  const readyFromProxy = createProjectQuotePricingSnapshot(createInput({ consumptionPriceTable: getTrapPrices }));
+  assert.equal(readyFromProxy.status, "ready", readyFromProxy.diagnostics.join("; "));
+  assert.equal(getTrapCalls, 0);
+  assert.equal(
+    readyFromProxy.snapshot?.quoteSummary.costSummary?.grandTotalMinor,
+    readyFromProxy.quoteSummary?.costSummary?.grandTotalMinor
+  );
+
+  const denseInput = createInput();
+  const denseSnapshot = JSON.parse(JSON.stringify({
+    consumptionPriceTable: denseInput.consumptionPriceTable,
+    workItems: denseInput.workItems,
+    tariffTable: denseInput.tariffTable,
+    consumptionPriceList: denseInput.consumptionPriceList,
+    laborOperationTariffList: denseInput.laborOperationTariffList
+  }));
+  const ready = createProjectQuotePricingSnapshot(denseInput);
+  assert.equal(ready.status, "ready", ready.diagnostics.join("; "));
+  assert.deepEqual({
+    consumptionPriceTable: denseInput.consumptionPriceTable,
+    workItems: denseInput.workItems,
+    tariffTable: denseInput.tariffTable,
+    consumptionPriceList: denseInput.consumptionPriceList,
+    laborOperationTariffList: denseInput.laborOperationTariffList
+  }, denseSnapshot);
+});

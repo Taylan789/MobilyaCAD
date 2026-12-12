@@ -380,7 +380,17 @@ function copyBoundedJsonValue(
     }
   }
 
-  return copy(value, 1);
+  // DOM-448: raw reflection over the untrusted value (Array.isArray /
+  // getPrototypeOf / Reflect.ownKeys / descriptors, at any depth) surfaces
+  // opaque failures under this copy's registered label instead of escaping
+  // to the snapshot entry catch's whole-input generic; registered safe
+  // validation diagnostics pass through unchanged (DOM-447 pattern).
+  try {
+    return copy(value, 1);
+  } catch (error) {
+    if (safeThrownMessage(error, "") !== "") throw error;
+    throw createSafeValidationError(label + " güvenli biçimde incelenemedi.");
+  }
 }
 
 function assertBoundedQuoteInputBytes(value: unknown, label: string): void {
