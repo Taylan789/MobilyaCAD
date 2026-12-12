@@ -1245,7 +1245,9 @@ test("DOM-397: iptal edilmiş Proxy geçmiş girdisi ham hata fırlatmadan ve gi
   const blockedRevoked = serializeProjectQuoteRevisionHistoryFile(revoked.proxy);
   assert.equal(blockedRevoked.status, "blocked");
   assert.equal(blockedRevoked.json, null);
-  assert.equal(blockedRevoked.diagnostics[0], "Teklif revizyon geçmişi güvenli biçimde incelenemedi.");
+  // DOM-451: the pre-clone history classification now surfaces its registered
+  // label diagnostic instead of collapsing to the whole-history generic.
+  assert.equal(blockedRevoked.diagnostics[0], "Teklif revizyon geçmişi girdisi güvenli biçimde incelenemedi.");
   assertNoLeak(blockedRevoked.diagnostics);
 
   const throwingOwnKeys = new Proxy(
@@ -8136,7 +8138,10 @@ test("DOM-394: fırlatan ve iptal edilmiş Proxy revizyon girdileri ham mesaj s�
 
 test("DOM-410: iptal edilmiş revizyon geçmişi doğrulama ve kalan karşılaştırma/denetim girişlerinden ham mesaj sızdırmadan atomik bloklanır; verim grubu karşılaştırması opak Proxy hatalarını kayıtlı tanıya çevirir", () => {
   const secret = "DOM410_GIZLI_PROXY_MESAJI";
-  const historyGeneric = "Teklif revizyon geçmişi güvenli biçimde incelenemedi.";
+  // DOM-451: the pre-clone history classification now surfaces its registered
+  // label diagnostic; every comparison/audit entry propagates it unchanged
+  // instead of collapsing a revoked history root to the whole generic.
+  const historyGeneric = "Teklif revizyon geçmişi girdisi güvenli biçimde incelenemedi.";
   const assertNoLeak = (text) => {
     assert.equal(text.includes(secret), false);
     assert.equal(text.includes("IsArray"), false);
@@ -8620,4 +8625,128 @@ test("DOM-450 cloneRevisionInput en dış kopyaları revoked/opaque girdilerde k
   const denseAppend = appendProjectQuoteRevision(emptyHistory, appendInput(createSnapshot()));
   assert.equal(denseAppend.status, "ready", denseAppend.diagnostics.join("; "));
   assert.equal(JSON.stringify(emptyHistory), denseHistoryBefore);
+});
+
+test("DOM-451 validateProjectQuoteRevisionHistory ön-klon sınıflandırması revoked/opaque geçmiş girdisinde kayıtlı etiket tanısı üretir", () => {
+  const secret = "DOM451-SECRET-TRAP-MESSAGE";
+  const historyLabel = "Teklif revizyon geçmişi girdisi güvenli biçimde incelenemedi.";
+  const revokedOf = (target) => {
+    const revoked = Proxy.revocable(target, {});
+    revoked.revoke();
+    return revoked.proxy;
+  };
+  const descriptorThrowingOf = (target) => new Proxy(target, {
+    getOwnPropertyDescriptor() { throw new Error(secret); }
+  });
+  const assertNoLeak = (result) => {
+    const joined = result.diagnostics.join("\n");
+    assert.equal(joined.includes(secret), false);
+    assert.equal(joined.includes("IsArray"), false);
+    assert.equal(joined.includes("revoked"), false);
+  };
+  const assertBlocked = (result, diagnostic) => {
+    assert.equal(result.status, "blocked", result.diagnostics.join("; "));
+    assert.equal(result.history, null);
+    assert.deepEqual(result.diagnostics, [diagnostic]);
+    assertNoLeak(result);
+  };
+
+  // Pre-clone classifications previously collapsed to the whole-history
+  // generic on base e663a79 (local repro): a revoked history root (raw
+  // isRecord), a revoked revisions array (raw Array.isArray inside the
+  // capacity check) and a descriptor-throwing history root (raw
+  // getOwnPropertyDescriptor inside the capacity check).
+  const emptyHistory = { projectId: "project-42", revisions: [] };
+  assertBlocked(validateProjectQuoteRevisionHistory(revokedOf({ ...emptyHistory })), historyLabel);
+  assertBlocked(validateProjectQuoteRevisionHistory(revokedOf([])), historyLabel);
+  assertBlocked(
+    validateProjectQuoteRevisionHistory({ projectId: "project-42", revisions: revokedOf([]) }),
+    historyLabel
+  );
+  assertBlocked(validateProjectQuoteRevisionHistory(descriptorThrowingOf({ ...emptyHistory })), historyLabel);
+  assertBlocked(
+    validateProjectQuoteRevisionHistory({ projectId: "project-42", revisions: descriptorThrowingOf([]) }),
+    historyLabel
+  );
+
+  // Dense non-record inputs keep their specific diagnostic.
+  assertBlocked(validateProjectQuoteRevisionHistory(null), "Teklif revizyon geçmişi geçerli bir nesne olmalıdır.");
+  assertBlocked(validateProjectQuoteRevisionHistory("project-42"), "Teklif revizyon geçmişi geçerli bir nesne olmalıdır.");
+  assertBlocked(validateProjectQuoteRevisionHistory([]), "Teklif revizyon geçmişi geçerli bir nesne olmalıdır.");
+
+  // The registered excessive-history diagnostic passes through unchanged.
+  assertBlocked(
+    validateProjectQuoteRevisionHistory({
+      projectId: "project-42",
+      revisions: new Array(PROJECT_QUOTE_REVISION_HISTORY_MAX_REVISIONS + 1).fill({})
+    }),
+    "Teklif revizyon geçmişi en fazla " + PROJECT_QUOTE_REVISION_HISTORY_MAX_REVISIONS + " revizyon içerebilir."
+  );
+
+  // Accessor-backed inputs keep their registered copy diagnostic with zero
+  // getter executions at both the capacity check and the clone.
+  let revisionsGetterRuns = 0;
+  const accessorHistory = { projectId: "project-42" };
+  Object.defineProperty(accessorHistory, "revisions", {
+    enumerable: true,
+    get() { revisionsGetterRuns += 1; return []; }
+  });
+  assertBlocked(
+    validateProjectQuoteRevisionHistory(accessorHistory),
+    "Teklif revizyon girdisi JSON dışı nesne alanı içeriyor."
+  );
+  assert.equal(revisionsGetterRuns, 0);
+
+  let projectIdGetterRuns = 0;
+  const accessorProjectHistory = { revisions: [] };
+  Object.defineProperty(accessorProjectHistory, "projectId", {
+    enumerable: true,
+    get() { projectIdGetterRuns += 1; return "project-42"; }
+  });
+  assertBlocked(
+    validateProjectQuoteRevisionHistory(accessorProjectHistory),
+    "Teklif revizyon girdisi JSON dışı nesne alanı içeriyor."
+  );
+  assert.equal(projectIdGetterRuns, 0);
+
+  // Comparison entries propagate the history-input label diagnostic.
+  const comparison = compareProjectQuoteRevisions(revokedOf({ ...emptyHistory }), "quote-r1", "quote-r2");
+  assert.equal(comparison.status, "blocked");
+  assert.equal(comparison.comparison, null);
+  assert.deepEqual(comparison.diagnostics, [historyLabel]);
+  assertNoLeak(comparison);
+
+  // Get-trap-only Proxies wrap valid descriptor data: validation completes
+  // with zero trap executions and reconciled totals (DOM-442..450 pattern).
+  let getTraps = 0;
+  const getTrapOnly = (target) => new Proxy(target, {
+    get(t, key, receiver) { getTraps += 1; return Reflect.get(t, key, receiver); }
+  });
+  const getTrapEmpty = validateProjectQuoteRevisionHistory(getTrapOnly({ ...emptyHistory }));
+  assert.equal(getTrapEmpty.status, "empty", getTrapEmpty.diagnostics.join("; "));
+  assert.equal(getTraps, 0);
+
+  const validEnvelope = createProjectQuoteRevision(createFirstRevision()).revision;
+  const getTrapValidate = validateProjectQuoteRevisionHistory(
+    getTrapOnly({ projectId: "project-42", revisions: [validEnvelope] })
+  );
+  assert.equal(getTrapValidate.status, "ready", getTrapValidate.diagnostics.join("; "));
+  assert.equal(getTraps, 0);
+  assert.equal(getTrapValidate.history?.revisions.length, 1);
+  assert.equal(
+    getTrapValidate.history?.revisions[0].pricingSnapshot.quoteSummary.costSummary?.grandTotalMinor,
+    snapshotResult.snapshot?.quoteSummary.costSummary?.grandTotalMinor
+  );
+
+  // Dense valid inputs remain ready and sources are unmutated.
+  const denseHistory = { projectId: "project-42", revisions: [createProjectQuoteRevision(createFirstRevision()).revision] };
+  const denseHistoryBefore = JSON.stringify(denseHistory);
+  const denseValidate = validateProjectQuoteRevisionHistory(denseHistory);
+  assert.equal(denseValidate.status, "ready", denseValidate.diagnostics.join("; "));
+  assert.equal(denseValidate.history?.revisions.length, 1);
+  assert.equal(
+    denseValidate.history?.revisions[0].pricingSnapshot.quoteSummary.costSummary?.grandTotalMinor,
+    snapshotResult.snapshot?.quoteSummary.costSummary?.grandTotalMinor
+  );
+  assert.equal(JSON.stringify(denseHistory), denseHistoryBefore);
 });

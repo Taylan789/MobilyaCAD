@@ -1295,7 +1295,9 @@ function blockedHistory(message: string): ProjectQuoteRevisionHistoryResult {
 /**
  * Rejects an oversized own revision array before recursively copying its entries.
  * Descriptor reads avoid invoking an accessor-backed `revisions` property.
- * Proxy reflection traps are not suppressed by this check.
+ * Proxy reflection traps are not suppressed by this check itself; the
+ * DOM-451 call-site guard in `validateProjectQuoteRevisionHistory` maps
+ * opaque failures to the registered history-input label diagnostic.
  */
 function rejectExcessiveRevisionHistoryBeforeClone(value: Record<string, unknown>): void {
   const revisionsDescriptor = Object.getOwnPropertyDescriptor(value, "revisions");
@@ -1353,8 +1355,26 @@ export function getProjectQuoteRevisionAppendCapacityBlocker(value: unknown): st
  */
 export function validateProjectQuoteRevisionHistory(value: unknown): ProjectQuoteRevisionHistoryResult {
   try {
-    if (!isRecord(value)) return blockedHistory("Teklif revizyon geçmişi geçerli bir nesne olmalıdır.");
-    rejectExcessiveRevisionHistoryBeforeClone(value);
+    // DOM-451: classify the history input and run the pre-clone capacity
+    // check under explicit guards so opaque reflection failures (e.g. a
+    // revoked Proxy, whose raw classification/descriptor reads throw before
+    // the guarded clone is reached) surface the registered history-input
+    // label diagnostic instead of collapsing to the whole-history generic;
+    // dense non-record inputs and the registered excessive-history
+    // diagnostic keep their specific messages (DOM-446/DOM-450 pattern).
+    let recordValue: Record<string, unknown>;
+    try {
+      if (!isRecord(value)) return blockedHistory("Teklif revizyon geçmişi geçerli bir nesne olmalıdır.");
+      recordValue = value;
+    } catch {
+      return blockedHistory("Teklif revizyon geçmişi girdisi güvenli biçimde incelenemedi.");
+    }
+    try {
+      rejectExcessiveRevisionHistoryBeforeClone(recordValue);
+    } catch (error) {
+      if ((typeof error === "object" && error !== null) && safeThrownMessage(error, "") !== "") throw error;
+      return blockedHistory("Teklif revizyon geçmişi girdisi güvenli biçimde incelenemedi.");
+    }
     const safeValue = cloneRevisionInputAtEntry(value, "Teklif revizyon geçmişi girdisi güvenli biçimde incelenemedi.");
     if (!isRecord(safeValue)) throw createSafeValidationError("Teklif revizyon geçmişi geçerli bir nesne olmalıdır.");
     requireOnlyKeys(safeValue, historyInputKeys, "Teklif revizyon geçmişi");
