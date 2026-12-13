@@ -1,6 +1,7 @@
 import type { ProjectMaterialConsumptionSummary } from "./projectMaterialSummary.ts";
 import { preflightJsonDuplicateObjectKeys } from "./jsonDuplicateKeyPreflight.ts";
 import { createSafeValidationError, safeThrownMessage } from "./safeThrownMessage.ts";
+import { hasUtf8ByteLengthAtMost } from "./jsonUtf8ByteLimit.ts";
 
 export const PROJECT_MATERIAL_CONSUMPTION_SUMMARY_FILE_TYPE = "mobilyacad-material-consumption-summary" as const;
 export const PROJECT_MATERIAL_CONSUMPTION_SUMMARY_FILE_UNITS = Object.freeze({
@@ -321,7 +322,7 @@ export function serializeProjectMaterialConsumptionSummaryFile(
       materials
     };
     const json = JSON.stringify(file);
-    if (json.length > maxJsonLength) throw createSafeValidationError("Malzeme tüketim JSON dosyası 5 MB sınırını aşıyor.");
+    if (json.length > maxJsonLength || !hasUtf8ByteLengthAtMost(json, maxJsonLength)) throw createSafeValidationError("Malzeme tüketim JSON dosyası 5 MB sınırını aşıyor.");
     return Object.freeze({ status: "ready" as const, json, diagnostics: Object.freeze([]) });
   } catch (error) {
     return blockedSerialization(safeThrownMessage(error, "Malzeme tüketimi doğrulanamadı."));
@@ -333,7 +334,7 @@ export function parseProjectMaterialConsumptionSummaryFile(
   jsonValue: unknown
 ): ProjectMaterialConsumptionSummaryFileParseResult {
   if (typeof jsonValue !== "string") return blockedParse("Malzeme tüketim dosyası JSON metni olmalıdır.");
-  if (jsonValue.length > maxJsonLength) return blockedParse("Malzeme tüketim JSON dosyası 5 MB sınırını aşıyor.");
+  if (jsonValue.length > maxJsonLength || !hasUtf8ByteLengthAtMost(jsonValue, maxJsonLength)) return blockedParse("Malzeme tüketim JSON dosyası 5 MB sınırını aşıyor.");
   // A bounded preflight catches duplicate decoded keys; inconclusive scans still use JSON.parse and the existing schema checks.
   if (preflightJsonDuplicateObjectKeys(jsonValue, MATERIAL_CONSUMPTION_JSON_SCAN_MAX_DEPTH) === "duplicate") {
     return blockedParse("Malzeme tüketim dosyası yinelenen JSON nesne anahtarı içeriyor.");

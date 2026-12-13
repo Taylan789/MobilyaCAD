@@ -437,3 +437,20 @@ test("DOM-431 material summary file record/list classifications never leak opaqu
   assert.equal(parsed.materials[0].edgeBanding.totalLengthMm, 2100);
   assert.equal(parsed.materials[0].edgeBanding.edgeCount, 5);
 });
+
+test("DOM-454 material summary JSON parser enforces the UTF-8 byte ceiling before parsing", () => {
+  const exactLimit = `{"x":"${"€".repeat(1_666_664)}"}`;
+  assert.equal(Buffer.byteLength(exactLimit, "utf8"), 5_000_000);
+  const exactResult = parseProjectMaterialConsumptionSummaryFile(exactLimit);
+  assert.equal(exactResult.status, "blocked");
+  assert.doesNotMatch(exactResult.diagnostics[0], /5 MB/);
+
+  const overLimit = `{"x":"${"€".repeat(1_666_664)}a"}`;
+  assert.equal(overLimit.length < 5_000_000, true);
+  assert.equal(Buffer.byteLength(overLimit, "utf8"), 5_000_001);
+  const overResult = parseProjectMaterialConsumptionSummaryFile(overLimit);
+  assert.equal(overResult.status, "blocked");
+  assert.equal(overResult.file, null);
+  assert.equal(overResult.materials, null);
+  assert.match(overResult.diagnostics[0], /5 MB/);
+});
