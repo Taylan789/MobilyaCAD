@@ -4,6 +4,7 @@ import {
   serializeProjectEdgeBandingConsumptionFile
 } from "./projectEdgeBandingConsumptionFile.ts";
 import { createSafeValidationError, safeThrownMessage } from "./safeThrownMessage.ts";
+import { hasUtf8ByteLengthAtMost } from "./jsonUtf8ByteLimit.ts";
 
 export const PROJECT_EDGE_BANDING_CONSUMPTION_CSV_FORMAT = "MobilyaCADEdgeBandingConsumptionCsv" as const;
 export const PROJECT_EDGE_BANDING_CONSUMPTION_CSV_VERSION = 1 as const;
@@ -57,7 +58,7 @@ function exactRow(row: readonly string[], expected: readonly string[], label: st
   }
 }
 function parseCsvRecords(csv: string): string[][] {
-  if (csv.length > maxCsvLength) throw createSafeValidationError("CSV dosyası 5 MB sınırını aşıyor.");
+  if (csv.length > maxCsvLength || !hasUtf8ByteLengthAtMost(csv, maxCsvLength)) throw createSafeValidationError("CSV dosyası 5 MB sınırını aşıyor.");
   const source = csv.charCodeAt(0) === 0xfeff ? csv.slice(1) : csv;
   const records: string[][] = [];
   let row: string[] = [];
@@ -180,7 +181,7 @@ export function serializeProjectEdgeBandingConsumptionCsv(
       ]))
     ];
     const csv = "\uFEFF" + records.join("\r\n") + "\r\n";
-    if (csv.length > maxCsvLength) return blockedSerialization("CSV dosyası 5 MB sınırını aşıyor.");
+    if (csv.length > maxCsvLength || !hasUtf8ByteLengthAtMost(csv, maxCsvLength)) return blockedSerialization("CSV dosyası 5 MB sınırını aşıyor.");
     return Object.freeze({ status: "ready" as const, csv, diagnostics: Object.freeze([]) });
   } catch (error) {
     return blockedSerialization(safeThrownMessage(error, "Kenar bandı CSV doğrulanamadı."));
@@ -190,7 +191,7 @@ export function serializeProjectEdgeBandingConsumptionCsv(
 /** Strict CSV v1 parser; malformed rows block the entire file and never return partial groups. */
 export function parseProjectEdgeBandingConsumptionCsv(input: unknown): ProjectEdgeBandingConsumptionCsvParseResult {
   if (typeof input !== "string") return blockedParse("CSV girdi metin olmalıdır.");
-  if (input.length > maxCsvLength) return blockedParse("CSV girdisi 5 MB sınırını aşıyor.");
+  if (input.length > maxCsvLength || !hasUtf8ByteLengthAtMost(input, maxCsvLength)) return blockedParse("CSV girdisi 5 MB sınırını aşıyor.");
   try {
     const records = parseCsvRecords(input);
     if (records.length < 3) throw createSafeValidationError("CSV metadata ve grup sütunları eksik.");

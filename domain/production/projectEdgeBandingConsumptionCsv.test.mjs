@@ -171,3 +171,20 @@ test("CSV size and group limits fail closed", () => {
   });
   assert.equal(serializeProjectEdgeBandingConsumptionCsv(manyGroups).status, "blocked");
 });
+
+test("DOM-456 edge-banding consumption CSV parser enforces the UTF-8 byte ceiling before parsing", () => {
+  const exactLimit = `${"€".repeat(1_666_666)}ab`;
+  assert.equal(Buffer.byteLength(exactLimit, "utf8"), 5_000_000);
+  const exactResult = parseProjectEdgeBandingConsumptionCsv(exactLimit);
+  assert.equal(exactResult.status, "blocked");
+  assert.doesNotMatch(exactResult.diagnostics[0], /5 MB/);
+
+  const overLimit = `${"€".repeat(1_666_666)}abc`;
+  assert.equal(overLimit.length < 5_000_000, true);
+  assert.equal(Buffer.byteLength(overLimit, "utf8"), 5_000_001);
+  const overResult = parseProjectEdgeBandingConsumptionCsv(overLimit);
+  assert.equal(overResult.status, "blocked");
+  assert.equal(overResult.file, null);
+  assert.equal(overResult.groups, null);
+  assert.match(overResult.diagnostics[0], /5 MB/);
+});
