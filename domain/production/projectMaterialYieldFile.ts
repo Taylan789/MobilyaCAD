@@ -1,5 +1,6 @@
 import type { ProjectMaterialYieldLine, ProjectMaterialYieldSummary } from "./projectMaterialYield.ts";
 import { preflightJsonDuplicateObjectKeys } from "./jsonDuplicateKeyPreflight.ts";
+import { hasUtf8ByteLengthAtMost } from "./jsonUtf8ByteLimit.ts";
 import { createSafeValidationError, safeThrownMessage } from "./safeThrownMessage.ts";
 import { normalizeMaterialCatalogLabel } from "./materialIdentity.ts";
 
@@ -760,7 +761,7 @@ export function serializeProjectMaterialYieldFile(
       summary
     };
     const json = JSON.stringify(file);
-    if (json.length > maxJsonLength) {
+    if (json.length > maxJsonLength || !hasUtf8ByteLengthAtMost(json, maxJsonLength)) {
       throw createSafeValidationError("Malzeme verim JSON dosyası 5 MB sınırını aşıyor.");
     }
     return Object.freeze({
@@ -823,7 +824,7 @@ export function serializeProjectMaterialYieldFileV2(
       summary: summaryV2
     };
     const json = JSON.stringify(file);
-    if (json.length > maxJsonLength) {
+    if (json.length > maxJsonLength || !hasUtf8ByteLengthAtMost(json, maxJsonLength)) {
       throw createSafeValidationError("Malzeme verim JSON dosyası 5 MB sınırını aşıyor.");
     }
     return Object.freeze({
@@ -846,7 +847,7 @@ export function parseProjectMaterialYieldFile(
   if (typeof jsonValue !== "string") {
     return blockedParse("Malzeme verim dosyası JSON metni olmalıdır.");
   }
-  if (jsonValue.length > maxJsonLength) {
+  if (jsonValue.length > maxJsonLength || !hasUtf8ByteLengthAtMost(jsonValue, maxJsonLength)) {
     return blockedParse("Malzeme verim JSON dosyası 5 MB sınırını aşıyor.");
   }
   if (preflightJsonDuplicateObjectKeys(jsonValue, MATERIAL_YIELD_JSON_SCAN_MAX_DEPTH) === "duplicate") {
