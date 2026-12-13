@@ -347,3 +347,20 @@ test("DOM-433 material consumption CSV record/list classifications never leak op
   assert.deepEqual(parsed.materials, denseSource);
   assert.equal(parsed.materials[0].thicknessMm, 18);
 });
+
+test("DOM-455 material consumption CSV parser enforces the UTF-8 byte ceiling before parsing", () => {
+  const exactLimit = `${"€".repeat(1_666_666)}ab`;
+  assert.equal(Buffer.byteLength(exactLimit, "utf8"), 5_000_000);
+  const exactResult = parseProjectMaterialConsumptionCsv(exactLimit);
+  assert.equal(exactResult.status, "blocked");
+  assert.doesNotMatch(exactResult.diagnostics[0], /5 MB/);
+
+  const overLimit = `${"€".repeat(1_666_666)}abc`;
+  assert.equal(overLimit.length < 5_000_000, true);
+  assert.equal(Buffer.byteLength(overLimit, "utf8"), 5_000_001);
+  const overResult = parseProjectMaterialConsumptionCsv(overLimit);
+  assert.equal(overResult.status, "blocked");
+  assert.equal(overResult.file, null);
+  assert.equal(overResult.materials, null);
+  assert.match(overResult.diagnostics[0], /5 MB/);
+});
